@@ -96,9 +96,12 @@ test('the previous version’s addresses, the Planner’s and next/ land on the 
   await lands('planner.html#rubrics', '#/library/rubrics');
   await lands('planner.html#timetable', '#/settings/timetable');
   await lands('planner.html#present/L1/A1', '#/lesson/L1/present/A1');   // presents at once for that class, as the Planner's did
-  await lands('planner.html#plan/c1/2026-09-07', '#/plan/c1/2026-09-07');
-  // Forced order: let that meeting's lesson be made and opened before the next address, as a teacher who waits sees it.
-  await p.waitForFunction(() => /^#\/lesson\/[\w-]+(\/edit)?$/.test(location.hash), { timeout: 15000 });   // a lesson just made opens in the editor
+  // planner.html#plan/<class>/<day> passes through #/plan/<class>/<day> to that meeting's lesson, made here and opened in the editor.
+  // The address in between is gone as soon as the lesson is made, so what is checked is where it ends (the one in between was
+  // read here before, and a quick machine was past it already).
+  await p.goto(srv.url + 'planner.html#plan/c1/2026-09-07');
+  await p.waitForFunction(() => location.pathname === '/' && /^#\/lesson\/[\w-]+\/edit$/.test(location.hash), { timeout: 15000 }).catch(() => {});
+  assert.match(await p.evaluate(() => location.pathname + location.hash), /^\/#\/lesson\/[\w-]+\/edit$/, 'planner.html#plan/c1/2026-09-07');
   await lands('planner.html#lesson/L1', '#/lesson/L1');
   await lands('planner.html', '#/week');
   await lands('next/#/calendar', '#/calendar');
