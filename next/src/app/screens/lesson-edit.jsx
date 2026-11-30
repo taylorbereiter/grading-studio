@@ -1,5 +1,6 @@
 // The lesson editor (design screenshot 13): the slides down the side, the slide as it will show in the middle, and its words beside
-// it. Every box is a plain text box (long ones can be dictated), and the slide is drawn by the current Planner's own code as she types.
+// it. Each box on the slide is typed in where it is, as in the current Planner (plan/onslide.jsx); the same words are in the boxes
+// beside it too (long ones can be dictated), and the slide is drawn by the current Planner's own code as she types.
 // Text that runs past its box is marked, as the current Planner marks it, with one way out: move the extra lines to a new slide. Text
 // is never made smaller to fit (slides stay 28 to 36 pt unless her timetable says any size).
 //
@@ -15,7 +16,7 @@ import { register } from '../../services/shortcuts.js';
 import { engine } from '../../planning/engine.js';
 import { Slide } from '../plan/slide.jsx';
 import { Talk } from '../plan/talk.jsx';
-import { RichBox } from '../plan/richbox.jsx';
+import * as R from '../plan/richbox.jsx';
 import * as T from '../../engines/plantools.js';
 import { saveKv } from '../../planning/write.js';
 import '../plan/lines.js';
@@ -40,10 +41,12 @@ const copy = x => JSON.parse(JSON.stringify(x));
 export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }) {
   const E = engine(p);
   const [d, setD] = useState(() => copy(l)), timer = useRef(0), last = useRef(l.updated), stage = useRef(null);
-  const [over, setOver] = useState(false), [box, setBox] = useState(''), [keys, setKeys] = useState([]), [looking, setLooking] = useState(false), [tips, setTips] = useState(false), host = useRef(null), X = usePart('edit2'), [vid, setVid] = useState(false), [saving, setSaving] = useState(false), grid = useRef(null), form = useRef(null), [ly, setLy] = useState(''), [exs, setExs] = useState(false), [asking, setAsking] = useState(false);
+  const live = useRef({}), [over, setOver] = useState(false), [box, setBox] = useState(''), [keys, setKeys] = useState([]), [looking, setLooking] = useState(false), [tips, setTips] = useState(false), host = useRef(null), X = usePart('edit2'), [vid, setVid] = useState(false), [saving, setSaving] = useState(false), grid = useRef(null), [ly, setLy] = useState(''), [exs, setExs] = useState(false), [asking, setAsking] = useState(false);
   // Another window saved this lesson while it is open here: take it, unless she is typing.
   useEffect(() => { if (l.updated !== last.current && !timer.current) { setD(copy(l)); last.current = l.updated; } }, [l.updated]);
-  useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); save(dRef.current); } }, []);
+  // A save still waiting when the editor closes or the page is hidden goes at once (typed on the slide or beside it).
+  const flush = () => { if (timer.current) { clearTimeout(timer.current); timer.current = 0; save(dRef.current); } };
+  useEffect(() => { const f = () => document.hidden && flush(); document.addEventListener('visibilitychange', f); addEventListener('pagehide', flush); return () => { document.removeEventListener('visibilitychange', f); removeEventListener('pagehide', flush); flush(); }; }, []);
   const dRef = useRef(d); dRef.current = d;
   // Each change is one step back with Ctrl+Z (src/planner/lessons.js slide editing undo); typing in one box is one step.
   const put = (next, now, group) => {
@@ -52,12 +55,12 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
     keep(next, now);
   };
   const keep = (next, now) => {
-    setD(next); clearTimeout(timer.current);
+    setD(dRef.current = next); clearTimeout(timer.current);
     setSaving(true); const go = async () => { timer.current = 0; const s = await save(next); if (s) last.current = s.updated; setSaving(false); };
     if (now) go(); else timer.current = setTimeout(go, 400);
   };
   const n = d.slides.length, i = Math.max(0, Math.min(cur, n - 1)), s = d.slides[i];
-  const setSlide = (patch, now) => { let next = copy(d); next.slides[i] = { ...next.slides[i], ...patch }; for (const k in patch) if (patch[k] === undefined) delete next.slides[i][k]; if ('title' in patch && X) next = X.linkTitles(next, i); put(next, now, 'slide:' + (next.slides[i].id || i) + ':' + Object.keys(patch).join(',')); };
+  const setSlide = (patch, now) => { let next = copy(dRef.current); next.slides[i] = { ...next.slides[i], ...patch }; for (const k in patch) if (patch[k] === undefined) delete next.slides[i][k]; if ('title' in patch && X) next = X.linkTitles(next, i); put(next, now, 'slide:' + (next.slides[i].id || i) + ':' + Object.keys(patch).join(',')); };
   const at = (k, j) => { const next = copy(d); k(next.slides, next); put(next, true); if (typeof j === 'number') setCur(j); };
   const add = (layout = E.deckAdd()) => at(sl => sl.splice(i + 1, 0, E.normSlide({ layout, fmt: 2 })), i + 1);
   const dup = () => at(sl => sl.splice(i + 1, 0, { ...copy(sl[i]), id: E.lid(), talk: [] }), i + 1);
@@ -107,6 +110,8 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
     ];
     return () => offs.forEach(f => f());
   }, [i, n]);
+  // The slides down the side are one Tab stop (the slide in view); the arrow keys move along them, and the keyboard goes with them.
+  useLayoutEffect(() => { const a = document.activeElement, b = grid.current && grid.current.querySelector('.ed-list [data-slide-i="' + i + '"]'); if (b && a && a !== b && a.matches('.ed-list .th')) b.focus(); }, [i]);
   const openTalk = x => (x.talk || []).filter(c => !c.done).length;
   return <div class="editor">
     <div class="ed-top"><TextInput label={t('plan.lesson_title')} value={d.title} onInput={v => { const n = copy(d); n.title = v; put(X ? X.linkTitles(n) : n); }} />
@@ -120,12 +125,14 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
     {X && <X.SlideKeys n={n} i={i} setCur={setCur} />}
     {X && asking && <X.AskSheet s={s} ai={ai} onSave={v => setSlide({ ask: v || '' }, true)} onClose={() => setAsking(false)} />}
     <div class="ed-grid" ref={grid}>{X && <X.Drops root={grid} k={{ d, i, at, setCur, E, T }} />}
-      <ol class="ed-list" aria-label={t('plan.all_slides')}>{d.slides.map((x, j) => <li><button type="button" draggable class={'th' + (j === i ? ' on' : '')} aria-current={j === i ? 'true' : undefined} onClick={() => setCur(j)} aria-label={t('plan.slide_n', { n: j + 1 })} data-slide-i={j}>
+      <ol class="ed-list" aria-label={t('plan.all_slides')}>{d.slides.map((x, j) => <li><button type="button" draggable class={'th' + (j === i ? ' on' : '')} tabIndex={j === i ? 0 : -1} aria-current={j === i ? 'true' : undefined} onClick={() => setCur(j)} aria-label={t('plan.slide_n', { n: j + 1 })} data-slide-i={j}>
         <span class="n">{j + 1}</span><Slide slide={x} lesson={d} plan={p} width={132} />{openTalk(x) > 0 && <span class="thc" title={X ? X.words.openComments(openTalk(x)) : ''}><Icon name="comment" size="xs" />{openTalk(x)}</span>}</button></li>)}
         <li><Button size="sm" icon="plus" onClick={() => add()} data-focus="add-slide">{t('plan.add_slide')}</Button></li></ol>
       <div class="ed-stage" ref={stage}>
-        <div class="ed-stagewrap" ref={host} onClick={e => { const b = e.target.closest && e.target.closest('.ls-slide [data-k]'); if (b && b.dataset.k === 'video') setVid(true); if (b && T.BOX_KEYS.includes(b.dataset.k)) { setBox(b.dataset.k); if (X) X.focusField(form.current, b.dataset.k); } }}>
-          <Slide slide={s} lesson={d} plan={p} width={900} fill label={t('plan.slide_of', { n: i + 1, of: n })} />
+        {X && <X.SlideTools live={live} R={R} />}
+        <div class="ed-stagewrap" ref={host}>
+          <Slide slide={s} lesson={d} plan={p} width={900} fill edit={!!X} role="group" label={t('plan.slide_of', { n: i + 1, of: n })} />
+          {X && <X.OnSlide host={host} live={live} k={{ s, d, E, T, R, setSlide, setVid, setBox: b => T.BOX_KEYS.includes(b) && setBox(b) }} />}
           {X && k && <X.Frame key={i + ':' + k} host={host} k={k} name={t(BOXN[k])} moved={!!(s.box && s.box[k])} onDone={r => placeBox(k, r)} onBack={() => boxBack(k)} />}</div>
         {over && <p class="ed-warn" role="status"><Icon name="warn" size="sm" /><span>{over === 'body' ? t('plan.too_much', { n: s.size }) : t('plan.box_over')}</span>
           {over === 'body' && <Button size="sm" onClick={split}>{t('plan.split_slide')}</Button>}
@@ -136,7 +143,7 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
           <Menu label={t('plan.slide_actions')} items={[...(X ? [{ id: 'addly', label: X ? X.words.addLayout() : '', icon: 'plus', onSelect: () => setLy('add') }, { id: 'want', label: X.words.slideAsk(ai), icon: 'assist', onSelect: () => setAsking(true) }] : []), { id: 'dup', label: t('plan.duplicate'), icon: 'copy', onSelect: dup }, { id: 'ask', label: t('plan.redo_with', { name: ai }), icon: 'assist', onSelect: () => onAsk(i) }, { id: 'del', label: t('common.delete'), icon: 'trash', disabled: n < 2, onSelect: del }]}
             trigger={q => <IconButton icon="dots" label={t('plan.slide_actions')} {...q} />} /></div>
       </div>
-      <div class="ed-form" ref={form}>
+      <div class="ed-form">
         {k && <div class="boxtools" role="group" aria-label={t('edit.box_tools')}>
           <Select label={t('edit.box_pick')} value={k} options={keys.map(x => ({ value: x, label: t(BOXN[x]) }))} onChange={setBox} data-focus="box-pick" />
           <Select label={t('plan.text_size')} value={String(sizeOf(k) || '')} data-focus="box-size" onChange={v => setSize(k, v)}
@@ -146,13 +153,13 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
         {!k && keys.length > 0 && <p class="hint">{t('edit.box_hint')}</p>}
         <Button class="lybtn" icon="slides" onClick={() => setLy('change')} data-focus="layout">{X ? X.words.layoutN(LAYOUT_LINE[s.layout] ? t(LAYOUT_LINE[s.layout]) : s.layout) : ''}</Button>
         <TextInput label={t('plan.slide_title')} value={s.title} onInput={v => setSlide({ title: v })} data-box="title" />
-        {(MORE[s.layout] || []).map(x => x === 'body2' ? <RichBox key={i + x} label={t(BOX_LINE[x])} value={s[x] || ''} onInput={v => setSlide({ [x]: v })} data-box={x} />
+        {(MORE[s.layout] || []).map(x => x === 'body2' ? <R.RichBox key={i + x} label={t(BOX_LINE[x])} value={s[x] || ''} onInput={v => setSlide({ [x]: v })} data-box={x} />
           : <TextInput label={t(BOX_LINE[x])} value={s[x] || ''} onInput={v => setSlide({ [x]: v })} data-box={x} />)}
         {X && PIC.includes(s.layout) && <X.PictureField s={s} setSlide={setSlide} />}
         {X && s.layout === 'video' && <X.VideoRow s={s} T={T} onOpen={() => setVid(true)} />}
         {X && vid && <X.VideoSheet s={s} T={T} onPatch={p2 => setSlide(p2, true)} onClose={() => setVid(false)} />}
         {!NO_BODY.includes(s.layout) && (s.layout === 'title' ? <TextBox label={t('plan.box_sub')} hint={t('plan.sub_hint')} value={s.body} onInput={v => setSlide({ body: v })} rows={3} data-box="body" />
-          : <RichBox key={i + 'body'} label={t('plan.box_body')} hint={t('edit.body_hint')} value={s.body} onInput={v => setSlide({ body: v })} data-focus="slide-body" data-box="body" />)}
+          : <R.RichBox key={i + 'body'} label={t('plan.box_body')} hint={t('edit.body_hint')} value={s.body} onInput={v => setSlide({ body: v })} data-focus="slide-body" data-box="body" />)}
         <TextBox label={t('plan.speaker_notes')} value={s.notes} onInput={v => setSlide({ notes: v })} rows={3} />
         <h3 class="sub">{t('plan.comments_slide', { name: ai })}</h3>
         <Talk talk={s.talk} ai={ai} label={t('plan.comments_slide', { name: ai })} onChange={v => setSlide({ talk: v }, true)} />

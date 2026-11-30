@@ -1,5 +1,6 @@
 // One slide, drawn by the current Planner's own drawing code (engines/planner.js slideHtml) with its own stylesheet, scaled to the
-// width asked for. Read only: the teacher's words in it are escaped by slideHtml and marked as hers (data-raw).
+// width asked for. The teacher's words in it are escaped by slideHtml and marked as hers (data-raw). edit: drawn as the Planner's
+// editor draws it, each box marked to be clicked and typed in (the lesson editor's plan/onslide.jsx names the boxes).
 import { h } from 'preact';
 import { useState, useRef, useLayoutEffect } from 'preact/hooks';
 import CSS from '../../engines/slidecss.js';
@@ -11,7 +12,7 @@ export const SLIDE_CSS = CSS + '.ls-slide p{margin:0 0 6px}';
 let put = false;
 function sheet() { if (put) return; put = true; const s = document.createElement('style'); s.dataset.slides = ''; s.textContent = SLIDE_CSS; document.head.appendChild(s); }
 // fill: as wide as the space it is in (up to width), measured, so the scale always matches the box.
-export function Slide({ slide, lesson, plan, width = 320, label, fill, ...rest }) {
+export function Slide({ slide, lesson, plan, width = 320, label, fill, edit, ...rest }) {
   sheet();
   const box = useRef(null), [room, setRoom] = useState(0);
   useLayoutEffect(() => {
@@ -26,7 +27,7 @@ export function Slide({ slide, lesson, plan, width = 320, label, fill, ...rest }
   useLayoutEffect(() => { if (ex && exampleUrl(ex) == null) loadExample(ex).then(() => redraw(n => n + 1)); }, [ex]);
   const shown = ex ? { ...slide, img: { ...slide.img, src: exampleUrl(ex) || '' } } : slide;
   const E = engine(plan), k = width / 1280;
-  let html = ''; try { html = shown ? E.slideHtml(shown, lesson, false) : ''; } catch (e) { console.error(e); }
+  let html = ''; try { html = shown ? E.slideHtml(shown, lesson, !!edit) : ''; } catch (e) { console.error(e); }
   return <div class="slidebox" ref={box} style={{ width: width + 'px', height: Math.round(width * 720 / 1280) + 'px' }} role="img" aria-label={label} {...rest}>
     <div class="ls-slide" data-raw style={{ transform: 'scale(' + k + ')', transformOrigin: '0 0' }} dangerouslySetInnerHTML={{ __html: html }} />
   </div>;

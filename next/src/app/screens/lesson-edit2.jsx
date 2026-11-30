@@ -102,7 +102,8 @@ const BOX_MIN_W = 80, BOX_MIN_H = 36;
 const HANDLES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 export function Frame({ host, k, name, moved, onDone, onBack }) {
   const [r, setR] = useState(null), drag = useRef(null);
-  const find = () => { const el = host.current && host.current.querySelector('.ls-slide [data-k="' + k + '"]'), sb = host.current && host.current.querySelector('.slidebox'); return el && sb ? { el, kk: sb.clientWidth / 1280 } : null; };
+  // the box being typed in on the slide moves with the frame while it is dragged (plan/onslide.jsx), else the slide's own box
+  const find = () => { const el = host.current && (host.current.querySelector('.edtype [data-k="' + k + '"]') || host.current.querySelector('.ls-slide [data-k="' + k + '"]')), sb = host.current && host.current.querySelector('.slidebox'); return el && sb ? { el, kk: sb.clientWidth / 1280 } : null; };
   useLayoutEffect(() => { if (drag.current) return; const f = find(); const n = f ? { x: f.el.offsetLeft, y: f.el.offsetTop, w: f.el.offsetWidth, h: f.el.offsetHeight, kk: f.kk } : null; if (JSON.stringify(n) !== JSON.stringify(r)) setR(n); });
   if (!r) return null;
   const down = (e, hd) => {
@@ -280,12 +281,8 @@ export function SlideKeys({ n, i, setCur }) {
   return null;
 }
 
-// Clicking a box on the slide puts the cursor in that box's own field beside it (the new editor types beside the slide, not on it).
-export function focusField(form, k) {
-  const f = form && form.querySelector('[data-box="' + k + '"]'); if (!f) return;
-  const el = f.matches('input, textarea, [contenteditable]') ? f : f.querySelector('input, textarea, [contenteditable]');
-  if (el) { el.focus(); if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }
-}
+// Typing on the slide itself, and the text tools above it (plan/onslide.jsx).
+export { OnSlide, SlideTools } from '../plan/onslide.jsx';
 
 // What she wants on this slide, for the assistant and never shown (the slide's ask, src/planner/lessons.js), from the slide's actions.
 export function AskSheet({ s, ai, onSave, onClose }) {

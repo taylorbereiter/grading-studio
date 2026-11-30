@@ -255,7 +255,7 @@ test('E1-013 E1-014 E1-039: the layout gallery, grouped with small slides, chang
   await p.ctx.close();
 });
 
-test('E1-017 E1-021 E1-023 E1-024: a box on the slide leads to its field, open comments are counted, Enter adds a comment, arrows move between slides', async () => {
+test('E1-017 E1-021 E1-023 E1-024: a box on the slide is typed in where it is, open comments are counted, Enter adds a comment, arrows move between slides', async () => {
   const L = JSON.parse(JSON.stringify(require('./planseed.js').LESSONS));
   L.find(x => x.id === 'L3').slides[1].talk = [{ by: 'you', text: 'Shorter?', at: 1792000000000 }, { by: 'claude', text: 'Maybe three items', at: 1792000000000 }, { by: 'you', text: 'Done', at: 1792000000000, done: true }];
   const p = await K.fresh(1366, L);
@@ -268,11 +268,12 @@ test('E1-017 E1-021 E1-023 E1-024: a box on the slide leads to its field, open c
   await p.keyboard.press('ArrowDown'); await p.waitForFunction(() => document.querySelector('main .ed-list .th.on').dataset.slideI === '1');
   await p.keyboard.press('PageDown'); await p.waitForFunction(() => document.querySelector('main .ed-list .th.on').dataset.slideI === '2');
   await p.keyboard.press('ArrowLeft'); await p.waitForFunction(() => document.querySelector('main .ed-list .th.on').dataset.slideI === '1');
-  // E1-017: clicking the title on the slide puts the cursor in the title's field
+  // E1-017: clicking the title on the slide puts the cursor in the title, on the slide itself (plan/onslide.jsx; it led to the
+  // title's field beside the slide before the slide could be typed on)
   await p.click('main .ed-stagewrap .ls-slide [data-k="title"]');
-  await p.waitForFunction(() => document.activeElement && document.activeElement.dataset.box === 'title');
+  await p.waitForFunction(() => document.activeElement && document.activeElement.matches('.edtype [data-k="title"]'));
   await p.keyboard.press('ArrowDown'); await wait(200);
-  assert.equal(await p.$eval('main .ed-list .th.on', b => b.dataset.slideI), '1', 'arrows in a field stay in the field');
+  assert.equal(await p.$eval('main .ed-list .th.on', b => b.dataset.slideI), '1', 'arrows in a box stay in the box');
   // E1-023: Enter adds the comment, Shift+Enter is a new line in it
   await p.evaluate(() => [...document.querySelectorAll('main .talk button')].find(b => b.textContent === 'Add a comment').click());
   await p.waitForSelector('main .talk textarea'); await p.click('main .talk textarea');

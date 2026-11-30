@@ -350,6 +350,21 @@
 .ed-top{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
 .ed-top .fld{flex:1;min-width:240px;max-width:560px}
 .ed-stagewrap{position:relative}
+/* typing on the slide (plan/onslide.jsx): each box shows it can be clicked; the box being typed in lies over it at the slide's scale.
+   Sizes in slide units (the slide is drawn at about half its size), as the current Planner's own .ls-ed and .ls-rted. */
+.ed-stagewrap .ls-ed{cursor:text;outline:3px dashed transparent;outline-offset:4px;border-radius:4px}
+.ed-stagewrap .ls-ed:hover{outline-color:var(--acc)}
+.ed-stagewrap .ls-ed:focus{outline:5px solid var(--acc)}
+.ed-stagewrap .ls-pic.ls-ed,.ed-stagewrap .ls-vid.ls-ed{cursor:pointer}
+.ed-stagewrap .ls-ph{color:#77716b}
+.edtype.ls-slide{position:absolute;left:0;top:0;transform-origin:0 0;background:none;overflow:visible;pointer-events:none}
+.edtype .ls-lk{background:none}
+.edtype .ls-rted,.edtype .ls-ta{pointer-events:auto;outline:5px solid var(--acc);outline-offset:4px;background:rgba(255,255,255,.6);text-transform:none;cursor:text;overflow:auto;z-index:2}
+.edtype .ls-rted.ls-bx{display:block}
+.edtype .ls-ta.ls-t{line-height:1.1}.edtype .ls-ta.ls-ttl{display:block;line-height:1.05}
+:where(.edtype) textarea{display:block;margin:0;padding:0;border:0;resize:none;font-family:inherit;font-size:inherit;font-weight:inherit;font-style:inherit;line-height:inherit;letter-spacing:inherit;text-align:inherit;color:inherit;tab-size:2}
+.edtype .ls-over{overflow:visible;outline:5px dashed var(--red,#C62828)}
+.slidetools .rttools{opacity:.6;transition:opacity .15s}.slidetools.live .rttools,.slidetools .rttools:hover,.slidetools .rttools:focus-within{opacity:1}
 .edframe{position:absolute;outline:2px solid var(--acc);outline-offset:0;pointer-events:none}
 .edframe .grips{position:absolute;left:-2px;bottom:100%;display:flex;gap:4px;pointer-events:auto}
 .edframe .grips.in{bottom:auto;top:100%}

@@ -53,7 +53,7 @@
  "edit.look_about": "Farben und Hintergrund für alle Folien dieser Stunde. Layouts und Ihr Text bleiben gleich.",
  "edit.look_yours": "(Ihre Vorlage)",
  "edit.tips": "Tipps zum Bearbeiten",
- "edit.tip_box": "Klicken Sie auf ein Textfeld der Folie, um es auszuwählen: Seine Schriftgröße steht neben der Folie, mit Größte, die passt.",
+ "edit.tip_box": "Klicken Sie auf ein Feld der Folie, um direkt darin zu tippen: Seine Schriftgröße steht neben der Folie, mit Größte, die passt.",
  "edit.tip_move": "Ziehen Sie die Leiste eines ausgewählten Felds, um es zu verschieben, oder eine Ecke oder Seite, um die Größe zu ändern. Zurücksetzen bringt es an die Stelle, die das Layout vorsieht.",
  "edit.tip_lists": "Im Folientext erzeugt Ctrl+Shift+8 Aufzählungszeichen und Ctrl+Shift+7 Nummern. Tab macht einen Unterpunkt unter dem darüber; Shift+Tab rückt ihn wieder aus.",
  "edit.tip_format": "Ctrl+B, I und U machen Wörter fett, kursiv oder unterstrichen; A gibt ihnen eine der Folienfarben. Shift+Enter beginnt einen neuen Absatz ohne Aufzählungszeichen.",
@@ -69,6 +69,11 @@
  "edit.size_usual_n": "Standard ({n} pt)",
  "edit.size_usual": "Standard",
  "edit.size_fit": "Größte, die passt",
- "edit.box_hint": "Klicken Sie auf ein Feld der Folie, um es auszuwählen. Ziehen Sie seine Leiste zum Verschieben, eine Ecke für die Größe.",
- "edit.body_hint": "Fett, Farben, Aufzählungszeichen und Nummern erscheinen so wie auf der Folie."
+ "edit.box_hint": "Klicken Sie auf ein Feld der Folie, um darin zu tippen. Ziehen Sie seine Leiste zum Verschieben, eine Ecke für die Größe.",
+ "edit.body_hint": "Fett, Farben, Aufzählungszeichen und Nummern erscheinen so wie auf der Folie.",
+ "edit.ph_title": "Klicken, um einen Titel zu tippen",
+ "edit.ph_text": "Klicken, um zu tippen",
+ "edit.ph_pic": "Klicken, um ein Bild hinzuzufügen",
+ "edit.ph_video": "Klicken, um einen Videolink hinzuzufügen",
+ "edit.ph_source": "Klicken, um anzugeben, woher das Bild stammt"
 }

@@ -54,7 +54,7 @@
  "edit.look_about": "Couleurs et fond de toutes les diapositives de cette leçon. Les mises en page et votre texte restent les mêmes.",
  "edit.look_yours": "(votre modèle)",
  "edit.tips": "Astuces d’édition",
- "edit.tip_box": "Cliquez sur une zone de texte de la diapositive pour la sélectionner : sa taille de texte s’affiche à côté de la diapositive, avec Le plus grand qui tient.",
+ "edit.tip_box": "Cliquez sur une zone de la diapositive pour y taper directement : sa taille de texte s’affiche à côté de la diapositive, avec Le plus grand qui tient.",
  "edit.tip_move": "Faites glisser la barre d’une zone sélectionnée pour la déplacer, ou un coin ou un côté pour la redimensionner. Remettre la replace là où la mise en page la prévoit.",
  "edit.tip_lists": "Dans le texte de la diapositive, Ctrl+Shift+8 crée des puces et Ctrl+Shift+7 des numéros. Tab crée un sous-point sous celui du dessus ; Shift+Tab le remonte.",
  "edit.tip_format": "Ctrl+B, I et U mettent les mots en gras, en italique ou soulignés ; A leur donne une des couleurs de la diapositive. Shift+Enter commence un nouveau paragraphe sans puce.",
@@ -70,6 +70,11 @@
  "edit.size_usual_n": "Habituelle ({n} pt)",
  "edit.size_usual": "Habituelle",
  "edit.size_fit": "Le plus grand qui tient",
- "edit.box_hint": "Cliquez sur une zone de la diapositive pour la sélectionner. Faites glisser sa barre pour la déplacer, un coin pour la redimensionner.",
- "edit.body_hint": "Le gras, les couleurs, les puces et les numéros s’affichent comme sur la diapositive."
+ "edit.box_hint": "Cliquez sur une zone de la diapositive pour y taper. Faites glisser sa barre pour la déplacer, un coin pour la redimensionner.",
+ "edit.body_hint": "Le gras, les couleurs, les puces et les numéros s’affichent comme sur la diapositive.",
+ "edit.ph_title": "Cliquez pour taper un titre",
+ "edit.ph_text": "Cliquez pour taper",
+ "edit.ph_pic": "Cliquez pour ajouter une image",
+ "edit.ph_video": "Cliquez pour ajouter un lien vidéo",
+ "edit.ph_source": "Cliquez pour indiquer d’où vient l’image"
 }

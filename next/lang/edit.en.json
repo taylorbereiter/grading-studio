@@ -54,7 +54,7 @@
  "edit.look_about": "Colors and background for every slide in this lesson. The layouts and your text stay the same.",
  "edit.look_yours": "(your template)",
  "edit.tips": "Editing tips",
- "edit.tip_box": "Click a text box on the slide to pick it: its text size is beside the slide, with Biggest that fits.",
+ "edit.tip_box": "Click a box on the slide to type in it where it is: its text size is beside the slide, with Biggest that fits.",
  "edit.tip_move": "Drag the bar on a picked box to move it, or a corner or side to resize it. Put back returns it to where the layout has it.",
  "edit.tip_lists": "In the slide's text, Ctrl+Shift+8 makes bullets and Ctrl+Shift+7 numbers. Tab makes a smaller point under the one above; Shift+Tab moves it back.",
  "edit.tip_format": "Ctrl+B, I and U make words bold, italic or underlined; A gives them one of the slide colors. Shift+Enter starts a new paragraph without a bullet.",
@@ -70,6 +70,11 @@
  "edit.size_usual_n": "Usual ({n} pt)",
  "edit.size_usual": "Usual",
  "edit.size_fit": "Biggest that fits",
- "edit.box_hint": "Click a box on the slide to pick it. Drag its bar to move it, a corner to resize it.",
- "edit.body_hint": "Bold, colors, bullets and numbers show as they will on the slide."
+ "edit.box_hint": "Click a box on the slide to type in it. Drag its bar to move it, a corner to resize it.",
+ "edit.body_hint": "Bold, colors, bullets and numbers show as they will on the slide.",
+ "edit.ph_title": "Click to type a title",
+ "edit.ph_text": "Click to type",
+ "edit.ph_pic": "Click to add a picture",
+ "edit.ph_video": "Click to add a video link",
+ "edit.ph_source": "Click to add where the picture is from"
 }
