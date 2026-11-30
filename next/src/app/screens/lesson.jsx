@@ -130,7 +130,9 @@ function LessonView({ p, l, slot, per, onOpenSlide, onStep }) {
 }
 
 function SlidesView({ p, l, cur, setCur, onAsk, onTool, Tools, save }) {
-  const s = l.slides[cur] || l.slides[0];
+  const s = l.slides[cur] || l.slides[0], strip = useRef();
+  // The strip is one Tab stop; the arrow keys (the page's own slide keys) move along it and the focus follows.
+  useEffect(() => { const o = strip.current; o.contains(document.activeElement) && o.querySelector('.on').focus(); }, [cur]);
   return <div class="sv">
     <div class="stage"><Slide slide={s} lesson={l} plan={p} width={960} fill label={t('plan.slide_of', { n: cur + 1, of: l.slides.length })} /></div>
     <div class="svbar"><IconButton icon="chl" label={t('plan.prev_slide')} onClick={() => setCur(Math.max(0, cur - 1))} disabled={cur === 0} kbd="←" />
@@ -141,7 +143,7 @@ function SlidesView({ p, l, cur, setCur, onAsk, onTool, Tools, save }) {
         trigger={q => <IconButton icon="dots" label={t('plan.slides_menu')} {...q} data-focus="slides-menu" />} /></div>
     {s.notes && <p class="notes"><Icon name="note" size="sm" /><span data-raw>{s.notes}</span></p>}
     {Tools && <Tools.Shots p={p} l={l} i={cur} save={save} setCur={setCur} />}
-    <ol class="strip" aria-label={t('plan.all_slides')}>{l.slides.map((x, i) => <li><button type="button" class={i === cur ? 'on' : ''} aria-current={i === cur ? 'true' : undefined} onClick={() => setCur(i)} aria-label={t('plan.slide_n', { n: i + 1 })} data-slide-i={i}>
+    <ol class="strip" ref={strip} aria-label={t('plan.all_slides')}>{l.slides.map((x, i) => <li><button type="button" tabIndex={i === cur ? 0 : -1} class={i === cur ? 'on' : ''} aria-current={i === cur ? 'true' : undefined} onClick={() => setCur(i)} aria-label={t('plan.slide_n', { n: i + 1 })} data-slide-i={i}>
       <Slide slide={x} lesson={l} plan={p} width={150} /></button></li>)}</ol>
   </div>;
 }
@@ -214,7 +216,7 @@ export default function LessonPage({ route }) {
   const [cur, setCur] = useState(0), [presenting, setPresenting] = useState(false), [asking, setAsking] = useState(false), [redo, setRedo] = useState(null);
   const [tool, setTool] = useState(null), [beside, setBeside] = useState(false);
   const view = VIEWS.includes(route.params.view) ? route.params.view : 'lesson';
-  const setView = v => go('lesson', route.params.id, v === 'lesson' ? '' : v);
+  const setView = v => go('lesson', route.params.id, v === 'lesson' ? '' : v), editing = () => setView(view === 'edit' ? 'lesson' : 'edit');
   // Present is fetched with the page, so F5 shows it at once; the lesson's tools too; the editor when the Edit view opens; Beside when opened.
   const PresentMod = usePart('present'), Tools = usePart('tools'), EditMod = usePart('edit', view === 'edit'), Side2 = usePart('beside', beside), Pf = usePart('pfolder', arrived(l)), Sd = usePart('side2');
   if (Sd) overSay = Sd.otherWindow;
@@ -257,6 +259,8 @@ export default function LessonPage({ route }) {
       register({ id: 'slide-next', keys: ['arrowright', 'pagedown'], label: 'plan.next_slide', when: () => view === 'slides' && !presenting, run: () => step(1) }),
       register({ id: 'slide-prev', keys: ['arrowleft', 'pageup'], label: 'plan.prev_slide', when: () => view === 'slides' && !presenting, run: () => step(-1) }),
       register({ id: 'present', keys: 'f5', label: 'plan.present', run: () => setPresenting(true) }),
+      // E opens the editor, and from the editor goes back to the lesson (a box on the slide that has the keyboard takes the letter)
+      register({ id: 'lesson-edit', keys: 'e', label: 'plan.edit_lesson', when: () => !presenting, run: editing }),
       addCommand({ id: 'lesson-present', label: () => t('plan.present_this'), group: t('cmd.group_do'), icon: 'play', run: () => setPresenting(true) }),
       addCommand({ id: 'lesson-assistant', label: () => t('plan.work_with', { name: assistant().name || t('assistant.generic') }), group: t('cmd.group_do'), icon: 'assist', run: () => ask() }),
       addCommand({ id: 'lesson-download', label: () => t('plan.download_slides'), group: t('cmd.group_do'), icon: 'download', run: dl }),
@@ -285,6 +289,7 @@ export default function LessonPage({ route }) {
     {Pf && arrived(l) && <Pf.Arrived p={p} l={l} save={save} />}
     <div class="lbar"><StateSeg l={l} slot={slot} onSave={save} /><span class="mute">{t('plan.n_slides', { n })}</span><span class="grow" />
       {!l.ready && <Button icon="timer" onClick={() => startFocus('les:' + l.id)} data-focus="lesson-focus">{t('plan.focus_lesson')}</Button>}
+      <Button icon="pen" onClick={editing} data-focus="edit-lesson">{t(view === 'edit' ? 'plan.edit_done' : 'plan.edit_lesson')}</Button>
       <Button variant="primary" icon="play" onClick={() => setPresenting(true)} data-focus="present">{t('plan.present')}</Button></div>
     <div class={'lgrid' + (view === 'edit' ? ' edit' : '')}>
       <div class="lmain">

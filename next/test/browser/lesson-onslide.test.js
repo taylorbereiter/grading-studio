@@ -202,3 +202,76 @@ test('on a phone the slide’s boxes are tapped and typed in too', async () => {
   assert.ok(over <= 1, 'nothing runs off the side: ' + over);
   assert.deepEqual(p.errors, []); await p.ctx.close();
 });
+
+// The way into the editor: Edit lesson beside Present (and E), a lesson just made opening in the editor, Edit on Home's lesson card
+// and today's classes, and Edit lesson in a calendar card's menu.
+test('Edit lesson beside Present opens the editor and reads Done there; E does the same', async () => {
+  const p = await fresh(1366);
+  await K.open(p, 'lesson/L3');
+  const bar = await p.$eval('main .lbar', b => [...b.querySelectorAll('button')].map(x => x.dataset.focus || x.textContent.trim()));
+  assert.ok(bar.indexOf('edit-lesson') >= 0 && bar.indexOf('edit-lesson') === bar.indexOf('present') - 1, 'right before Present: ' + bar.join(', '));
+  assert.equal(await p.$eval('main [data-focus="edit-lesson"]', b => b.textContent.trim()), 'Edit lesson');
+  assert.ok(await p.$('main [data-focus="edit-lesson"] svg'), 'with the pen');
+  await p.click('main [data-focus="edit-lesson"]');
+  await p.waitForFunction(() => location.hash === '#/lesson/L3/edit');
+  await p.waitForSelector(ON + ' .ls-ed[data-k="title"][role="button"]', { timeout: 10000 });
+  assert.equal(await p.$eval('main [data-focus="edit-lesson"]', b => b.textContent.trim()), 'Done');
+  assert.equal(await p.$eval('main .lh [aria-checked="true"]', b => b.textContent.trim()), 'Edit', 'the Lesson | Slides | Edit choice stays and follows');
+  await p.click('main [data-focus="edit-lesson"]');
+  await p.waitForFunction(() => location.hash === '#/lesson/L3');
+  // E from the keyboard, both ways (with nothing typed in)
+  await p.evaluate(() => document.activeElement && document.activeElement.blur());
+  await p.keyboard.press('e');
+  await p.waitForFunction(() => location.hash === '#/lesson/L3/edit');
+  await p.waitForSelector(ON + ' .ls-ed[data-k="title"][role="button"]', { timeout: 10000 });
+  await p.evaluate(() => document.activeElement && document.activeElement.blur());
+  await p.keyboard.press('e');
+  await p.waitForFunction(() => location.hash === '#/lesson/L3');
+  // The Slides view's strip of slides is one Tab stop (the button keeps the page under 25 presses): the arrow keys move along it
+  await K.open(p, 'lesson/L3/slides');
+  await p.waitForSelector('main .strip [data-slide-i="0"]');
+  assert.deepEqual(await p.$$eval('main .strip button', bs => bs.map(b => b.tabIndex)).then(a => [a[0], a.slice(1).every(x => x === -1)]), [0, true]);
+  await p.focus('main .strip [data-slide-i="0"]');
+  await p.keyboard.press('ArrowRight');
+  await p.waitForFunction(() => document.activeElement.dataset.slideI === '1' && document.activeElement.tabIndex === 0);
+  assert.deepEqual(p.errors, []); await p.ctx.close();
+});
+
+test('a lesson just made from a class page or the calendar opens in the editor, its empty slide saying what to click; one with slides opens on the Lesson view', async () => {
+  const p = await fresh(1366);
+  await K.open(p, 'class/c1');
+  await p.click('main [data-plan="A1|2026-11-02"]');
+  await p.waitForFunction(() => /^#\/lesson\/[^/]+\/edit$/.test(location.hash) && !/\/L\d\//.test(location.hash), { timeout: 10000 });
+  await p.waitForSelector(ON + ' .ls-ed[data-k="title"][role="button"]', { timeout: 10000 });
+  await K.open(p, 'calendar/class');
+  await p.click('main [data-plan="A2|2026-10-28"]');
+  await p.waitForFunction(() => /^#\/lesson\/[^/]+\/edit$/.test(location.hash) && !/\/L\d\//.test(location.hash), { timeout: 10000 });
+  await p.waitForSelector('main .editor ' + ON.slice(5) + ' .ls-ed[data-k="title"][role="button"]', { timeout: 10000 });
+  await p.click('main .ed-list [data-slide-i="2"]');
+  await p.waitForFunction(on => { const t = document.querySelector(on + ' [data-k="title"] .ls-ph'); return t && t.textContent === 'Click to type a title'; }, { timeout: 5000 }, ON);
+  assert.equal(await p.$('dialog[open]'), null, 'no tutorial on the way in');
+  await K.open(p, 'calendar/class');
+  await p.click('main a[data-lesson="L3"]');
+  await p.waitForFunction(() => location.hash === '#/lesson/L3');
+  await p.waitForSelector('main .lessonpage', { timeout: 10000 });
+  assert.equal(await p.$eval('main .lessonpage', e => e.dataset.view), 'lesson');
+  assert.deepEqual(p.errors, []); await p.ctx.close();
+});
+
+test('Home offers Edit on the lesson card and on today’s classes, and a calendar card’s menu has Edit lesson', async () => {
+  const p = await fresh(1366);
+  await K.open(p, 'home');
+  await p.waitForSelector('[data-home="teach"] [data-tedit]', { timeout: 20000 });
+  const rows = await p.$$eval('[data-home="teach"] [data-tedit]', a => a.map(x => [x.dataset.tedit, x.hash, x.textContent, x.getAttribute('aria-label')]));
+  assert.ok(rows.some(r => r[1] === '#/lesson/L2/edit' && r[2] === 'Edit' && /: Edit$/.test(r[3])), JSON.stringify(rows));
+  const now = await p.$eval('[data-now-edit]', a => [a.hash, a.textContent.trim(), !!a.querySelector('svg')]).catch(() => null);
+  assert.ok(now && /^#\/lesson\/L\d\/edit$/.test(now[0]) && now[1] === 'Edit lesson' && now[2], 'the lesson card: ' + JSON.stringify(now));
+  await p.click('[data-now-edit]');
+  await p.waitForFunction(h => location.hash === h, {}, now[0]);
+  await p.waitForSelector(ON + ' .ls-ed[data-k="title"][role="button"]', { timeout: 10000 });
+  await K.open(p, 'calendar/class');
+  await p.click('.lcw a[data-lesson="L3"]', { button: 'right' }); await p.waitForSelector('.pop [role="menuitem"]');
+  await K.item(p, 'Edit lesson');
+  await p.waitForFunction(() => location.hash === '#/lesson/L3/edit');
+  assert.deepEqual(p.errors, []); await p.ctx.close();
+});

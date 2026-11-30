@@ -49,6 +49,7 @@ function LessonCard({ l, c, m, day, compact, onDrag, p, onTool }) {
   // a comment for the assistant on this lesson, or the lesson put in its box (src/planner/extras.js ctxOpen on a week card)
   const box = how => PARTS.ctx().then(M => M.lesson(how, p, l.id, me.current)).catch(e => console.error(e));
   const items = [{ id: 'present', label: t('plan.present'), icon: 'play', onSelect: () => go('lesson', l.id, 'present', c.id, day) },
+    { id: 'edit', label: t('plan.edit_lesson'), icon: 'pen', onSelect: () => go('lesson', l.id, 'edit') },
     { id: 'dl', label: t('plan.download_slides'), icon: 'download', onSelect: () => calx(M => M.download(p, l)) },
     { id: 'copy', label: t('plan.copy_to'), icon: 'copy', onSelect: () => onTool({ name: 'copy', l }) },
     linkItem(c, onTool),
@@ -71,7 +72,7 @@ function LessonCard({ l, c, m, day, compact, onDrag, p, onTool }) {
 function PlanIt({ p, c, m, day, compact, busy, setBusy, onTool }) {
   const go2 = async ask => {
     if (busy) return; setBusy(true);
-    try { const l = await newLesson(p, c.id, day); if (ask) { try { sessionStorage.setItem('gsn.ask', l.id); } catch { } } go('lesson', l.id); } catch (e) { saveFailed(e); } finally { setBusy(false); }
+    try { const l = await newLesson(p, c.id, day); if (ask) { try { sessionStorage.setItem('gsn.ask', l.id); } catch { } } go('lesson', l.id, 'edit'); } catch (e) { saveFailed(e); } finally { setBusy(false); }
   };
   const ai = assistant().name || t('assistant.generic');
   // One press makes a blank lesson; the menu beside it starts one another way (the design's empty-slot choices).
@@ -232,7 +233,7 @@ export default function Calendar({ route }) {
   useEffect(() => {
     if (!p || !cls || !day) return;
     const l = lessonsOn(p, cls, day)[0];
-    (l ? Promise.resolve(l) : newLesson(p, cls, day)).then(x => { startFocus('les:' + x.id); location.replace(href('lesson', x.id)); }, saveFailed);
+    (l ? Promise.resolve(l) : newLesson(p, cls, day)).then(x => { startFocus('les:' + x.id); location.replace(href('lesson', x.id, l ? '' : 'edit')); }, saveFailed);
   }, [!!p, cls, day]);
   const setView = v => { keep('view', v); go('calendar', v); };
   if (!p) return <div class="page" aria-busy="true"><header class="ph"><h1>{t('nav.calendar')}</h1></header><div class="loading" /></div>;

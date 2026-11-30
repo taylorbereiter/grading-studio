@@ -69,7 +69,8 @@ test('a lesson planned in the new app is one the current Planner opens as its ow
   const p = await fresh();
   await open(p, 'class/c1');
   await p.click('main [data-plan="A1|2026-11-02"]');
-  await p.waitForFunction(() => /^#\/lesson\/[^/]+$/.test(location.hash) && !/L\d$/.test(location.hash), { timeout: 10000 });
+  // a lesson just made opens in the editor (it opened on the Lesson view before the Edit lesson change)
+  await p.waitForFunction(() => /^#\/lesson\/[^/]+\/edit$/.test(location.hash) && !/L\d\/edit$/.test(location.hash), { timeout: 10000 });
   const id = await p.evaluate(() => location.hash.split('/')[2]);
   const mine = await lessonInDb(p, id);
   assert.ok(mine, 'the lesson is saved');

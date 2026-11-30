@@ -62,7 +62,8 @@ test('E2-023 E2-026 E2-027 E2-028: coming up without a lesson in the next two we
   // Plan it makes the lesson for that meeting
   const [cls, day] = (await p.$eval('.ahead [data-gap]', e => e.dataset.gap)).split('|');
   await p.click('.ahead [data-gap] [data-gap-plan]');
-  await p.waitForFunction(() => /^#\/lesson\/[^/]+$/.test(location.hash), { timeout: 10000 });
+  // a lesson just made opens in the editor (lesson/<id>/edit; it opened on the Lesson view before)
+  await p.waitForFunction(() => /^#\/lesson\/[^/]+\/edit$/.test(location.hash), { timeout: 10000 });
   const id = await p.evaluate(() => location.hash.split('/')[2]);
   assert.ok((await h.lessonInDb(p, id)).slots.some(s => s.classId === cls && s.date === day), 'a lesson on that meeting');
   // the next one, with a focus session
@@ -72,7 +73,7 @@ test('E2-023 E2-026 E2-027 E2-028: coming up without a lesson in the next two we
   assert.notEqual(c2 + d2, cls + day, 'the planned one has left the list');
   await p.click('.ahead [data-gap] [data-gap-menu]'); await p.waitForSelector('.pop [role="menuitem"]');
   await menuItem(p, 'Focus on it');
-  await p.waitForFunction(() => /^#\/lesson\/[^/]+$/.test(location.hash), { timeout: 20000 });
+  await p.waitForFunction(() => /^#\/lesson\/[^/]+\/edit$/.test(location.hash), { timeout: 20000 });
   const id2 = await p.evaluate(() => location.hash.split('/')[2]);
   assert.ok((await h.lessonInDb(p, id2)).slots.some(s => s.classId === c2 && s.date === d2));
   await p.waitForFunction(id => (JSON.parse(localStorage.getItem('gsp.focusRun')) || {}).w === 'les:' + id, { timeout: 20000 }, id2);

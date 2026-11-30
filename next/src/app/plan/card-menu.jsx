@@ -86,7 +86,7 @@ export async function newLoose(p) {
   try {
     const E = engine(p), name = t('plan.new_lesson');
     const l = await saveLesson(E.deckStart(E.normLesson({ title: name, slots: [], slides: [{ layout: 'title', title: name, fmt: 2 }, { layout: 'content', title: '', body: '', fmt: 2 }] })));
-    go('lesson', l.id);
+    go('lesson', l.id, 'edit');
   } catch (e) { saveFailed(e); }
 }
 // Every lesson in one list (src/planner/lessons.js allLessonsDlg): found by its title, its classes or its dates; opened; deleted
