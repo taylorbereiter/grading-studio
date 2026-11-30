@@ -56,10 +56,11 @@ test('the root’s worker and the previous version’s each keep to their own sc
   const p = await fresh();
   await p.goto(srv.url + '#/home'); await shellUp(p);
   await whole(p, 'gs-app-2', '/version.json');
-  // Settings, About opens the previous version, which keeps its own worker (?sw=1 turns it on away from https) and its own caches.
+  // Settings, About offers the previous version (On this device, Grading Studio opens in), which keeps its own worker (?sw=1 turns
+  // it on away from https) and its own caches. The choice itself is next/test/browser/opens-in.test.js's.
   await p.goto(srv.url + '#/settings/about'); await shellUp(p);
-  const prev = await p.waitForSelector('a[data-focus="previous-version"]');
-  assert.equal(await prev.evaluate(a => a.href), srv.url + 'classic/');
+  const prev = await p.waitForSelector('[data-opens-in] [role="radio"][data-v="classic"]');
+  assert.equal(await prev.evaluate(b => b.getAttribute('aria-checked')), 'false', 'the new version is this device’s until she chooses');
   await p.goto(srv.url + 'classic/?sw=1#/');
   await p.waitForSelector('#rail', { timeout: 30000 });
   await whole(p, 'gsc-app-1', '/classic/version.json');
@@ -70,10 +71,11 @@ test('the root’s worker and the previous version’s each keep to their own sc
   assert.deepEqual(Object.keys(c), ['gs-app-2', 'gsc-app-1'], 'no cache but each version’s own');
   assert.ok(c['gs-app-2'].every(f => !/^\/(classic|next)\//.test(f)) && c['gs-app-2'].includes('/index.html') && c['gs-app-2'].includes('/planner.html'), 'the root keeps only the new app’s files');
   assert.deepEqual(c['gsc-app-1'], ['/classic/index.html', '/classic/planner.html', '/classic/version.json'], 'classic/ keeps only its own pages');
-  // The way back: About in the previous version opens the new one.
+  // The way back: New version in the previous version's About opens the new one at the root.
   await p.goto(srv.url + 'classic/?sw=1#/settings/about');
-  const back = await p.waitForSelector('#setAbout a[data-newapp]', { timeout: 30000 });
-  assert.equal(await back.evaluate(a => a.href), srv.url);
+  await p.waitForSelector('#setAbout [data-opensin="new"]', { timeout: 30000 });
+  await p.click('#setAbout [data-opensin="new"]');
+  await p.waitForFunction(() => location.pathname === '/', { timeout: 15000 });
   await p.goto(srv.url + '#/home'); await shellUp(p);
   assert.equal(await p.evaluate(() => new URL(navigator.serviceWorker.controller.scriptURL).pathname), '/sw.js');
   assert.deepEqual(p.errors, []); await p.ctx.close();

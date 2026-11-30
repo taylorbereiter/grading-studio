@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="../icons/icon-192.png"><link rel="apple-touch-icon" href="../icons/icon-192.png"><meta name="theme-color" content="#FFFFFF"><script>try{var gsLangV={"zh-Hant":"3ba605f6","zh-Hans":"d9695757","es":"cb140143","fr":"48129f3a","de":"1053b22b","pt-BR":"b72e94d6","ja":"db10ec7d","ko":"4bfebd5b"},gsL=JSON.parse(localStorage.getItem("gs.lang"));if(typeof gsL==="string"&&Object.prototype.hasOwnProperty.call(gsLangV,gsL))document.write('<script src="lang/'+gsL+'.js?'+gsLangV[gsL]+'"><\/script>')}catch(e){}</script><script>(function () {
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="../icons/icon-192.png"><link rel="apple-touch-icon" href="../icons/icon-192.png"><meta name="theme-color" content="#FFFFFF"><script>try{var gsLangV={"zh-Hant":"5412587f","zh-Hans":"740ac3d2","es":"8bc22e20","fr":"975510fb","de":"1a5780e6","pt-BR":"669b77d4","ja":"80d58ea9","ko":"d4db6202"},gsL=JSON.parse(localStorage.getItem("gs.lang"));if(typeof gsL==="string"&&Object.prototype.hasOwnProperty.call(gsLangV,gsL))document.write('<script src="lang/'+gsL+'.js?'+gsLangV[gsL]+'"><\/script>')}catch(e){}</script><script>(function () {
   try {
     var HOME = ["https://taylorbereiter.github.io/grading-studio/"], NS = 'gradingstudio-app-v1', AT = 'https://abacus.jasoncameron.dev/hit/' + NS + '/';
     if (navigator.webdriver || !HOME.some(function (a) { return a && location.href.indexOf(a) === 0; })) return;
@@ -23,11 +23,12 @@
    and each database "sample-". The rest of the app never knows. So nothing of the sample can sit beside a teacher's own classes,
    go into their folder, a take-home file or a new year, and leaving the sample is only taking the switch away and clearing
    what was kept under those names. A teacher with real work can open the sample and come back to find that work untouched.
-   Two things are shared with the real side on purpose, since they are about the screen and not about work: the theme and the language.
+   Three things are shared with the real side on purpose, since they are about the screen and not about work: the theme, the language,
+   and which version this device opens in (gsc.opensIn, read by the root page before these lines run).
    What fills the sample is in src/sample-data.js, fetched only when the sample is opened (src/sample.js builds it). */
 (function () {
   var REAL = window.localStorage, KEY = 'gs.sampleOn', LEFT = 'gs.sampleLeft', PRE = 'sample:', DBPRE = 'sample-';
-  var SHARED = { 'gs.theme': 1, 'gs.lang': 1 };
+  var SHARED = { 'gs.theme': 1, 'gs.lang': 1, 'gsc.opensIn': 1 };
   var DBS = ['grading-studio-keep', 'grading-studio-added', 'grading-studio-folder', 'grading-studio-examples', 'grading-studio-safety', 'grading-studio-models', 'grading-studio-school', 'grading-studio-videos', 'gs-lessons'];
   var on = false; try { on = REAL.getItem(KEY) === '1'; } catch (e) {}
   var F = window.IDBFactory && IDBFactory.prototype, open0 = F && F.open, del0 = F && F.deleteDatabase, list0 = F && F.databases;
@@ -2690,6 +2691,9 @@ html.vidsized #paper .spb .media{max-width:none}
 .updbox{padding:var(--space-3) 14px;margin:0 0 var(--space-3);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:var(--corner-4)}
 .updnotes{margin:0 0 var(--space-3);padding-left:20px;font-size:var(--text-control);max-width:80ch}
 .updnotes li{margin:2px 0}
+.updopens{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.updopens>b{font-weight:600}
+.updopens>.muted{flex-basis:100%;font-size:var(--text-small)}
 .updmode{border:0;padding:0;margin:var(--space-4) 0 0;display:grid;gap:var(--space-2)}
 .updmode legend{padding:0;margin-bottom:var(--space-2);font-weight:600;font-size:var(--text-body)}
 .updmode label{display:flex;gap:10px;align-items:flex-start;font-size:var(--text-body)}
@@ -33930,13 +33934,14 @@ if (e.target.closest('[data-hall]') && gbk.detail) { const m = gbk.detail.m; ret
 });
 
 /* updates she controls, and installing as an app */
-const WHATS_NEW = {"2.0.0":["The new Grading Studio now opens at this address. Your classes, papers, marks, lessons and settings are the same: nothing is moved or copied.","The previous version stays one click away, in Settings, About and updates: Open the previous version. Both use the same saved work, and Open the new version brings you back.","Bookmarks to the old screens and to the Planner open the matching screen in the new version. The installed app and the phone’s home screen icon open the new version with no reinstall."]};
+const WHATS_NEW = {"2.0.0":["The new Grading Studio now opens at this address. Your classes, papers, marks, lessons and settings are the same: nothing is moved or copied.","You choose which version opens on each device, in Settings, About and updates: On this device, Grading Studio opens in New version or Previous version. Both use the same saved work, and the same choice in the previous version brings you back any time.","Bookmarks to the old screens and to the Planner open the matching screen in the version you chose. The installed app and the phone’s home screen icon follow your choice too, with no reinstall."]};
 const upd = { on: false, st: null, mine: '', checking: false, said: '', install: null, installed: false, err: '' };
 const updCan = () => 'serviceWorker' in navigator && (location.protocol === 'https:' || /[?&]sw=1(&|$)/.test(location.search)) && !/Grading Studio\.html$/i.test(decodeURIComponent(location.pathname));
 const updSend = async msg => { const reg = await navigator.serviceWorker.ready; if (reg.active) reg.active.postMessage(msg); };
 const updStandalone = () => { try { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches; } catch { return false; } };
 const updNext = () => upd.st && upd.st.next && upd.st.current && upd.st.next.build !== upd.st.current.build ? upd.st.next : null;
 const updStale = () => !!(upd.st && upd.st.current && upd.mine && upd.st.current.build !== upd.mine);
+const OPENS_IN = 'gsc.opensIn', opensPrev = () => { try { return localStorage.getItem(OPENS_IN) === 'classic'; } catch { return false; } };
 function updRender() {
 if (!shellReady) return;
 const next = updNext(), stale = updStale(), rail = $('#railUpdate');
@@ -33947,7 +33952,12 @@ if (PHONE) phUpdRender();
 const el = $('#setAbout'), box = $('#setInstall'); if (!el || el.hidden) return;
 const notes = v => (WHATS_NEW[v] || []).map(n => '<li>' + esc(n) + '</li>').join('');
 let h = '<div class="lhead"><h2 data-raw>Grading Studio ' + esc(gsData.APP_VERSION) + '</h2><span class="muted">' + (upd.on ? 'Kept on this computer, so it opens with no internet.' : '') + '</span></div>';
-if (/^https?:$/.test(location.protocol) && /\/classic\/(index\.html)?$/.test(location.pathname)) h += '<p class="setp"><a class="btn sm" href="../" data-raw data-newapp>Open the new version</a></p>';
+if (/^https?:$/.test(location.protocol) && /\/classic\/(index\.html)?$/.test(location.pathname)) {
+const prev = opensPrev();
+h += '<div class="setp updopens" data-opens><b>On this device, Grading Studio opens in</b><span class="seg" role="group" aria-label="On this device, Grading Studio opens in">' +
+'<button type="button" data-opensin="new" aria-pressed="' + !prev + '">New version</button><button type="button" data-opensin="classic" aria-pressed="' + prev + '">Previous version</button></span>' +
+'<span class="muted">Both use the same saved work. You can change back any time.</span></div>';
+}
 if (!upd.on) h += '<p class="setp">' + (location.protocol === 'file:' ? 'This is a copy saved on this computer. It stays on this version until you download a newer copy.' : 'This copy gets the newest version each time the page is loaded.') + '</p>';
 else if (stale) h += '<p class="setp"><b>Another tab has updated.</b> This tab is still on the older version. <button class="btn sm primary" data-updreload>Reload this tab</button></p>';
 else if (next) h += '<div class="updbox"><p class="setp"><b>' + (next.version !== gsData.APP_VERSION ? 'Version ' + esc(next.version) + ' is ready.' : 'An update is ready.') + '</b> It waits here until you say so, so nothing changes while you are marking.</p>' +
@@ -33976,6 +33986,12 @@ if (saveBad.size) return toast('Your latest work isn’t saved yet, so the updat
 upd.applying = true; updSend({ type: 'gs-apply' });
 }
 $('#setAbout').addEventListener('click', e => {
+const op = e.target.closest('[data-opensin]');
+if (op) {
+if (op.dataset.opensin === 'new') { try { localStorage.removeItem(OPENS_IN); } catch {} return location.assign('../'); }
+try { localStorage.setItem(OPENS_IN, 'classic'); } catch {}
+return updRender();
+}
 if (e.target.closest('[data-updnow]')) return updApply();
 if (e.target.closest('[data-updreload]')) return location.reload();
 if (e.target.closest('[data-updcheck]')) { upd.checking = true; upd.err = ''; upd.said = ''; updRender(); updSend({ type: 'gs-check' }); }

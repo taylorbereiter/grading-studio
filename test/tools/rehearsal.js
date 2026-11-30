@@ -22,6 +22,8 @@
 //   4. Everything kept is read again: nothing is lost or changed. Sync now works from the new app, and its Check for an update answers at once. The previous version opens at
 //      classic/ with the same classes and the same marks; a change made there shows in the new app and one made in the new app shows
 //      there. A sign-in from classic/ goes through the root and is handed back to classic/. Old addresses land on new screens.
+//   5. She chooses the previous version in About (gsc.opensIn): the main address opens classic/. A class renamed there; New version
+//      in classic/'s About takes the choice away, and the main address opens the new app with the rename.
 //
 // Google is played here: next/test/browser/fakedrive.js for the sign-in script and the sync file, Drive's video bytes answered to
 // the workers by CDP, and Google's sign-in page as a redirect back with a key in the address.
@@ -397,6 +399,30 @@ async function main() {
       step(ok, 'the old address ' + from + ' lands on ' + to, ok ? '' : await q.evaluate(() => location.pathname + location.hash));
       await q.close();
     }
+    // 5. After the switch she chooses the previous version on this computer (Settings, About and updates), works there, and chooses
+    // the new one again: the main address follows each choice, and the work done in the previous version is in the new app.
+    const ch = await newPage();
+    await ch.goto(srv.url + '#/settings/about');
+    const PREV = '[data-opens-in] [role="radio"][data-v="classic"]';
+    await ch.waitForSelector(PREV, { timeout: 30000 }).catch(() => {});
+    step(await ch.$eval(PREV, b => b.getAttribute('aria-checked')).catch(() => null) === 'false', 'About in the new app offers the previous version, with the new one chosen');
+    await ch.click(PREV).catch(() => {});
+    step(await until(ch, () => location.pathname === '/classic/' && !!window.__gs, null, 30000) && await ch.evaluate(() => localStorage.getItem('gsc.opensIn')) === 'classic',
+      'choosing Previous version keeps the choice on this computer and opens classic/', await ch.evaluate(() => location.href + ' ' + localStorage.getItem('gsc.opensIn')));
+    await ch.goto(srv.url + 'blank'); await ch.goto(srv.url).catch(() => {});
+    step(await until(ch, () => location.pathname === '/classic/' && !!window.__gs, null, 30000), 'with Previous version chosen, the main address opens the previous version', await ch.evaluate(() => location.href));
+    await appReady(ch);
+    await ch.evaluate(async () => { const l = JSON.parse(localStorage.getItem('gs.lib')); l.classes.find(x => x.id === 'c2').name = 'Grade 10 Literature (renamed after choosing the previous version)'; localStorage.setItem('gs.lib', JSON.stringify(l)); await window.__gs.reloadKept?.(); });
+    await goTo(ch, '#/settings/about');
+    await ch.waitForSelector('#setAbout [data-opensin="new"]', { timeout: 30000 }).catch(() => {});
+    step(await ch.$eval('#setAbout [data-opensin="classic"]', b => b.getAttribute('aria-pressed')).catch(() => null) === 'true', 'About in the previous version shows Previous version chosen');
+    await ch.click('#setAbout [data-opensin="new"]').catch(() => {});
+    step(await until(ch, () => location.pathname === '/' && !!document.querySelector('[data-shell-nav]'), null, 30000) && await ch.evaluate(() => localStorage.getItem('gsc.opensIn')) === null,
+      'choosing New version there takes the choice away and opens the new app at the main address', await ch.evaluate(() => location.href));
+    await ch.goto(srv.url + '#/classes'); await ch.waitForSelector('[data-shell-nav]', { timeout: 30000 }).catch(() => {});
+    step(await until(ch, () => location.pathname === '/' && (document.querySelector('[data-shell-nav]') || {}).textContent?.includes('renamed after choosing the previous version'), null, 20000),
+      'the main address opens the new app again, with the work done in the previous version');
+    await ch.close();
   } catch (e) {
     step(false, 'the rehearsal ran to its end', String(e && e.stack || e).split('\n').slice(0, 3).join(' '));
   } finally {

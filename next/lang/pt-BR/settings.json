@@ -29,6 +29,8 @@
  "settings.install_done": "Instalado: ele abre na própria janela, com o mesmo trabalho da aba do navegador.",
  "settings.install": "Instalar",
  "settings.lang_miss": "Não foi possível baixar {name} agora, então esta visita está em inglês. Volta sozinho da próxima vez que você abrir o aplicativo com internet.",
- "update.previous": "Abrir a versão anterior",
- "update.previous_text": "A versão anterior do Grading Studio, com o mesmo trabalho salvo. De lá você pode voltar para esta."
+ "update.opens_in": "Neste dispositivo, o Grading Studio abre",
+ "update.opens_new": "Versão nova",
+ "update.opens_previous": "Versão anterior",
+ "update.opens_text": "As duas usam o mesmo trabalho salvo. Você pode voltar a qualquer momento."
 }

@@ -50,14 +50,21 @@ function rootHead() {
   const visits = '<script>' + src.replace("'/*@@HOME@@*/'", () => JSON.stringify([site.address, site.movingTo].filter(Boolean))).trim() + '</script>';
   // The note carries the sign-in's state (classic:<state>), so only the sign-in that left it is sent on.
   const back = '<script>try{var gsS=sessionStorage,gsH=location.hash,gsM=/(?:^#|&)state=([^&]*)/.exec(gsH);if(/(^#|&)(access_token|error)=/.test(gsH)&&gsM&&[gsS.getItem("gs.gBack"),gsS.getItem("sample:gs.gBack")].indexOf("classic:"+decodeURIComponent(gsM[1]))>=0){gsS.removeItem("gs.gBack");gsS.removeItem("sample:gs.gBack");location.replace("classic/"+gsH)}}catch(e){}</script>';
-  return back + '<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="theme-color" content="#FFFFFF">' + visits;
+  // The previous version, when this device chose it (Settings, About and updates: gsc.opensIn, never synced or carried): the page
+  // goes on to classic/ before anything loads. Not a sign-in coming back (back, above, owns those) and not ?new, which opens this
+  // app once and leaves the choice. An address of the previous version's (src/app/screens.js routeOf, src/phone.js) goes with it,
+  // so an old bookmark opens that screen there; one only this app knows opens that version's Home. Storage that throws opens this app.
+  // The rest of this page is written off as hidden text, so none of this app runs (nor touches saved work) while the browser leaves.
+  const opensIn = '<script>try{if(localStorage.getItem("gsc.opensIn")==="classic"&&!/(^#|&)(access_token|error)=/.test(location.hash)&&!/[?&]new(=|&|$)/.test(location.search)){location.replace("classic/"+(/^#\\/?((a|class|class-named|plans|more|scores|att|todo|time|examples|school|help|settings)(\\/|$)|$)/.test(location.hash)?location.hash:""));document.write("<plaintext hidden>")}}catch(e){}</script>';
+  return back + opensIn + '<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="theme-color" content="#FFFFFF">' + visits;
 }
 // planner.html: the Planner's own page is the previous version's (classic/planner.html). Its addresses, kept in bookmarks and in the
 // installed app's history (src/planner/rail.js arriveAt: week, lesson/<id>, plan/<class>/<day>, present/<id>/<class>, rubrics,
 // timetable), go on to the root as they are: the router knows week, lesson/<id> and plan/<class>/<day>, and app/old-routes.js
 // sends the rest to the matching screen, so the Planner's addresses are mapped in one place.
+// A device that chose the previous version (gsc.opensIn, as rootHead) goes on to classic/planner.html with the same address instead.
 const PLANNER_PAGE = '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Grading Studio</title>\n' +
-  '<script>(function(){var h=location.hash.replace(/^#\\/?/,"");location.replace("./"+location.search+"#/"+(h||"week"))})()</script>\n</head><body><p><a href="./#/week">Grading Studio</a></p></body></html>\n';
+  '<script>(function(){var h=location.hash.replace(/^#\\/?/,""),c;try{c=localStorage.getItem("gsc.opensIn")==="classic"&&!/[?&]new(=|&|$)/.test(location.search)}catch(e){}location.replace(c?"classic/planner.html"+location.hash:"./"+location.search+"#/"+(h||"week"))})()</script>\n</head><body><p><a href="./#/week">Grading Studio</a></p></body></html>\n';
 const MANIFEST = { name: 'Grading Studio', short_name: 'Grading Studio', description: 'Mark papers, plan lessons and hand work back. Everything stays on this computer.',
   start_url: './', scope: './', display: 'standalone', background_color: '#F4F5F7', theme_color: '#FFFFFF',
   icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] };

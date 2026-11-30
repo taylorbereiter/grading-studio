@@ -108,6 +108,7 @@ section.now .empty{padding-bottom:22px}
 .setg{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;align-items:start}
 .setnav{display:flex;flex-direction:column;gap:1px;position:sticky;top:0}
 .setbody .looks{margin-top:8px}
+.setbody .opensin{margin-top:16px;align-items:flex-start}
 
 /* phone tabs */
 .tabbar{display:none}

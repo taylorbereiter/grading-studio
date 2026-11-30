@@ -4,11 +4,12 @@
    and each database "sample-". The rest of the app never knows. So nothing of the sample can sit beside a teacher's own classes,
    go into their folder, a take-home file or a new year, and leaving the sample is only taking the switch away and clearing
    what was kept under those names. A teacher with real work can open the sample and come back to find that work untouched.
-   Two things are shared with the real side on purpose, since they are about the screen and not about work: the theme and the language.
+   Three things are shared with the real side on purpose, since they are about the screen and not about work: the theme, the language,
+   and which version this device opens in (gsc.opensIn, read by the root page before these lines run).
    What fills the sample is in src/sample-data.js, fetched only when the sample is opened (src/sample.js builds it). */
 (function () {
   var REAL = window.localStorage, KEY = 'gs.sampleOn', LEFT = 'gs.sampleLeft', PRE = 'sample:', DBPRE = 'sample-';
-  var SHARED = { 'gs.theme': 1, 'gs.lang': 1 };
+  var SHARED = { 'gs.theme': 1, 'gs.lang': 1, 'gsc.opensIn': 1 };
   // Every database either page makes. A test reads the source and fails if one is missing here.
   var DBS = ['grading-studio-keep', 'grading-studio-added', 'grading-studio-folder', 'grading-studio-examples', 'grading-studio-safety', 'grading-studio-models', 'grading-studio-school', 'grading-studio-videos', 'gs-lessons'];
   var on = false; try { on = REAL.getItem(KEY) === '1'; } catch (e) {}

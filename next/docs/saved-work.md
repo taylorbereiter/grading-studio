@@ -208,6 +208,7 @@ The current app's own legs (web address and double-clicked copy, main against th
 | `gsc.moveSeen` | shared | pref | text | the address-move notice seen | moving.js |
 | `gsc.bankUnit` | shared | pref | text | the rubric bank’s last unit | rubrics.js |
 | `gsc.counted` | shared | coord | text | this browser was counted today (src/visits.js) | visits.js |
+| `gsc.opensIn` | shared | pref | text | which version this device opens at the main address: "classic" for the previous one, absent for the new (never synced or carried; root index.html reads it) | safe.js, samplemode.js |
 | `gsm.try` | shared | coord | text | a data-format update under way (src/migrate.js) | migrate.js |
 
 ### sessionStorage

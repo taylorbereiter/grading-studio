@@ -29,6 +29,8 @@
  "settings.install_done": "已安裝：會在獨立視窗開啟，內容和瀏覽器分頁相同。",
  "settings.install": "安裝",
  "settings.lang_miss": "暫時無法載入{name}，所以這次以英文顯示。下次連網開啟應用程式時會自動恢復。",
- "update.previous": "開啟上一版",
- "update.previous_text": "上一版的 Grading Studio，使用同一份已儲存的工作。那裡也能回到這一版。"
+ "update.opens_in": "在這台裝置上，Grading Studio 開啟",
+ "update.opens_new": "新版",
+ "update.opens_previous": "上一版",
+ "update.opens_text": "兩者使用同一份已儲存的工作，隨時可以改回來。"
 }

@@ -29,6 +29,8 @@
  "settings.install_done": "Installiert: Die App öffnet sich in einem eigenen Fenster, mit derselben Arbeit wie der Browser-Tab.",
  "settings.install": "Installieren",
  "settings.lang_miss": "{name} konnte gerade nicht geladen werden, daher ist dieser Besuch auf Englisch. Beim nächsten Öffnen mit Internet kommt die Sprache von selbst zurück.",
- "update.previous": "Vorherige Version öffnen",
- "update.previous_text": "Die vorherige Version von Grading Studio, mit derselben gespeicherten Arbeit. Von dort geht es zurück zu dieser."
+ "update.opens_in": "Auf diesem Gerät öffnet Grading Studio",
+ "update.opens_new": "Neue Version",
+ "update.opens_previous": "Vorherige Version",
+ "update.opens_text": "Beide nutzen dieselbe gespeicherte Arbeit. Sie können jederzeit zurückwechseln."
 }

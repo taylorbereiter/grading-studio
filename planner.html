@@ -1,4 +1,4 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Grading Studio</title>
-<script>(function(){var h=location.hash.replace(/^#\/?/,"");location.replace("./"+location.search+"#/"+(h||"week"))})()</script>
+<script>(function(){var h=location.hash.replace(/^#\/?/,""),c;try{c=localStorage.getItem("gsc.opensIn")==="classic"&&!/[?&]new(=|&|$)/.test(location.search)}catch(e){}location.replace(c?"classic/planner.html"+location.hash:"./"+location.search+"#/"+(h||"week"))})()</script>
 </head><body><p><a href="./#/week">Grading Studio</a></p></body></html>

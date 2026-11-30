@@ -94,6 +94,7 @@ export const LOCAL = [
   ['gsc.moveSeen', 'shared', 'pref', 'text', 'the address-move notice seen'],
   ['gsc.bankUnit', 'shared', 'pref', 'text', 'the rubric bank’s last unit'],
   ['gsc.counted', 'shared', 'coord', 'text', 'this browser was counted today (src/visits.js)'],
+  ['gsc.opensIn', 'shared', 'pref', 'text', 'which version this device opens at the main address: "classic" for the previous one, absent for the new (never synced or carried; root index.html reads it)'],
   ['gsm.try', 'shared', 'coord', 'text', 'a data-format update under way (src/migrate.js)'],
 ];
 

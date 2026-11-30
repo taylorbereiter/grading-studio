@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="../icons/icon-192.png"><link rel="apple-touch-icon" href="../icons/icon-192.png"><meta name="theme-color" content="#FFFFFF"><script>try{var gsLangV={"zh-Hant":"3ba605f6","zh-Hans":"d9695757","es":"cb140143","fr":"48129f3a","de":"1053b22b","pt-BR":"b72e94d6","ja":"db10ec7d","ko":"4bfebd5b"},gsL=JSON.parse(localStorage.getItem("gs.lang"));if(typeof gsL==="string"&&Object.prototype.hasOwnProperty.call(gsLangV,gsL))document.write('<script src="lang/'+gsL+'.js?'+gsLangV[gsL]+'"><\/script>')}catch(e){}</script><script>(function () {
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="../icons/icon-192.png"><link rel="apple-touch-icon" href="../icons/icon-192.png"><meta name="theme-color" content="#FFFFFF"><script>try{var gsLangV={"zh-Hant":"5412587f","zh-Hans":"740ac3d2","es":"8bc22e20","fr":"975510fb","de":"1a5780e6","pt-BR":"669b77d4","ja":"80d58ea9","ko":"d4db6202"},gsL=JSON.parse(localStorage.getItem("gs.lang"));if(typeof gsL==="string"&&Object.prototype.hasOwnProperty.call(gsLangV,gsL))document.write('<script src="lang/'+gsL+'.js?'+gsLangV[gsL]+'"><\/script>')}catch(e){}</script><script>(function () {
   try {
     var HOME = ["https://taylorbereiter.github.io/grading-studio/"], NS = 'gradingstudio-app-v1', AT = 'https://abacus.jasoncameron.dev/hit/' + NS + '/';
     if (navigator.webdriver || !HOME.some(function (a) { return a && location.href.indexOf(a) === 0; })) return;
@@ -23,11 +23,12 @@
    and each database "sample-". The rest of the app never knows. So nothing of the sample can sit beside a teacher's own classes,
    go into their folder, a take-home file or a new year, and leaving the sample is only taking the switch away and clearing
    what was kept under those names. A teacher with real work can open the sample and come back to find that work untouched.
-   Two things are shared with the real side on purpose, since they are about the screen and not about work: the theme and the language.
+   Three things are shared with the real side on purpose, since they are about the screen and not about work: the theme, the language,
+   and which version this device opens in (gsc.opensIn, read by the root page before these lines run).
    What fills the sample is in src/sample-data.js, fetched only when the sample is opened (src/sample.js builds it). */
 (function () {
   var REAL = window.localStorage, KEY = 'gs.sampleOn', LEFT = 'gs.sampleLeft', PRE = 'sample:', DBPRE = 'sample-';
-  var SHARED = { 'gs.theme': 1, 'gs.lang': 1 };
+  var SHARED = { 'gs.theme': 1, 'gs.lang': 1, 'gsc.opensIn': 1 };
   var DBS = ['grading-studio-keep', 'grading-studio-added', 'grading-studio-folder', 'grading-studio-examples', 'grading-studio-safety', 'grading-studio-models', 'grading-studio-school', 'grading-studio-videos', 'gs-lessons'];
   var on = false; try { on = REAL.getItem(KEY) === '1'; } catch (e) {}
   var F = window.IDBFactory && IDBFactory.prototype, open0 = F && F.open, del0 = F && F.deleteDatabase, list0 = F && F.databases;

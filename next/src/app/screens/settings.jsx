@@ -58,6 +58,20 @@ function Display() {
       {sampleOn() ? <Button onClick={leaveSample}>{t('sample.leave')}</Button> : <Button onClick={() => { if (!enterSample()) toast(t('sample.cant')); }}>{t('sample.open')}</Button>}</Card>
   </>;
 }
+// Which version this device opens at the main address: the previous one, whole at classic/ beside this one on the same saved work
+// (build.js writes it), or this one. gsc.opensIn is the device's alone, never synced or carried; the root page reads it before
+// anything loads (next/build.js rootHead). The control shows what is kept, even on a visit opened with ?new.
+const OPENS_IN = 'gsc.opensIn';
+function OpensIn() {
+  const [v, setV] = useState(() => { try { return localStorage.getItem(OPENS_IN) === 'classic' ? 'classic' : 'new'; } catch { return 'new'; } });
+  const pick = to => {
+    try { if (to === 'classic') localStorage.setItem(OPENS_IN, 'classic'); else localStorage.removeItem(OPENS_IN); } catch { toast(t('settings.not_kept')); return; }
+    setV(to); if (to === 'classic') location.assign('classic/');
+  };
+  return <div class="field opensin" data-opens-in><span class="lbl">{t('update.opens_in')}</span>
+    <Segmented label={t('update.opens_in')} value={v} onChange={pick} options={[{ value: 'new', label: t('update.opens_new') }, { value: 'classic', label: t('update.opens_previous') }]} />
+    <span class="hint">{t('update.opens_text')}</span></div>;
+}
 function About() {
   const u = useUpdate(), standalone = typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches;
   return <><Card title={t('settings.about')}>
@@ -66,9 +80,7 @@ function About() {
       : u.checking ? t('update.checking') : u.checked === 'ok' ? t('update.newest', { v: u.current }) : u.checked === 'offline' ? t('update.offline') : u.checked === 'site' ? t('update.failed') : ''}</p>
     <div class="row gap">{u.waiting ? <Button variant="primary" onClick={u.apply}>{t('update.now')}</Button> : <Button onClick={u.check} disabled={u.checking} data-updcheck>{t('update.check')}</Button>}</div>
     <Segmented label={t('update.mode')} value={u.mode} onChange={u.setMode} options={[{ value: 'ask', label: t('update.mode_ask') }, { value: 'auto', label: t('update.mode_auto') }]} />
-    {/* the previous version, whole at classic/ beside this one, on the same saved work (build.js writes it) */}
-    <p class="mute">{t('update.previous_text')}</p>
-    <div class="row gap"><a class="btn" href="classic/" data-focus="previous-version">{t('update.previous')}</a></div>
+    <OpensIn />
   </Card>
   <Card title={t('settings.install_h')}>
     <p class="mute">{t(standalone || u.installed ? 'settings.install_done' : 'settings.install_about')}</p>

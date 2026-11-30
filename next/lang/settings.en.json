@@ -12,8 +12,6 @@
  "update.getting_n": "Getting version {v} ready… {n} of {of} files",
  "update.newest": "You have the newest version, {v}.",
  "update.failed": "Couldn’t check just now: the new version didn’t arrive whole. Try again in a few minutes.",
- "update.previous": "Open the previous version",
- "update.previous_text": "The previous version of Grading Studio, with the same saved work. It has a way back to this one.",
  "settings.classes": "Classes and terms",
  "settings.grading": "Grading and scales",
  "settings.marking": "Marking",
@@ -30,5 +28,9 @@
  "settings.install_about": "Opens like a program, in its own window, with the same work as this tab. In Chrome or Edge, use Install in the address bar or the browser’s menu.",
  "settings.install_done": "Installed: it opens in its own window, with the same work as the browser tab.",
  "settings.install": "Install",
- "settings.lang_miss": "{name} could not be fetched just now, so this visit is in English. It comes back by itself the next time you open the app with internet."
+ "settings.lang_miss": "{name} could not be fetched just now, so this visit is in English. It comes back by itself the next time you open the app with internet.",
+ "update.opens_in": "On this device, Grading Studio opens in",
+ "update.opens_new": "New version",
+ "update.opens_previous": "Previous version",
+ "update.opens_text": "Both use the same saved work. You can change back any time."
 }
