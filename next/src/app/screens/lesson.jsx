@@ -216,7 +216,7 @@ export default function LessonPage({ route }) {
   const [cur, setCur] = useState(0), [presenting, setPresenting] = useState(false), [asking, setAsking] = useState(false), [redo, setRedo] = useState(null);
   const [tool, setTool] = useState(null), [beside, setBeside] = useState(false);
   const view = VIEWS.includes(route.params.view) ? route.params.view : 'lesson';
-  const setView = v => go('lesson', route.params.id, v === 'lesson' ? '' : v), editing = () => setView(view === 'edit' ? 'lesson' : 'edit');
+  const setView = v => go('lesson', route.params.id, v === 'lesson' ? '' : v), editing = () => setView(location.hash.endsWith('/edit') ? 'lesson' : 'edit');   // by the address now: a key can come before the page is drawn again
   // Present is fetched with the page, so F5 shows it at once; the lesson's tools too; the editor when the Edit view opens; Beside when opened.
   const PresentMod = usePart('present'), Tools = usePart('tools'), EditMod = usePart('edit', view === 'edit'), Side2 = usePart('beside', beside), Pf = usePart('pfolder', arrived(l)), Sd = usePart('side2');
   if (Sd) overSay = Sd.otherWindow;

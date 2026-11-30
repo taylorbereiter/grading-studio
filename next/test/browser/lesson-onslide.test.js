@@ -217,6 +217,13 @@ test('Edit lesson beside Present opens the editor and reads Done there; E does t
   await p.waitForSelector(ON + ' .ls-ed[data-k="title"][role="button"]', { timeout: 10000 });
   assert.equal(await p.$eval('main [data-focus="edit-lesson"]', b => b.textContent.trim()), 'Done');
   assert.equal(await p.$eval('main .lh [aria-checked="true"]', b => b.textContent.trim()), 'Edit', 'the Lesson | Slides | Edit choice stays and follows');
+  // E pressed the moment Done has changed the address, before the page is drawn again, opens the editor again: the key goes by
+  // the address as it is, not by the view the page last drew (which sent it back to the lesson it was already on).
+  await p.evaluate(() => addEventListener('hashchange', function f() { if (location.hash !== '#/lesson/L3') return; removeEventListener('hashchange', f);
+    if (document.activeElement) document.activeElement.blur(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', bubbles: true })); }));
+  await p.click('main [data-focus="edit-lesson"]');
+  await p.waitForFunction(() => location.hash === '#/lesson/L3/edit', { timeout: 10000 });
+  await p.waitForSelector(ON + ' .ls-ed[data-k="title"][role="button"]', { timeout: 10000 });
   await p.click('main [data-focus="edit-lesson"]');
   await p.waitForFunction(() => location.hash === '#/lesson/L3');
   // E from the keyboard, both ways (with nothing typed in)
