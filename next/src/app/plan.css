@@ -434,6 +434,7 @@
 .addslot{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .addslot .row{display:flex;gap:8px;justify-content:flex-end}
 .ed-top .savest,.ed-top .ptime{font-size:var(--t2);white-space:nowrap;align-self:center}
+.ed-top .edstat{flex-basis:100%;display:flex;gap:12px;min-height:1.5em;align-items:center}
 .vidrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ed-grid.dropping .ed-stagewrap{outline:2px dashed var(--acc-ink);outline-offset:4px;border-radius:var(--r2)}
 .beside .bgrip{position:absolute;left:0;top:0;bottom:0;width:6px;cursor:ew-resize;z-index:1}.beside .bgrip:hover,.beside .bgrip:active{background:var(--acc-ink);opacity:.25}

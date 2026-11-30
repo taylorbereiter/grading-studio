@@ -144,10 +144,11 @@ export function linkTitles(n, i) {
 const planSecs = id => { const P = planTime.json(null) || {}; let s = 0; for (const d of Object.values((P && P.days) || {})) if (d && d.a && d.a[id]) s += +d.a[id] || 0; return s; };
 export function TopExtras({ d, saving }) {
   const secs = planSecs(d.id), m = Math.round(secs / 60), hr = Math.floor(m / 60);
-  return <>
+  // A line of its own, always there: Saving… and Saved (and the planning time when it comes) never move the editor under them.
+  return <span class="edstat">
     {secs >= 60 && <span class="mute ptime" data-focus="plan-time" title={t('les.plan_time_tip')}>{hr ? (m % 60 ? t('les.plan_hr_min', { h: hr, m: m % 60 }) : t('les.plan_hr', { h: hr })) : t('les.plan_min', { n: m })}</span>}
     <span class="mute savest" role="status" data-focus="save-state">{saving ? t('les.saving') : t('les.saved')}</span>
-  </>;
+  </span>;
 }
 
 // Dragging and pasting in the editor (src/planner/lessons.js onLessonDrop, dropFromWeb, addVideoLink, the paste listener, startEdit):

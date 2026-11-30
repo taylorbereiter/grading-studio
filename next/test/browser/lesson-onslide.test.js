@@ -160,8 +160,14 @@ test('leaving the editor straight after typing on the slide keeps every word', a
 test('an empty slide says what to click; the picture box chooses a picture, from the mouse or Enter', async () => {
   const p = await fresh(1366);
   await editor(p, 4);
+  // Saving… and Saved take the same room, so the editor under them never moves as a save starts and ends (a click aimed at a
+  // button below landed beside it when the longer word wrapped to a line of its own).
+  await p.evaluate(() => { window.__tops = new Set(); const see = () => { const b = document.querySelector('main [data-focus="layout"]'), st = document.querySelector('main [data-focus="save-state"]'); if (b && st) window.__tops.add(st.textContent.trim() + '@' + Math.round(b.getBoundingClientRect().top + scrollY)); };
+    see(); new MutationObserver(see).observe(document.querySelector('main .ed-top'), { childList: true, subtree: true, characterData: true }); });
   await p.click('main [data-focus="add-slide"]');
   await p.waitForFunction(() => document.querySelector('main .ed-list .th.on').dataset.slideI === '5');
+  await p.waitForFunction(() => [...window.__tops].some(x => /^Saving/.test(x)) && [...window.__tops].some(x => /^Saved/.test(x)), { timeout: 10000 });
+  { const tops = await p.evaluate(() => [...window.__tops]); assert.equal(new Set(tops.map(x => x.split('@')[1])).size, 1, 'the layout button stays where it is through a save: ' + tops.join(', ')); }
   await p.waitForFunction(on => { const t = document.querySelector(on + ' [data-k="title"] .ls-ph'); return t && t.textContent === 'Click to type a title'; }, { timeout: 5000 }, ON);
   assert.equal(await p.$eval(ON + ' [data-k="body"] .ls-ph', x => x.textContent), 'Click to type');
   // a picture slide: its box offers a picture, and opens the picture chooser
