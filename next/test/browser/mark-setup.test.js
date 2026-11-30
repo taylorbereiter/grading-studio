@@ -161,6 +161,17 @@ test('under the score: leave out of the average, extra credit, a retake that kee
   await p.click('[data-undo]');
   await p.waitForFunction(() => !window.__mark.state().batch.students[0].grade.outAvg);
 
+  // Keys already waiting when the extra credit box appears (a busy page takes typing before timers) are kept as typed: the box
+  // takes the keyboard as it is drawn, so nothing selects "0." afterwards and lets the 5 replace it.
+  await p.evaluate(() => { const mo = new MutationObserver(() => { const e = document.querySelector('[data-smxc]'); if (!e) return; mo.disconnect();
+    e.focus(); document.execCommand('insertText', false, '0.'); setTimeout(() => { document.execCommand('insertText', false, '5'); setTimeout(() => e.blur(), 30); }, 30); });
+    mo.observe(document.body, { childList: true, subtree: true }); });
+  await menu('^Extra credit');
+  await p.waitForFunction(() => window.__mark.state().batch.students[0].grade.xc != null, { timeout: 5000 });
+  assert.equal(await p.evaluate(() => window.__mark.state().batch.students[0].grade.xc), 0.5, 'typed at once as the box appears, 0.5 is kept as 0.5');
+  await p.click('[data-undo]');
+  await p.waitForFunction(() => window.__mark.state().batch.students[0].grade.xc == null);
+
   // Extra credit: 2 points
   await menu('^Extra credit');
   await p.waitForSelector('[data-smxc]');

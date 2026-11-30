@@ -3,7 +3,7 @@
 // grade is mark/change.js, each change one undo step; taking a retake off happens at once with Undo (the current app asks with a
 // second click). Loaded with the file tools (mark/fileui.jsx).
 import { h, Fragment } from 'preact';
-import { useState } from 'preact/hooks';
+import { useState, useRef, useLayoutEffect } from 'preact/hooks';
 import { Button, IconButton, Menu, Segmented, toast, HeldInput } from '../../ui/index.js';
 import { state, gradeOf, noScore, ibSetup, fmtNum, fmtPct, retakeRule, RETAKE_RULES } from '../../engines/gcore.js';
 import { t } from '../../i18n/t.js';
@@ -24,6 +24,10 @@ const fm = () => { const a = state().batch.assignment; return !!a && a.type === 
 let xcOpenFor = null, pkOpenFor = null;   // the paper whose box is open before it has a value
 export function ScoreMore({ st }) {
   const [, again] = useState(0), re = () => again(n => n + 1);
+  // The box a menu line opens takes the keyboard as it is drawn, not a moment later: a timer came after keys already typed on a busy
+  // page and selected them, so the next key replaced them ("0." then "5" was kept as 5).
+  const want = useRef(null);
+  useLayoutEffect(() => { const sel = want.current; if (!sel) return; const e = document.querySelector(sel); if (e) { want.current = null; e.focus(); e.select && e.select(); } });
   if (!st || noScore(st)) return null;
   const g = st.grade, su = state().setup, rub = su.mode === 'rubric' && !ibSetup(), tries = g.tries || [];
   if (xcOpenFor && xcOpenFor !== st.key) xcOpenFor = null; if (pkOpenFor && pkOpenFor !== st.key) pkOpenFor = null;
@@ -31,7 +35,7 @@ export function ScoreMore({ st }) {
   const u = g.xc ? (g.xcU === 'pct' ? 'pct' : 'pts') : C.xcUnitNow();
   const addRetake = () => { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.onchange = async () => { const made = await C.addFiles(st, [...i.files].map(file => ({ path: file.name, file })));
     if (made.notKept) toast(t('setup.f_not_kept', { name: made.notKept[0] })); if (made.length) toast(t('setup.f_added', { n: made.length, name: shownName(st, state().batch.students.indexOf(st)) })); re(); }; i.click(); };
-  const focus = sel => setTimeout(() => { const e = document.querySelector(sel); if (e) { e.focus(); e.select && e.select(); } }, 0);
+  const focus = sel => { want.current = sel; };
   const items = [
     { label: g.outAvg ? t('setup.sm_out_back') : t('setup.sm_out'), icon: 'minus', onSelect: () => { C.outAvg(st); re(); } },
     { label: t('setup.sm_xc'), icon: 'plus', onSelect: () => { xcOpenFor = st.key; re(); focus('[data-smxc]'); } },
