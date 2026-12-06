@@ -298,5 +298,8 @@
  "mark.sw_dl": "Un téléchargement",
  "mark.sw_unscored": "pas encore noté",
  "mark.sw_nothing": "rien de rendu",
- "mark.not_papers": "C’est un fichier à emporter, pas des copies. Pour l’importer, utilisez Importer du travail dans Réglages, Enregistrement et synchronisation."
+ "mark.not_papers": "C’est un fichier à emporter, pas des copies. Pour l’importer, utilisez Importer du travail dans Réglages, Enregistrement et synchronisation.",
+ "mark.m_open_link": "Ouvrir le lien",
+ "mark.m_copy_link": "Copier le lien",
+ "mark.pdf_links": "Liens dans cette copie"
 }

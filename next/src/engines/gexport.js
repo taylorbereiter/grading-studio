@@ -335,8 +335,19 @@ async function wordPdf(f) {
 // src/app/gradesheet.js
 const paperBytes = async f => f.kind === 'docx' ? wordPdf(f) : viewBytes(f);
 // src/app/gradesheet.js
+let scanW = null;
+// src/app/gradesheet.js
+function scanWorker() { try { if (!scanW || scanW.destroyed) scanW = new pdfjsLib.PDFWorker({ name: 'scan' }); return scanW; } catch { return undefined; } }
+// src/app/gradesheet.js
+function scanKey(f, spot) {
+  return gradeMarks(f).join('\0') + '|' + (f.data ? f.data.length : 0) + '|' + (f.edited || 0) + '|' + (f.virtual ? 1 : 0)
+    + '|' + (f.rot ? JSON.stringify(f.rot) : '') + '|' + (f.skew ? JSON.stringify(f.skew) : '')
+    + '|' + (spot ? JSON.stringify(spot) : '') + '|' + (disp && disp.trim ? 1 : 0);
+}
+// src/app/gradesheet.js
 async function scanFile(f, spot) {
-  const doc = await pdfjsLib.getDocument({ data: (await paperBytes(f)).slice(), isEvalSupported: false }).promise;
+  const key = scanKey(f, spot);
+  const doc = await pdfjsLib.getDocument({ data: (await paperBytes(f)).slice(), isEvalSupported: false, worker: scanWorker() }).promise;
   const found = [], kami = {}, seen = [], marksSig = gradeMarks(f).join('\0');
   let impN = 0;
   try {
@@ -423,7 +434,7 @@ async function scanFile(f, spot) {
       if (t) t.width = t.height = 0;
       c.width = c.height = 0;
     }
-    return { found, shots, kami, seen, marksSig, nAnnots: Object.keys(kami).length, hasText: seen.length > 0, impN };
+    return { found, shots, kami, seen, marksSig, key, nAnnots: Object.keys(kami).length, hasText: seen.length > 0, impN };
   } finally { doc.destroy(); }
 }
 // src/app/gradesheet.js
@@ -472,23 +483,38 @@ async function scanRun(onStep) {
   if (!batch) return;   // closed while an earlier scan was finishing
   const b0 = batch;
   const spot = setup.spot || null;
-  const files = batch.students.flatMap(st => st.files.filter(f => viewable(f)));
-  let n = 0;
+  const jobs = [];
+  let total = 0, n = 0;
   for (const st of batch.students) {
     if (syncScoreStamps(st)) saveSoon();   // a stamp says the score as it is now before the paper is read
     for (const f of st.files.filter(f => viewable(f))) {
-      if (batch !== b0) return;
-      try { f.scan = await scanFile(f, f.hand || spot); if (f.hand) f.scan.hand = true; }
-      catch (e) { console.error(e); f.scan = { found: [], shots: [], kami: {}, err: true }; }
-      f.kami = f.scan.kami;
-      onStep && onStep(++n, files.length);
+      total++;
+      const sp = f.hand || spot, k = scanKey(f, sp);
+      if (f.scan && !f.scan.err && f.scan.key === k) { n++; continue; }
+      jobs.push({ st, f, sp, count: true });
     }
     for (const f of st.files.filter(f => f.kind === 'docx' && f.hand)) {
-      if (batch !== b0) return;
-      try { f.scan = await scanFile(f, f.hand); f.scan.hand = true; } catch (e) { console.error(e); f.scan = { found: [], shots: [], kami: {}, err: true }; }
+      const k = scanKey(f, f.hand);
+      if (f.scan && !f.scan.err && f.scan.key === k) continue;
+      jobs.push({ st, f, sp: f.hand, count: false });
     }
-    wordScoresOf(st); refound(st);
   }
+  if (jobs.length) {
+    let next = 0;
+    const worker = async () => {
+      while (next < jobs.length) {
+        if (batch !== b0) return;
+        const j = jobs[next++];
+        try { j.f.scan = await scanFile(j.f, j.sp); if (j.f.hand) j.f.scan.hand = true; }
+        catch (e) { console.error(e); j.f.scan = { found: [], shots: [], kami: {}, err: true }; }
+        if (j.count) { j.f.kami = j.f.scan.kami; onStep && onStep(++n, total); }
+      }
+    };
+    const conc = Math.min(4, jobs.length);
+    await Promise.all(Array.from({ length: conc }, worker));
+    if (batch !== b0) return;
+  } else if (onStep && total) onStep(n, total);
+  for (const st of batch.students) { wordScoresOf(st); refound(st); }
   if (batch !== b0) return;   // she closed it during the last file
   scanned = true;
   if (JSON.stringify(paperReads()) !== JSON.stringify(batch.read)) saveSoon();

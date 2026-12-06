@@ -105,6 +105,7 @@ function StampMenu() {
   useEffect(() => { if (fly && into.current && flyBox.current) { into.current = false; const b = flyBox.current.querySelector('button'); if (b) b.focus({ preventScroll: true }); } }, [fly]);
   return <>
     <div ref={box} class="mk-menu" role="menu" aria-label={t('mark.menu')} tabindex="-1" onKeyDown={key}>
+      {m.link && <>{item('ol', 'link', t('mark.m_open_link') + (m.link.host ? ' (' + m.link.host + ')' : ''), 'openLink', { class: 'st-item st-pri' })}{item('cl', 'copy', t('mark.m_copy_link'), 'copyLink')}<div class="st-sep" /></>}
       {on && <>{item('del', 'trash', t('mark.m_delete'), 'del')}{(on.t === 'note' || on.t === 'text') && item('edit', 'edit', on.t === 'note' ? t('mark.m_edit_comment') : t('mark.m_edit_text'), 'edit')}<div class="st-sep" /></>}
       {item('note', 'comment', t('mark.m_comment'), 'note', { class: 'st-item st-pri' })}
       {item('check', 'check', t('mark.m_check'), 'check')}

@@ -300,5 +300,8 @@
  "mark.sw_dl": "一份下載",
  "mark.sw_unscored": "尚未評分",
  "mark.sw_nothing": "未繳交",
- "mark.not_papers": "這是帶走用的檔案，不是作業。要帶入它，請到設定的 儲存和同步，按 帶入工作成果。"
+ "mark.not_papers": "這是帶走用的檔案，不是作業。要帶入它，請到設定的 儲存和同步，按 帶入工作成果。",
+ "mark.m_open_link": "開啟連結",
+ "mark.m_copy_link": "複製連結",
+ "mark.pdf_links": "這份作業中的連結"
 }

@@ -5522,8 +5522,8 @@ const gsData = (() => {
 gsData.boot(function () {
 const LANG_NAMES = {"zh-Hant":"繁體中文","zh-Hans":"简体中文","es":"Español","fr":"Français","de":"Deutsch","pt-BR":"Português (Brasil)","ja":"日本語","ko":"한국어"};
 const LANG_PACKED = {};
-const SAMPLE_API = "4036e715";
-const SAMPLE_STAMP = "4036e715";
+const SAMPLE_API = "10636bbc";
+const SAMPLE_STAMP = "10636bbc";
 const SAMPLE_PACKED = "";
 /* ---------------- languages (Stage 6): the app in a language other than English ----------------
 Built into both pages, after the language files (src/lang-*.js) and before everything else.
@@ -9548,8 +9548,16 @@ return f.wpdf;
 } finally { host.remove(); }
 }
 const paperBytes = async f => f.kind === 'docx' ? wordPdf(f) : viewBytes(f);
+let scanW = null;
+function scanWorker() { try { if (!scanW || scanW.destroyed) scanW = new pdfjsLib.PDFWorker({ name: 'scan' }); return scanW; } catch { return undefined; } }
+function scanKey(f, spot) {
+return gradeMarks(f).join('\0') + '|' + (f.data ? f.data.length : 0) + '|' + (f.edited || 0) + '|' + (f.virtual ? 1 : 0)
++ '|' + (f.rot ? JSON.stringify(f.rot) : '') + '|' + (f.skew ? JSON.stringify(f.skew) : '')
++ '|' + (spot ? JSON.stringify(spot) : '') + '|' + (disp && disp.trim ? 1 : 0);
+}
 async function scanFile(f, spot) {
-const doc = await pdfjsLib.getDocument({ data: (await paperBytes(f)).slice(), isEvalSupported: false }).promise;
+const key = scanKey(f, spot);
+const doc = await pdfjsLib.getDocument({ data: (await paperBytes(f)).slice(), isEvalSupported: false, worker: scanWorker() }).promise;
 const found = [], kami = {}, seen = [], marksSig = gradeMarks(f).join('\0');
 let impN = 0;
 try {
@@ -9631,7 +9639,7 @@ g.img = (t || c).toDataURL('image/jpeg', 0.85);
 if (t) t.width = t.height = 0;
 c.width = c.height = 0;
 }
-return { found, shots, kami, seen, marksSig, nAnnots: Object.keys(kami).length, hasText: seen.length > 0, impN };
+return { found, shots, kami, seen, marksSig, key, nAnnots: Object.keys(kami).length, hasText: seen.length > 0, impN };
 } finally { doc.destroy(); }
 }
 function trimToInk(c, k) {
@@ -9673,23 +9681,38 @@ async function scanRun(onStep) {
 if (!batch) return;
 const b0 = batch;
 const spot = setup.spot || null;
-const files = batch.students.flatMap(st => st.files.filter(f => viewable(f)));
-let n = 0;
+const jobs = [];
+let total = 0, n = 0;
 for (const st of batch.students) {
 if (syncScoreStamps(st)) saveSoon();
 for (const f of st.files.filter(f => viewable(f))) {
-if (batch !== b0) return;
-try { f.scan = await scanFile(f, f.hand || spot); if (f.hand) f.scan.hand = true; }
-catch (e) { console.error(e); f.scan = { found: [], shots: [], kami: {}, err: true }; }
-f.kami = f.scan.kami;
-onStep && onStep(++n, files.length);
+total++;
+const sp = f.hand || spot, k = scanKey(f, sp);
+if (f.scan && !f.scan.err && f.scan.key === k) { n++; continue; }
+jobs.push({ st, f, sp, count: true });
 }
 for (const f of st.files.filter(f => f.kind === 'docx' && f.hand)) {
+const k = scanKey(f, f.hand);
+if (f.scan && !f.scan.err && f.scan.key === k) continue;
+jobs.push({ st, f, sp: f.hand, count: false });
+}
+}
+if (jobs.length) {
+let next = 0;
+const worker = async () => {
+while (next < jobs.length) {
 if (batch !== b0) return;
-try { f.scan = await scanFile(f, f.hand); f.scan.hand = true; } catch (e) { console.error(e); f.scan = { found: [], shots: [], kami: {}, err: true }; }
+const j = jobs[next++];
+try { j.f.scan = await scanFile(j.f, j.sp); if (j.f.hand) j.f.scan.hand = true; }
+catch (e) { console.error(e); j.f.scan = { found: [], shots: [], kami: {}, err: true }; }
+if (j.count) { j.f.kami = j.f.scan.kami; onStep && onStep(++n, total); }
 }
-wordScoresOf(st); refound(st);
-}
+};
+const conc = Math.min(4, jobs.length);
+await Promise.all(Array.from({ length: conc }, worker));
+if (batch !== b0) return;
+} else if (onStep && total) onStep(n, total);
+for (const st of batch.students) { wordScoresOf(st); refound(st); }
 if (batch !== b0) return;
 scanned = true;
 if (JSON.stringify(paperReads()) !== JSON.stringify(batch.read)) saveSoon();

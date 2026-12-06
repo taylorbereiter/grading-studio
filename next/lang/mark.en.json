@@ -300,5 +300,8 @@
  "mark.sw_dl": "A download",
  "mark.sw_unscored": "not scored yet",
  "mark.sw_nothing": "nothing turned in",
- "mark.not_papers": "That’s a take-home file, not papers. To bring it in, use Bring work in, in Settings, Saving and sync."
+ "mark.not_papers": "That’s a take-home file, not papers. To bring it in, use Bring work in, in Settings, Saving and sync.",
+ "mark.m_open_link": "Open link",
+ "mark.m_copy_link": "Copy link",
+ "mark.pdf_links": "Links in this paper"
 }
