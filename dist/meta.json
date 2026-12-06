@@ -6,12 +6,12 @@
    "format": "esm"
   },
   "next/src/shared/lock.js": {
-   "bytes": 3512,
+   "bytes": 3459,
    "imports": [],
    "format": "esm"
   },
   "next/src/shared/ls.js": {
-   "bytes": 1439,
+   "bytes": 1419,
    "imports": [
     {
      "path": "next/src/shared/lock.js",
@@ -22,7 +22,7 @@
    "format": "esm"
   },
   "next/src/shared/idb.js": {
-   "bytes": 6912,
+   "bytes": 6803,
    "imports": [
     {
      "path": "next/src/shared/lock.js",
@@ -33,12 +33,12 @@
    "format": "esm"
   },
   "next/src/shared/keys.js": {
-   "bytes": 13067,
+   "bytes": 12906,
    "imports": [],
    "format": "esm"
   },
   "next/src/shared/records.js": {
-   "bytes": 1926,
+   "bytes": 1886,
    "imports": [
     {
      "path": "next/src/shared/idb.js",
@@ -59,7 +59,7 @@
    "format": "esm"
   },
   "next/src/planning/index.js": {
-   "bytes": 3383,
+   "bytes": 3330,
    "imports": [
     {
      "path": "next/src/shared/records.js",
@@ -70,12 +70,12 @@
    "format": "esm"
   },
   "next/src/shared/saved.js": {
-   "bytes": 580,
+   "bytes": 574,
    "imports": [],
    "format": "esm"
   },
   "next/src/shared/tabs.js": {
-   "bytes": 5757,
+   "bytes": 5672,
    "imports": [
     {
      "path": "next/src/shared/ls.js",
@@ -86,7 +86,7 @@
    "format": "esm"
   },
   "next/src/planning/plan.js": {
-   "bytes": 4374,
+   "bytes": 4316,
    "imports": [
     {
      "path": "next/src/planning/index.js",
@@ -107,7 +107,7 @@
    "format": "esm"
   },
   "next/src/planning/change.js": {
-   "bytes": 2433,
+   "bytes": 2379,
    "imports": [
     {
      "path": "next/src/shared/idb.js",
@@ -128,7 +128,7 @@
    "format": "esm"
   },
   "next/src/engines/planner.js": {
-   "bytes": 81926,
+   "bytes": 81261,
    "imports": [
     {
      "path": "node_modules/fflate/esm/browser.js",
@@ -139,12 +139,12 @@
    "format": "esm"
   },
   "next/src/planning/folder-file.js": {
-   "bytes": 2391,
+   "bytes": 2335,
    "imports": [],
    "format": "esm"
   },
   "next/src/planning/folder.js": {
-   "bytes": 3461,
+   "bytes": 3410,
    "imports": [
     {
      "path": "next/src/planning/index.js",
@@ -170,7 +170,7 @@
    "format": "esm"
   },
   "next/src/planning/folder-mirror.js": {
-   "bytes": 2132,
+   "bytes": 2078,
    "imports": [
     {
      "path": "next/src/planning/folder-file.js",
@@ -181,12 +181,12 @@
    "format": "esm"
   },
   "next/src/planning/folder-lock.js": {
-   "bytes": 535,
+   "bytes": 523,
    "imports": [],
    "format": "esm"
   },
   "next/src/engines/pfolder.js": {
-   "bytes": 14870,
+   "bytes": 14749,
    "imports": [
     {
      "path": "next/src/engines/planner.js",
@@ -197,7 +197,7 @@
    "format": "esm"
   },
   "next/src/engines/plantools.js": {
-   "bytes": 24628,
+   "bytes": 24373,
    "imports": [
     {
      "path": "node_modules/fflate/esm/browser.js",
@@ -213,7 +213,7 @@
    "format": "esm"
   },
   "next/src/planning/folder-recovery.js": {
-   "bytes": 973,
+   "bytes": 956,
    "imports": [
     {
      "path": "next/src/planning/folder-file.js",
@@ -224,7 +224,7 @@
    "format": "esm"
   },
   "next/src/planning/unit-recovery.js": {
-   "bytes": 2012,
+   "bytes": 1974,
    "imports": [
     {
      "path": "next/src/engines/planner.js",
@@ -245,7 +245,7 @@
    "format": "esm"
   },
   "next/src/engines/pbank.js": {
-   "bytes": 4835,
+   "bytes": 4800,
    "imports": [
     {
      "path": "next/src/engines/planner.js",
@@ -256,7 +256,7 @@
    "format": "esm"
   },
   "next/src/planning/engine.js": {
-   "bytes": 774,
+   "bytes": 761,
    "imports": [
     {
      "path": "next/src/engines/planner.js",
@@ -267,7 +267,7 @@
    "format": "esm"
   },
   "next/src/planning/folder-more.js": {
-   "bytes": 14426,
+   "bytes": 14146,
    "imports": [
     {
      "path": "next/src/planning/folder.js",
@@ -338,7 +338,7 @@
    "format": "esm"
   },
   "next/src/planning/write.js": {
-   "bytes": 13408,
+   "bytes": 13215,
    "imports": [
     {
      "path": "next/src/planning/index.js",
@@ -399,12 +399,12 @@
    "format": "esm"
   },
   "next/src/ui/looks.js": {
-   "bytes": 785,
+   "bytes": 777,
    "imports": [],
    "format": "esm"
   },
   "next/src/services/theme.js": {
-   "bytes": 1600,
+   "bytes": 1571,
    "imports": [
     {
      "path": "next/src/shared/ls.js",
@@ -425,7 +425,7 @@
    "format": "esm"
   },
   "next/src/services/size.js": {
-   "bytes": 1288,
+   "bytes": 1271,
    "imports": [],
    "format": "esm"
   },
@@ -441,7 +441,7 @@
    "format": "esm"
   },
   "next/src/ui/icons.js": {
-   "bytes": 9781,
+   "bytes": 9688,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -478,7 +478,7 @@
    "format": "esm"
   },
   "next/src/ui/popups.jsx": {
-   "bytes": 6132,
+   "bytes": 6053,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -504,7 +504,7 @@
    "format": "esm"
   },
   "next/src/ui/controls.jsx": {
-   "bytes": 12298,
+   "bytes": 12153,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -530,11 +530,11 @@
    "format": "esm"
   },
   "next/lang/en.json": {
-   "bytes": 7018,
+   "bytes": 6845,
    "imports": []
   },
   "next/src/i18n/t.js": {
-   "bytes": 3186,
+   "bytes": 3145,
    "imports": [
     {
      "path": "next/lang/en.json",
@@ -545,7 +545,7 @@
    "format": "esm"
   },
   "next/src/ui/overlay.jsx": {
-   "bytes": 5464,
+   "bytes": 5372,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -581,37 +581,37 @@
    "format": "esm"
   },
   "next/src/services/commands.js": {
-   "bytes": 2378,
+   "bytes": 2349,
    "imports": [],
    "format": "esm"
   },
   "next/src/services/shortcuts.js": {
-   "bytes": 3278,
+   "bytes": 3234,
    "imports": [],
    "format": "esm"
   },
   "next/src/services/speech.js": {
-   "bytes": 1214,
+   "bytes": 1200,
    "imports": [],
    "format": "esm"
   },
   "next/src/services/clipboard.js": {
-   "bytes": 819,
+   "bytes": 807,
    "imports": [],
    "format": "esm"
   },
   "next/src/services/files.js": {
-   "bytes": 2228,
+   "bytes": 2201,
    "imports": [],
    "format": "esm"
   },
   "next/src/services/undo.js": {
-   "bytes": 3037,
+   "bytes": 3004,
    "imports": [],
    "format": "esm"
   },
   "next/src/ui/services.jsx": {
-   "bytes": 18428,
+   "bytes": 18201,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -687,7 +687,7 @@
    "format": "esm"
   },
   "next/src/ui/index.js": {
-   "bytes": 473,
+   "bytes": 465,
    "imports": [
     {
      "path": "next/src/ui/controls.jsx",
@@ -728,7 +728,7 @@
    "format": "esm"
   },
   "next/src/students/index.js": {
-   "bytes": 3216,
+   "bytes": 3165,
    "imports": [
     {
      "path": "next/src/shared/records.js",
@@ -739,12 +739,12 @@
    "format": "esm"
   },
   "next/src/engines/gkept.js": {
-   "bytes": 2609,
+   "bytes": 2579,
    "imports": [],
    "format": "esm"
   },
   "next/src/students/counts.js": {
-   "bytes": 4011,
+   "bytes": 3963,
    "imports": [
     {
      "path": "next/src/students/index.js",
@@ -765,7 +765,7 @@
    "format": "esm"
   },
   "next/src/students/sample-try.js": {
-   "bytes": 571,
+   "bytes": 562,
    "imports": [
     {
      "path": "next/src/students/counts.js",
@@ -776,7 +776,7 @@
    "format": "esm"
   },
   "next/src/engines/gstore.js": {
-   "bytes": 1021,
+   "bytes": 1011,
    "imports": [],
    "format": "esm"
   },
@@ -5290,7 +5290,7 @@
    "format": "esm"
   },
   "next/src/engines/heic.js": {
-   "bytes": 707,
+   "bytes": 696,
    "imports": [
     {
      "path": "node_modules/libheif-js/libheif-wasm/libheif-bundle.mjs",
@@ -5311,7 +5311,7 @@
    "format": "esm"
   },
   "next/src/engines/gcore.js": {
-   "bytes": 20644,
+   "bytes": 20571,
    "imports": [
     {
      "path": "next/src/engines/gstore.js",
@@ -5327,7 +5327,7 @@
    "format": "esm"
   },
   "next/src/engines/gbook.js": {
-   "bytes": 70759,
+   "bytes": 70123,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -5343,7 +5343,7 @@
    "format": "esm"
   },
   "next/src/planning/today.js": {
-   "bytes": 5907,
+   "bytes": 5831,
    "imports": [
     {
      "path": "next/src/planning/index.js",
@@ -5359,7 +5359,7 @@
    "format": "esm"
   },
   "next/src/students/prefs.js": {
-   "bytes": 1741,
+   "bytes": 1721,
    "imports": [
     {
      "path": "next/src/shared/keys.js",
@@ -5385,7 +5385,7 @@
    "format": "esm"
   },
   "next/src/services/assistant.js": {
-   "bytes": 1652,
+   "bytes": 1632,
    "imports": [
     {
      "path": "next/src/shared/ls.js",
@@ -5396,7 +5396,7 @@
    "format": "esm"
   },
   "next/src/engines/gcount.js": {
-   "bytes": 6956,
+   "bytes": 6910,
    "imports": [
     {
      "path": "next/src/engines/gkept.js",
@@ -5412,7 +5412,7 @@
    "format": "esm"
   },
   "next/src/students/count.js": {
-   "bytes": 1614,
+   "bytes": 1591,
    "imports": [
     {
      "path": "next/src/engines/gcount.js",
@@ -5443,12 +5443,12 @@
    "format": "esm"
   },
   "next/src/engines/merge.js": {
-   "bytes": 70570,
+   "bytes": 69595,
    "imports": [],
    "format": "esm"
   },
   "next/src/students/write.js": {
-   "bytes": 32384,
+   "bytes": 31917,
    "imports": [
     {
      "path": "next/src/students/index.js",
@@ -5504,12 +5504,12 @@
    "format": "esm"
   },
   "next/src/shared/patch.js": {
-   "bytes": 2940,
+   "bytes": 2906,
    "imports": [],
    "format": "esm"
   },
   "next/src/students/undo.js": {
-   "bytes": 4003,
+   "bytes": 3947,
    "imports": [
     {
      "path": "next/src/services/undo.js",
@@ -5535,7 +5535,7 @@
    "format": "esm"
   },
   "next/src/students/classlink.js": {
-   "bytes": 806,
+   "bytes": 798,
    "imports": [
     {
      "path": "next/src/planning/index.js",
@@ -5546,7 +5546,7 @@
    "format": "esm"
   },
   "next/src/students/book.js": {
-   "bytes": 6132,
+   "bytes": 6045,
    "imports": [
     {
      "path": "next/src/engines/gbook.js",
@@ -5597,7 +5597,7 @@
    "format": "esm"
   },
   "next/src/students/todo-auto.js": {
-   "bytes": 3236,
+   "bytes": 3190,
    "imports": [
     {
      "path": "next/src/students/counts.js",
@@ -5759,7 +5759,7 @@
    "format": "esm"
   },
   "next/src/engines/gdraw.js": {
-   "bytes": 60420,
+   "bytes": 59823,
    "imports": [
     {
      "path": "next/src/engines/stickers.js",
@@ -5775,7 +5775,7 @@
    "format": "esm"
   },
   "next/src/engines/gopen.js": {
-   "bytes": 51383,
+   "bytes": 50820,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -5791,7 +5791,7 @@
    "format": "esm"
   },
   "next/src/engines/ginsight.js": {
-   "bytes": 12989,
+   "bytes": 12821,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -5812,7 +5812,7 @@
    "format": "esm"
   },
   "next/src/students/home-next.js": {
-   "bytes": 2764,
+   "bytes": 2731,
    "imports": [
     {
      "path": "next/src/students/index.js",
@@ -5838,7 +5838,7 @@
    "format": "esm"
   },
   "next/src/students/home-counts.js": {
-   "bytes": 5208,
+   "bytes": 5148,
    "imports": [
     {
      "path": "next/src/engines/gbook.js",
@@ -5874,12 +5874,12 @@
    "format": "esm"
   },
   "next/src/engines/gtodo.js": {
-   "bytes": 16386,
+   "bytes": 16238,
    "imports": [],
    "format": "esm"
   },
   "next/src/engines/gfocus.js": {
-   "bytes": 35088,
+   "bytes": 34754,
    "imports": [
     {
      "path": "next/src/engines/gkept.js",
@@ -5915,7 +5915,7 @@
    "format": "esm"
   },
   "next/src/students/focus.js": {
-   "bytes": 7674,
+   "bytes": 7569,
    "imports": [
     {
      "path": "next/src/engines/gfocus.js",
@@ -5966,7 +5966,7 @@
    "format": "esm"
   },
   "next/src/crossings.js": {
-   "bytes": 7151,
+   "bytes": 7065,
    "imports": [
     {
      "path": "next/src/students/index.js",
@@ -6012,7 +6012,7 @@
    "format": "esm"
   },
   "next/src/app/plan/examples.js": {
-   "bytes": 1988,
+   "bytes": 1961,
    "imports": [
     {
      "path": "next/src/crossings.js",
@@ -6023,7 +6023,7 @@
    "format": "esm"
   },
   "next/src/app/plan/slide.jsx": {
-   "bytes": 3948,
+   "bytes": 3895,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -6054,11 +6054,11 @@
    "format": "esm"
   },
   "next/lang/plan.en.json": {
-   "bytes": 19759,
+   "bytes": 19319,
    "imports": []
   },
   "next/src/app/plan/lines.js": {
-   "bytes": 382,
+   "bytes": 377,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -6074,7 +6074,7 @@
    "format": "esm"
   },
   "next/src/app/plan/talk.jsx": {
-   "bytes": 2120,
+   "bytes": 2096,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -6110,11 +6110,11 @@
    "format": "esm"
   },
   "next/lang/edit.en.json": {
-   "bytes": 3707,
+   "bytes": 3627,
    "imports": []
   },
   "next/src/app/plan/edit-lines.js": {
-   "bytes": 300,
+   "bytes": 295,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -6130,7 +6130,7 @@
    "format": "esm"
   },
   "next/src/app/plan/richbox.jsx": {
-   "bytes": 9416,
+   "bytes": 9313,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -6171,7 +6171,7 @@
    "format": "esm"
   },
   "next/src/app/parts.js": {
-   "bytes": 603,
+   "bytes": 591,
    "imports": [
     {
      "path": "node_modules/preact/hooks/dist/hooks.mjs",
@@ -6197,7 +6197,7 @@
    "format": "esm"
   },
   "next/src/app/screens/lesson-edit.jsx": {
-   "bytes": 18787,
+   "bytes": 18606,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -6283,11 +6283,11 @@
    "format": "esm"
   },
   "next/lang/lesson.en.json": {
-   "bytes": 4364,
+   "bytes": 4273,
    "imports": []
   },
   "next/src/app/plan/les-lines.js": {
-   "bytes": 379,
+   "bytes": 374,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -6303,7 +6303,7 @@
    "format": "esm"
   },
   "next/src/app/plan/example-pick.jsx": {
-   "bytes": 4072,
+   "bytes": 4031,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -6349,7 +6349,7 @@
    "format": "esm"
   },
   "next/src/app/drive-lazy.js": {
-   "bytes": 515,
+   "bytes": 505,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -6370,7 +6370,7 @@
    "format": "esm"
   },
   "next/src/app/plan/onslide.jsx": {
-   "bytes": 13229,
+   "bytes": 13071,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -6492,7 +6492,7 @@
    "format": "esm"
   },
   "next/src/app/tone.js": {
-   "bytes": 948,
+   "bytes": 933,
    "imports": [
     {
      "path": "next/src/ui/looks.js",
@@ -6503,7 +6503,7 @@
    "format": "esm"
   },
   "next/src/app/colors.js": {
-   "bytes": 933,
+   "bytes": 919,
    "imports": [
     {
      "path": "next/src/app/tone.js",
@@ -6519,7 +6519,7 @@
    "format": "esm"
   },
   "next/src/planning/taught-in.js": {
-   "bytes": 1477,
+   "bytes": 1443,
    "imports": [
     {
      "path": "next/src/planning/index.js",
@@ -6540,7 +6540,7 @@
    "format": "esm"
   },
   "next/src/app/plan/save.js": {
-   "bytes": 592,
+   "bytes": 577,
    "imports": [
     {
      "path": "next/src/ui/index.js",
@@ -6566,7 +6566,7 @@
    "format": "esm"
   },
   "next/src/app/plan/lessons.js": {
-   "bytes": 4411,
+   "bytes": 4348,
    "imports": [
     {
      "path": "next/src/planning/write.js",
@@ -6592,11 +6592,11 @@
    "format": "esm"
   },
   "next/lang/review.en.json": {
-   "bytes": 3277,
+   "bytes": 3198,
    "imports": []
   },
   "next/src/app/plan/rev-lines.js": {
-   "bytes": 392,
+   "bytes": 387,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -6612,7 +6612,7 @@
    "format": "esm"
   },
   "next/src/app/screens/lesson-side.jsx": {
-   "bytes": 22127,
+   "bytes": 21885,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -6688,7 +6688,7 @@
    "format": "esm"
   },
   "next/src/planning/lesson-change.js": {
-   "bytes": 936,
+   "bytes": 908,
    "imports": [
     {
      "path": "next/src/planning/change.js",
@@ -6704,7 +6704,7 @@
    "format": "esm"
   },
   "next/src/engines/present.js": {
-   "bytes": 1553,
+   "bytes": 1542,
    "imports": [
     {
      "path": "next/src/engines/planner.js",
@@ -6715,7 +6715,7 @@
    "format": "esm"
   },
   "next/src/app/plan/ptimer.js": {
-   "bytes": 4559,
+   "bytes": 4483,
    "imports": [
     {
      "path": "next/src/planning/index.js",
@@ -6731,7 +6731,7 @@
    "format": "esm"
   },
   "next/src/planning/school.js": {
-   "bytes": 6369,
+   "bytes": 6284,
    "imports": [
     {
      "path": "next/src/planning/index.js",
@@ -6757,11 +6757,11 @@
    "format": "esm"
   },
   "next/lang/present.en.json": {
-   "bytes": 1470,
+   "bytes": 1430,
    "imports": []
   },
   "next/src/app/plan/present-lines.js": {
-   "bytes": 318,
+   "bytes": 313,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -6878,7 +6878,7 @@
    "format": "esm"
   },
   "next/src/app/plan/ptimer-float.jsx": {
-   "bytes": 1708,
+   "bytes": 1681,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -6914,11 +6914,11 @@
    "format": "esm"
   },
   "next/lang/tools.en.json": {
-   "bytes": 8169,
+   "bytes": 8006,
    "imports": []
   },
   "next/src/app/plan/tool-lines.js": {
-   "bytes": 363,
+   "bytes": 358,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -6934,7 +6934,7 @@
    "format": "esm"
   },
   "next/src/services/saving.js": {
-   "bytes": 940,
+   "bytes": 924,
    "imports": [
     {
      "path": "node_modules/preact/hooks/dist/hooks.mjs",
@@ -6945,7 +6945,7 @@
    "format": "esm"
   },
   "next/src/app/drive-button.jsx": {
-   "bytes": 2867,
+   "bytes": 2825,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -6976,7 +6976,7 @@
    "format": "esm"
   },
   "next/src/app/screens/lesson-tools.jsx": {
-   "bytes": 30853,
+   "bytes": 30502,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -7067,7 +7067,7 @@
    "format": "esm"
   },
   "next/src/planning/panel.js": {
-   "bytes": 405,
+   "bytes": 396,
    "imports": [
     {
      "path": "next/src/shared/records.js",
@@ -7083,12 +7083,12 @@
    "format": "esm"
   },
   "next/src/engines/gpanel.js": {
-   "bytes": 782,
+   "bytes": 770,
    "imports": [],
    "format": "esm"
   },
   "next/src/app/plan/cbox.js": {
-   "bytes": 5732,
+   "bytes": 5649,
    "imports": [
     {
      "path": "next/src/planning/change.js",
@@ -7134,7 +7134,7 @@
    "format": "esm"
   },
   "next/src/app/screens/lesson-beside.jsx": {
-   "bytes": 11423,
+   "bytes": 11295,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -7230,7 +7230,7 @@
    "format": "esm"
   },
   "next/src/engines/activities.js": {
-   "bytes": 24774,
+   "bytes": 24633,
    "imports": [
     {
      "path": "next/src/engines/planner.js",
@@ -7241,7 +7241,7 @@
    "format": "esm"
   },
   "next/src/app/plan/acts.jsx": {
-   "bytes": 6644,
+   "bytes": 6564,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -7302,7 +7302,7 @@
    "format": "esm"
   },
   "next/src/app/screens/lesson-beside2.jsx": {
-   "bytes": 994,
+   "bytes": 976,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -7343,7 +7343,7 @@
    "format": "esm"
   },
   "next/src/planning/books.js": {
-   "bytes": 2353,
+   "bytes": 2294,
    "imports": [
     {
      "path": "next/src/planning/change.js",
@@ -7364,7 +7364,7 @@
    "format": "esm"
   },
   "next/src/app/screens/lesson-books.jsx": {
-   "bytes": 9500,
+   "bytes": 9379,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -7445,7 +7445,7 @@
    "format": "esm"
   },
   "next/src/app/screens/lesson-box.jsx": {
-   "bytes": 8180,
+   "bytes": 8065,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -7521,7 +7521,7 @@
    "format": "esm"
   },
   "next/src/app/plan/ctx.jsx": {
-   "bytes": 8313,
+   "bytes": 8211,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -7582,7 +7582,7 @@
    "format": "esm"
   },
   "next/src/app/screens/lesson-nb.jsx": {
-   "bytes": 11908,
+   "bytes": 11774,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -7678,7 +7678,7 @@
    "format": "esm"
   },
   "next/src/app/plan/docx-in.js": {
-   "bytes": 4673,
+   "bytes": 4611,
    "imports": [
     {
      "path": "node_modules/fflate/esm/browser.js",
@@ -7729,7 +7729,7 @@
    "format": "esm"
   },
   "next/src/app/plan/ctx-on.js": {
-   "bytes": 1011,
+   "bytes": 998,
    "imports": [
     {
      "path": "next/src/app/router.js",
@@ -7740,7 +7740,7 @@
    "format": "esm"
   },
   "next/src/app/screens/lesson-doc.jsx": {
-   "bytes": 9304,
+   "bytes": 9200,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -7920,7 +7920,7 @@
    "imports": []
   },
   "next/src/app/plan/pdf.js": {
-   "bytes": 600,
+   "bytes": 589,
    "imports": [
     {
      "path": "node_modules/pdfjs-dist/build/pdf.min.js",
@@ -7936,11 +7936,11 @@
    "format": "esm"
   },
   "next/lang/more.en.json": {
-   "bytes": 7517,
+   "bytes": 7358,
    "imports": []
   },
   "next/src/app/plan/more-lines.js": {
-   "bytes": 236,
+   "bytes": 232,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -7956,7 +7956,7 @@
    "format": "esm"
   },
   "next/src/app/plan/cal-tools.jsx": {
-   "bytes": 18251,
+   "bytes": 18042,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -8052,7 +8052,7 @@
    "format": "esm"
   },
   "next/src/app/plan/classlink.js": {
-   "bytes": 740,
+   "bytes": 733,
    "imports": [
     {
      "path": "next/src/planning/index.js",
@@ -8063,11 +8063,11 @@
    "format": "esm"
   },
   "next/lang/calendar.en.json": {
-   "bytes": 6179,
+   "bytes": 6034,
    "imports": []
   },
   "next/src/app/plan/cal-lines.js": {
-   "bytes": 348,
+   "bytes": 343,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -8083,7 +8083,7 @@
    "format": "esm"
   },
   "next/src/app/plan/unit-edit.jsx": {
-   "bytes": 9503,
+   "bytes": 9400,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -8139,7 +8139,7 @@
    "format": "esm"
   },
   "next/src/app/plan/card-menu.jsx": {
-   "bytes": 8786,
+   "bytes": 8674,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -8220,11 +8220,11 @@
    "format": "esm"
   },
   "next/lang/prefs.en.json": {
-   "bytes": 28178,
+   "bytes": 27722,
    "imports": []
   },
   "next/src/app/screens/prefs-lines.js": {
-   "bytes": 364,
+   "bytes": 359,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -8240,7 +8240,7 @@
    "format": "esm"
   },
   "next/src/app/plan/find.js": {
-   "bytes": 2847,
+   "bytes": 2810,
    "imports": [
     {
      "path": "next/src/services/commands.js",
@@ -8286,7 +8286,7 @@
    "format": "esm"
   },
   "next/src/app/plan/semester.jsx": {
-   "bytes": 10529,
+   "bytes": 10410,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -8347,7 +8347,7 @@
    "format": "esm"
   },
   "next/src/app/plan/packs.js": {
-   "bytes": 5930,
+   "bytes": 5852,
    "imports": [
     {
      "path": "node_modules/fflate/esm/browser.js",
@@ -8403,7 +8403,7 @@
    "format": "esm"
   },
   "next/src/app/plan/setupfile.js": {
-   "bytes": 8648,
+   "bytes": 8536,
    "imports": [
     {
      "path": "next/src/ui/index.js",
@@ -8454,7 +8454,7 @@
    "format": "esm"
   },
   "next/src/app/plan/search.jsx": {
-   "bytes": 6484,
+   "bytes": 6401,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -8505,12 +8505,12 @@
    "format": "esm"
   },
   "next/src/shared/rebase.js": {
-   "bytes": 1895,
+   "bytes": 1871,
    "imports": [],
    "format": "esm"
   },
   "next/src/app/plan/bank-edit.jsx": {
-   "bytes": 20298,
+   "bytes": 20082,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -8591,7 +8591,7 @@
    "format": "esm"
   },
   "next/src/app/plan/unit-tools.jsx": {
-   "bytes": 21734,
+   "bytes": 21532,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -8712,12 +8712,12 @@
    "format": "esm"
   },
   "next/src/engines/gkey.js": {
-   "bytes": 2555,
+   "bytes": 2534,
    "imports": [],
    "format": "esm"
   },
   "next/src/engines/gmark.js": {
-   "bytes": 61813,
+   "bytes": 61110,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -8738,7 +8738,7 @@
    "format": "esm"
   },
   "next/src/app/saving/trouble.js": {
-   "bytes": 2499,
+   "bytes": 2474,
    "imports": [],
    "format": "esm"
   },
@@ -8747,7 +8747,7 @@
    "imports": []
   },
   "next/src/app/mark/lines.js": {
-   "bytes": 238,
+   "bytes": 234,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -8763,7 +8763,7 @@
    "format": "esm"
   },
   "next/src/app/mark/dictate.js": {
-   "bytes": 1181,
+   "bytes": 1161,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -8779,7 +8779,7 @@
    "format": "esm"
   },
   "next/src/app/mark/editors.js": {
-   "bytes": 13349,
+   "bytes": 13176,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -8861,11 +8861,11 @@
    "format": "esm"
   },
   "next/lang/engine.en.json": {
-   "bytes": 3959,
+   "bytes": 3864,
    "imports": []
   },
   "next/src/app/engine-lines.js": {
-   "bytes": 2963,
+   "bytes": 2912,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -8886,12 +8886,12 @@
    "format": "esm"
   },
   "next/src/app/openwork.js": {
-   "bytes": 725,
+   "bytes": 716,
    "imports": [],
    "format": "esm"
   },
   "next/src/app/mark/marking.js": {
-   "bytes": 27724,
+   "bytes": 27337,
    "imports": [
     {
      "path": "next/src/app/saving/trouble.js",
@@ -8967,7 +8967,7 @@
    "format": "esm"
   },
   "next/src/app/mark/rove.js": {
-   "bytes": 1750,
+   "bytes": 1724,
    "imports": [
     {
      "path": "node_modules/preact/hooks/dist/hooks.mjs",
@@ -8978,7 +8978,7 @@
    "format": "esm"
   },
   "next/src/app/screens/mark-tools.jsx": {
-   "bytes": 19930,
+   "bytes": 19743,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -9049,11 +9049,11 @@
    "format": "esm"
   },
   "next/lang/top.en.json": {
-   "bytes": 2901,
+   "bytes": 2837,
    "imports": []
   },
   "next/src/app/mark/top-lines.js": {
-   "bytes": 401,
+   "bytes": 396,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -9069,11 +9069,11 @@
    "format": "esm"
   },
   "next/lang/setup.en.json": {
-   "bytes": 67151,
+   "bytes": 65850,
    "imports": []
   },
   "next/src/app/mark/setup-lines.js": {
-   "bytes": 514,
+   "bytes": 508,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -9089,11 +9089,11 @@
    "format": "esm"
   },
   "next/lang/paper.en.json": {
-   "bytes": 24357,
+   "bytes": 23884,
    "imports": []
   },
   "next/src/app/mark/paper-lines.js": {
-   "bytes": 371,
+   "bytes": 366,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -9109,7 +9109,7 @@
    "format": "esm"
   },
   "next/src/app/screens/mark-out.jsx": {
-   "bytes": 27050,
+   "bytes": 26758,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -9200,7 +9200,7 @@
    "format": "esm"
   },
   "next/src/engines/gmedia.js": {
-   "bytes": 22651,
+   "bytes": 22419,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -9221,7 +9221,7 @@
    "format": "esm"
   },
   "next/src/engines/gfiles.js": {
-   "bytes": 52899,
+   "bytes": 52336,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -9242,7 +9242,7 @@
    "format": "esm"
   },
   "next/src/engines/ggroup.js": {
-   "bytes": 16971,
+   "bytes": 16791,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -9263,11 +9263,11 @@
    "format": "esm"
   },
   "next/lang/inout.en.json": {
-   "bytes": 5822,
+   "bytes": 5710,
    "imports": []
   },
   "next/src/app/mark/inout-lines.js": {
-   "bytes": 370,
+   "bytes": 365,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -9283,7 +9283,7 @@
    "format": "esm"
   },
   "next/src/app/mark/heic.js": {
-   "bytes": 610,
+   "bytes": 599,
    "imports": [
     {
      "path": "next/src/ui/index.js",
@@ -9304,7 +9304,7 @@
    "format": "esm"
   },
   "next/src/engines/gword.js": {
-   "bytes": 48580,
+   "bytes": 48032,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -9320,7 +9320,7 @@
    "format": "esm"
   },
   "next/src/app/mark/change.js": {
-   "bytes": 65104,
+   "bytes": 64199,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -9401,7 +9401,7 @@
    "format": "esm"
   },
   "next/src/app/mark/score-more.jsx": {
-   "bytes": 9020,
+   "bytes": 8933,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -9472,11 +9472,11 @@
    "format": "esm"
   },
   "next/lang/reading.en.json": {
-   "bytes": 2736,
+   "bytes": 2674,
    "imports": []
   },
   "next/src/app/mark/read-lines.js": {
-   "bytes": 353,
+   "bytes": 348,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -9492,7 +9492,7 @@
    "format": "esm"
   },
   "next/src/app/mark/readings.jsx": {
-   "bytes": 17779,
+   "bytes": 17544,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -9578,7 +9578,7 @@
    "format": "esm"
   },
   "next/src/app/mark/transcripts.jsx": {
-   "bytes": 4576,
+   "bytes": 4497,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -9629,11 +9629,11 @@
    "format": "esm"
   },
   "next/lang/class.en.json": {
-   "bytes": 74043,
+   "bytes": 72557,
    "imports": []
   },
   "next/src/app/class/lines.js": {
-   "bytes": 251,
+   "bytes": 247,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -9649,7 +9649,7 @@
    "format": "esm"
   },
   "next/src/app/class/assignment.jsx": {
-   "bytes": 21292,
+   "bytes": 21030,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -9750,7 +9750,7 @@
    "format": "esm"
   },
   "next/src/app/class/data.js": {
-   "bytes": 2582,
+   "bytes": 2544,
    "imports": [
     {
      "path": "node_modules/preact/hooks/dist/hooks.mjs",
@@ -9791,7 +9791,7 @@
    "format": "esm"
   },
   "next/src/app/class/charts-more.jsx": {
-   "bytes": 14179,
+   "bytes": 14050,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -9827,7 +9827,7 @@
    "format": "esm"
   },
   "next/src/app/class/charts.jsx": {
-   "bytes": 9156,
+   "bytes": 9068,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -9883,7 +9883,7 @@
    "format": "esm"
   },
   "next/src/app/class/entry.jsx": {
-   "bytes": 8088,
+   "bytes": 7995,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -9924,7 +9924,7 @@
    "format": "esm"
   },
   "next/src/app/class/phsee.jsx": {
-   "bytes": 3805,
+   "bytes": 3750,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -9970,7 +9970,7 @@
    "format": "esm"
   },
   "next/src/app/class/phscores.jsx": {
-   "bytes": 8674,
+   "bytes": 8594,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -10026,7 +10026,7 @@
    "format": "esm"
   },
   "next/src/app/class/grades.jsx": {
-   "bytes": 28184,
+   "bytes": 27917,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -10117,7 +10117,7 @@
    "format": "esm"
   },
   "next/src/app/class/bookedit.jsx": {
-   "bytes": 23833,
+   "bytes": 23613,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -10163,7 +10163,7 @@
    "format": "esm"
   },
   "next/src/app/class/ib.jsx": {
-   "bytes": 23190,
+   "bytes": 22985,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -10229,7 +10229,7 @@
    "format": "esm"
   },
   "next/src/app/class/classlink.jsx": {
-   "bytes": 7244,
+   "bytes": 7163,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -10280,7 +10280,7 @@
    "format": "esm"
   },
   "next/src/app/mark/topbar.jsx": {
-   "bytes": 13598,
+   "bytes": 13442,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -10376,7 +10376,7 @@
    "format": "esm"
   },
   "next/src/app/mark/paper-more.jsx": {
-   "bytes": 12003,
+   "bytes": 11849,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -10477,11 +10477,11 @@
    "format": "esm"
   },
   "next/lang/pct.en.json": {
-   "bytes": 2546,
+   "bytes": 2476,
    "imports": []
   },
   "next/src/app/mark/pct-lines.js": {
-   "bytes": 353,
+   "bytes": 348,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -10497,7 +10497,7 @@
    "format": "esm"
   },
   "next/src/app/mark/percents.jsx": {
-   "bytes": 23837,
+   "bytes": 23605,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -10578,7 +10578,7 @@
    "format": "esm"
   },
   "next/src/engines/gexport.js": {
-   "bytes": 163322,
+   "bytes": 161536,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -10599,7 +10599,7 @@
    "format": "esm"
   },
   "next/src/app/mark/out.js": {
-   "bytes": 20443,
+   "bytes": 20123,
    "imports": [
     {
      "path": "next/src/engines/gexport.js",
@@ -10640,7 +10640,7 @@
    "format": "esm"
   },
   "next/src/app/mark/retcards.jsx": {
-   "bytes": 6942,
+   "bytes": 6862,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -10686,7 +10686,7 @@
    "format": "esm"
   },
   "next/src/app/mark/sheet.jsx": {
-   "bytes": 24823,
+   "bytes": 24539,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -10762,7 +10762,7 @@
    "format": "esm"
   },
   "next/src/app/mark/cons.jsx": {
-   "bytes": 10662,
+   "bytes": 10530,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -10808,7 +10808,7 @@
    "format": "esm"
   },
   "next/src/engines/greport.js": {
-   "bytes": 16403,
+   "bytes": 16230,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -10829,7 +10829,7 @@
    "format": "esm"
   },
   "next/src/engines/gnames.js": {
-   "bytes": 7762,
+   "bytes": 7676,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -10860,7 +10860,7 @@
    "format": "esm"
   },
   "next/src/app/mark/covers.jsx": {
-   "bytes": 17918,
+   "bytes": 17697,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -10916,7 +10916,7 @@
    "format": "esm"
   },
   "next/src/app/mark/bringin.jsx": {
-   "bytes": 15304,
+   "bytes": 15099,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -10992,11 +10992,11 @@
    "format": "esm"
   },
   "next/lang/video.en.json": {
-   "bytes": 5280,
+   "bytes": 5198,
    "imports": []
   },
   "next/src/app/mark/video-lines.js": {
-   "bytes": 310,
+   "bytes": 305,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -11012,7 +11012,7 @@
    "format": "esm"
   },
   "next/src/app/mark/vdir.jsx": {
-   "bytes": 1564,
+   "bytes": 1545,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -11053,7 +11053,7 @@
    "format": "esm"
   },
   "next/src/app/mark/partners.jsx": {
-   "bytes": 11424,
+   "bytes": 11298,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -11134,7 +11134,7 @@
    "format": "esm"
   },
   "next/src/engines/gsnip.js": {
-   "bytes": 15948,
+   "bytes": 15765,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -11150,7 +11150,7 @@
    "format": "esm"
   },
   "next/src/engines/gcalc.js": {
-   "bytes": 2592,
+   "bytes": 2558,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -11161,7 +11161,7 @@
    "format": "esm"
   },
   "next/src/engines/gsetup.js": {
-   "bytes": 19863,
+   "bytes": 19636,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -11177,7 +11177,7 @@
    "format": "esm"
   },
   "next/src/engines/gquiz.js": {
-   "bytes": 23300,
+   "bytes": 23033,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -11218,11 +11218,11 @@
    "format": "esm"
   },
   "next/lang/quick.en.json": {
-   "bytes": 13058,
+   "bytes": 12800,
    "imports": []
   },
   "next/src/app/mark/quick-lines.js": {
-   "bytes": 339,
+   "bytes": 334,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -11238,7 +11238,7 @@
    "format": "esm"
   },
   "next/src/app/mark/quick.jsx": {
-   "bytes": 29185,
+   "bytes": 28857,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -11334,7 +11334,7 @@
    "format": "esm"
   },
   "next/src/app/mark/quickboxes.jsx": {
-   "bytes": 23954,
+   "bytes": 23687,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -11415,7 +11415,7 @@
    "format": "esm"
   },
   "next/src/engines/gqmake.js": {
-   "bytes": 21653,
+   "bytes": 21449,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -11456,11 +11456,11 @@
    "format": "esm"
   },
   "next/lang/building.en.json": {
-   "bytes": 635,
+   "bytes": 619,
    "imports": []
   },
   "next/src/i18n/unpack-area.js": {
-   "bytes": 515,
+   "bytes": 504,
    "imports": [],
    "format": "esm"
   },
@@ -11561,7 +11561,7 @@
    "format": "esm"
   },
   "next/lang/focus.en.json": {
-   "bytes": 10184,
+   "bytes": 9920,
    "imports": []
   },
   "next/lang/de/focus.json": {
@@ -11581,7 +11581,7 @@
    "format": "esm"
   },
   "next/lang/help.en.json": {
-   "bytes": 63452,
+   "bytes": 62927,
    "imports": []
   },
   "next/lang/de/help.json": {
@@ -11601,7 +11601,7 @@
    "format": "esm"
   },
   "next/lang/home.en.json": {
-   "bytes": 5879,
+   "bytes": 5729,
    "imports": []
   },
   "next/lang/de/home.json": {
@@ -11813,7 +11813,7 @@
    "format": "esm"
   },
   "next/lang/saving.en.json": {
-   "bytes": 22718,
+   "bytes": 22389,
    "imports": []
   },
   "next/lang/de/saving.json": {
@@ -11833,7 +11833,7 @@
    "format": "esm"
   },
   "next/lang/school.en.json": {
-   "bytes": 5502,
+   "bytes": 5389,
    "imports": []
   },
   "next/lang/de/school.json": {
@@ -11889,7 +11889,7 @@
    "format": "esm"
   },
   "next/lang/todo.en.json": {
-   "bytes": 6613,
+   "bytes": 6445,
    "imports": []
   },
   "next/lang/de/todo.json": {
@@ -15205,7 +15205,7 @@
    "format": "esm"
   },
   "next/src/app/lang-load.js": {
-   "bytes": 1253,
+   "bytes": 1243,
    "imports": [
     {
      "path": "../../lang/**/*/**/*.json",
@@ -15216,7 +15216,7 @@
    "format": "esm"
   },
   "next/src/app/mark/quizmaker.jsx": {
-   "bytes": 12311,
+   "bytes": 12184,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -15277,7 +15277,7 @@
    "format": "esm"
   },
   "next/src/app/mark/quizread.jsx": {
-   "bytes": 8423,
+   "bytes": 8313,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -15359,7 +15359,7 @@
    "format": "cjs"
   },
   "next/src/app/mark/snip.jsx": {
-   "bytes": 10365,
+   "bytes": 10227,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -15415,7 +15415,7 @@
    "format": "esm"
   },
   "next/src/app/screens/class-work.jsx": {
-   "bytes": 29179,
+   "bytes": 28910,
    "imports": [
     {
      "path": "next/src/shared/tabs.js",
@@ -15491,7 +15491,7 @@
    "format": "esm"
   },
   "next/src/app/class/rubricin.jsx": {
-   "bytes": 8096,
+   "bytes": 7974,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -15582,7 +15582,7 @@
    "format": "esm"
   },
   "next/src/students/todo.js": {
-   "bytes": 2254,
+   "bytes": 2220,
    "imports": [
     {
      "path": "next/src/engines/gtodo.js",
@@ -15613,7 +15613,7 @@
    "format": "esm"
   },
   "next/src/app/home/todo-card.jsx": {
-   "bytes": 3020,
+   "bytes": 2978,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -15649,7 +15649,7 @@
    "format": "esm"
   },
   "next/src/app/home/old-sample.jsx": {
-   "bytes": 2037,
+   "bytes": 2009,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -15680,7 +15680,7 @@
    "format": "esm"
   },
   "next/src/app/home/google.jsx": {
-   "bytes": 2557,
+   "bytes": 2527,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -15721,7 +15721,7 @@
    "format": "esm"
   },
   "next/src/app/home/drop.jsx": {
-   "bytes": 7939,
+   "bytes": 7835,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -15762,7 +15762,7 @@
    "format": "esm"
   },
   "next/src/app/home/bring.jsx": {
-   "bytes": 2332,
+   "bytes": 2296,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -15808,7 +15808,7 @@
    "format": "esm"
   },
   "next/src/app/saving/lines.js": {
-   "bytes": 379,
+   "bytes": 374,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -15824,7 +15824,7 @@
    "format": "esm"
   },
   "next/src/app/saving/conflicts.jsx": {
-   "bytes": 6291,
+   "bytes": 6224,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -15860,7 +15860,7 @@
    "format": "esm"
   },
   "next/src/app/home/folderfix.jsx": {
-   "bytes": 1580,
+   "bytes": 1558,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -15901,12 +15901,12 @@
    "format": "esm"
   },
   "next/src/app/mailurl.js": {
-   "bytes": 1710,
+   "bytes": 1693,
    "imports": [],
    "format": "esm"
   },
   "next/src/app/class/mail.js": {
-   "bytes": 802,
+   "bytes": 790,
    "imports": [
     {
      "path": "next/src/students/book.js",
@@ -15922,7 +15922,7 @@
    "format": "esm"
   },
   "next/src/app/class/attend.jsx": {
-   "bytes": 13118,
+   "bytes": 12994,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -15968,7 +15968,7 @@
    "format": "esm"
   },
   "next/src/app/class/picker.jsx": {
-   "bytes": 15581,
+   "bytes": 15441,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16004,7 +16004,7 @@
    "format": "esm"
   },
   "next/src/app/class/seating.jsx": {
-   "bytes": 14714,
+   "bytes": 14572,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16055,7 +16055,7 @@
    "format": "esm"
   },
   "next/src/app/class/goals.jsx": {
-   "bytes": 10053,
+   "bytes": 9959,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16106,7 +16106,7 @@
    "format": "esm"
   },
   "next/src/app/class/sheets.jsx": {
-   "bytes": 17843,
+   "bytes": 17694,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16157,7 +16157,7 @@
    "format": "esm"
   },
   "next/src/app/class/student-more.jsx": {
-   "bytes": 6395,
+   "bytes": 6324,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16198,7 +16198,7 @@
    "format": "esm"
   },
   "next/src/app/class/people.jsx": {
-   "bytes": 29374,
+   "bytes": 29082,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16299,7 +16299,7 @@
    "format": "esm"
   },
   "next/src/app/class/setlist.jsx": {
-   "bytes": 2841,
+   "bytes": 2805,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16350,7 +16350,7 @@
    "format": "esm"
   },
   "next/src/students/bank.js": {
-   "bytes": 5192,
+   "bytes": 5132,
    "imports": [
     {
      "path": "next/src/planning/index.js",
@@ -16386,7 +16386,7 @@
    "format": "esm"
   },
   "next/src/app/class/setterms.jsx": {
-   "bytes": 3261,
+   "bytes": 3214,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16447,7 +16447,7 @@
    "format": "esm"
   },
   "next/src/engines/gbki.js": {
-   "bytes": 17126,
+   "bytes": 16936,
    "imports": [
     {
      "path": "next/src/engines/gbook.js",
@@ -16468,7 +16468,7 @@
    "format": "esm"
   },
   "next/src/app/class/bookimport.jsx": {
-   "bytes": 20599,
+   "bytes": 20387,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16534,7 +16534,7 @@
    "format": "esm"
   },
   "next/src/app/class/classroom.jsx": {
-   "bytes": 7488,
+   "bytes": 7398,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16600,7 +16600,7 @@
    "format": "esm"
   },
   "next/src/app/class/todo.jsx": {
-   "bytes": 14096,
+   "bytes": 13956,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16666,7 +16666,7 @@
    "format": "esm"
   },
   "next/src/app/plan.js": {
-   "bytes": 814,
+   "bytes": 797,
    "imports": [
     {
      "path": "node_modules/preact/hooks/dist/hooks.mjs",
@@ -16682,12 +16682,12 @@
    "format": "esm"
   },
   "next/src/app/todo-add.js": {
-   "bytes": 836,
+   "bytes": 825,
    "imports": [],
    "format": "esm"
   },
   "next/src/app/screens/school.jsx": {
-   "bytes": 26199,
+   "bytes": 25929,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16758,7 +16758,7 @@
    "format": "esm"
   },
   "next/src/app/class/reports.jsx": {
-   "bytes": 13656,
+   "bytes": 13544,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16824,7 +16824,7 @@
    "format": "esm"
   },
   "next/src/app/class/charts-myp.jsx": {
-   "bytes": 6557,
+   "bytes": 6500,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16855,7 +16855,7 @@
    "format": "esm"
   },
   "next/src/app/class/examples.jsx": {
-   "bytes": 32482,
+   "bytes": 32192,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -16921,7 +16921,7 @@
    "format": "esm"
   },
   "next/src/engines/gex.js": {
-   "bytes": 5371,
+   "bytes": 5321,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -16952,7 +16952,7 @@
    "format": "esm"
   },
   "next/src/app/class/exsave.jsx": {
-   "bytes": 24578,
+   "bytes": 24314,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -17033,7 +17033,7 @@
    "format": "esm"
   },
   "next/src/students/plan-courses.js": {
-   "bytes": 533,
+   "bytes": 525,
    "imports": [
     {
      "path": "next/src/planning/index.js",
@@ -17044,7 +17044,7 @@
    "format": "esm"
   },
   "next/src/app/class/linked.jsx": {
-   "bytes": 11993,
+   "bytes": 11839,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -17100,7 +17100,7 @@
    "format": "esm"
   },
   "next/src/app/class/watch.jsx": {
-   "bytes": 13383,
+   "bytes": 13260,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -17166,7 +17166,7 @@
    "format": "esm"
   },
   "next/src/engines/gways.js": {
-   "bytes": 3019,
+   "bytes": 3007,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -17177,7 +17177,7 @@
    "format": "esm"
   },
   "next/src/app/mark/carry.js": {
-   "bytes": 10732,
+   "bytes": 10589,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -17208,7 +17208,7 @@
    "format": "esm"
   },
   "next/src/app/mark/open.js": {
-   "bytes": 14609,
+   "bytes": 14392,
    "imports": [
     {
      "path": "next/src/engines/gopen.js",
@@ -17299,7 +17299,7 @@
    "format": "esm"
   },
   "next/src/app/mark/word.js": {
-   "bytes": 24432,
+   "bytes": 24075,
    "imports": [
     {
      "path": "next/src/engines/gword.js",
@@ -17355,7 +17355,7 @@
    "format": "esm"
   },
   "next/src/app/mark/report.jsx": {
-   "bytes": 4646,
+   "bytes": 4584,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -17416,7 +17416,7 @@
    "format": "esm"
   },
   "next/src/app/mark/files.jsx": {
-   "bytes": 1618,
+   "bytes": 1597,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -17457,7 +17457,7 @@
    "format": "esm"
   },
   "next/src/app/mark/group.jsx": {
-   "bytes": 7686,
+   "bytes": 7593,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -17528,7 +17528,7 @@
    "format": "esm"
   },
   "next/src/app/mark/past.jsx": {
-   "bytes": 5240,
+   "bytes": 5188,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -17584,7 +17584,7 @@
    "format": "esm"
   },
   "next/src/app/mark/ib.jsx": {
-   "bytes": 4126,
+   "bytes": 4070,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -17635,7 +17635,7 @@
    "format": "esm"
   },
   "next/src/app/mark/arrange.jsx": {
-   "bytes": 15562,
+   "bytes": 15379,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -17701,7 +17701,7 @@
    "format": "esm"
   },
   "next/src/app/mark/light.jsx": {
-   "bytes": 12974,
+   "bytes": 12828,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -17762,7 +17762,7 @@
    "format": "esm"
   },
   "next/src/app/mark/fileui.jsx": {
-   "bytes": 44186,
+   "bytes": 43726,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -17923,7 +17923,7 @@
    "format": "esm"
   },
   "next/src/app/mark/split.jsx": {
-   "bytes": 33112,
+   "bytes": 32715,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -18004,7 +18004,7 @@
    "format": "esm"
   },
   "next/src/app/mark/solowork.jsx": {
-   "bytes": 5354,
+   "bytes": 5283,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -18075,7 +18075,7 @@
    "format": "esm"
   },
   "next/src/app/mark/stranger.jsx": {
-   "bytes": 3798,
+   "bytes": 3745,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -18151,12 +18151,12 @@
    "format": "esm"
   },
   "next/src/app/sample.js": {
-   "bytes": 1403,
+   "bytes": 1384,
    "imports": [],
    "format": "esm"
   },
   "next/src/app/mark/clips.jsx": {
-   "bytes": 9654,
+   "bytes": 9550,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -18202,12 +18202,12 @@
    "format": "esm"
   },
   "next/src/app/mark/frame.js": {
-   "bytes": 5260,
+   "bytes": 5190,
    "imports": [],
    "format": "esm"
   },
   "next/src/app/mark/media.jsx": {
-   "bytes": 34882,
+   "bytes": 34542,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -18409,7 +18409,7 @@
    "format": "esm"
   },
   "next/src/engines/gnotes.js": {
-   "bytes": 32375,
+   "bytes": 32056,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -18435,7 +18435,7 @@
    "format": "esm"
   },
   "next/src/app/mark/typed.jsx": {
-   "bytes": 16616,
+   "bytes": 16419,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -18526,7 +18526,7 @@
    "format": "esm"
   },
   "next/src/app/mark/setup.jsx": {
-   "bytes": 22995,
+   "bytes": 22728,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -18627,7 +18627,7 @@
    "format": "esm"
   },
   "next/src/students/mailpref.js": {
-   "bytes": 665,
+   "bytes": 657,
    "imports": [
     {
      "path": "next/src/planning/index.js",
@@ -18643,7 +18643,7 @@
    "format": "esm"
   },
   "next/src/app/screens/settings-me.js": {
-   "bytes": 2297,
+   "bytes": 2261,
    "imports": [
     {
      "path": "node_modules/preact/hooks/dist/hooks.mjs",
@@ -18684,7 +18684,7 @@
    "format": "esm"
   },
   "next/src/app/screens/settings-grading.jsx": {
-   "bytes": 19710,
+   "bytes": 19496,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -18775,12 +18775,12 @@
    "format": "esm"
   },
   "next/src/app/screens/systems.js": {
-   "bytes": 238,
+   "bytes": 236,
    "imports": [],
    "format": "esm"
   },
   "next/src/app/screens/settings-more.jsx": {
-   "bytes": 19399,
+   "bytes": 19153,
    "imports": [
     {
      "path": "next/src/app/screens/systems.js",
@@ -18851,7 +18851,7 @@
    "format": "esm"
   },
   "next/src/app/saving/carry.jsx": {
-   "bytes": 21162,
+   "bytes": 20894,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -18902,7 +18902,7 @@
    "format": "esm"
   },
   "next/src/app/saving/moving.jsx": {
-   "bytes": 3329,
+   "bytes": 3274,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -18943,12 +18943,12 @@
    "format": "esm"
   },
   "next/src/engines/gqr.js": {
-   "bytes": 6450,
+   "bytes": 6382,
    "imports": [],
    "format": "esm"
   },
   "next/src/app/screens/settings-saving.jsx": {
-   "bytes": 16600,
+   "bytes": 16416,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -19019,7 +19019,7 @@
    "format": "esm"
   },
   "next/src/app/saving/bar.jsx": {
-   "bytes": 1346,
+   "bytes": 1327,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -19055,7 +19055,7 @@
    "format": "esm"
   },
   "next/src/engines/gstp.js": {
-   "bytes": 83655,
+   "bytes": 83009,
    "imports": [
     {
      "path": "next/src/engines/gpanel.js",
@@ -19066,7 +19066,7 @@
    "format": "esm"
   },
   "next/src/students/setup.js": {
-   "bytes": 5124,
+   "bytes": 5038,
    "imports": [
     {
      "path": "next/src/students/index.js",
@@ -19112,7 +19112,7 @@
    "format": "esm"
   },
   "next/src/app/setup/diff.js": {
-   "bytes": 16114,
+   "bytes": 15957,
    "imports": [
     {
      "path": "next/src/engines/gpanel.js",
@@ -19138,7 +19138,7 @@
    "format": "esm"
   },
   "next/src/app/setup/mysetup.jsx": {
-   "bytes": 6253,
+   "bytes": 6171,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -19184,7 +19184,7 @@
    "format": "esm"
   },
   "next/src/app/focus/bus.js": {
-   "bytes": 997,
+   "bytes": 984,
    "imports": [
     {
      "path": "next/src/app/router.js",
@@ -19195,7 +19195,7 @@
    "format": "esm"
   },
   "next/src/app/focus/lines.js": {
-   "bytes": 256,
+   "bytes": 252,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -19211,7 +19211,7 @@
    "format": "esm"
   },
   "next/src/app/focus/start.jsx": {
-   "bytes": 11889,
+   "bytes": 11766,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -19257,7 +19257,7 @@
    "format": "esm"
   },
   "next/src/app/focus/aside.jsx": {
-   "bytes": 4727,
+   "bytes": 4656,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -19313,7 +19313,7 @@
    "format": "esm"
   },
   "next/src/app/focus/settings.jsx": {
-   "bytes": 5957,
+   "bytes": 5893,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -19354,7 +19354,7 @@
    "format": "esm"
   },
   "next/src/app/focus/panel.jsx": {
-   "bytes": 15698,
+   "bytes": 15558,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -19405,7 +19405,7 @@
    "format": "esm"
   },
   "next/src/app/focus/week.jsx": {
-   "bytes": 3119,
+   "bytes": 3083,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -19446,7 +19446,7 @@
    "format": "esm"
   },
   "next/src/app/screens/beside.jsx": {
-   "bytes": 5587,
+   "bytes": 5509,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -19477,7 +19477,7 @@
    "format": "esm"
   },
   "next/src/app/focus/side.js": {
-   "bytes": 2069,
+   "bytes": 2040,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -19513,7 +19513,7 @@
    "format": "esm"
   },
   "next/src/engines/glofi.js": {
-   "bytes": 26450,
+   "bytes": 26168,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -19524,7 +19524,7 @@
    "format": "esm"
   },
   "next/src/app/focus/run.js": {
-   "bytes": 11976,
+   "bytes": 11803,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -19600,7 +19600,7 @@
    "format": "esm"
   },
   "next/src/planning/folder-read.js": {
-   "bytes": 22089,
+   "bytes": 21730,
    "imports": [
     {
      "path": "next/src/shared/ls.js",
@@ -19691,7 +19691,7 @@
    "format": "esm"
   },
   "next/src/app/plan/pfolder.jsx": {
-   "bytes": 13257,
+   "bytes": 13068,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -19792,7 +19792,7 @@
    "format": "esm"
   },
   "next/src/students/comments.js": {
-   "bytes": 1379,
+   "bytes": 1359,
    "imports": [
     {
      "path": "next/src/students/index.js",
@@ -19818,7 +19818,7 @@
    "format": "esm"
   },
   "next/src/app/mark/calc.jsx": {
-   "bytes": 8821,
+   "bytes": 8737,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -19869,7 +19869,7 @@
    "format": "esm"
   },
   "next/src/app/screens/welcome.jsx": {
-   "bytes": 9963,
+   "bytes": 9851,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -19935,7 +19935,7 @@
    "format": "esm"
   },
   "next/src/app/language.js": {
-   "bytes": 1846,
+   "bytes": 1821,
    "imports": [
     {
      "path": "next/src/shared/ls.js",
@@ -19961,7 +19961,7 @@
    "format": "esm"
   },
   "next/src/engines/gshare.js": {
-   "bytes": 23085,
+   "bytes": 22847,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -19987,7 +19987,7 @@
    "format": "esm"
   },
   "next/src/app/mark/share.jsx": {
-   "bytes": 15744,
+   "bytes": 15574,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -20073,7 +20073,7 @@
    "format": "esm"
   },
   "next/src/students/find-rows.js": {
-   "bytes": 1363,
+   "bytes": 1344,
    "imports": [
     {
      "path": "next/src/students/index.js",
@@ -20089,7 +20089,7 @@
    "format": "esm"
   },
   "next/src/app/screens/home-lines.js": {
-   "bytes": 251,
+   "bytes": 247,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -20105,7 +20105,7 @@
    "format": "esm"
   },
   "next/src/app/screens/home.jsx": {
-   "bytes": 23584,
+   "bytes": 23355,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -20191,12 +20191,12 @@
    "format": "esm"
   },
   "next/src/app/old-routes.js": {
-   "bytes": 3684,
+   "bytes": 3641,
    "imports": [],
    "format": "esm"
   },
   "next/src/app/update.js": {
-   "bytes": 5377,
+   "bytes": 5308,
    "imports": [
     {
      "path": "node_modules/preact/hooks/dist/hooks.mjs",
@@ -20222,7 +20222,7 @@
    "format": "esm"
   },
   "next/src/app/screens/settings-plan.jsx": {
-   "bytes": 12972,
+   "bytes": 12834,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -20298,7 +20298,7 @@
    "format": "esm"
   },
   "next/src/app/screens/settings-lines.js": {
-   "bytes": 298,
+   "bytes": 293,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -20314,7 +20314,7 @@
    "format": "esm"
   },
   "next/src/app/screens/settings.jsx": {
-   "bytes": 8836,
+   "bytes": 8726,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -20385,7 +20385,7 @@
    "format": "esm"
   },
   "next/src/app/screens/keys.jsx": {
-   "bytes": 445,
+   "bytes": 434,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -20406,7 +20406,7 @@
    "format": "esm"
   },
   "next/src/app/screens/more.jsx": {
-   "bytes": 2469,
+   "bytes": 2435,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -20462,7 +20462,7 @@
    "format": "esm"
   },
   "next/src/app/screens/later.jsx": {
-   "bytes": 1983,
+   "bytes": 1956,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -20503,7 +20503,7 @@
    "format": "esm"
   },
   "next/src/app/screens/todo.jsx": {
-   "bytes": 35311,
+   "bytes": 34943,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -20584,7 +20584,7 @@
    "format": "esm"
   },
   "next/src/app/screens/time.jsx": {
-   "bytes": 7445,
+   "bytes": 7368,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -20625,12 +20625,12 @@
    "format": "esm"
   },
   "next/src/app/help/topics.js": {
-   "bytes": 14916,
+   "bytes": 14826,
    "imports": [],
    "format": "esm"
   },
   "next/src/app/help/lines.js": {
-   "bytes": 252,
+   "bytes": 248,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -20646,11 +20646,11 @@
    "format": "esm"
   },
   "src/whatsnew.json": {
-   "bytes": 61417,
+   "bytes": 60844,
    "imports": []
   },
   "next/src/app/screens/help.jsx": {
-   "bytes": 5058,
+   "bytes": 4999,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -20696,7 +20696,7 @@
    "format": "esm"
   },
   "next/src/app/plan/print.js": {
-   "bytes": 4677,
+   "bytes": 4627,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -20838,7 +20838,7 @@
    "format": "esm"
   },
   "next/src/app/screens/class.jsx": {
-   "bytes": 16771,
+   "bytes": 16597,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -20939,7 +20939,7 @@
    "format": "esm"
   },
   "next/src/app/plan/materials.jsx": {
-   "bytes": 9756,
+   "bytes": 9650,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -21015,7 +21015,7 @@
    "format": "esm"
   },
   "next/src/app/plan/lesson-menu.jsx": {
-   "bytes": 8077,
+   "bytes": 7977,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -21081,7 +21081,7 @@
    "format": "esm"
   },
   "next/src/app/plan/brief.js": {
-   "bytes": 4347,
+   "bytes": 4300,
    "imports": [
     {
      "path": "next/src/planning/engine.js",
@@ -21097,7 +21097,7 @@
    "format": "esm"
   },
   "next/src/app/plan/assistant.jsx": {
-   "bytes": 8414,
+   "bytes": 8312,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -21163,7 +21163,7 @@
    "format": "esm"
   },
   "next/src/app/screens/lesson.jsx": {
-   "bytes": 23709,
+   "bytes": 23438,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -21289,7 +21289,7 @@
    "format": "esm"
   },
   "next/src/app/screens/library.jsx": {
-   "bytes": 15392,
+   "bytes": 15221,
    "imports": [
     {
      "path": "next/src/app/plan/ctx-on.js",
@@ -21375,7 +21375,7 @@
    "format": "esm"
   },
   "next/src/app/mark/windows.js": {
-   "bytes": 5266,
+   "bytes": 5183,
    "imports": [
     {
      "path": "next/src/shared/tabs.js",
@@ -21396,7 +21396,7 @@
    "format": "esm"
   },
   "next/src/app/mark/touch.js": {
-   "bytes": 6121,
+   "bytes": 6043,
    "imports": [
     {
      "path": "next/src/students/prefs.js",
@@ -21407,7 +21407,7 @@
    "format": "esm"
   },
   "next/src/app/screens/mark.jsx": {
-   "bytes": 69690,
+   "bytes": 69050,
    "imports": [
     {
      "path": "next/src/app/mark/windows.js",
@@ -21503,7 +21503,7 @@
    "format": "esm"
   },
   "next/src/app/router.js": {
-   "bytes": 18072,
+   "bytes": 17761,
    "imports": [
     {
      "path": "next/src/i18n/t.js",
@@ -22084,7 +22084,7 @@
    "format": "esm"
   },
   "next/src/app/help/sample-strip.jsx": {
-   "bytes": 1730,
+   "bytes": 1709,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -22125,7 +22125,7 @@
    "format": "esm"
   },
   "next/src/app/help/find.js": {
-   "bytes": 10218,
+   "bytes": 10130,
    "imports": [
     {
      "path": "next/src/services/commands.js",
@@ -22206,7 +22206,7 @@
    "format": "esm"
   },
   "next/src/app/shell.jsx": {
-   "bytes": 17744,
+   "bytes": 17495,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -22347,7 +22347,7 @@
    "format": "esm"
   },
   "next/src/shared/device.js": {
-   "bytes": 483,
+   "bytes": 475,
    "imports": [
     {
      "path": "next/src/shared/records.js",
@@ -22358,7 +22358,7 @@
    "format": "esm"
   },
   "next/src/whole/apply.js": {
-   "bytes": 3859,
+   "bytes": 3807,
    "imports": [
     {
      "path": "next/src/students/index.js",
@@ -22374,7 +22374,7 @@
    "format": "esm"
   },
   "next/src/whole/carry.js": {
-   "bytes": 804,
+   "bytes": 792,
    "imports": [
     {
      "path": "next/src/shared/keys.js",
@@ -22395,7 +22395,7 @@
    "format": "esm"
   },
   "next/src/whole/safety.js": {
-   "bytes": 8399,
+   "bytes": 8294,
    "imports": [
     {
      "path": "next/src/students/write.js",
@@ -22411,7 +22411,7 @@
    "format": "esm"
   },
   "next/src/whole/folder-run.js": {
-   "bytes": 38223,
+   "bytes": 37697,
    "imports": [
     {
      "path": "next/src/whole/folder.js",
@@ -22497,7 +22497,7 @@
    "format": "esm"
   },
   "next/src/whole/folder.js": {
-   "bytes": 2296,
+   "bytes": 2265,
    "imports": [
     {
      "path": "next/src/shared/device.js",
@@ -22513,12 +22513,12 @@
    "format": "esm"
   },
   "next/src/whole/due.js": {
-   "bytes": 411,
+   "bytes": 404,
    "imports": [],
    "format": "esm"
   },
   "next/src/whole/google.js": {
-   "bytes": 8144,
+   "bytes": 8053,
    "imports": [
     {
      "path": "next/src/planning/index.js",
@@ -22534,7 +22534,7 @@
    "format": "esm"
   },
   "next/src/whole/papers.js": {
-   "bytes": 8430,
+   "bytes": 8297,
    "imports": [
     {
      "path": "next/src/whole/google.js",
@@ -22575,7 +22575,7 @@
    "format": "esm"
   },
   "next/src/whole/drive.js": {
-   "bytes": 22567,
+   "bytes": 22265,
    "imports": [
     {
      "path": "next/src/whole/google.js",
@@ -22656,7 +22656,7 @@
    "format": "esm"
   },
   "next/src/app/mailcatch.js": {
-   "bytes": 1145,
+   "bytes": 1129,
    "imports": [
     {
      "path": "next/src/planning/index.js",
@@ -22672,7 +22672,7 @@
    "format": "esm"
   },
   "next/src/whole/later.js": {
-   "bytes": 1406,
+   "bytes": 1386,
    "imports": [
     {
      "path": "next/src/shared/saved.js",
@@ -22708,7 +22708,7 @@
    "format": "esm"
   },
   "next/src/students/backfill.js": {
-   "bytes": 552,
+   "bytes": 543,
    "imports": [
     {
      "path": "next/src/students/write.js",
@@ -22724,7 +22724,7 @@
    "format": "esm"
   },
   "next/src/whole/pick.js": {
-   "bytes": 9817,
+   "bytes": 9694,
    "imports": [
     {
      "path": "next/src/whole/google.js",
@@ -22755,7 +22755,7 @@
    "format": "esm"
   },
   "next/src/whole/stream.js": {
-   "bytes": 3568,
+   "bytes": 3517,
    "imports": [
     {
      "path": "next/src/whole/google.js",
@@ -22781,7 +22781,7 @@
    "format": "esm"
   },
   "next/src/whole/takehome.js": {
-   "bytes": 29906,
+   "bytes": 29511,
    "imports": [
     {
      "path": "next/src/whole/apply.js",
@@ -22842,12 +22842,12 @@
    "format": "esm"
   },
   "next/src/engines/gyear.js": {
-   "bytes": 6381,
+   "bytes": 6316,
    "imports": [],
    "format": "esm"
   },
   "next/src/whole/newyear.js": {
-   "bytes": 10210,
+   "bytes": 10070,
    "imports": [
     {
      "path": "next/src/whole/takehome.js",
@@ -22908,7 +22908,7 @@
    "format": "esm"
   },
   "next/src/planning/remove.js": {
-   "bytes": 1000,
+   "bytes": 987,
    "imports": [
     {
      "path": "next/src/shared/idb.js",
@@ -22929,7 +22929,7 @@
    "format": "esm"
   },
   "next/src/whole/remove.js": {
-   "bytes": 1031,
+   "bytes": 1014,
    "imports": [
     {
      "path": "next/src/whole/folder.js",
@@ -22955,7 +22955,7 @@
    "format": "esm"
   },
   "next/src/whole/goback.js": {
-   "bytes": 3892,
+   "bytes": 3842,
    "imports": [
     {
      "path": "next/src/whole/safety.js",
@@ -22986,7 +22986,7 @@
    "format": "esm"
   },
   "next/src/whole/sync.js": {
-   "bytes": 2736,
+   "bytes": 2701,
    "imports": [
     {
      "path": "next/src/students/index.js",
@@ -23012,7 +23012,7 @@
    "format": "esm"
   },
   "next/src/whole/index.js": {
-   "bytes": 6677,
+   "bytes": 6605,
    "imports": [
     {
      "path": "next/src/shared/saved.js",
@@ -23148,7 +23148,7 @@
    "format": "esm"
   },
   "next/src/planning/taught-fold.js": {
-   "bytes": 2546,
+   "bytes": 2496,
    "imports": [
     {
      "path": "next/src/engines/planner.js",
@@ -23169,7 +23169,7 @@
    "format": "esm"
   },
   "next/src/whole/sample-build.js": {
-   "bytes": 4374,
+   "bytes": 4300,
    "imports": [
     {
      "path": "next/src/engines/gcore.js",
@@ -23255,7 +23255,7 @@
    "format": "esm"
   },
   "next/src/main.js": {
-   "bytes": 3468,
+   "bytes": 3430,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -23331,7 +23331,7 @@
    "format": "esm"
   },
   "next/src/shared/dump.js": {
-   "bytes": 1272,
+   "bytes": 1251,
    "imports": [
     {
      "path": "next/src/shared/keys.js",
@@ -23352,7 +23352,7 @@
    "format": "esm"
   },
   "next/src/proof.js": {
-   "bytes": 3509,
+   "bytes": 3459,
    "imports": [
     {
      "path": "next/src/students/index.js",
@@ -23438,7 +23438,7 @@
    "format": "esm"
   },
   "next/src/ui/tokens.js": {
-   "bytes": 9809,
+   "bytes": 9691,
    "imports": [
     {
      "path": "next/src/ui/looks.js",
@@ -23449,11 +23449,11 @@
    "format": "esm"
   },
   "next/lang/gallery.en.json": {
-   "bytes": 6956,
+   "bytes": 6793,
    "imports": []
   },
   "next/src/gallery/main.jsx": {
-   "bytes": 24467,
+   "bytes": 24250,
    "imports": [
     {
      "path": "node_modules/preact/dist/preact.mjs",
@@ -23542,7 +23542,7 @@
    ]
   },
   "next/src/gallery/gallery.css": {
-   "bytes": 3255,
+   "bytes": 3211,
    "imports": []
   },
   "next/src/app/shell.css": {
@@ -23566,11 +23566,11 @@
    "imports": []
   },
   "next/src/app/focus/focus.css": {
-   "bytes": 8250,
+   "bytes": 8123,
    "imports": []
   },
   "next/src/app/pages.css": {
-   "bytes": 7568,
+   "bytes": 7487,
    "imports": []
   }
  },

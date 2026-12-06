@@ -1,13 +1,13 @@
 {
  "version": "2.0.0",
- "build": "dea552e2bc56",
+ "build": "ad89d8d98b61",
  "notes": [
   "The new Grading Studio now opens at this address. Your classes, papers, marks, lessons and settings are the same: nothing is moved or copied.",
   "You choose which version opens on each device, in Settings, About and updates: On this device, Grading Studio opens in New version or Previous version. Both use the same saved work, and the same choice in the previous version brings you back any time.",
   "Bookmarks to the old screens and to the Planner open the matching screen in the version you chose. The installed app and the phone’s home screen icon follow your choice too, with no reinstall."
  ],
  "sums": {
-  "index.html": "d05257e3f9dd05d03c6947ff26aef1765e959dfeda7e0742a817c3938b8d3f1e",
+  "index.html": "29e439ff52428c058a8da6a5979c5ab055e242e39a70ec77a39a96930d0060db",
   "planner.html": "8449582511422a4206aae808bc1e2ba555fd7f4bfd57dd757d03c4e1fa1c317d",
   "manifest.webmanifest": "0b9214449229a189770b5ee087ed73e3ba4959b7d1fd0c42de0dfdd8d0847949",
   "icons/icon-192.png": "1487d28f010de21efaab9c531ab099854dd9cf1f6e02a56a267bbdc1684358d1",
