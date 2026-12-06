@@ -27,7 +27,7 @@ export const SCALE = {
 // Colours per theme. Every value a pair below names is an opaque hex, so the contrast test needs no guessing.
 // hv and shc are "r,g,b" triples the lines and shadows are made from.
 const light = {
-  pen: '#C4302B', ok: '#1E7A4C', okFg: '#FFFFFF', okSoft: '#E6F4EC', warn: '#A35A00', white: '#FFFFFF',
+  pen: '#C4302B', ok: '#1E7A4C', okFg: '#FFFFFF', okSoft: '#E6F4EC', warn: '#A35A00', warnSoft: '#FCF4E8', white: '#FFFFFF',
   scrim: 'rgba(16,20,28,.22)',
 };
 export const THEMES = {
@@ -67,7 +67,7 @@ export const THEMES = {
     inv: '#18161B', invFg: '#FFFFFF', hv: '24,22,27', shc: '24,22,27',
     cls: ['#4F5BC4', '#2A72B5', '#13807A', '#2E8540', '#B0600F', '#B8407A', '#7A5A3A', '#5E5A64'] },
   midnight: { scheme: 'dark',
-    pen: '#C4302B', ok: '#4CC38A', okFg: '#0F1A14', okSoft: '#223531', warn: '#E5A04B', white: '#FFFFFF', scrim: 'rgba(0,0,0,.5)',
+    pen: '#C4302B', ok: '#4CC38A', okFg: '#0F1A14', okSoft: '#223531', warn: '#E5A04B', warnSoft: '#3A2E1E', white: '#FFFFFF', scrim: 'rgba(0,0,0,.5)',
     bg: '#131518', s: '#1B1E22', s2: '#17191D', sf: '#24282E', sb: '#22262B', segOn: '#30343B',
     g50: '#1E2125', g100: '#25282D', g150: '#2B2F35', g200: '#33373E', g300: '#464B53', g400: '#5F656E', g500: '#7E848D', g600: '#9EA4AD', g700: '#BCC1C8', g800: '#D9DCE1', g900: '#ECEEF1',
     ink: '#ECEEF1', ink2: '#C5C9D0', mute: '#9CA2AC', faint: '#7A818B', edge: '#7E848D',
@@ -85,6 +85,7 @@ export const PAIRS = [
   ['accInk', 'accSoft', 4.5, 'accent text on its tint'], ['accInk', 's', 4.5, 'accent text'], ['accInk', 'bg', 4.5, 'accent text on page'],
   ['invFg', 'inv', 4.5, 'toast and tooltip'],
   ['ok', 's', 4.5, 'done text'], ['ok', 'okSoft', 4.5, 'done text on its tint'], ['warn', 's', 4.5, 'warning text'], ['warn', 'bg', 4.5, 'warning on page'],
+  ['warn', 'warnSoft', 4.5, 'warning text on its tint'], ['ink', 'warnSoft', 4.5, 'text on warning tint'], ['mute', 'warnSoft', 4.5, 'quiet text on warning tint'],
   ['pen', 'white', 4.5, 'a mark on a paper'],
   ['okFg', 'ok', 3, 'tick in a done check'],
   ...['bg', 's', 'sf'].flatMap(b => [['acc', b, 3, 'focus ring'], ['edge', b, 3, 'control edge'], ['faint', b, 3, 'icon'], ['g600', b, 3, 'icon in a button']]),

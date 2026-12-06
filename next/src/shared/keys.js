@@ -94,6 +94,7 @@ export const LOCAL = [
   ['gsc.moveSeen', 'shared', 'pref', 'text', 'the address-move notice seen'],
   ['gsc.bankUnit', 'shared', 'pref', 'text', 'the rubric bank’s last unit'],
   ['gsc.counted', 'shared', 'coord', 'text', 'this browser was counted today (src/visits.js)'],
+  ['gsc.opensIn', 'shared', 'pref', 'text', 'which version this device opens at the main address: "classic" for the previous one, absent for the new (never synced or carried; root index.html reads it)'],
   ['gsm.try', 'shared', 'coord', 'text', 'a data-format update under way (src/migrate.js)'],
 ];
 
@@ -101,6 +102,7 @@ export const LOCAL = [
 export const SESSION = [
   ['gs.gTok', 'planning', 'coord', 'json', 'the Google sign-in token'],
   ['gs.gState', 'shared', 'coord', 'json', 'the Google sign-in step under way'],
+  ['gs.gBack', 'shared', 'coord', 'text', 'a Google sign-in started in the previous version (classic/): the root page sends the key on there'],
   ['gs.gQuiet', 'shared', 'coord', 'json', 'Google sign-in: renew without asking'],
   ['gs.goHome', 'shared', 'coord', 'json', 'open Home after the reload'],
   ['gs.pickedUp', 'students', 'coord', 'json', 'a download picked up after the reload'],

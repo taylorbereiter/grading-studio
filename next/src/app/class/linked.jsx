@@ -22,7 +22,6 @@ const itemOf = (l, id) => { for (const c of [...l.classes, l.loose].filter(Boole
 // The engine reads the library it was handed: this one, read fresh or inside the change.
 const on = l => { B.bookUse({ lib: l }); return l; };
 const lc = (label, fn) => libraryChange(t(label), l => fn(on(l)), true).catch(e => { console.error(e); toast(t('mark.cannot')); return false; });
-export const sibsOf = (lib, cid) => { const c = clsOf(on(lib), cid); return c ? B.lkSibs(c) : []; };
 export const twinsOf = (lib, id) => { const f = itemOf(on(lib), id); return f ? B.lkTwins(f.it) : []; };
 const names = cs => cs.map(c => c.name).join(', ');
 
@@ -152,9 +151,4 @@ async function off(id, name) {
 export function AlsoIn({ lib, it }) {
   const tw = twinsOf(lib, it.id); if (!tw.length) return null;
   return <small class="lktw mute" data-lktw><Icon name="link" size="xs" />{t('class.lk_also', { names: names(tw.map(x => x.c === lib.loose ? { name: t('nav.no_class') } : x.c)) })}</small>;
-}
-// The edit box of a card with copies: what changed here can go to the copies too (only what changed, so a copy's own due date stays).
-export function alsoDo(l, id, was) {
-  on(l); const f = itemOf(l, id); if (!f) return;
-  for (const { it: x } of B.lkTwins(f.it)) for (const k of ['name', 'type', 'due']) if (f.it[k] !== was[k]) { if (f.it[k] == null) delete x[k]; else x[k] = f.it[k]; }
 }

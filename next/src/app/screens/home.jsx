@@ -5,7 +5,7 @@ import { h, Fragment } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
 import { toast, Button, Card, ClassDot, Icon, IconButton, Menu, EmptyState, Progress } from '../../ui/index.js';
 import { t, date, num } from '../../i18n/t.js';
-import { href } from '../router.js';
+import { href, PARTS } from '../router.js';
 import { countsForHome, focusForHome } from '../../crossings.js';
 import { openFocus, onFocus, runner } from '../focus/bus.js';
 import { usePlan } from '../plan.js';
@@ -58,8 +58,9 @@ function NowCard({ teach, now, plan }) {
       <h2>{cur.lesson ? (raw(cur.lesson.title) || t('home.untitled_lesson')) : t('home.nothing_planned')}</h2>
       {cur.lesson && <div class="meta">{(cur.lesson.ready || cur.lesson.done) && <span class="ok"><Icon name="check" size="xs" />{t('home.ready')}</span>}
         {cur.lesson.n > 0 && <span><Icon name="slides" size="xs" />{t('home.slides', { n: cur.lesson.n })}</span>}</div>}
-      {cur.lesson && (l => l && l.slides && l.slides[0] ? <a class="first" href={href('lesson', l.id)} aria-label={t('home.open_lesson')}><Slide slide={l.slides[0]} lesson={l} plan={plan} width={240} /></a> : null)(plan && plan.lessons.find(x => x.id === cur.lesson.id))}
-      <div class="acts">{cur.lesson ? <>{cur.lesson.show && <a class="btn pri lg" href={href('lesson', cur.lesson.id, 'present', cur.classId)} data-now-present><Icon name="play" />{t('home.present')}</a>}<a class={'btn lg' + (cur.lesson.show ? '' : ' pri')} href={href('lesson', cur.lesson.id)}>{t('home.open_lesson')}</a></>
+      {cur.lesson && (l => l && l.slides && l.slides[0] ? <a class="first" href={href('lesson', l.id)} aria-label={t('home.open_lesson')}><Slide slide={l.slides[0]} lesson={l} plan={plan} width={340} /></a> : null)(plan && plan.lessons.find(x => x.id === cur.lesson.id))}
+      <div class="acts">{cur.lesson ? <>{cur.lesson.show && <a class="btn pri lg" href={href('lesson', cur.lesson.id, 'present', cur.classId)} data-now-present><Icon name="play" />{t('home.present')}</a>}<a class={'btn lg' + (cur.lesson.show ? '' : ' pri')} href={href('lesson', cur.lesson.id)}>{t('home.open_lesson')}</a>
+        <a class="btn lg" href={href('lesson', cur.lesson.id, 'edit')} data-now-edit><Icon name="pen" />{t('plan.edit_lesson')}</a></>
         : <a class="btn pri lg" href={href('class', cur.classId)}>{t('home.plan_it')}</a>}</div>
     </div> : <p class="mute nowdone">{t('home.day_over')}</p>}
     <ol class="day" aria-label={t('home.today_classes')}>{teach.rows.map(r => { const l = r.lesson, what = l ? (l.show ? t('home.present') : t('home.open_lesson')) : t('home.plan_it');
@@ -68,7 +69,7 @@ function NowCard({ teach, now, plan }) {
       const note = l && l.got ? (l.got.slide >= l.got.of ? t('home.taught') : t('home.taught_to', { n: l.got.slide, of: l.got.of })) : '';
       return <li class={r.now ? 'on' : hm(r.end) <= mins ? 'past' : ''} style={{ '--cc': toneOf(r.color) }}>
         <a class="p" href={to} title={what} aria-label={t('home.row_go', { cls: r.name, what })} data-teach={r.classId}><ClassDot color={toneOf(r.color)} />{raw(r.name)}</a>
-        <span class="tm"><span data-raw>{clock(r.start)}</span>{note && <span data-taught> · {note}</span>}{r.todo && <> · <a href={href('class', r.todo.classId, 'todo')} data-ttodo={r.todo.classId}>{t('home.row_todo', { n: r.todo.n })}</a></>}</span>
+        <span class="tm"><span data-raw>{clock(r.start)}</span>{note && <span data-taught> · {note}</span>}{l && <> · <a href={href('lesson', l.id, 'edit')} aria-label={t('home.row_go', { cls: r.name, what: t('common.edit') })} data-tedit={r.classId}>{t('common.edit')}</a></>}{r.todo && <> · <a href={href('class', r.todo.classId, 'todo')} data-ttodo={r.todo.classId}>{t('home.row_todo', { n: r.todo.n })}</a></>}</span>
         {r.att && <a class={'tatt' + (r.att.taken ? ' done' : '')} href={href('class', r.att.classId, 'people', 'attendance')} data-tatt={r.att.classId}>{attLine(r.att)}</a>}</li>; })}</ol>
   </section>;
 }
@@ -163,12 +164,21 @@ function Earlier({ v, menu }) {
     <ul class="card hlist">{list.map(m => <Line kind="old" id={m.id} icon="inbox" title={raw(m.name) || t('home.student_work')} menu={menu(m)} href={m.open ? href('mark', m.id) : null}
       sub={dot([raw(m.cls), m.stale ? t('home.old_stale') : m.back ? t('home.old_returned', { date: day(m.back) }) : t('home.old_worked', { date: day(m.t) }), m.of ? t('home.old_scored', { done: m.done, of: m.of }) : null, m.open ? null : t('home.old_notkept')])} />)}</ul></section>;
 }
+const homeGot = {};
+function useHomeParts(names) {
+  const [, bump] = useState(0), key = names.join(',');
+  useEffect(() => {
+    const miss = names.filter(n => n && !homeGot[n]);
+    if (miss.length) Promise.all(miss.map(n => PARTS[n]().then(m => (homeGot[n] = m), e => { console.error(e); toast(t('app.chunk_failed')); }))).then(() => bump(x => x + 1));
+  }, [key]);
+  return names.map(n => (n && homeGot[n]) || null);
+}
 export default function Home({ classes }) {
-  const [v, now] = useHome(), plan = usePlan(), Sv = usePart('setsave', matchMedia('(max-width:640px)').matches);   // a phone's sign-in card
-  const [fg, setFg] = useState(null), A = usePart('asg', !!fg);
-  const TD = usePart('hometodo');   // Forget (class/assignment.jsx), asked first
-  const OS = usePart('oldsample', !!(v && v.oldSample && !sampleOn())), G = usePart('homeg', !matchMedia('(max-width:640px)').matches);   // a sample class from before; Google in the header
-  const DR = usePart('homedrop');   // new student work dropped anywhere on Home, and Bring in papers (app/home/drop.jsx)
+  const [v, now] = useHome(), plan = usePlan(), phone = matchMedia('(max-width:640px)').matches;
+  const Sv = usePart('setsave', phone);   // a phone's sign-in card
+  const [fg, setFg] = useState(null), A = usePart('asg', !!fg);   // Forget (class/assignment.jsx), asked first
+  const [TD, DR, G] = useHomeParts(phone ? ['hometodo', 'homedrop'] : ['hometodo', 'homedrop', 'homeg']);
+  const OS = usePart('oldsample', !!(v && v.oldSample && !sampleOn()));   // a sample class from before
   const Sf = useSaving(), fs = Sf && Sf.folder ? Sf.folder().state : '', FX = usePart('folderfix', fs === 'ask' || fs === 'decide');   // the folder needs a press
   const menu = m => ({ label: t('home.row_more', { name: m.name || t('home.student_work') }), items: [{ label: t('home.forget'), icon: 'trash', onSelect: () => setFg(m) }] });
   const d = new Date(now);
@@ -176,7 +186,6 @@ export default function Home({ classes }) {
   if (v.error) return <div class="page"><header class="ph"><h1>{greeting(d)}</h1></header><EmptyState icon="warn" title={t('home.read_failed')} /></div>;
   const c = v.counts, say = [c.classesToday ? t('home.say_classes', { n: c.classesToday }) : '', c.mark ? t('home.say_mark', { n: c.mark }) : '', c.back ? t('home.say_back', { n: c.back }) : '', c.toPlan ? t('home.say_plan', { n: c.toPlan }) : '', c.missing ? t('home.say_missing', { n: v.missing.reduce((a, x) => a + x.n, 0) }) : ''].filter(Boolean).join(' ');
   const pk = pickUp(plan, now);
-  const left = new Map((classes || []).map((x, i) => [x.loose ? '' : x.name, { ...x, i }]));
   return <div class="page home">
     <header class="ph hello"><div><h1>{greeting(d)}</h1><p data-raw>{date(d, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
       <div class="row gap">{G && G.HomeGoogle && <G.HomeGoogle />}{DR && <DR.HomeBring L={{ bring: t('home.dr_bring'), files: t('home.dr_files'), folder: t('home.dr_folder'), scan: t('home.dr_scan'), match: t('home.dr_match'), failed: t('home.dr_failed') }} />}<HomeFocus /><a class="btn" href={href('calendar')}><Icon name="week" />{t('home.this_week')}</a></div></header>

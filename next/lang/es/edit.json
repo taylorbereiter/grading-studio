@@ -54,7 +54,7 @@
  "edit.look_about": "Colores y fondo de todas las diapositivas de esta lección. Los diseños y tu texto no cambian.",
  "edit.look_yours": "(tu plantilla)",
  "edit.tips": "Consejos de edición",
- "edit.tip_box": "Haz clic en un cuadro de texto de la diapositiva para seleccionarlo: su tamaño de letra aparece junto a la diapositiva, con El más grande que cabe.",
+ "edit.tip_box": "Haz clic en un cuadro de la diapositiva para escribir en él ahí mismo: su tamaño de letra aparece junto a la diapositiva, con El más grande que cabe.",
  "edit.tip_move": "Arrastra la barra de un cuadro seleccionado para moverlo, o una esquina o un lado para cambiar su tamaño. Restaurar lo devuelve a donde lo pone el diseño.",
  "edit.tip_lists": "En el texto de la diapositiva, Ctrl+Shift+8 crea viñetas y Ctrl+Shift+7 números. Tab crea un punto más pequeño bajo el de arriba; Shift+Tab lo devuelve.",
  "edit.tip_format": "Ctrl+B, I y U ponen las palabras en negrita, cursiva o subrayado; A les da uno de los colores de la diapositiva. Shift+Enter empieza un párrafo nuevo sin viñeta.",
@@ -70,6 +70,11 @@
  "edit.size_usual_n": "Normal ({n} pt)",
  "edit.size_usual": "Normal",
  "edit.size_fit": "El más grande que cabe",
- "edit.box_hint": "Haz clic en un cuadro de la diapositiva para seleccionarlo. Arrastra su barra para moverlo y una esquina para cambiar su tamaño.",
- "edit.body_hint": "La negrita, los colores, las viñetas y los números se ven como en la diapositiva."
+ "edit.box_hint": "Haz clic en un cuadro de la diapositiva para escribir en él. Arrastra su barra para moverlo y una esquina para cambiar su tamaño.",
+ "edit.body_hint": "La negrita, los colores, las viñetas y los números se ven como en la diapositiva.",
+ "edit.ph_title": "Haz clic para escribir un título",
+ "edit.ph_text": "Haz clic para escribir",
+ "edit.ph_pic": "Haz clic para añadir una imagen",
+ "edit.ph_video": "Haz clic para añadir un enlace de vídeo",
+ "edit.ph_source": "Haz clic para añadir de dónde es la imagen"
 }

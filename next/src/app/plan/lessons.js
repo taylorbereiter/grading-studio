@@ -13,8 +13,20 @@ export const plus = (s, n) => { const d = at(s); d.setDate(d.getDate() + n); ret
 export const today = () => iso(new Date());
 export const mins = s => { const m = /^(\d{1,2}):(\d\d)/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
 
+const IDX = new WeakMap();
+function idxOf(p) {
+  if (!p || typeof p !== 'object') return null;
+  let x = IDX.get(p); if (x) return x;
+  const s = new Map(), o = new Map(), c = new Map();
+  for (const l of (p.lessons || [])) if (Array.isArray(l.slots)) for (const t of l.slots) {
+    const k = t.classId + '\0' + t.date, a = s.get(k); if (!a) s.set(k, [l]); else if (!a.includes(l)) a.push(l);
+  }
+  for (const d of (p.setup?.daysOff || [])) if (d?.date && !o.has(d.date)) o.set(d.date, d);
+  for (const k of (p.setup?.classes || [])) if (k && k.id != null) c.set(String(k.id), k);
+  return IDX.set(p, x = { s, o, c }), x;
+}
 // The lessons on a class's period. A lesson planned for two sections is in both.
-export const lessonsOn = (p, classId, day) => ((p && p.lessons) || []).filter(l => Array.isArray(l.slots) && l.slots.some(s => s.classId === classId && s.date === day));
+export const lessonsOn = (p, classId, day) => (idxOf(p)?.s.get(classId + '\0' + day) || []).slice();
 // 'taught' (where the class got to was noted), 'ready' (she said so, or its finished deck is in), 'draft', or 'none'.
 export function stateOf(l, classId, day) {
   if (!l) return 'none';
@@ -28,9 +40,9 @@ export const STATE_LINE = { taught: 'plan.taught', ready: 'plan.ready', draft: '
 
 // The periods on a day: [{ c, m, date }] in time order, none on a day off (src/planner/lessons.js meetingsOn).
 export function periods(p, day) { return p && p.setup ? engine(p).meetingsOn(day) : []; }
-export const dayOff = (p, day) => ((p && p.setup && p.setup.daysOff) || []).find(d => d && d.date === day) || null;
+export const dayOff = (p, day) => idxOf(p)?.o.get(day) || null;
 export const eventsOn = (p, day) => ((p && p.setup && p.setup.events) || []).filter(e => e && (e.date === day || (e.to && e.date <= day && day <= e.to)));
-export const classOf = (p, id) => ((p && p.setup && p.setup.classes) || []).find(c => c && String(c.id) === String(id)) || null;
+export const classOf = (p, id) => idxOf(p)?.c.get(String(id)) || null;
 
 // A new lesson in an empty period, and on the other section's matching period that week when it shares the course
 // (src/planner/lessons.js createLesson + partnerSlots). Returns the lesson as stored.

@@ -54,7 +54,7 @@
  "edit.look_about": "这节课每张幻灯片的颜色和背景。版式和你的文字保持不变。",
  "edit.look_yours": "（你的模板）",
  "edit.tips": "编辑小技巧",
- "edit.tip_box": "点一下幻灯片上的文本框来选中：它的字号会显示在幻灯片旁，还有“最大可容纳”。",
+ "edit.tip_box": "点一下幻灯片上的框，就能直接在原处输入：它的字号会显示在幻灯片旁，还有“最大可容纳”。",
  "edit.tip_move": "拖动选中框的横条可移动，拖动角或边可调整大小。“恢复位置”会让它回到版式中的位置。",
  "edit.tip_lists": "在幻灯片文字中，Ctrl+Shift+8 生成项目符号，Ctrl+Shift+7 生成编号。Tab 会在上一点下面加一个小点；Shift+Tab 移回去。",
  "edit.tip_format": "Ctrl+B、I 和 U 让文字加粗、倾斜或加下划线；A 给文字套用幻灯片的一种颜色。Shift+Enter 开始新段落，不加项目符号。",
@@ -70,6 +70,11 @@
  "edit.size_usual_n": "常规（{n} pt）",
  "edit.size_usual": "常规",
  "edit.size_fit": "最大可容纳",
- "edit.box_hint": "点一下幻灯片上的框来选中。拖动横条可移动，拖动角可调整大小。",
- "edit.body_hint": "加粗、颜色、项目符号和编号会按幻灯片上的样子显示。"
+ "edit.box_hint": "点一下幻灯片上的框即可输入。拖动横条可移动，拖动角可调整大小。",
+ "edit.body_hint": "加粗、颜色、项目符号和编号会按幻灯片上的样子显示。",
+ "edit.ph_title": "点一下输入标题",
+ "edit.ph_text": "点一下输入文字",
+ "edit.ph_pic": "点一下添加图片",
+ "edit.ph_video": "点一下添加视频链接",
+ "edit.ph_source": "点一下添加图片出处"
 }

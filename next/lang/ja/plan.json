@@ -434,5 +434,7 @@
  "plan.not_reviewed": "未確認",
  "plan.pick_up": "前回の続きから",
  "plan.off_timetable": "時間割にない",
- "plan.no_such_class": "「{name}」というクラスはまだありません。サイドバーの「クラスを追加」で作れます。"
+ "plan.no_such_class": "「{name}」というクラスはまだありません。サイドバーの「クラスを追加」で作れます。",
+ "plan.edit_lesson": "授業を編集",
+ "plan.edit_done": "完了"
 }

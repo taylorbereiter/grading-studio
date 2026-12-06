@@ -299,5 +299,8 @@
  "mark.sw_dl": "Ein Download",
  "mark.sw_unscored": "noch nicht bewertet",
  "mark.sw_nothing": "nichts abgegeben",
- "mark.not_papers": "Das ist eine Mitnahmedatei, keine Arbeiten. Zum Übernehmen: Einstellungen, Speichern und Synchronisieren, Arbeit übernehmen."
+ "mark.not_papers": "Das ist eine Mitnahmedatei, keine Arbeiten. Zum Übernehmen: Einstellungen, Speichern und Synchronisieren, Arbeit übernehmen.",
+ "mark.m_open_link": "Link öffnen",
+ "mark.m_copy_link": "Link kopieren",
+ "mark.pdf_links": "Links in dieser Arbeit"
 }

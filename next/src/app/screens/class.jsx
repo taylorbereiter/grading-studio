@@ -16,6 +16,7 @@ import { lessonsOn, stateOf, arrived, STATE_LINE, periods, dayOff, today, plus, 
 import { saveFailed } from '../plan/save.js';
 import '../plan/rev-lines.js';
 import Later from './later.jsx';
+import { goNew } from '../old-routes.js';
 import { UnitSheet } from '../plan/unit-edit.jsx';
 import { usePart } from '../parts.js';
 import { planCtx } from '../plan/ctx-on.js';
@@ -65,7 +66,7 @@ function CourseLine({ p, c, lib }) {
   const loose = (p.lessons || []).filter(l => !(l.slots || []).length).sort((a, b) => (b.updated || 0) - (a.updated || 0));
   // The weeks to show: the unit's, or without units the four weeks around today.
   const weeks = u ? u.weeks.map((w, i) => ({ mon: plus(u.start, i * 7), focus: w && w.focus, n: i + 1 })) : [-1, 0, 1, 2].map(i => ({ mon: plus(mon, i * 7), focus: '', n: 0 }));
-  const plan = async day => { if (busy) return; setBusy(true); try { const l = await newLesson(p, c.id, day); go('lesson', l.id); } catch (e) { saveFailed(e); } finally { setBusy(false); } };
+  const plan = async day => { if (busy) return; setBusy(true); try { const l = await newLesson(p, c.id, day); go('lesson', l.id, 'edit'); } catch (e) { saveFailed(e); } finally { setBusy(false); } };
   return <div class={'courseline' + (bes ? ' with-beside' : '')} onContextMenu={e => planCtx(e, { p, where: u ? { k: 'unit', v: u.title } : { k: 'planner' } })}>
     {bes && Bs && <Bs.default p={p} u={u} onClose={() => setBes(false)} />}
     {units.length > 0 && <nav class="ustrip" aria-label={t('plan.units')}>
@@ -121,6 +122,8 @@ export default function ClassPage({ route, classes }) {
   const lib = (classes || []).filter(x => !x.loose);
   const x = (classes || []).find(k => (k.id || '-') === route.params.id);
   const tab = TABS.includes(route.params.tab) ? route.params.tab : 'course';
+  // a tab of the previous version's class page (#/class/<id>/gradebook…): the new tab with that work (old-routes.js)
+  useEffect(() => { if (route.params.tab && !TABS.includes(route.params.tab)) goNew(); }, [route.path]);
   const [pins, setPins] = useState([]), [pk, setPk] = useState(false), Pk = usePart('picker', pk), Cl = usePart('clink', !!x && !x.loose);
   // An address for a class that isn't there (src/app/screens.js noClass): said, and the class list; checked against a fresh read, so
   // a class made a moment ago isn't taken for one that's gone. #/class-named/<name> (the Planner's sidebar link) finds it by name.
@@ -132,10 +135,15 @@ export default function ClassPage({ route, classes }) {
       if (!live) return;
       if (nm != null) { const k = all.find(c => !c.loose && String(c.name).trim().toLowerCase() === String(nm).trim().toLowerCase()); if (k) return location.replace(href('class', k.id)); }
       else if (all.some(c => (c.id || '-') === id)) return;
+      else if (p && p.setup && Array.isArray(p.setup.classes)) {
+        const pc = p.setup.classes.find(c => String(c.id) === String(id));
+        const k = pc && all.find(c => !c.loose && String(c.name).trim().toLowerCase() === String(pc.name).trim().toLowerCase());
+        if (k) return location.replace(href('class', k.id));
+      }
       toast(t('plan.no_such_class', { name: nm != null ? nm : id })); go('classes');
     }, e => console.error(e));
     return () => { live = false; };
-  }, [id, nm, !!classes, !!x]);
+  }, [id, nm, !!classes, !!x, !!p]);
   const Work = usePart('work', tab === 'work'), People = usePart('people', tab === 'people' || route.params.id === 'new'), Grades = usePart('grades', tab === 'grades'), Todo = usePart('ctodo', tab === 'todo');
   if (route.params.id === 'new') return <div class="page classpage"><header class="ph"><h1>{t('nav.add_class')}</h1></header>
     {People ? <People.RosterDialog c={null} onClose={id => (id ? go('class', id, 'people') : history.length > 1 ? history.back() : go('home'))} /> : <div class="loading" aria-busy="true" />}</div>;

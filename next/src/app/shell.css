@@ -2,7 +2,7 @@
 html,body{height:100%}
 a.btn{text-decoration:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:var(--t3)/1.5 var(--f);-webkit-font-smoothing:antialiased}
-.shell{display:grid;grid-template-columns:calc(248px * var(--uz,1)) minmax(0,1fr);height:100vh;height:100dvh}
+.shell{display:grid;grid-template-columns:calc(228px * var(--uz,1)) minmax(0,1fr);height:100vh;height:100dvh}
 .shell.folded{grid-template-columns:0 minmax(0,1fr)}
 .skip{position:absolute;left:8px;top:-60px;z-index:50;background:var(--s);padding:8px 12px;border-radius:var(--r2);box-shadow:var(--sh-f)}
 .skip:focus{top:8px}
@@ -10,10 +10,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:var(--t3)/1.5 var(--f);
 .mute{color:var(--mute)}
 
 /* sidebar */
-.side{background:color-mix(in oklab,var(--bg) 78%,transparent);backdrop-filter:saturate(1.4) blur(20px);-webkit-backdrop-filter:saturate(1.4) blur(20px);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px 10px;gap:1px;overflow:auto;position:relative;z-index:2;min-width:0}
+.side{background:var(--bg);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px 10px;gap:1px;overflow:auto;position:relative;z-index:2;min-width:0}
 .side.folded{visibility:hidden}
-.side .brand{display:flex;align-items:center;gap:9px;padding:2px 2px 12px 8px;font-weight:600;font-size:var(--t3);letter-spacing:-.01em}
-.side .brand .bn{flex:1}
+.side .brand{display:flex;align-items:center;gap:4px;padding:2px 2px 10px 4px;font-weight:600;font-size:var(--t3);letter-spacing:-.01em}
+.side .bpick{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:var(--r2);font:inherit;color:var(--ink);transition:background var(--d1)}
+.side .bpick:hover{background:rgba(var(--hv),.05)}
+.side .bpick .bn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side .bpick>.i{color:var(--mute)}
 .side .logo{width:22px;height:22px;border-radius:6px;background:var(--ink);color:var(--bg);display:grid;place-items:center}
 .side .logo .i{width:14px;height:14px}
 .side .find{display:flex;align-items:center;gap:8px;height:var(--h3);padding:0 6px 0 10px;border-radius:var(--r2);background:var(--s);box-shadow:var(--sh-btn);color:var(--mute);font:inherit;font-size:var(--t2);margin:0 0 12px;border:0;cursor:pointer;text-align:left}
@@ -37,9 +40,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:var(--t3)/1.5 var(--f);
 .strip.sample{background:var(--g100)}
 .strip.bad{background:var(--s);color:var(--warn);border-bottom:2px solid var(--warn)}.strip .sbacts{margin-left:auto}.strip .sbacts .btn{margin-left:0}
 .tabover{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:40px;text-align:center;font-size:var(--t4,18px);color:#fff;background:rgba(10,14,20,.78)}
-.page{max-width:1160px;margin:0 auto;padding:32px 44px 72px;animation:vin var(--d2) var(--ease) both}
+.page{max-width:1440px;margin:0 auto;padding:32px 36px 64px;animation:vin var(--d2) var(--ease) both}
 .page.narrow{max-width:720px}
-@keyframes vin{from{opacity:0;transform:translateY(4px)}}
+@keyframes vin{from{opacity:0}}
 .ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:4px 0 22px}
 .ph h1{font-size:var(--t6);font-weight:600;letter-spacing:-.022em;margin:0;outline:none}
 .ph p{margin:4px 0 0;color:var(--mute)}
@@ -51,7 +54,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:var(--t3)/1.5 var(--f);
 
 /* Home */
 .home .say{margin:-12px 0 20px;color:var(--mute)}
-section.now{padding:22px 22px 0;border-radius:16px;box-shadow:var(--sh-r2);background:var(--s);overflow:hidden}
+section.now{padding:22px 24px 0;border-radius:16px;box-shadow:var(--sh-r2);background:var(--s);overflow:hidden}
+@media (min-width:780px){
+  .now .nowtop:has(.first){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:32px;align-items:start}
+  .now .nowtop:has(.first)>:not(.first){grid-column:1}
+  .now .nowtop .first{grid-column:2;grid-row:1 / span 5;align-self:center;margin:0}
+}
+.now .nowtop .first .slidebox{box-shadow:var(--sh-r2)}
 .now .cls{display:flex;align-items:center;gap:8px;font-size:var(--t2);color:var(--ink2);font-weight:500}
 .now .cls .mute{font-weight:400}
 .now .cd{display:flex;align-items:baseline;gap:10px;margin-top:10px}
@@ -108,13 +117,14 @@ section.now .empty{padding-bottom:22px}
 .setg{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;align-items:start}
 .setnav{display:flex;flex-direction:column;gap:1px;position:sticky;top:0}
 .setbody .looks{margin-top:8px}
+.setbody .opensin{margin-top:16px;align-items:flex-start}
 
 /* phone tabs */
 .tabbar{display:none}
 @media (max-width:640px){
   .shell,.shell.folded{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
   .side,.unfold{display:none}
-  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:color-mix(in oklab,var(--s) 85%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--s);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
   .tb{display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;font-size:11px;color:var(--mute);text-decoration:none;background:none;border:0;padding:4px 0;min-height:44px;cursor:pointer}
   .tb[aria-current="page"]{color:var(--acc-ink)}
   .tabbar .upd{grid-column:1/-1;padding:2px 8px 8px}
@@ -162,5 +172,59 @@ section.now .empty{padding-bottom:22px}
 .hnext .link{display:inline-flex;align-items:center;gap:4px;color:var(--acc-ink);text-decoration:none;font-size:var(--t2)}
 .now .day .tatt{font-size:var(--t1);color:var(--acc-ink);text-decoration:none}
 .now .day .tatt.done{color:var(--mute)}
+.now .day .tm a{color:var(--acc-ink);text-decoration:none}.now .day .tm a:hover{text-decoration:underline}
 .sampletry a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}.strip.sample>span{flex:1;min-width:0}
 .hfoot{margin-top:24px;font-size:var(--t1)}
+
+/* ── v2 polish: hover, press and focus feel for the shell and Home. Only transform, opacity, colours and shadows move. ── */
+/* the app switcher: a pill that lifts under the pointer, its chevron nudging down */
+.side .bpick{transition:background-color var(--d1),box-shadow var(--d1),transform var(--d1) var(--ease)}
+.side .bpick:hover{background:var(--s);box-shadow:var(--sh-btn)}
+.side .bpick:active{transform:scale(.985);background:var(--g50)}
+.side .bpick:focus-visible{outline-offset:1px}
+.side .bpick>.i{transition:transform var(--d1) var(--ease),color var(--d1)}
+.side .bpick:hover>.i{color:var(--ink);transform:translateY(1px)}
+.side .logo{transition:transform var(--d2) var(--spring)}
+.side .bpick:hover .logo{transform:rotate(-5deg)}
+.side .find{transition:box-shadow var(--d1),color var(--d1),background-color var(--d1)}
+.side .find:hover{color:var(--ink2);box-shadow:0 0 0 1px var(--line-3),0 1px 2px rgba(var(--shc),.07)}
+.side .find:active{background:var(--g50)}
+.swt{transition:transform var(--d1) var(--ease),box-shadow var(--d1)}
+.swt:hover{transform:scale(1.1)}
+.swt:active{transform:scale(.96)}
+/* phone tabs: the tab in view carries a short accent line; a press gives a little */
+@media (max-width:640px){
+  .tb{position:relative;transition:color var(--d1),transform var(--d1) var(--ease)}
+  .tb .i{transition:transform var(--d2) var(--spring)}
+  .tb:active{transform:scale(.94)}
+  .tb[aria-current="page"]::before{content:"";position:absolute;top:-6px;left:50%;width:22px;height:2px;margin-left:-11px;border-radius:0 0 2px 2px;background:var(--acc)}
+  .tb[aria-current="page"] .i{transform:translateY(-1px)}
+}
+/* Home */
+.now .cd b{font-variant-numeric:tabular-nums}
+.now .day .p{transition:background-color var(--d1),box-shadow var(--d1)}
+.now .day li.on .p{box-shadow:0 0 0 2px var(--acc),0 0 0 5px var(--acc-ring)}
+.ctable .row:active{background:var(--g100)}
+.ctable .row .tm b{font-variant-numeric:tabular-nums}
+.hl{transition:background-color var(--d1)}
+/* (the arrow's drawing moves, never the button: the button's ::after is what makes the whole row press) */
+.hl .go{transition:background-color var(--d1),color var(--d1)}
+.hl .go .i{transition:transform var(--d1) var(--ease)}
+.hl:has(>.go):hover>.go{color:var(--ink)}
+.hl:has(>.go):hover>.go .i{transform:translateX(2px)}
+.hl:has(>.go):active{background:var(--g150)}
+.hrow .link{transition:color var(--d1)}
+.htodo .tick{transition:background-color var(--d1),box-shadow var(--d1),transform var(--d2) var(--spring)}
+.htodo .tick:hover{box-shadow:inset 0 0 0 1.5px var(--edge)}
+.htodo .tick:active{transform:scale(.86)}
+.htodo .hl .tx b{transition:color var(--d2)}
+.htodo .tdadd{transition:background-color var(--d1)}
+.htodo .tdadd:focus-within{background:var(--s2)}
+/* the bars fill from the left as they come in (a scale, so nothing is laid out again) */
+.hnext .bt i{border-radius:inherit;transform-origin:left center;animation:barin var(--d3) var(--ease) both}
+@keyframes barin{from{transform:scaleX(0)}}
+html.still .hnext .bt i{animation:none}
+@media (prefers-reduced-motion:reduce){.hnext .bt i{animation:none}}
+.prf{transition:opacity var(--d1),background-color var(--d2)}
+.prf button{transition:background-color var(--d1)}
+.prf button:hover{background:color-mix(in srgb,currentColor 16%,transparent)}

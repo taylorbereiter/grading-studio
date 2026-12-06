@@ -88,7 +88,7 @@ export default function Todo({ route, classes }) {
           {named.map(p => <FChip on={f === 'p:' + p.id} k={'p:' + p.id} set={setFilter} icon="user">{raw(p.name)}</FChip>)}
         </div>
         {fp && <div class="tdpbar" data-td-person><Icon name="user" size="xs" /><b data-raw>{fp.name}</b>{fp.role && raw(' · ' + fp.role)}
-          {fp.email && <a class="btn sm" href={'mailto:' + encodeURIComponent(fp.email)}><Icon name="mail" size="xs" />{t('todo.email')}</a>}<a class="link" href={href('school')}>{t('todo.on_school')}</a></div>}
+          {fp.email && <a class="btn sm" href={'mailto:' + encodeURIComponent(fp.email).replace(/%40/g, '@')}><Icon name="mail" size="xs" />{t('todo.email')}</a>}<a class="link" href={href('school')}>{t('todo.on_school')}</a></div>}
         {week ? <Week ctx={ctx} rows={shown} /> : <>
           <div class="tdbar">
             <div class="seg sm" role="radiogroup" aria-label={t('todo.by')}>{[['day', 'todo.by_day'], ['cat', 'todo.by_cat']].map(([k, l]) => <button type="button" role="radio" aria-checked={String(by === k)} onClick={() => { setBy(k); pref('gs.tdBy', k); }} data-td-by={k}>{t(l)}</button>)}</div>
@@ -219,7 +219,8 @@ function Pane({ ctx, r, close }) {
   const when = <div class="tdf"><span class="tdlab">{t('todo.when')}</span><div class="tdv">
     {chip(r.d === today, t('todo.today'), () => setDay(today), 'today')}{chip(r.d === E.tdAdd(today, 1), t('todo.tomorrow'), () => setDay(E.tdAdd(today, 1)), 'tomorrow')}
     {chip(r.d === E.tdNextMon(today), t('todo.next_week'), () => setDay(E.tdNextMon(today)), 'week')}{r.own && chip(!r.d, t('todo.no_day'), () => setDay(''), 'none')}
-    <input type="date" class="input sm" value={r.d} aria-label={t('todo.pick_day')} title={t('todo.pick_day')} onChange={e => setDay(e.currentTarget.value || '')} data-td-date /></div></div>;
+    <input type="date" class="input sm" value={r.d} aria-label={t('todo.pick_day')} title={t('todo.pick_day')}
+      onChange={e => { const v = e.currentTarget.value || ''; if (!v || v >= '2000-01-01') setDay(v); }} data-td-date /></div></div>;
   const catF = <div class="tdf"><label class="tdlab" for="td-cat">{t('todo.category')}</label><div class="tdv">
     <select id="td-cat" class="input sm" value={ck.id || '-'} onChange={e => pickCat(e.currentTarget.value)} data-td-cat>
       {E.tdCats().map(k => <option value={k.id}>{catName(k)}</option>)}<option value="-">{t('todo.no_cat')}</option><option value="+">{t('todo.cat_new')}</option></select>
@@ -254,7 +255,7 @@ function Pane({ ctx, r, close }) {
       {si >= 0 ? <a class="link" href={href('class', c.id, 'people', si + 1)}>{t('todo.open_their')}</a> : a ? <a class="link" href={href('class', c.id)}>{t('todo.open_class')}</a> : null}</div></div>}
     {<div class="tdf"><label class="tdlab" for="td-ppl">{t('todo.people')}</label><div class="tdv">
       {mine.map(p => <span class="chip" data-td-person={p.id}><Icon name="user" size="xs" />{raw(p.name)}
-        {p.email && <a class="link" href={'mailto:' + encodeURIComponent(p.email) + '?subject=' + encodeURIComponent(it.x)} title={t('todo.write_to', { email: p.email })}>{t('todo.email')}</a>}
+        {p.email && <a class="link" href={'mailto:' + encodeURIComponent(p.email).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(it.x)} title={t('todo.write_to', { email: p.email })}>{t('todo.email')}</a>}
         <IconButton icon="x" size="sm" label={t('todo.take_person', { name: p.name })} onClick={() => put(r.id, { ppl: (it.ppl || []).filter(x => x !== p.id) })} /></span>)}
       {<select id="td-ppl" class="input sm" value="" data-td-ppl onChange={e => { const pid = e.currentTarget.value; e.currentTarget.value = ''; if (pid === '+') newOne(); else if (pid && !(it.ppl || []).includes(pid)) add(pid); }}>
         <option value="">{mine.length ? t('todo.add_someone_else') : t('todo.add_someone')}</option>{others.map(p => <option value={p.id}>{p.role ? p.name + ' · ' + p.role : p.name}</option>)}<option value="+">{t('todo.someone_new')}</option></select>}
@@ -333,7 +334,8 @@ function Week({ ctx, rows }) {
     await todoChange(t('todo.u_add'), E => { const it = E.todoAdd(v, null, day ? { d: day } : null); if (it && cf && !it.c) E.tdPut(it.id, { c: cf }); return it; }, plan);
     const again = document.querySelector('[data-td-day="' + day + '"] .tdwadd input'); if (again) again.focus();
   };
-  const dnd = day => ({ onDragOver: e => { if (drag.current) { e.preventDefault(); e.currentTarget.classList.add('over'); } }, onDragLeave: e => e.currentTarget.classList.remove('over'),
+  const dnd = day => ({ onDragOver: e => { if (drag.current) { e.preventDefault(); e.currentTarget.classList.add('over'); } },
+    onDragLeave: e => { if (!e.relatedTarget || !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('over'); },
     onDrop: e => { e.preventDefault(); e.currentTarget.classList.remove('over'); const id = drag.current; drag.current = ''; if (id) move(id, day); } });
   const wrow = r => <div class={'tdw' + (r.done ? ' done' : '') + (r.auto ? ' auto' : '') + (ctx.sel === r.id ? ' sel' : '')} data-td-row={r.id} draggable={!r.done}
     onDragStart={e => { drag.current = r.id; try { e.dataTransfer.setData('text/plain', r.id); e.dataTransfer.effectAllowed = 'move'; } catch {} }} onDragEnd={() => { drag.current = ''; }}>

@@ -12,8 +12,7 @@ import { prefs } from '../../students/prefs.js';
 
 export const touchMode = () => { const v = prefs.get('gs.touch', 'auto'); return v === 'move' || v === 'draw' ? v : 'auto'; };
 let penSeen = prefs.get('gs.penSeen', false) === true, penDown = 0, penUpAt = -1e9;   // a pencil used here once is remembered
-// For the checks: what the tablet code knows now, and starting again as a browser that never saw a pencil.
-export const touchNow = () => ({ penSeen, penDown, set: touchMode() });
+// For the checks: starting again as a browser that never saw a pencil.
 export function touchReset() { prefs.del('gs.penSeen'); penSeen = false; penDown = 0; penUpAt = -1e9; }
 
 export function installTouch(P, { zoom, setZoom, commit }) {

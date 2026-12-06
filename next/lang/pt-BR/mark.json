@@ -300,5 +300,8 @@
  "mark.sw_dl": "Um download",
  "mark.sw_unscored": "ainda sem nota",
  "mark.sw_nothing": "nada entregue",
- "mark.not_papers": "É um arquivo para levar, não trabalhos. Para trazê-lo, use Trazer trabalho em Configurações, Salvamento e sincronização."
+ "mark.not_papers": "É um arquivo para levar, não trabalhos. Para trazê-lo, use Trazer trabalho em Configurações, Salvamento e sincronização.",
+ "mark.m_open_link": "Abrir link",
+ "mark.m_copy_link": "Copiar link",
+ "mark.pdf_links": "Links neste trabalho"
 }

@@ -15,8 +15,8 @@ export function Button({ variant = 'plain', size, icon, iconEnd, kbd, state, cla
   </button>;
 }
 // An icon button always has a label: read out, and shown as a tooltip.
-export function IconButton({ icon, label, variant = 'quiet', size, kbd, tip = true, ...rest }) {
-  const b = <Button variant={variant} size={size} class="icon" aria-label={label} {...rest}><Icon name={icon} size={size === 'lg' ? 'lg' : undefined} /></Button>;
+export function IconButton({ icon, label, variant = 'quiet', size, kbd, tip = true, class: c, ...rest }) {
+  const b = <Button variant={variant} size={size} class={cx('icon', c)} aria-label={label} {...rest}><Icon name={icon} size={size === 'lg' ? 'lg' : undefined} /></Button>;
   return tip ? <Tooltip text={label} kbd={kbd}>{b}</Tooltip> : b;
 }
 
@@ -143,4 +143,3 @@ export function Progress({ value, max = 1, label, text }) {
     <div class={cx('bar', !known && 'ind')} role="progressbar" aria-label={label} aria-valuemin="0" aria-valuemax={known ? max : undefined} aria-valuenow={known ? value : undefined}><i style={known ? { width: Math.min(100, value / max * 100) + '%' } : undefined} /></div></div>;
 }
 export const Spinner = ({ label }) => <span class="spin" role="status" aria-label={label} />;
-export const Kbd = ({ keys }) => <>{keys.map(k => <kbd>{k}</kbd>)}</>;

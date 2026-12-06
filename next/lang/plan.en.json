@@ -434,5 +434,7 @@
  "plan.not_reviewed": "Not reviewed",
  "plan.pick_up": "Pick up where you left off",
  "plan.off_timetable": "Not on the timetable",
- "plan.no_such_class": "There is no class called “{name}” yet. Add a class in the sidebar to make one."
+ "plan.no_such_class": "There is no class called “{name}” yet. Add a class in the sidebar to make one.",
+ "plan.edit_lesson": "Edit lesson",
+ "plan.edit_done": "Done"
 }

@@ -6,19 +6,18 @@ import { watchWindows } from '../mark/windows.js';
 import { h, Fragment } from 'preact';
 import { useRove } from '../mark/rove.js';
 import { useState, useEffect, useRef, useMemo, useCallback } from 'preact/hooks';
-import { Tabs, Button, IconButton, Icon, EmptyState, Dialog, Progress, Avatar, TextInput, Menu, Mic } from '../../ui/index.js';
+import { Tabs, Button, IconButton, Icon, EmptyState, Dialog, Progress, Avatar, TextInput, Menu, Mic, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { go, href, PARTS } from '../router.js';
 import { register, pieces } from '../../services/shortcuts.js';
 import { addCommand } from '../../services/commands.js';
 import { assistant } from '../../services/assistant.js';
-import { openPages, renderPage, fitScale } from '../mark/paper.js';
+import { openPages, peekPages, renderPage, fitScale } from '../mark/paper.js';
 import { installTouch } from '../mark/touch.js';
 import { use, gradeOf, maxPoints, fmtNum, state, rowSteps, rowTop, setupOver, DEFAULT_SETUP, SCALE12, SCALE_FIVES, noScore, xcSay, ibSetup, quizOn } from '../../engines/gcore.js';
 import { prefs } from '../../students/prefs.js';
 import { onSaved } from '../../shared/saved.js';
 import { shownName, anonOn, anonOrder, quizLabel } from '../../engines/gdraw.js';
-import { toast } from '../../ui/index.js';
 import '../mark/lines.js';
 
 // The checks' way in (next/test/browser/mark.test.js): the open work, drawing one page at a given scale, and waiting for a save.
@@ -70,10 +69,13 @@ const LF_LINE = { all: () => t('mark.lf_all'), todo: fm => t(fm ? 'mark.lf_finis
 const shownOrder = (b, lf, cur, fm) => (anonOn() ? anonOrder() : b.students.map((st, i) => i)).filter(i => lf === 'all' || i === cur || LF_MATCH[lf](b.students[i], b, fm));
 const isMarked = st => { const g = gradeOf(st); return !!g.done && !st.gap; };
 
+const useAway = (on, ref, off) => useEffect(() => { if (!on) return; const h = e => { if (ref.current && !ref.current.contains(e.target)) off(); }; document.addEventListener('pointerdown', h, true); return () => document.removeEventListener('pointerdown', h, true); }, [on]);
 function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, fm, onHide, onShuffle }) {
-  const [q, setQ] = useState(''), box = useRef(null), [pts, setPts] = useState(() => !!prefs.get('gs.listPts', false)), [menu, setMenu] = useState(false);
+  const [q, setQ] = useState(''), box = useRef(null), rowsRef = useRef(null), menuRef = useRef(null), [pts, setPts] = useState(() => !!prefs.get('gs.listPts', false)), [menu, setMenu] = useState(false);
   const findNow = () => { if (fold) setFold(false); setTimeout(() => { const i = box.current && box.current.querySelector('input'); if (i) i.focus(); }); };
   useEffect(() => register({ id: 'mark-find', keys: '/', label: 'mark.find', run: findNow }), [fold]);
+  useEffect(() => { const el = rowsRef.current && rowsRef.current.querySelector('.mk-row.on'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); }, [cur, batch]);
+  useAway(menu, menuRef, () => setMenu(false));
   const missing = batch.students.filter(st => st.grade.status === 'missing' || !st.files.length).length;
   const order = shownOrder(batch, lf, cur, fm);
   const rows = order.map(i => ({ st: batch.students[i], i, name: shownName(batch.students[i], i) })).filter(r => !q || r.name.toLowerCase().includes(q.toLowerCase()));
@@ -85,16 +87,16 @@ function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, f
     <div class="mk-lhead mute"><span>{anonOn() ? t('mark.hn_head') : t('mark.papers', { n: batch.students.filter(st => st.files.length).length })}</span>{missing > 0 && <span>{t('mark.missing_n', { n: missing })}</span>}</div>
     <div ref={box} class="mk-find" onKeyDown={findKey}><TextInput icon="search" label={t('mark.find')} placeholder={t('mark.find')} value={q} onInput={setQ} /></div>
     <div class="mk-lbar">
-      <span class="mk-lf"><button type="button" class={'chip' + (lf !== 'all' ? ' on' : '')} aria-haspopup="menu" aria-expanded={menu ? 'true' : 'false'} onClick={() => setMenu(v => !v)} data-lf-open><Icon name="menu" size="xs" />{LF_LINE[lf](fm)}</button>
+      <span ref={menuRef} class="mk-lf"><button type="button" class={'chip' + (lf !== 'all' ? ' on' : '')} aria-haspopup="menu" aria-expanded={menu ? 'true' : 'false'} onClick={() => setMenu(v => !v)} data-lf-open><Icon name="menu" size="xs" />{LF_LINE[lf](fm)}</button>
         {menu && <div class="mk-lfmenu" role="menu" aria-label={t('mark.lf_show')} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(false); } }}>{LF.map(k => { const n = count(k);
           return (k === 'all' || k === 'todo' || k === 'flag' || n > 0 || lf === k) && <button type="button" role="menuitemradio" aria-checked={lf === k ? 'true' : 'false'} data-lf={k} onClick={() => { setLf(k); setMenu(false); }}><span>{LF_LINE[k](fm)}</span><span class="mute">{n}</span></button>; })}
           {!fm && <><b class="sep mute" role="presentation">{t('mark.lf_way')}</b>{[[false, 'mark.lf_pct', 'pct'], [true, 'mark.lf_pts', 'pts']].map(([v, k, d]) => <button type="button" role="menuitemradio" aria-checked={pts === v ? 'true' : 'false'} onClick={() => { way(v); setMenu(false); }} data-way={d}><span>{t(k)}</span></button>)}</>}
           {onReport && <button type="button" role="menuitem" class="sep" onClick={() => { setMenu(false); onReport(); }} data-report><span>{t('mark.op_title')}</span></button>}
           <button type="button" role="menuitem" class="sep" onClick={() => { setMenu(false); setFold(true); }} data-listfold><span>{t('mark.list_fold')}</span><kbd>[</kbd></button></div>}</span>
       <span class="grow" />
-      {fold && <IconButton icon="chr" size="sm" label={t('mark.list_keep')} kbd="[" onClick={() => setFold(false)} data-listfold />}
+      <IconButton icon={fold ? 'chr' : 'chl'} size="sm" label={t(fold ? 'mark.list_keep' : 'mark.list_fold')} kbd="[" onClick={() => setFold(!fold)} data-listfold={fold ? '' : undefined} />
     </div>
-    <ol class="mk-rows">{rows.map(({ st, i, name }) => { const sc = rowScore(st, pts, fm), fl = flagged(st, batch);
+    <ol ref={rowsRef} class="mk-rows">{rows.map(({ st, i, name }) => { const sc = rowScore(st, pts, fm), fl = flagged(st, batch);
       return <li><button type="button" class={'mk-row' + (i === cur ? ' on' : '')} aria-current={i === cur ? 'true' : undefined} onClick={() => onPick(i)} data-st={i} title={fold ? name : undefined}>
         <Avatar name={name} size="sm" /><span class="nm" data-raw>{name}</span>{fl && <span class="bang" title={t('mark.lf_flagged')} aria-label={t('mark.lf_flagged')}>!</span>}
         {st.grade.status === 'late' && <span class="pill">{t('mark.late')}</span>}
@@ -109,20 +111,20 @@ function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, f
 }
 
 // One page: a canvas drawn by the current app's code at the scale the paper area allows.
-function Page({ pg, room, tall, zoom, FU }) {
+function Page({ pg, room, tall, zoom, FU, PL }) {
   const ref = useRef(null), wrap = useRef(null);
   useEffect(() => {
     if (!ref.current || !room) return;
     pg.canvas = ref.current;
     pg.wrapEl = wrap.current; if (MK) MK.M.bind(pg, wrap.current);
     renderPage(pg, fitScale(pg, room, tall, (state().disp || {}).fit, zoom));
-  }, [pg, room, zoom]);
-  return <>{FU && pg.impTop && <FU.ImpNote pg={pg} />}{FU && <FU.ScanNote pg={pg} />}<div ref={wrap} class={'pg' + (pg.out ? ' out' : '')} data-tool={state().tool}><canvas ref={ref} data-page={pg.file.path + '|' + pg.idx} />{FU && <FU.TurnChip pg={pg} />}{FU && <FU.LightChip pg={pg} />}{FU && <FU.Unskew pg={pg} />}</div></>;
+  }, [pg, room, tall, zoom]);
+  return <>{FU && pg.impTop && <FU.ImpNote pg={pg} />}{FU && <FU.ScanNote pg={pg} />}<div ref={wrap} class={'pg' + (pg.out ? ' out' : '')} data-tool={state().tool}><canvas ref={ref} data-page={pg.file.path + '|' + pg.idx} />{PL && <PL.PageLinks pg={pg} />}{FU && <FU.TurnChip pg={pg} />}{FU && <FU.LightChip pg={pg} />}{FU && <FU.Unskew pg={pg} />}</div></>;
 }
 
 // The marking tools load as a part of their own (router.js PARTS.marking, screens/mark-tools.jsx) once the paper is open, so
 // the read-only paper shows as soon as it can. Until they are there, the paper is drawn and nothing on it can be changed.
-let MK = null, TN = null, PM = null, TB = null;   // the marking tools, typed notes with the Timer, More for this paper (each its own part), and the top bar's (mark/topbar.jsx, with More)
+let MK = null, TN = null, PM = null, TB = null, PL = null;   // marking tools, typed notes, More, top bar, and PDF links (each its own part)
 const SAVE_LINE = { saving: () => t('mark.saving'), saved: () => t('mark.saved'), partly: () => t('mark.partly'), not: () => t('mark.not_saved') };
 const saveLine = k => (SAVE_LINE[k] ? SAVE_LINE[k]() : t('mark.cannot'));
 
@@ -224,24 +226,40 @@ function SideRubric({ st, onSetup }) {
   </div>;
 }
 
-function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup }) {
-  const st = batch.students[cur], [got, setGot] = useState(null), area = useRef(null), [size, setSize] = useState([0, 0]), was = useRef(null);
+function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order }) {
+  const st = batch.students[cur], [got, setGot] = useState(() => peekPages(st)), area = useRef(null), [size, setSize] = useState([0, 0]), was = useRef(null);
+  useEffect(() => (PL && area.current ? PL.watchMod(area.current) : undefined), [!!PL]);
   useEffect(() => {
-    // the same student opened again after a change keeps showing until the pages are ready, so the paper doesn't flash and a dialog
-    // open under it (Add, A video…) isn't lost
-    let live = true; if (!was.current || was.current[0] !== batch || was.current[1] !== cur) setGot(null); was.current = [batch, cur, ver];
+    // Cached/prefetched students swap immediately with zero loading-spinner flash; same student after a file change stays steady.
+    let live = true;
+    const changedSt = !was.current || was.current[0] !== batch || was.current[1] !== cur;
+    const cached = changedSt ? peekPages(st) : null;
+    if (changedSt) {
+      setGot(cached);
+      if (area.current) { area.current.scrollTop = 0; area.current.scrollLeft = 0; }
+    }
+    was.current = [batch, cur, ver];
     use({ cur });
     seam.ready = false;
-    if (st) openPages(st, () => live, FU && FU.impAuto).then(r => { if (live) { setGot(r); seam.ready = true; } });
+    if (st) openPages(st, () => live, FU && FU.impAuto, { fresh: !changedSt }).then(r => { if (live) { setGot(r); seam.ready = true; } });
     return () => { live = false; };
   }, [batch, cur, ver]);
+  useEffect(() => (PL ? PL.prefetchSoon(batch, cur, got, size, zoom, order) : undefined), [!!PL, got, cur, size[0], size[1], zoom, order]);
   // a finger moves the page once a pencil has been used, two pinch to zoom, a palm does nothing (src/touch.js)
   const zr = useRef(zoom); zr.current = zoom;
   useEffect(() => area.current && installTouch(area.current, { zoom: () => zr.current, setZoom: onZoom, commit: () => { if (MK) MK.M.commit(); } }), []);
   useEffect(() => {
     const el = area.current; if (!el) return;
-    const measure = () => { const cs = getComputedStyle(el); setSize([el.clientWidth - (parseFloat(cs.paddingLeft) || 18) - (parseFloat(cs.paddingRight) || 18), el.clientHeight]); };
-    measure(); const ro = new ResizeObserver(measure); ro.observe(el); return () => ro.disconnect();
+    let raf = 0;
+    const measure = () => {
+      raf = 0;
+      const cs = getComputedStyle(el), w = el.clientWidth - (parseFloat(cs.paddingLeft) || 18) - (parseFloat(cs.paddingRight) || 18), h = el.clientHeight;
+      setSize(prev => (prev[0] === w && prev[1] === h ? prev : [w, h]));
+    };
+    measure();
+    const ro = new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(measure); });
+    ro.observe(el);
+    return () => { ro.disconnect(); if (raf) cancelAnimationFrame(raf); };
   }, []);
   // until the effect above has run for a newly opened student, what was got is the last student's
   const fresh = !!was.current && was.current[0] === batch && was.current[1] === cur, gotNow = fresh ? got : null;
@@ -280,7 +298,8 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup }) {
         {gotNow.cards.map(c => c.kind === 'file' ? <div key={'file:' + c.f.path} class={'fwrap' + cl('file:' + c.f.path)}>{FU && c.f.added && c.f.kind !== 'docx' && <FU.AddTag st={st} f={c.f} />}{FU && <FU.CarryTag st={st} f={c.f} />}{FU && <FU.FileMenu st={st} path={c.f.path} name={c.f.name} />}{c.f.kind === 'docx' && c.f.data ? <WordPaper key={c.f.path} st={st} f={c.f} FU={FU} /> : <OtherFile key={c.f.path} f={c.f} />}</div>
         : <section key={docKey(c.d)} class={'doc' + cl(docKey(c.d))}>
           <header class="fhead"><span data-raw>{c.d.name}</span>{FU && <FU.AddTag st={st} f={st.files.find(f => f.path === (c.d.file || c.d.pages[0][0])) || {}} />}{!c.on && <span class="pill">{t(c.auto ? 'mark.left_out_auto' : 'mark.left_out')}</span>}{FU && <FU.CarryTag st={st} f={st.files.find(f => f.path === (c.d.file || c.d.pages[0][0])) || {}} />}<span class="grow" />{FU && !c.on && <FU.BackIn st={st} d={c.d} />}{FU && <FU.FileMenu st={st} path={c.d.file || c.d.pages[0][0]} name={c.d.name} d={c.d} on={c.on} auto={c.auto} />}</header>
-          {c.pages.map(pg => <Page key={pg.file.path + '|' + pg.idx} pg={pg} room={roomOf(docKey(c.d))} tall={tallOf(docKey(c.d))} zoom={zoom} FU={FU} />)}
+          {PL && <PL.DocLinks st={st} pages={c.pages} M={MK && MK.M} />}
+          {c.pages.map(pg => <Page key={pg.file.path + '|' + pg.idx} pg={pg} room={roomOf(docKey(c.d))} tall={tallOf(docKey(c.d))} zoom={zoom} FU={FU} PL={PL} />)}
         </section>)}{FU && <FU.FilesFoot key={st.key} st={st} name={shownName(st, cur)} />}
         {at && <SideBar key="sp-bar" tabs={tabs} on={sel.key} at={at} onPick={spPick} onClose={spClose} onAt={spAt} onSize={spSize} />}
         {at && sel.tool && <SideRubric key="sp-rubric" st={st} onSetup={onSetup} />}</>}
@@ -296,9 +315,10 @@ const free = () => { const a = document.activeElement; return !a || a === docume
 // an anchor paper's tag in the list (src/anchors.js anchorTag)
 const AN = { high: 'mark.an_high', mid: 'mark.an_mid', low: 'mark.an_low' };
 const STATUS = [['missing', () => t('mark.missing')], ['excused', () => t('mark.excused')], ['late', () => t('mark.late')]];
-function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onCalc, onSolo, onSetup }) {
+function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onCalc, onSolo, onSetup, onFold }) {
   // pointing at a score shows what it means, in place of the words for the score given (src/rubrics.js levelPreview)
-  const [peek, setPeek] = useState(null);
+  const [peek, setPeek] = useState(null), sbody = useRef(null);
+  useEffect(() => { if (sbody.current) sbody.current.scrollTop = 0; }, [batch, cur]);
   const st = batch.students[cur]; if (!st) return null;
   const g = gradeOf(st), max = maxPoints(), name = shownName(st, cur), su = state().setup, M = MK && MK.M, off = !M;
   const file = st.files[0], row = M ? M.rowInHand() : -1, gr = st.grade;
@@ -308,10 +328,11 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
   const ptsKey = e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.currentTarget.blur(); (e.key === 'ArrowDown' ? onNext : onPrev)(); } };
   const lvl = (i, v) => (v == null ? '' : String((su.levels && su.levels[i] && su.levels[i][v]) || ''));
 
-  return <aside class="mk-side" aria-label={t('mark.score')}><div class="mk-sbody">
+  return <aside class="mk-side" aria-label={t('mark.score')}><div ref={sbody} class="mk-sbody">
     <div class="who"><Avatar name={name} /><div><h2 class="t4" data-raw>{name}</h2>
       <p class="mute">{t('mark.n_of', { n: cur + 1, of: batch.students.length })}{file ? <>, <span data-raw>{file.name}</span></> : ''}</p>{PM && <PM.Sent st={st} />}</div>
-      {PM && M && <PM.PaperMore st={st} cur={cur} onSolo={solo ? null : onSolo} onSetup={onSetup} />}</div>
+      {PM && M && <PM.PaperMore st={st} cur={cur} onSolo={solo ? null : onSolo} onSetup={onSetup} />}
+      {onFold && <IconButton icon="chr" size="sm" label={t('mark.panel_fold')} kbd="]" onClick={onFold} />}</div>
     {fm ? <><h3 class="mk-h">{t('mark.fb_head')}</h3>
       <p class="mute">{t('mark.fb_text')} {PM && M && <PM.ChangeType />}</p>
       <div class="mk-fb"><Button aria-pressed={gr.fb ? 'true' : 'false'} icon={gr.fb ? 'check' : undefined} disabled={off} onClick={() => M.setFb(!gr.fb)} kbd="F" data-fb>{t(gr.fb ? 'mark.fb_done' : 'mark.fb_mark')}</Button>
@@ -335,8 +356,8 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
       <span class="grow" /><span class="pct">{g.pct != null ? fmtNum(g.pct) + '%' : ''}</span>
       {M && g.total != null && !noScore(st) && <IconButton icon="stamp" size="sm" label={t('mark.stamp_tip')} onClick={() => stamp(null)} data-stampscore />}</div>}
     {g.total == null && <p class="mute nosc">{t('mark.no_score')}</p>}</>}
-    <CommentBox value={gr.comment || ''} off={off} onInput={v => M.setComment(v)} />
-    {M && <CommentChips text={gr.comment || ''} onAdd={c => M.setComment((gr.comment || '').trim() ? (gr.comment || '').replace(/\s+$/, '') + ' ' + c : c)} />}
+    <CommentBox key={st.key} st={st} off={off} onInput={(v, quiet) => M.setComment(v, { quiet })} />
+    {M && <CommentChips getText={() => st.grade.comment || ''} onAdd={c => { const cur0 = st.grade.comment || ''; M.setComment(cur0.trim() ? cur0.replace(/\s+$/, '') + ' ' + c : c); }} />}
     <Rove class="mk-stat" role="group" aria-label={t('mark.mark_as')}>{STATUS.map(([k, l]) => <button type="button" class="chip" aria-pressed={gr.status === k ? 'true' : 'false'} disabled={off} data-status={k} onClick={() => M.setStatus(k)}>{l()}</button>)}{FU && M && <FU.ScoreMore st={st} />}</Rove>
     {FU && M && <FU.Anchors st={st} />}
     {FU && M && <FU.PastWork st={st} />}
@@ -349,28 +370,32 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
 }
 
 // The comment for the student: a long text box, so it has dictation like every other (ui Mic); words go in where the cursor is.
-function CommentBox({ value, off, onInput }) {
+// Local text state keeps typing instant without re-rendering the entire 30-student marking screen on every keystroke.
+function CommentBox({ st, off, onInput }) {
   const ta = useRef(null), [on, setOn] = useState(false);
+  const val = st.grade.comment || '';
+  useEffect(() => { const v = st.grade.comment || ''; if (ta.current && ta.current.value !== v) ta.current.value = v; }, [st, val]);
   const put = words => { const el = ta.current; if (!el) return; const v = el.value, a = el.selectionStart ?? v.length, b = el.selectionEnd ?? v.length, before = v.slice(0, a), sp = before && !/\s$/.test(before) ? ' ' : '';
-    onInput(before + sp + words.trim() + v.slice(b)); };
-  return <span class={'dfield mk-cbox' + (on ? ' listening' : '')}><textarea ref={ta} class="mk-cmt" aria-label={t('mark.comment_for')} placeholder={t('mark.comment_for_ph')} value={value} disabled={off} data-raw
-    onInput={e => onInput(e.currentTarget.value)} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur(); }} />{!off && <Mic onText={put} onListening={setOn} />}</span>;
+    const next = before + sp + words.trim() + v.slice(b); el.value = next; onInput(next, false); };
+  return <span class={'dfield mk-cbox' + (on ? ' listening' : '')}><textarea ref={ta} class="mk-cmt" aria-label={t('mark.comment_for')} placeholder={t('mark.comment_for_ph')} defaultValue={val} disabled={off} data-raw
+    onInput={e => onInput(e.currentTarget.value, true)} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur(); }} />{!off && <Mic onText={put} onListening={setOn} />}</span>;
 }
 // Her saved comments, one click from the comment box (src/markscreen.js cmtChips): the first three as chips, the rest and saving this
 // one under Saved comments. They are the comment bank the current app keeps (gs.bank), changed through students/write.js.
 let BANK = null;
-function CommentChips({ text, onAdd }) {
-  const [bank, setBank] = useState(BANK), [open, setOpen] = useState(false);
+function CommentChips({ getText, onAdd }) {
+  const [bank, setBank] = useState(BANK), [open, setOpen] = useState(false), cbRef = useRef(null);
+  useAway(open, cbRef, () => setOpen(false));
   useEffect(() => { let live = true; const read = () => PARTS.cbank().then(m => m.readBank()).then(b => { BANK = b; if (live) setBank(b); }, e => console.error(e));
     // saved here, or in another window (H-061: its storage event)
     const other = e => { if (e.key === 'gs.bank' || e.key === null) read(); }; addEventListener('storage', other);
     read(); const off = onSaved(e => { if (e.kind === 'setting' && e.id === 'gs.bank') read(); }); return () => { live = false; off(); removeEventListener('storage', other); }; }, []);
   if (!bank) return null;
   const short = c => { c = String(c).replace(/\s+/g, ' ').trim(); return c.length > 26 ? c.slice(0, 25).trimEnd() + '…' : c; };
-  const save = () => { const c = text.trim(); if (!c) return toast(t('mark.cb_type_first')); if (bank.includes(c)) return toast(t('mark.cb_already'));
+  const save = () => { const c = getText().trim(); if (!c) return toast(t('mark.cb_type_first')); if (bank.includes(c)) return toast(t('mark.cb_already'));
     PARTS.cbank().then(m => m.addToBank(c, t('mark.cb_saved_step'))).then(b => { BANK = b; setBank(b); toast(t('mark.cb_saved')); }, e => console.error(e)); };
   return <Rove class="mk-cbank" role="group" aria-label={t('mark.cb_saved_comments')}>{bank.slice(0, 3).map(c => <button type="button" class="chip" title={c} data-raw onClick={() => onAdd(c)} data-cbank>{short(c)}</button>)}
-    <span class="mk-cbm"><button type="button" class="chip" aria-haspopup="menu" aria-expanded={open ? 'true' : 'false'} onClick={() => setOpen(v => !v)} data-cbmore>{t('mark.cb_saved_comments')}</button>
+    <span ref={cbRef} class="mk-cbm"><button type="button" class="chip" aria-haspopup="menu" aria-expanded={open ? 'true' : 'false'} onClick={() => setOpen(v => !v)} data-cbmore>{t('mark.cb_saved_comments')}</button>
       {open && <div class="mk-lfmenu up" role="menu" aria-label={t('mark.cb_saved_comments')} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } }}>
         <button type="button" role="menuitem" onClick={() => { setOpen(false); save(); }} data-cbsave><span>{t('mark.cb_save')}</span></button>
         {bank.length ? bank.map(c => <button type="button" role="menuitem" title={c} data-raw onClick={() => { setOpen(false); onAdd(c); }}><span>{c.length > 90 ? c.slice(0, 89) + '…' : c}</span></button>) : <p class="mute">{t('mark.cb_none')}</p>}
@@ -431,6 +456,7 @@ export default function MarkScreen({ route, classes }) {
   const setPanel = v => { noRR.current = v; setNoR(v); prefs.set('gs.panels', { ...(prefs.get('gs.panels', {}) || {}), R: v }); };
   useEffect(() => { if (!w) return; let off = null, live = true;
     PARTS.marking().then(m => { if (!live) return; MK = m; off = m.start({ toast: text => toast(text), openStudent: i => pickRef.current(i), changed: () => tick(n => n + 1), zoom: { get: () => zr.current, set: zoomTo } }); tick(n => n + 1);
+      PARTS.pdflinks().then(x => { PL = x; if (live) tick(n => n + 1); }, e => console.error(e));
       PARTS.pmore().then(x => { PM = x; if (live) tick(n => n + 1); return x.topbar(); }).then(x => { TB = x; if (live) tick(n => n + 1); }, e => console.error(e)); });
     return () => { live = false; if (off) off(); }; }, [w]);
   // again: the download opened once more from storage (another window saved it), on the student she was on (wantKey)
@@ -439,7 +465,7 @@ export default function MarkScreen({ route, classes }) {
     let live = true; setW(null); setErr(null); seam.read = false; seam.ready = false;
     // the opener (mark/open.js, with the lifted opening code) loads as a part of its own, so it isn't in this screen's own load
     PARTS.bring().then(O => O.openKept(id, { question: q => new Promise(done => setAsk({ q, done: v => { setAsk(null); done(v); } })), onStep: (n, of) => live && setDl({ n, of }) }))
-      .then(r => { if (!live) return; setDl(null); if (!r) return history.back(); setW(r);
+      .then(r => { if (!live) return; setDl(null); if (!r) return history.length > 1 ? history.back() : go('home'); setW(r);
         const k = wantKey.current, at = k ? r.batch.students.findIndex(st => st.key === k) : -1; wantKey.current = null;
         const n = at >= 0 ? at : Math.min(r.cur || 0, r.batch.students.length - 1); setCur(n); if (at >= 0) use({ cur: at }); }, e => { if (e.name !== 'NotKept') console.error(e); if (live) setErr(e); });   // papers not kept here: the page says so, nothing went wrong
     return () => { live = false; seam.ready = false; if (MK) MK.M.saveNowDone(); };
@@ -449,7 +475,7 @@ export default function MarkScreen({ route, classes }) {
     batch: () => (w && state().batch === w.batch ? w.batch : null), cur: () => state().cur,
     save: () => (MK ? MK.M.saveNowDone() : Promise.resolve()),
     reopen: key => { wantKey.current = key; setAgain(n => n + 1); toast(t('mark.win_reopened')); },
-    forgotten: () => { toast(t('mark.win_forgot')); history.back(); },
+    forgotten: () => { toast(t('mark.win_forgot')); history.length > 1 ? history.back() : go('home'); },
   }), [w]);
   const solo = w ? soloOf(w.batch) : null, soloI = solo ? w.batch.students.findIndex(st => st.key === solo.key) : -1;
   const pick = useCallback(i => { if (!w) return; if (soloOf(w.batch)) return; const n = Math.max(0, Math.min(w.batch.students.length - 1, i)); if (MK) MK.M.commit(); if (n !== state().cur) seam.ready = false; setCur(n); use({ cur: n }); }, [w]);
@@ -597,13 +623,13 @@ export default function MarkScreen({ route, classes }) {
         {!solo && <StudentList batch={w.batch} cur={cur} onPick={pick} onReport={rep ? () => setRepList(true) : null} lf={lf} setLf={setLf} fold={fold} setFold={setFold} fm={fm} onHide={MK ? () => hideNames() : null} onShuffle={() => hideNames(true)} />}
         <div class="mk-mid">
           {MK && <MK.Tools />}
-          <Paper batch={w.batch} cur={cur} zoom={zoom} ver={ver} FU={FU} ctl={spCtl} onSp={setSp} onZoom={zoomTo} onSetup={openSetup} />
+          <Paper batch={w.batch} cur={cur} zoom={zoom} ver={ver} FU={FU} ctl={spCtl} onSp={setSp} onZoom={zoomTo} onSetup={openSetup} order={order} />
           {FU && light && <FU.LightPanel onClose={() => setLight(false)} />}
           <Rove class="mk-zoom" role="toolbar" aria-label={t('mark.view_tools')}>{sp.n > 0 && <IconButton icon="slides" label={t('mark.sp_open')} kbd="B" aria-pressed={sp.shown ? 'true' : 'false'} onClick={() => spCtl.current && spCtl.current.toggle()} data-spbtn />}{noR && <IconButton icon="chl" label={t('mark.panel_show')} kbd="]" onClick={() => setPanel(false)} data-panelshow />}{FU && FU.rescanCount() > 0 && <IconButton icon="flag" label={t('mark.rs_title_n', { n: FU.rescanCount() })} title={t('mark.rs_title_n', { n: FU.rescanCount() })} onClick={() => setRescans(true)} data-rescans />}{FU && <IconButton icon="sun" label={t('mark.l_title')} aria-pressed={light ? 'true' : 'false'} onClick={() => setLight(v => !v)} data-light />}{TB && <TB.FullBtn />}<IconButton icon="minus" label={t('mark.zoom_out')} onClick={() => zoomTo(Math.round((zoom - 0.1) * 10) / 10)} />
             <button type="button" class="mk-z0" title={t('mark.zoom_reset', { key: pieces('mod+0').join(' ') })} onClick={() => zoomTo(1)} data-zoom0>{t('mark.zoom', { n: Math.round(zoom * 100) })}</button>
             <IconButton icon="plus" label={t('mark.zoom_in')} onClick={() => zoomTo(Math.round((zoom + 0.1) * 10) / 10)} /></Rove>
         </div>
-        {!noR && <ScorePanel batch={w.batch} cur={cur} FU={FU} fm={fm} solo={!!solo} first={at <= 0} last={at < 0 || at >= order.length - 1} onCalc={openCalc} onSolo={soloStart} onSetup={openSetup} onNext={() => step(1)} onPrev={() => step(-1)} />}
+        {!noR && <ScorePanel batch={w.batch} cur={cur} FU={FU} fm={fm} solo={!!solo} first={at <= 0} last={at < 0 || at >= order.length - 1} onCalc={openCalc} onSolo={soloStart} onSetup={openSetup} onFold={() => setPanel(true)} onNext={() => step(1)} onPrev={() => step(-1)} />}
       </div>
       {Calc && MK && <Calc M={MK.M} onClose={() => setCalc(null)} />}
       {CV && cvDlg && cvDlg.k === 'anon' && <CV.AnonDialog ctx={cvCtx} onClose={() => setCvDlg(null)} onCheck={i => setCvDlg({ k: 'check', start: i, back: 'anon' })} />}

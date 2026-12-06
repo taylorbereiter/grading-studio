@@ -42,7 +42,8 @@
 .offl{font-size:var(--t1);color:var(--mute);font-weight:500}
 .lc{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--r2);background:color-mix(in oklab,var(--cc) 14%,var(--s));border-left:3px solid var(--cc);color:var(--ink);text-decoration:none;font:inherit;text-align:left;cursor:pointer;min-width:0}
 .lc b{font-weight:500;font-size:var(--t2);line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.lc .lm{display:flex;justify-content:space-between;gap:6px;font-size:var(--t1);color:var(--ink2)}
+.lc .lm{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 8px;font-size:var(--t1);color:var(--ink2)}
+.lc .lm>*{white-space:nowrap}
 .lc:hover{background:color-mix(in oklab,var(--cc) 22%,var(--s))}
 .lc:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .lc.open{background:transparent;border:1.5px dashed color-mix(in oklab,var(--cc) 60%,var(--line));border-left-width:1.5px}
@@ -59,7 +60,7 @@
 .due,.todo,.evc{display:flex;align-items:center;gap:6px;font-size:var(--t1);padding:4px 8px;border-radius:var(--r2);min-width:0}
 .due{border:1px solid color-mix(in oklab,var(--cc) 45%,var(--line));background:var(--s)}
 .due .i{color:var(--cc)}
-.due small{margin-left:auto;color:var(--mute)}
+.due small{margin-left:auto;color:var(--mute);white-space:nowrap;flex:none}
 .due span,.todo span,.evc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .due.plain{border:0;padding:0;background:none}
 .todo{color:var(--ink2)}
@@ -109,7 +110,7 @@
 .us[aria-pressed="true"] b{font-weight:600}
 .us:focus-visible{outline:2px solid var(--acc);outline-offset:4px;border-radius:var(--r1)}
 .calk{display:flex;gap:6px;align-items:center;white-space:nowrap;align-self:center}
-.clgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:40px}
+.clgrid{display:grid;grid-template-columns:minmax(0,1fr) 332px;gap:32px;align-items:start}
 .cl-main .hrow{display:flex;gap:12px;align-items:baseline;margin-bottom:16px;flex-wrap:wrap}
 .weeks{list-style:none;margin:0;padding:0;border-left:1px solid var(--line);margin-left:94px}
 .wk{position:relative;padding:0 0 18px 20px}
@@ -131,7 +132,8 @@
 .dl.open{color:var(--acc-ink)}
 .dl.open .pip{background:var(--bg);box-shadow:0 0 0 1.5px var(--g300),0 0 0 4px var(--bg)}
 .dl.none{cursor:default}.dl.none:hover{background:none}
-.side-sec{padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+.cl-side{display:flex;flex-direction:column;gap:18px}
+.side-sec{padding:18px 20px;margin:0;border-bottom:0;background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-r)}
 .side-sec p{margin:0 0 8px}
 .pacebar{display:flex;gap:4px;align-items:center;margin-top:10px}
 .pacebar i{flex:1;height:6px;border-radius:3px;background:var(--g150)}
@@ -141,14 +143,18 @@
 .share{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 
 /* a lesson */
-.lessonpage{max-width:1240px}
+.lessonpage{max-width:1480px}
+.lessonpage[data-view="slides"] .lh,.lessonpage[data-view="edit"] .lh{margin-bottom:8px}
+.lessonpage[data-view="slides"] .when,.lessonpage[data-view="edit"] .when{margin:0 0 2px;font-size:var(--t1)}
+.lessonpage[data-view="slides"] .lt,.lessonpage[data-view="edit"] .lt{font-size:var(--t5);margin:0 0 8px}
+.lessonpage[data-view="slides"] .lbar,.lessonpage[data-view="edit"] .lbar{padding-bottom:10px;margin-bottom:14px;gap:10px}
 .lh{display:flex;align-items:center;gap:16px;margin-bottom:18px}
 .lh .crumbs{flex:1}
 .lh .crumbs a{display:inline-flex;align-items:center;gap:6px;color:var(--ink2)}
 .when{display:flex;align-items:center;gap:6px;margin:0 0 4px}
 .lt{font-size:var(--t6);font-weight:600;letter-spacing:-.025em;margin:0 0 14px;outline:none}
 .lbar{display:flex;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid var(--line);margin-bottom:24px;flex-wrap:wrap}
-.lgrid{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:44px}
+.lgrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:32px;align-items:start}
 .lgrid.edit{grid-template-columns:minmax(0,1fr)}
 .lsec{padding-bottom:22px;margin-bottom:22px;border-bottom:1px solid var(--line)}
 .lsec:last-child{border-bottom:0}
@@ -164,10 +170,13 @@
 .thumb{position:relative;padding:0;border:0;background:none;cursor:pointer;border-radius:var(--r2)}
 .thumb:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 .talkn{position:absolute;right:8px;top:8px;background:var(--acc);color:var(--white);border-radius:var(--rf);font-size:var(--t1);padding:1px 8px;display:flex;gap:4px;align-items:center}
-.lside section{margin-bottom:22px}
+.lside{display:flex;flex-direction:column;gap:14px}
+.lside section{margin:0;padding:16px 18px;background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-r)}
 .lside p{margin:0 0 4px;display:flex;align-items:center}
 .lside .acts{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-top:16px;border-top:1px solid var(--line)}
-.sv .stage{display:flex;justify-content:center}
+.sv{max-width:1080px;margin:0 auto}
+.sv .stage{display:flex;justify-content:center;padding:18px 24px;border-radius:var(--r3);background:var(--g100);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.sv .stage .slidebox{box-shadow:var(--sh-r2)}
 .svbar{display:flex;align-items:center;gap:10px;margin:14px 0}
 .sv .notes{display:flex;gap:8px;color:var(--ink2);white-space:pre-wrap}
 .strip{list-style:none;margin:16px 0 0;padding:0 0 6px;display:flex;gap:10px;overflow-x:auto}
@@ -176,7 +185,7 @@
 .home .first{display:block;margin-top:14px;width:max-content}
 
 /* Present */
-.present{position:fixed;inset:0;z-index:100;background:#000;display:grid;place-items:center;outline:none}
+.present{position:fixed;inset:0;z-index:100;background:#000;display:grid;place-items:center;outline:none;zoom:calc(1 / var(--uz, 1))}
 .present .slidebox{border-radius:0;box-shadow:none}
 .prbar{position:fixed;right:16px;bottom:14px;display:flex;gap:4px;align-items:center;opacity:.15;transition:opacity var(--d1);background:rgba(0,0,0,.6);color:#fff;border-radius:var(--rf);padding:4px 6px 4px 14px}
 .prbar:hover,.prbar:focus-within{opacity:1}
@@ -205,7 +214,7 @@
 .ed-list .n{position:absolute;left:-2px;top:-2px;z-index:1;font-size:var(--t0,11px);background:var(--s);color:var(--mute);padding:0 5px;border-radius:var(--r1)}
 .ed-list .th .ic{position:absolute;right:4px;bottom:4px;color:var(--acc-ink)}
 .ed-stage{display:flex;flex-direction:column;gap:10px;min-width:0}
-.ed-stage .ls-over{outline:2px dashed var(--red,#C62828);outline-offset:2px}
+.ed-stage .ls-over{outline:2px dashed var(--warn);outline-offset:2px}
 .ed-warn{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:8px 12px;border-radius:var(--r2);background:var(--g100);color:var(--ink)}
 .ed-bar{display:flex;align-items:center;gap:6px}
 .ed-form{display:flex;flex-direction:column;gap:12px}
@@ -253,7 +262,7 @@
 .ccsw button{width:24px;height:24px;border-radius:50%;background:var(--cc)}
 .ccsw button[aria-checked="true"]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--cc)}
 .ccany{position:relative;width:24px;height:24px;border-radius:50%;background:conic-gradient(#d33,#db3,#3b5,#3bd,#35d,#b3d,#d33);cursor:pointer}
-.ccany:focus-within{outline:2px solid var(--focus,var(--accent));outline-offset:2px}
+.ccany:focus-within{outline:2px solid var(--acc);outline-offset:2px}
 .ccany input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 .dlist{display:flex;flex-direction:column;gap:8px}
 .savebar{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;padding:10px 0;background:var(--bg);border-top:1px solid var(--line)}
@@ -270,7 +279,7 @@
 .prpick{font-size:56px;font-weight:600}
 .prgroups{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px;font-size:18px}
 .pr-groups{max-width:min(900px,80vw)}
-.prtyped,.prclock{position:absolute;left:24px;top:24px;padding:8px 14px;border-radius:var(--r2);background:var(--inv-bg,#111);color:var(--inv-fg,#fff);font-size:20px;font-variant-numeric:tabular-nums}
+.prtyped,.prclock{position:absolute;left:24px;top:24px;padding:8px 14px;border-radius:var(--r2);background:var(--inv);color:var(--inv-fg);font-size:20px;font-variant-numeric:tabular-nums}
 .prclock{left:auto;right:24px;bottom:72px;top:auto;font-size:32px}
 /* Library */
 .library .libpanel{display:flex;flex-direction:column;gap:12px;margin-top:16px}
@@ -350,6 +359,24 @@
 .ed-top{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
 .ed-top .fld{flex:1;min-width:240px;max-width:560px}
 .ed-stagewrap{position:relative}
+/* typing on the slide (plan/onslide.jsx): every box on the slide shows, under the pointer, that it is there to be clicked and typed in
+   (a dashed line round it; a picture or video box a hand); the box being typed in lies over it at the slide's scale, in a crisp frame
+   that never moves its words. Sizes in slide units (the slide is drawn at most 1080 px wide), as the current Planner's own .ls-ed. */
+.ed-stagewrap .ls-ed{cursor:text;outline:2px dashed transparent;outline-offset:6px;border-radius:4px;transition:outline-color var(--d1),filter var(--d1)}
+.ed-stagewrap .ls-ed:hover{outline-color:var(--acc)}
+.ed-stagewrap .ls-ed:focus{outline:4px solid var(--acc)}
+.ed-stagewrap .ls-pic.ls-ed,.ed-stagewrap .ls-vid.ls-ed{cursor:pointer}
+.ed-stagewrap .ls-pic.ls-ed:hover,.ed-stagewrap .ls-vid.ls-ed:hover{outline-style:solid;filter:brightness(.96)}
+.ed-stagewrap .ls-ph{color:#77716b}
+.ed-stagewrap .ls-slide :is(.ls-t,.ls-ttl,.ls-sub,.ls-body,.ls-bx){overflow:visible}
+.edtype.ls-slide{position:absolute;left:0;top:0;transform-origin:0 0;background:none;overflow:visible;pointer-events:none}
+.edtype .ls-lk{background:none}
+.edtype .ls-rted,.edtype .ls-ta{pointer-events:auto;outline:3px solid var(--acc);outline-offset:0;border-radius:4px;background:rgba(var(--hv),.02);text-transform:none;cursor:text;overflow:visible;z-index:2}
+.edtype .ls-rted.ls-bx{display:block}
+.edtype .ls-ta.ls-t{line-height:1.1}.edtype .ls-ta.ls-ttl{display:block;line-height:1.05}
+:where(.edtype) textarea{display:block;margin:0;padding:0;border:0;resize:none;font-family:inherit;font-size:inherit;font-weight:inherit;font-style:inherit;line-height:inherit;letter-spacing:inherit;text-align:inherit;color:inherit;tab-size:2}
+.edtype .ls-over{overflow:visible;outline:3px dashed var(--warn)}
+.slidetools .rttools{opacity:.6;transition:opacity var(--d1)}.slidetools.live .rttools,.slidetools .rttools:hover,.slidetools .rttools:focus-within{opacity:1}
 .edframe{position:absolute;outline:2px solid var(--acc);outline-offset:0;pointer-events:none}
 .edframe .grips{position:absolute;left:-2px;bottom:100%;display:flex;gap:4px;pointer-events:auto}
 .edframe .grips.in{bottom:auto;top:100%}
@@ -419,6 +446,7 @@
 .addslot{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .addslot .row{display:flex;gap:8px;justify-content:flex-end}
 .ed-top .savest,.ed-top .ptime{font-size:var(--t2);white-space:nowrap;align-self:center}
+.ed-top .edstat{flex-basis:100%;display:flex;gap:12px;min-height:1.5em;align-items:center}
 .vidrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ed-grid.dropping .ed-stagewrap{outline:2px dashed var(--acc-ink);outline-offset:4px;border-radius:var(--r2)}
 .beside .bgrip{position:absolute;left:0;top:0;bottom:0;width:6px;cursor:ew-resize;z-index:1}.beside .bgrip:hover,.beside .bgrip:active{background:var(--acc-ink);opacity:.25}
@@ -487,7 +515,7 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 .calendar .ahh .pace { margin-left: auto; color: var(--mute); font-size: .875rem; }
 .calendar .nwk { display: inline-flex; align-items: center; gap: var(--s2); font-size: .875rem; color: var(--mute); }
 .calendar .nwk.all { color: var(--ok); }
-.calendar .nwk .dots, .calendar .sem .dots { display: inline-flex; gap: 3px; align-items: center; }
+.calendar .nwk .dots, .calendar .sem .dots { display: inline-flex; gap: 3px; align-items: center; margin-left: 6px; }
 .calendar .nwk .dots i, .calendar .sem .dots i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--g300); }
 .calendar .nwk .dots i.pl { background: color-mix(in srgb, var(--acc) 35%, transparent); border-color: var(--acc); }
 .calendar .nwk .dots i.on, .calendar .sem .dots i.on { background: var(--acc); border-color: var(--acc); }
@@ -517,3 +545,144 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 /* a right-click in the Planner (plan/ctx.jsx): the menu, and the comment box inside a sheet */
 .ctxmenu{width:auto;max-width:340px;gap:2px;padding:6px}.ctxmenu .btn{justify-content:flex-start;text-align:left}.ctxmenu small{padding:4px 8px 2px}
 .notepop.inside{position:absolute}
+
+/* ── v2 polish ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Motion here only ever moves transform, opacity, colours and shadows, on the tokens' times (so "less motion" stills all of it). */
+
+/* lesson editor: the slides down the side stay in view while the slide, its notes and the shelf under it scroll */
+@media (min-width:1101px) and (min-height:600px){
+  .ed-list{position:sticky;top:12px}
+  .ed-list{max-height:calc(100vh / var(--uz,1) - 24px)}
+}
+.ed-list{gap:10px;padding:10px 6px;overflow-x:hidden;scrollbar-width:thin;scrollbar-gutter:stable;scroll-padding:12px}
+/* room for a thumbnail, its ring and the scroll bar, so the slides never need to scroll sideways; the slide has all the rest */
+@media (min-width:601px){.ed-grid{grid-template-columns:178px minmax(0,1fr)}}
+@media (max-width:600px){.ed-list{overflow-x:auto;scrollbar-gutter:auto}}
+.ed-list .th{border-color:transparent;transition:border-color var(--d1),box-shadow var(--d1),transform var(--d1) var(--ease),opacity var(--d1)}
+.ed-list .th:hover{border-color:var(--line-3)}
+.ed-list .th:active{transform:scale(.98)}
+.ed-list .th.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-ring)}
+.ed-list .th.dragging{opacity:.45}
+.ed-list .th .slidebox{display:block}
+/* the slide's number stands in a margin of its own beside the thumbnail, so it never covers the slide's words */
+.ed-list .n{font-size:11px;line-height:1;font-variant-numeric:tabular-nums;transition:color var(--d1)}
+@media (min-width:601px){
+  .ed-list{padding-left:26px}
+  .ed-list .n{left:-24px;top:3px;width:18px;padding:0;text-align:right;background:none;border-radius:0;color:var(--mute);font-weight:500}
+  .ed-list .th.on .n{color:var(--acc-ink);font-weight:700}
+}
+@media (max-width:600px){
+  .ed-list .n{left:4px;top:auto;bottom:4px;min-width:18px;height:18px;padding:0 5px;display:grid;place-items:center;border-radius:var(--rf);font-weight:600;color:var(--ink2);background:var(--s);box-shadow:0 0 0 1px var(--line-2)}
+  .ed-list .th.on .n{background:var(--acc);color:var(--white);box-shadow:none}
+}
+.ed-list .thc{position:absolute;right:4px;bottom:4px;z-index:1;display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 6px;border-radius:var(--rf);font-size:11px;font-weight:600;color:var(--acc-ink);background:var(--acc-soft);box-shadow:0 0 0 1px var(--line-2)}
+.ed-list .thc .i{width:11px;height:11px}
+/* where a dragged slide will land: a line in the gap, with a dot at its start */
+.ed-list .th.drop-before::before,.ed-list .th.drop-after::before{content:"";position:absolute;left:2px;right:-2px;height:2px;border-radius:2px;background:var(--acc);pointer-events:none;z-index:3}
+.ed-list .th.drop-before::after,.ed-list .th.drop-after::after{content:"";position:absolute;left:-5px;width:8px;height:8px;border-radius:50%;background:var(--s);box-shadow:inset 0 0 0 2px var(--acc);pointer-events:none;z-index:3}
+.ed-list .th.drop-before::before{top:-8px}.ed-list .th.drop-before::after{top:-11px}
+.ed-list .th.drop-after::before{bottom:-8px}.ed-list .th.drop-after::after{bottom:-11px}
+@media (max-width:600px){
+  .ed-list .th.drop-before::before,.ed-list .th.drop-after::before{top:2px;bottom:2px;left:auto;right:auto;width:2px;height:auto}
+  .ed-list .th.drop-before::before{left:-8px}.ed-list .th.drop-after::before{right:-8px}
+  .ed-list .th.drop-before::after,.ed-list .th.drop-after::after{display:none}
+}
+.ed-bar{padding:2px 0}
+.slidemenu{min-width:232px}
+.look{transition:background-color var(--d1),box-shadow var(--d1)}
+.strip button{transition:border-color var(--d1)}
+
+/* The lesson editor, slide first (as Google Slides and Keynote have it): the slide has the whole width beside the slides down the
+   side. Right above it, one bar of tools for it; the slide itself big on a quiet desk, lifted off it; under it, its bar and its
+   speaker notes; and below all that, a calm shelf with the slide's words in boxes (for dictation and screen readers), the picked
+   box's size and place, its picture or video, and the comments. */
+@media (min-width:601px){
+  .ed-grid{column-gap:24px;row-gap:24px}
+  .ed-list{grid-row:1/span 2}
+  .ed-form{grid-column:2}
+  /* Saving… and Saved at the end of the lesson's own row (a fixed room, so nothing beside it moves), leaving the height to the slide */
+  .ed-top{max-width:none;align-items:center}
+  .ed-top .fld .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .ed-top .edstat{flex-basis:auto;margin-left:auto;min-width:96px;height:36px;justify-content:flex-end}
+}
+.ed-stage{gap:8px}
+.ed-stagebar{position:relative;z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-height:42px;padding:3px 6px;border-radius:var(--r3);background:var(--s);box-shadow:var(--sh-r)}
+.ed-stagebar .slidetools .rttools{background:none;padding:0}
+.ed-stagebar>.grow{flex:1 1 0}
+.ed-stagebar .sbx{display:inline-flex;align-items:center;gap:2px}
+.ed-stagebar .sbpt{min-width:52px;text-align:center;font-size:var(--t2);font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink2);white-space:nowrap}
+.ed-stagebar .sbsep{width:1px;height:20px;margin:0 4px;background:var(--line-2)}
+.ed-stagebar .btn{white-space:nowrap}
+.ed-desk{display:flex;justify-content:center;padding:20px 28px;border-radius:var(--r3);background:var(--g100);box-shadow:inset 0 0 0 1px var(--line)}
+/* as big as the room allows, and never taller than the window leaves for it with its bars */
+.ed-desk .ed-stagewrap{width:100%;max-width:min(1080px,calc((100vh / var(--uz,1) - 220px) * 16 / 9));min-width:min(100%,420px)}
+.ed-stagewrap>.slidebox{box-shadow:var(--sh-r2)}
+.ed-bar{padding:0 4px}
+/* a centred box: a thin line across the whole slide while it is dragged (lesson-edit2.jsx Frame) */
+.edguide{position:absolute;z-index:4;pointer-events:none;background:var(--acc)}
+.edguide.v{top:0;width:1px;margin-left:-.5px}
+.edguide.h{left:0;height:1px;margin-top:-.5px}
+.ed-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 28px;align-items:start;padding:20px 22px;border-radius:var(--r3);background:var(--s);box-shadow:var(--sh-r)}
+.ed-form>.ed-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.ed-form .lybtn{align-self:flex-start}
+@media (max-width:1100px){.ed-form{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){
+  .ed-desk{padding:8px}
+  .ed-desk .ed-stagewrap{min-width:0}
+  .ed-form{padding:14px}
+}
+
+/* Present: the slide before stays under the new one while it comes in; the next one is drawn beneath both, ready */
+.pr-cur{display:grid;place-items:center;min-width:0;isolation:isolate}
+.prstage{grid-area:1/1;position:relative;z-index:0}
+.prstage.under{z-index:1}
+.prstage.on{z-index:2;animation:prfade 120ms linear both}
+@keyframes prfade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.prstage.on{animation:none}}
+html.still .prstage.on{animation:none}
+/* the bar: dark glass (the blur is on the bar itself, never on what holds it) */
+.prbar{z-index:5;gap:2px;padding:5px 6px 5px 16px;background:rgba(16,18,22,.62);-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);box-shadow:0 0 0 1px rgba(255,255,255,.1),0 10px 30px -10px rgba(0,0,0,.7);transition:opacity var(--d2)}
+.prbar>.num{font-size:13px;margin-right:6px;opacity:.92}
+.prbar .btn .i,.prbar .btn[aria-pressed="true"] .i{color:inherit}
+.prbar .btn:hover{background:rgba(255,255,255,.14)}
+.prbar .btn:active{background:rgba(255,255,255,.22)}
+.prbar .btn[aria-pressed="true"],.prbar .btn[aria-expanded="true"]{background:rgba(255,255,255,.2);color:#fff;box-shadow:none}
+.prbar .btn:focus-visible,.pr-overview button:focus-visible{outline-color:#fff}
+.prpanel{z-index:4;animation:popin var(--d2) var(--spring) both;transform-origin:top right;box-shadow:var(--sh-f)}
+.pragenda button{transition:background-color var(--d1),opacity var(--d1)}
+.prclock,.prtyped{z-index:4}
+/* every slide small (O) */
+.pr-overview{position:absolute;inset:0;z-index:3;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));justify-items:center;align-content:start;gap:26px 18px;padding:48px 48px 96px;background:#0d0f12;animation:fade var(--d1) var(--ease) both}
+.pr-overview button{position:relative;display:block;padding:0;border-radius:6px;box-shadow:0 0 0 1px rgba(255,255,255,.14);transition:transform var(--d1) var(--ease),box-shadow var(--d1)}
+.pr-overview button:hover{transform:translateY(-2px);box-shadow:0 0 0 2px rgba(255,255,255,.55),0 14px 30px -12px rgba(0,0,0,.9)}
+.pr-overview button:active{transform:none}
+.pr-overview button.on,.pr-overview button.on:hover{box-shadow:0 0 0 3px #0d0f12,0 0 0 6px #fff}
+.pr-overview .slidebox{display:block;border-radius:6px}
+.pr-overview b{position:absolute;left:6px;bottom:6px;min-width:22px;padding:0 6px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font:600 12px/22px var(--f);text-align:center;font-variant-numeric:tabular-nums}
+.pr-overview .on b{background:var(--acc)}
+/* the presenter's view, while the class screen is in its own window: the slide, and beside it the time, the next slide and what is open */
+.present.presenter{grid-template-columns:minmax(0,64fr) minmax(0,36fr);grid-template-rows:auto auto minmax(0,1fr);gap:20px 28px;padding:28px;place-items:stretch;background:#0d0f12;color:#eef0f3}
+.presenter .pr-cur{grid-area:1/1/-1/2;place-self:center}
+.presenter .pr-cur .slidebox{border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 20px 50px -20px #000}
+.pr-meta{grid-area:1/2;display:flex;align-items:baseline;justify-content:space-between;gap:16px;font-variant-numeric:tabular-nums}
+.pr-meta b{font-size:40px;font-weight:600;letter-spacing:-.02em;line-height:1}
+.pr-meta>span{display:inline-flex;align-items:center;gap:7px;font-size:18px;opacity:.72}
+.pr-next{grid-area:2/2;display:flex;flex-direction:column;gap:8px;min-width:0}
+.pr-next small{font-size:13px;font-weight:500;opacity:.66}
+.pr-next .slidebox{border-radius:6px;box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+.pr-end{display:grid;place-items:center;width:min(320px,100%);aspect-ratio:16/9;border-radius:6px;border:1.5px dashed rgba(255,255,255,.26);color:rgba(255,255,255,.5)}
+.presenter .prpanel{grid-area:3/2;position:static;align-self:stretch;max-width:none;max-height:none;min-height:0;margin-bottom:52px;font-size:22px;line-height:1.5;animation:none;box-shadow:none}
+.presenter .prbar{opacity:1}
+.presenter .prclock:not(.big){left:28px;right:auto;bottom:24px}
+.presenter .prtyped{left:36px;top:36px}
+
+/* calendar: a lesson lifts a little under the pointer; where a dragged lesson may land is marked; today stands out */
+.lc{transition:background-color var(--d1),box-shadow var(--d1),transform var(--d1) var(--ease)}
+a.lc:hover,button.lc:hover{transform:translateY(-1px);box-shadow:0 1px 2px rgba(var(--shc),.06),0 5px 12px -5px rgba(var(--shc),.18)}
+a.lc:active,button.lc:active{transform:none;box-shadow:none}
+.cal .cc{transition:background-color var(--d1)}
+.cal .cc.can{background:color-mix(in oklab,var(--acc-soft) 70%,transparent);outline:1.5px dashed var(--acc);outline-offset:-4px;border-radius:var(--r2)}
+.cal .dh.now{box-shadow:inset 0 2px 0 var(--acc);font-weight:500}
+.due,.wu{transition:border-color var(--d1),box-shadow var(--d1)}
+.lcw>[data-cardmenu]{box-shadow:var(--sh-btn)}
+.us .bar,.dl{transition:background-color var(--d1)}

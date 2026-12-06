@@ -43,7 +43,7 @@ function PlanSec({ tone }) {
   const mon = E.fcMon(E.fcToday()), list = E.gpDue(mon, E.gpAdd(mon, 6)), sum = E.gpSum(list);
   return <section class="tdsec gpsec" aria-labelledby="gp-h" data-gp-aside>
     <h2 class="tdcap" id="gp-h"><Icon name="inbox" />{t('focus.plan')}</h2>
-    {list.length ? <ul class="gplist">{list.map(x => <li data-gp-row={x.it.id}><span class="dot" style={{ '--cc': tone(x.c) }} /><span class="gpn">{raw(x.it.name)} <span class="mute num">{x.left}</span></span>
+    {list.length ? <ul class="gplist">{list.map(x => <li data-gp-row={x.it.id}><span class="dot" style={{ '--cc': tone(x.c) }} /><span class="gpn">{raw(x.it.name)}{x.secs >= 60 && <> <span class="mute num">{x.left}</span></>}</span>
       <span class="gpt num">{x.secs >= 60 ? raw(E.tkDur(x.secs)) : t('focus.papers', { n: x.left })}</span></li>)}</ul>
       : <p class="mute">{t('focus.plan_none')}</p>}
     {list.length > 0 && <p class="mute">{sum.s >= 60 ? t('focus.plan_total', { time: E.tkDur(sum.s) }) : t('focus.plan_papers', { n: sum.p })}</p>}

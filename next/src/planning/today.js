@@ -14,7 +14,12 @@ export function onPhone() {
 }
 
 // { classes, semStart, semEnd, daysOff, lessons, ready } or null when there is no timetable.
-export async function readPlan() {
+let planReq = null;
+export function readPlan() {
+  if (!planReq) planReq = readPlanOnce().finally(() => { planReq = null; });
+  return planReq;
+}
+async function readPlanOnce() {
   let setup = null, lessons = [];
   try { [setup, lessons] = await Promise.all([setupRecord.get(), lessonStore.entries().then(e => e.map(([, v]) => v))]); } catch {}
   if (!(setup && Array.isArray(setup.classes) && setup.classes.length)) setup = planCopy.json(null);

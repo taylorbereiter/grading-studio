@@ -49,6 +49,7 @@ function LessonCard({ l, c, m, day, compact, onDrag, p, onTool }) {
   // a comment for the assistant on this lesson, or the lesson put in its box (src/planner/extras.js ctxOpen on a week card)
   const box = how => PARTS.ctx().then(M => M.lesson(how, p, l.id, me.current)).catch(e => console.error(e));
   const items = [{ id: 'present', label: t('plan.present'), icon: 'play', onSelect: () => go('lesson', l.id, 'present', c.id, day) },
+    { id: 'edit', label: t('plan.edit_lesson'), icon: 'pen', onSelect: () => go('lesson', l.id, 'edit') },
     { id: 'dl', label: t('plan.download_slides'), icon: 'download', onSelect: () => calx(M => M.download(p, l)) },
     { id: 'copy', label: t('plan.copy_to'), icon: 'copy', onSelect: () => onTool({ name: 'copy', l }) },
     linkItem(c, onTool),
@@ -71,7 +72,7 @@ function LessonCard({ l, c, m, day, compact, onDrag, p, onTool }) {
 function PlanIt({ p, c, m, day, compact, busy, setBusy, onTool }) {
   const go2 = async ask => {
     if (busy) return; setBusy(true);
-    try { const l = await newLesson(p, c.id, day); if (ask) { try { sessionStorage.setItem('gsn.ask', l.id); } catch { } } go('lesson', l.id); } catch (e) { saveFailed(e); } finally { setBusy(false); }
+    try { const l = await newLesson(p, c.id, day); if (ask) { try { sessionStorage.setItem('gsn.ask', l.id); } catch { } } go('lesson', l.id, 'edit'); } catch (e) { saveFailed(e); } finally { setBusy(false); }
   };
   const ai = assistant().name || t('assistant.generic');
   // One press makes a blank lesson; the menu beside it starts one another way (the design's empty-slot choices).
@@ -115,7 +116,7 @@ function ByClass({ p, days, shown, work, layers, dragging, setDragging, busy, se
       {days.map(d => {
         const off = dayOff(p, d), ms = off ? [] : periods(p, d).filter(x => x.c.id === c.id);
         const dues = layers.work ? work.due.filter(x => x.day === d && nameKey(x.cls) === nameKey(c.name)) : [];
-        return <span role="cell" class={'cc' + (d === now ? ' now' : '') + (off ? ' off' : '')} {...drop(c, d)}>
+        return <span role="cell" class={'cc' + (d === now ? ' now' : '') + (off ? ' off' : '') + (dragging === c.id ? ' can' : '')} {...drop(c, d)}>
           {off && c === classes[0] ? <span class="offl" data-raw>{off.label || t('plan.day_off')}</span> : null}
           {layers.lessons && ms.map(x => { const ls = lessonsOn(p, c.id, d); return ls.length ? ls.map(l => <LessonCard l={l} c={c} m={x.m} day={d} onDrag={setDragging} p={p} onTool={onTool} />) : d >= now ? <PlanIt p={p} c={c} m={x.m} day={d} busy={busy} setBusy={setBusy} onTool={onTool} /> : null; })}
           {dues.map(x => <DueChip x={x} p={p} />)}
@@ -139,7 +140,9 @@ function ByTime({ p, days, shown, work, layers, dragging, setDragging, busy, set
   const from = Math.floor(Math.min(8 * 60, ...all.map(x => mins(x.m.start)).filter(v => v != null)) / 60) * 60;
   const to = Math.ceil(Math.max(15 * 60, ...all.map(x => mins(x.m.end) || mins(x.m.start) + 45).filter(v => v != null)) / 60) * 60;
   const px = 1.3, hours = []; for (let m = from; m <= to; m += 60) hours.push(m);
-  const nowD = new Date(), nowM = nowD.getHours() * 60 + nowD.getMinutes();
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => { const iv = setInterval(() => setNowTick(Date.now()), 60000); return () => clearInterval(iv); }, []);
+  const nowD = new Date(nowTick), nowM = nowD.getHours() * 60 + nowD.getMinutes();
   return <div class="cal bytime" style={{ '--days': days.length }}>
     <div class="cr hd"><span />{days.map(d => <span class={'dh' + (d === now ? ' now' : '') + (dayOff(p, d) ? ' off' : '')}><span data-raw>{date(at(d), { weekday: 'short' })}</span> <b class="num">{at(d).getDate()}</b></span>)}</div>
     {eventRow(p, days, layers, work) || null}
@@ -214,6 +217,11 @@ function WeekUnits({ p, list }) {
       {u ? <><b data-raw>{u.title}</b><span>{t('plan.unit_week', { n: n + 1, of: u.weeks.length })}{w && w.focus ? <>: <span data-raw>{w.focus}</span></> : null}</span></> : <span class="mute">{t('cal.no_unit')}</span>}</span>; })}</div>;
 }
 
+// The day a step along lands on: a week on in the week views, the first of the next month in the month.
+const stepped = (view, anchor, n) => { if (view !== 'month') return plus(anchor, n * 7); const d = at(anchor); d.setDate(1); d.setMonth(d.getMonth() + n); return iso(d); };
+// A control that uses the arrow keys itself (the view switch, a menu, a slider) keeps them; so does any box being typed in.
+const KEEPS = 'input,textarea,select,[contenteditable],[role="radiogroup"],[role="tablist"],[role="menu"],[role="listbox"],[role="slider"]';
+
 export default function Calendar({ route }) {
   const p = usePlan();
   const view = VIEWS.includes(route.params.view) ? route.params.view : (keep('view') && VIEWS.includes(keep('view')) ? keep('view') : 'class');
@@ -232,16 +240,29 @@ export default function Calendar({ route }) {
   useEffect(() => {
     if (!p || !cls || !day) return;
     const l = lessonsOn(p, cls, day)[0];
-    (l ? Promise.resolve(l) : newLesson(p, cls, day)).then(x => { startFocus('les:' + x.id); location.replace(href('lesson', x.id)); }, saveFailed);
+    (l ? Promise.resolve(l) : newLesson(p, cls, day)).then(x => { startFocus('les:' + x.id); location.replace(href('lesson', x.id, l ? '' : 'edit')); }, saveFailed);
   }, [!!p, cls, day]);
   const setView = v => { keep('view', v); go('calendar', v); };
+  // The keys, when nothing is being typed and nothing is open over the calendar: T goes to today, the left and right arrows to
+  // the week before and after (the month, in the month). The semester has no week to step along.
+  const keys = useRef(null); keys.current = p && p.setup && (p.setup.classes || []).length && view !== 'semester' ? { view, anchor } : null;
+  useEffect(() => {
+    const key = e => {
+      const c = keys.current, a = e.target, k = e.key;
+      if (!c || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if ((a && a.closest && a.closest(KEEPS)) || document.querySelector('dialog[open], [role="menu"], .present')) return;
+      if (k === 't' || k === 'T') { e.preventDefault(); setAnchor(today()); }
+      else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); setAnchor(stepped(c.view, c.anchor, k === 'ArrowLeft' ? -1 : 1)); }
+    };
+    document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
+  }, []);
   if (!p) return <div class="page" aria-busy="true"><header class="ph"><h1>{t('nav.calendar')}</h1></header><div class="loading" /></div>;
   if (!p.setup || !(p.setup.classes || []).length) return <div class="page"><header class="ph"><h1>{t('nav.calendar')}</h1></header>
     <EmptyState icon="cal" title={t('home.no_timetable')} text={t('cal.no_timetable_text')} action={<><a class="btn pri" href={href('settings', 'timetable')} data-type-classes>{t('cal.type_classes')}</a>
       <Button onClick={() => PARTS.setupFile().then(m => m.loadSetupFile())} data-load-setup>{t('cal.setup_load')}</Button>
       <Button onClick={() => PARTS.calx().then(m => m.newLoose(p))} data-loose>{t('cal.new_loose')}</Button></>} /></div>;
-  const mon = mondayOf(p, anchor), days = weekDays(p, mon), step = view === 'month' ? null : 7;
-  const move = n => { if (step) setAnchor(plus(anchor, n * 7)); else { const d = at(anchor); d.setDate(1); d.setMonth(d.getMonth() + n); setAnchor(iso(d)); } };
+  const mon = mondayOf(p, anchor), days = weekDays(p, mon);
+  const move = n => setAnchor(stepped(view, anchor, n));
   const shown = id => !hidden.includes(String(id));
   const flip = id => { const n = shown(id) ? [...hidden, String(id)] : hidden.filter(x => x !== String(id)); setHidden(n); keep('hide', n); };
   const layer = k => { const n = { ...layers, [k]: !layers[k] }; setLayers(n); keep('layers', n); };
@@ -261,7 +282,10 @@ export default function Calendar({ route }) {
         {view !== 'semester' && <span class="pn"><IconButton icon="chl" label={t(view === 'month' ? 'plan.prev_month' : 'plan.prev_week')} onClick={() => move(-1)} data-focus="cal-prev" />
           <Button onClick={() => setAnchor(today())} data-focus="cal-today">{t('plan.today')}</Button>
           <IconButton icon="chr" label={t(view === 'month' ? 'plan.next_month' : 'plan.next_week')} onClick={() => move(1)} data-focus="cal-next" />
-          <input type="date" class="input datejump" aria-label={t('cal.go_date')} title={t('cal.go_date')} value={anchor} onInput={e => /^\d{4}-\d\d-\d\d$/.test(e.currentTarget.value) && setAnchor(e.currentTarget.value)} data-focus="cal-date" /></span>}
+          <input type="date" class="input datejump" aria-label={t('cal.go_date')} title={t('cal.go_date')} value={anchor}
+            onBlur={e => { const v = e.currentTarget.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01' && v !== anchor) setAnchor(v); }}
+            onKeyDown={e => { if (e.key === 'Enter') { const v = e.currentTarget.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01') setAnchor(v); } }}
+            onInput={e => { const v = e.currentTarget.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01' && document.activeElement !== e.currentTarget) setAnchor(v); }} data-focus="cal-date" /></span>}
       </div>
     </header>
     {view === 'semester' && (Sem ? <Sem.Semester p={p} onTool={setTool} onOpen={m => { setAnchor(m); setView('class'); }} /> : <div class="loading" aria-busy="true" />)}

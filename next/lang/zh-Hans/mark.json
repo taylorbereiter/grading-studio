@@ -300,5 +300,8 @@
  "mark.sw_dl": "一份下载",
  "mark.sw_unscored": "尚未评分",
  "mark.sw_nothing": "未提交",
- "mark.not_papers": "这是带走用的文件，不是作业。要带入它，请到设置的 保存和同步，点 带入工作成果。"
+ "mark.not_papers": "这是带走用的文件，不是作业。要带入它，请到设置的 保存和同步，点 带入工作成果。",
+ "mark.m_open_link": "打开链接",
+ "mark.m_copy_link": "复制链接",
+ "mark.pdf_links": "这份作业中的链接"
 }

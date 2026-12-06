@@ -37,7 +37,7 @@ test('E2-075 E2-082 E2-019 E2-074 E2-029: the card menu by right-click or from t
   await h.open(p, 'calendar/class');
   // delete, then undo
   await cardMenu(p, 'L5');
-  assert.deepEqual(await p.$$eval('.pop [role="menuitem"]', b => b.map(x => x.querySelector('b').textContent)), ['Present', 'Download slides', 'Copy to another class or day…', 'Add the class page link…', 'Comment for your assistant on this lesson…', 'Add this lesson to your assistant\'s box', 'Delete lesson']);
+  assert.deepEqual(await p.$$eval('.pop [role="menuitem"]', b => b.map(x => x.querySelector('b').textContent)), ['Present', 'Edit lesson', 'Download slides', 'Copy to another class or day…', 'Add the class page link…', 'Comment for your assistant on this lesson…', 'Add this lesson to your assistant\'s box', 'Delete lesson']);
   await menuItem(p, 'Delete lesson');
   await until(p, () => !document.querySelector('a[data-lesson="L5"]'));
   assert.equal(await h.lessonInDb(p, 'L5'), null, 'deleted');
@@ -196,7 +196,8 @@ test('E2-017 E2-020 E2-021 E2-022 E2-080 E2-081 E2-096: every lesson in one list
   await h.open(p, 'calendar/class');
   await p.click('main [data-focus="week-menu"]'); await p.waitForSelector('.pop [role="menuitem"]');
   await menuItem(p, 'New lesson without a class');
-  await p.waitForFunction(() => /^#\/lesson\/[^/]+$/.test(location.hash), { timeout: 10000 });
+  // a lesson just made opens in the editor (lesson/<id>/edit; it opened on the Lesson view before)
+  await p.waitForFunction(() => /^#\/lesson\/[^/]+\/edit$/.test(location.hash), { timeout: 10000 });
   const id1 = await p.evaluate(() => location.hash.split('/')[2]);
   assert.deepEqual((await h.lessonInDb(p, id1)).slots, []);
   // the old address for the lessons on no class or day opens the list filtered to them, and its button makes another
@@ -204,7 +205,7 @@ test('E2-017 E2-020 E2-021 E2-022 E2-080 E2-081 E2-096: every lesson in one list
   await p.waitForSelector('dialog.sheet [data-all-open="' + id1 + '"]');
   assert.equal(await p.$$eval('[data-all-open]', a => a.length), 1);
   await p.click('[data-all-new]');
-  await p.waitForFunction(id => /^#\/lesson\/[^/]+$/.test(location.hash) && location.hash !== '#/lesson/' + id, { timeout: 10000 }, id1);
+  await p.waitForFunction(id => /^#\/lesson\/[^/]+\/edit$/.test(location.hash) && !location.hash.includes('/' + id + '/'), { timeout: 10000 }, id1);
   const id2 = await p.evaluate(() => location.hash.split('/')[2]);
   assert.deepEqual((await h.lessonInDb(p, id2)).slots, []);
   // and from the command bar
@@ -214,7 +215,7 @@ test('E2-017 E2-020 E2-021 E2-022 E2-080 E2-081 E2-096: every lesson in one list
   await p.keyboard.type('without a class');
   await until(p, () => [...document.querySelectorAll('dialog.cmd [role="option"]')].some(o => o.textContent.includes('without a class')));
   await p.keyboard.press('Enter');
-  await p.waitForFunction((a, b) => /^#\/lesson\/[^/]+$/.test(location.hash) && !location.hash.endsWith(a) && !location.hash.endsWith(b), { timeout: 10000 }, id1, id2);
+  await p.waitForFunction((a, b) => /^#\/lesson\/[^/]+\/edit$/.test(location.hash) && !location.hash.includes('/' + a + '/') && !location.hash.includes('/' + b + '/'), { timeout: 10000 }, id1, id2);
   const id3 = await p.evaluate(() => location.hash.split('/')[2]);
   assert.deepEqual((await h.lessonInDb(p, id3)).slots, []);
   await h.open(p, 'home');

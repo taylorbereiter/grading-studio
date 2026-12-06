@@ -434,5 +434,7 @@
  "plan.not_reviewed": "검토 안 함",
  "plan.pick_up": "하던 곳에서 이어 하기",
  "plan.off_timetable": "시간표에 없음",
- "plan.no_such_class": "‘{name}’(이)라는 반이 아직 없어요. 사이드바에서 반을 추가해 만드세요."
+ "plan.no_such_class": "‘{name}’(이)라는 반이 아직 없어요. 사이드바에서 반을 추가해 만드세요.",
+ "plan.edit_lesson": "수업 편집",
+ "plan.edit_done": "완료"
 }
