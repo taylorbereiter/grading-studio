@@ -3,7 +3,8 @@
 // font and place. The box is laid over the slide exactly where the Planner's own drawing puts it (the slide is drawn scaled, so the
 // box is scaled the same way and its lines break where the slide's do); what is typed goes into the lesson's own fields with every
 // key, through the editor's setSlide, so the boxes beside the slide follow, undo takes it back and the save is the editor's.
-//   Escape (or Enter in a one-line box) ends typing and leaves the keyboard on the box; Tab in a one-line box goes to the next box;
+//   Escape (or Enter in a one-line box) ends typing and leaves the keyboard on the box; Tab in a one-line box goes on typing in the
+//   next box (Shift+Tab the one before);
 //   in the slide's text, Tab indents and the text tools and their keys work as they do beside the slide (plan/richbox.jsx).
 //   The picture box chooses a picture (lesson-edit2.jsx Drops), the video box opens the video link.
 // Loaded with the editor's second part (lesson-edit2.jsx), so the editor's first part stays inside its budget. The planner's tools (T)
@@ -83,9 +84,9 @@ function Typing({ host, k, s, E, T, R, d, at, live, onPatch, onEnd }) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return onEnd(k); }
     if (rich) { if (R.rtKeys(e, el.current)) changed(); return; }
     if (e.key === 'Enter') { e.preventDefault(); return onEnd(k); }
-    if (e.key === 'Tab') {   // to the box before or after it on the slide, as the Planner's text area did
+    if (e.key === 'Tab') {   // straight on to typing in the box before or after it on the slide, as slide editors do
       const all = boxes(host.current), j = all.findIndex(b => b.dataset.k === k) + (e.shiftKey ? -1 : 1);
-      if (all[j]) { e.preventDefault(); onEnd(all[j].dataset.k); }
+      if (all[j]) { e.preventDefault(); onEnd(all[j].dataset.k, true); }
     }
   };
   const common = { ref: el, 'data-k': k, spellcheck: true, 'aria-label': t(NAME[k] || BOX_LINE[k] || 'edit.box_body'), onBlur: blur, onKeyDown: key, onInput: changed, onKeyUp: show, onMouseUp: show };
@@ -104,15 +105,20 @@ export function OnSlide({ host, live, k }) {
   useEffect(() => { setTy(null); }, [k.s && k.s.id]);
   const start = (key, o) => { const { s } = K.current; if (!TEXT.includes(key) || (key === 'source' && !s.img)) return; if (K.current.setBox) K.current.setBox(key); live.current.want = o && (o.text || o.cmd) ? o : null; setTy({ k: key, id: ++n.current, at: o && o.x != null ? o : null }); };
   live.current.start = cmd => { const b = host.current && host.current.querySelector('.slidebox .ls-ed[data-k="body"]:not(.ls-sub), .slidebox .ls-ed[data-k="body2"]'); if (b) start(b.dataset.k, { cmd }); };
-  // Ends this box's typing (and no newer one's); with a box's key, the keyboard goes to that box on the slide.
-  const end = (id, to) => { setTy(c => (c && c.id === id ? null : c)); if (to) back.current = to; };
+  // Ends this box's typing (and no newer one's); with a box's key, the keyboard goes to that box on the slide, or (go) typing goes
+  // straight on in it when it is a box of words (a picture or video box keeps the keyboard, to be opened with Enter).
+  const end = (id, to, go) => { const { s } = K.current; if (go && TEXT.includes(to) && !(to === 'source' && !s.img)) return start(to); setTy(c => (c && c.id === id ? null : c)); if (to) back.current = to; };
   useLayoutEffect(() => {
     const el = host.current; if (!el) return;
     const click = e => {
       const b = e.target.closest && e.target.closest('.slidebox .ls-ed[data-k]');
       if (!b) { if (e.target.closest && e.target.closest('.slidebox') && !e.target.closest('.edframe') && K.current.setBox) K.current.setBox(''); return; }
       if (b.dataset.k === 'video') return K.current.setVid(true);
-      start(b.dataset.k, { x: e.clientX, y: e.clientY });
+      // the whole slide comes into view (with the room round it for the box's frame), however far down the page she was; the
+      // place clicked moves with it, so the cursor still goes where she clicked
+      const desk = el.closest('.ed-desk') || el, r0 = b.getBoundingClientRect(); if (desk.scrollIntoView) desk.scrollIntoView({ block: 'nearest' });
+      const r1 = b.getBoundingClientRect();
+      start(b.dataset.k, { x: e.clientX + r1.left - r0.left, y: e.clientY + r1.top - r0.top });
     };
     const key = e => {
       const b = e.target; if (!b.matches || !b.matches('.slidebox .ls-ed[data-k]') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -136,7 +142,7 @@ export function OnSlide({ host, live, k }) {
   const { s, d, E, T, R, setSlide } = k;
   return ty && <>
     <style>{'.ed-stagewrap .slidebox [data-k="' + ty.k + '"]{visibility:hidden}'}</style>
-    <Typing key={ty.id} host={host} k={ty.k} s={s} d={d} E={E} T={T} R={R} at={ty.at} live={live} onPatch={p => setSlide(p)} onEnd={to => end(ty.id, to)} />
+    <Typing key={ty.id} host={host} k={ty.k} s={s} d={d} E={E} T={T} R={R} at={ty.at} live={live} onPatch={p => setSlide(p)} onEnd={(to, go) => end(ty.id, to, go)} />
   </>;
 }
 

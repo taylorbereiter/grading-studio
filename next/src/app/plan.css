@@ -350,20 +350,22 @@
 .ed-top{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}
 .ed-top .fld{flex:1;min-width:240px;max-width:560px}
 .ed-stagewrap{position:relative}
-/* typing on the slide (plan/onslide.jsx): each box shows it can be clicked; the box being typed in lies over it at the slide's scale.
-   Sizes in slide units (the slide is drawn at about half its size), as the current Planner's own .ls-ed and .ls-rted. */
-.ed-stagewrap .ls-ed{cursor:text;outline:3px dashed transparent;outline-offset:4px;border-radius:4px}
+/* typing on the slide (plan/onslide.jsx): every box on the slide shows, under the pointer, that it is there to be clicked and typed in
+   (a dashed line round it; a picture or video box a hand); the box being typed in lies over it at the slide's scale, in a crisp frame
+   that never moves its words. Sizes in slide units (the slide is drawn at most 1080 px wide), as the current Planner's own .ls-ed. */
+.ed-stagewrap .ls-ed{cursor:text;outline:2px dashed transparent;outline-offset:6px;border-radius:4px;transition:outline-color var(--d1),filter var(--d1)}
 .ed-stagewrap .ls-ed:hover{outline-color:var(--acc)}
-.ed-stagewrap .ls-ed:focus{outline:5px solid var(--acc)}
+.ed-stagewrap .ls-ed:focus{outline:4px solid var(--acc)}
 .ed-stagewrap .ls-pic.ls-ed,.ed-stagewrap .ls-vid.ls-ed{cursor:pointer}
+.ed-stagewrap .ls-pic.ls-ed:hover,.ed-stagewrap .ls-vid.ls-ed:hover{outline-style:solid;filter:brightness(.96)}
 .ed-stagewrap .ls-ph{color:#77716b}
 .edtype.ls-slide{position:absolute;left:0;top:0;transform-origin:0 0;background:none;overflow:visible;pointer-events:none}
 .edtype .ls-lk{background:none}
-.edtype .ls-rted,.edtype .ls-ta{pointer-events:auto;outline:5px solid var(--acc);outline-offset:4px;background:rgba(255,255,255,.6);text-transform:none;cursor:text;overflow:auto;z-index:2}
+.edtype .ls-rted,.edtype .ls-ta{pointer-events:auto;outline:3px solid var(--acc);outline-offset:0;border-radius:4px;background:rgba(var(--hv),.02);text-transform:none;cursor:text;overflow:auto;z-index:2}
 .edtype .ls-rted.ls-bx{display:block}
 .edtype .ls-ta.ls-t{line-height:1.1}.edtype .ls-ta.ls-ttl{display:block;line-height:1.05}
 :where(.edtype) textarea{display:block;margin:0;padding:0;border:0;resize:none;font-family:inherit;font-size:inherit;font-weight:inherit;font-style:inherit;line-height:inherit;letter-spacing:inherit;text-align:inherit;color:inherit;tab-size:2}
-.edtype .ls-over{overflow:visible;outline:5px dashed var(--warn)}
+.edtype .ls-over{overflow:visible;outline:3px dashed var(--warn)}
 .slidetools .rttools{opacity:.6;transition:opacity var(--d1)}.slidetools.live .rttools,.slidetools .rttools:hover,.slidetools .rttools:focus-within{opacity:1}
 .edframe{position:absolute;outline:2px solid var(--acc);outline-offset:0;pointer-events:none}
 .edframe .grips{position:absolute;left:-2px;bottom:100%;display:flex;gap:4px;pointer-events:auto}
@@ -537,15 +539,14 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 /* ── v2 polish ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
    Motion here only ever moves transform, opacity, colours and shadows, on the tokens' times (so "less motion" stills all of it). */
 
-/* lesson editor: the slides down the side and the slide itself stay in view while the boxes beside them scroll */
+/* lesson editor: the slides down the side stay in view while the slide, its notes and the shelf under it scroll */
 @media (min-width:1101px) and (min-height:600px){
-  .ed-list,.ed-stage{position:sticky;top:12px}
+  .ed-list{position:sticky;top:12px}
   .ed-list{max-height:calc(100vh / var(--uz,1) - 24px)}
 }
 .ed-list{gap:10px;padding:10px 6px;overflow-x:hidden;scrollbar-width:thin;scrollbar-gutter:stable;scroll-padding:12px}
-/* room for a thumbnail, its ring and the scroll bar, so the slides never need to scroll sideways */
+/* room for a thumbnail, its ring and the scroll bar, so the slides never need to scroll sideways; the slide has all the rest */
 @media (min-width:601px){.ed-grid{grid-template-columns:178px minmax(0,1fr)}}
-@media (min-width:1101px){.ed-grid{grid-template-columns:178px minmax(0,1fr) 320px}}
 @media (max-width:600px){.ed-list{overflow-x:auto;scrollbar-gutter:auto}}
 .ed-list .th{border-color:transparent;transition:border-color var(--d1),box-shadow var(--d1),transform var(--d1) var(--ease),opacity var(--d1)}
 .ed-list .th:hover{border-color:var(--line-3)}
@@ -580,6 +581,45 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 .slidemenu{min-width:232px}
 .look{transition:background-color var(--d1),box-shadow var(--d1)}
 .strip button{transition:border-color var(--d1)}
+
+/* The lesson editor, slide first (as Google Slides and Keynote have it): the slide has the whole width beside the slides down the
+   side. Right above it, one bar of tools for it; the slide itself big on a quiet desk, lifted off it; under it, its bar and its
+   speaker notes; and below all that, a calm shelf with the slide's words in boxes (for dictation and screen readers), the picked
+   box's size and place, its picture or video, and the comments. */
+@media (min-width:601px){
+  .ed-grid{column-gap:24px;row-gap:24px}
+  .ed-list{grid-row:1/span 2}
+  .ed-form{grid-column:2}
+  /* Saving… and Saved at the end of the lesson's own row (a fixed room, so nothing beside it moves), leaving the height to the slide */
+  .ed-top{max-width:none}
+  .ed-top .edstat{flex-basis:auto;margin-left:auto;min-width:96px;height:36px;justify-content:flex-end}
+}
+.ed-stage{gap:8px}
+.ed-stagebar{position:relative;z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-height:42px;padding:3px 6px;border-radius:var(--r3);background:var(--s);box-shadow:var(--sh-r)}
+.ed-stagebar .slidetools .rttools{background:none;padding:0}
+.ed-stagebar>.grow{flex:1 1 0}
+.ed-stagebar .sbx{display:inline-flex;align-items:center;gap:2px}
+.ed-stagebar .sbpt{min-width:52px;text-align:center;font-size:var(--t2);font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink2);white-space:nowrap}
+.ed-stagebar .sbsep{width:1px;height:20px;margin:0 4px;background:var(--line-2)}
+.ed-stagebar .btn{white-space:nowrap}
+.ed-desk{display:flex;justify-content:center;padding:20px 28px;border-radius:var(--r3);background:var(--g100);box-shadow:inset 0 0 0 1px var(--line)}
+/* as big as the room allows, and never taller than the window leaves for it with its bars */
+.ed-desk .ed-stagewrap{width:100%;max-width:min(1080px,calc((100vh / var(--uz,1) - 220px) * 16 / 9));min-width:min(100%,420px)}
+.ed-stagewrap>.slidebox{box-shadow:var(--sh-r2)}
+.ed-bar{padding:0 4px}
+/* a centred box: a thin line across the whole slide while it is dragged (lesson-edit2.jsx Frame) */
+.edguide{position:absolute;z-index:4;pointer-events:none;background:var(--acc)}
+.edguide.v{top:0;width:1px;margin-left:-.5px}
+.edguide.h{left:0;height:1px;margin-top:-.5px}
+.ed-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 28px;align-items:start;padding:20px 22px;border-radius:var(--r3);background:var(--s);box-shadow:var(--sh-r)}
+.ed-form>.ed-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.ed-form .lybtn{align-self:flex-start}
+@media (max-width:1100px){.ed-form{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){
+  .ed-desk{padding:8px}
+  .ed-desk .ed-stagewrap{min-width:0}
+  .ed-form{padding:14px}
+}
 
 /* Present: the slide before stays under the new one while it comes in; the next one is drawn beneath both, ready */
 .pr-cur{display:grid;place-items:center;min-width:0;isolation:isolate}

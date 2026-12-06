@@ -1,6 +1,7 @@
-// The lesson editor (design screenshot 13): the slides down the side, the slide as it will show in the middle, and its words beside
-// it. Each box on the slide is typed in where it is, as in the current Planner (plan/onslide.jsx); the same words are in the boxes
-// beside it too (long ones can be dictated), and the slide is drawn by the current Planner's own code as she types.
+// The lesson editor (design screenshot 13): the slides down the side and the slide itself as the whole workspace, as slide editors
+// have it: its tools right above it (text, size, layout, picture or video), the big slide on a desk, its bar and speaker notes under
+// it. Each box on the slide is typed in where it is, as in the current Planner (plan/onslide.jsx); the same words are on a calm shelf
+// below the slide too (long ones can be dictated), and the slide is drawn by the current Planner's own code as she types.
 // Text that runs past its box is marked, as the current Planner marks it, with one way out: move the extra lines to a new slide. Text
 // is never made smaller to fit (slides stay 28 to 36 pt unless her timetable says any size).
 //
@@ -138,21 +139,30 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
         <span class="n">{j + 1}</span><Slide slide={x} lesson={d} plan={p} width={132} />{openTalk(x) > 0 && <span class="thc" title={X ? X.words.openComments(openTalk(x)) : ''}><Icon name="comment" size="xs" />{openTalk(x)}</span>}</button></li>)}
         <li><Button size="sm" icon="plus" onClick={() => add()} data-focus="add-slide">{t('plan.add_slide')}</Button></li></ol>
       <div class="ed-stage" ref={stage}>
-        {X && <X.SlideTools live={live} R={R} />}
-        <div class="ed-stagewrap" ref={host}>
-          <Slide slide={s} lesson={d} plan={p} width={900} fill edit={!!X} role="group" label={t('plan.slide_of', { n: i + 1, of: n })} />
+        {X && <X.StageBar live={live} R={R} k={{ s, T, keys, box: k, sizeOf, setSize, fit, over, setLy, setVid, host, LAYOUT_LINE, pickPic: () => { const f = grid.current && grid.current.querySelector('[data-pic-box]'); if (f) f.click(); } }} />}
+        <div class="ed-desk"><div class="ed-stagewrap" ref={host}>
+          <Slide slide={s} lesson={d} plan={p} width={1080} fill edit={!!X} role="group" label={t('plan.slide_of', { n: i + 1, of: n })} />
           {X && <X.OnSlide host={host} live={live} k={{ s, d, E, T, R, setSlide, setVid, setBox: b => T.BOX_KEYS.includes(b) && setBox(b) }} />}
-          {X && k && <X.Frame key={i + ':' + k} host={host} k={k} name={t(BOXN[k])} moved={!!(s.box && s.box[k])} onDone={r => placeBox(k, r)} onBack={() => boxBack(k)} />}</div>
+          {X && k && <X.Frame key={i + ':' + k} host={host} k={k} name={t(BOXN[k])} moved={!!(s.box && s.box[k])} onDone={r => placeBox(k, r)} onBack={() => boxBack(k)} />}</div></div>
         {over && <p class="ed-warn" role="status"><Icon name="warn" size="sm" /><span>{over === 'body' ? t('plan.too_much', { n: s.size }) : t('plan.box_over')}</span>
           {over === 'body' && <Button size="sm" onClick={split}>{t('plan.split_slide')}</Button>}
           <Button size="sm" onClick={() => fit(over)} data-focus="fit">{t('edit.size_fit')}</Button></p>}
         <div class="ed-bar"><span class="num">{t('plan.slide_of', { n: i + 1, of: n })}</span><span class="grow" />
           <IconButton icon="chu" label={t('plan.move_up')} disabled={i === 0} onClick={() => move(-1)} />
           <IconButton icon="chd" label={t('plan.move_down')} disabled={i >= n - 1} onClick={() => move(1)} />
+          <IconButton icon="copy" label={t('plan.duplicate')} onClick={dup} data-stage="dup" />
           <Menu label={t('plan.slide_actions')} items={[...(X ? [{ id: 'addly', label: X ? X.words.addLayout() : '', icon: 'plus', onSelect: () => setLy('add') }, { id: 'want', label: X.words.slideAsk(ai), icon: 'assist', onSelect: () => setAsking(true) }] : []), { id: 'dup', label: t('plan.duplicate'), icon: 'copy', onSelect: dup }, { id: 'ask', label: t('plan.redo_with', { name: ai }), icon: 'assist', onSelect: () => onAsk(i) }, { id: 'del', label: t('common.delete'), icon: 'trash', disabled: n < 2, onSelect: del }]}
             trigger={q => <IconButton icon="dots" label={t('plan.slide_actions')} {...q} />} /></div>
+        <div class="ed-notes"><TextBox label={t('plan.speaker_notes')} value={s.notes} onInput={v => setSlide({ notes: v })} rows={3} /></div>
       </div>
-      <div class="ed-form">
+      <div class="ed-form"><div class="ed-col">
+        <Button class="lybtn" icon="slides" onClick={() => setLy('change')} data-focus="layout">{X ? X.words.layoutN(LAYOUT_LINE[s.layout] ? t(LAYOUT_LINE[s.layout]) : s.layout) : ''}</Button>
+        <TextInput label={t('plan.slide_title')} value={s.title} onInput={v => setSlide({ title: v })} data-box="title" />
+        {(MORE[s.layout] || []).map(x => x === 'body2' ? <R.RichBox key={i + x} label={t(BOX_LINE[x])} value={s[x] || ''} onInput={v => setSlide({ [x]: v })} data-box={x} />
+          : <TextInput label={t(BOX_LINE[x])} value={s[x] || ''} onInput={v => setSlide({ [x]: v })} data-box={x} />)}
+        {!NO_BODY.includes(s.layout) && (s.layout === 'title' ? <TextBox label={t('plan.box_sub')} hint={t('plan.sub_hint')} value={s.body} onInput={v => setSlide({ body: v })} rows={3} data-box="body" />
+          : <R.RichBox key={i + 'body'} label={t('plan.box_body')} hint={t('edit.body_hint')} value={s.body} onInput={v => setSlide({ body: v })} data-focus="slide-body" data-box="body" />)}
+        </div><div class="ed-col">
         {k && <div class="boxtools" role="group" aria-label={t('edit.box_tools')}>
           <Select label={t('edit.box_pick')} value={k} options={keys.map(x => ({ value: x, label: t(BOXN[x]) }))} onChange={setBox} data-focus="box-pick" />
           <Select label={t('plan.text_size')} value={String(sizeOf(k) || '')} data-focus="box-size" onChange={v => setSize(k, v)}
@@ -160,19 +170,12 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
           {s.box && s.box[k] && <Button size="sm" variant="quiet" onClick={() => boxBack(k)}>{t('edit.box_back')}</Button>}
           <small class="hint">{t('edit.box_hint')}</small></div>}
         {!k && keys.length > 0 && <p class="hint">{t('edit.box_hint')}</p>}
-        <Button class="lybtn" icon="slides" onClick={() => setLy('change')} data-focus="layout">{X ? X.words.layoutN(LAYOUT_LINE[s.layout] ? t(LAYOUT_LINE[s.layout]) : s.layout) : ''}</Button>
-        <TextInput label={t('plan.slide_title')} value={s.title} onInput={v => setSlide({ title: v })} data-box="title" />
-        {(MORE[s.layout] || []).map(x => x === 'body2' ? <R.RichBox key={i + x} label={t(BOX_LINE[x])} value={s[x] || ''} onInput={v => setSlide({ [x]: v })} data-box={x} />
-          : <TextInput label={t(BOX_LINE[x])} value={s[x] || ''} onInput={v => setSlide({ [x]: v })} data-box={x} />)}
         {X && PIC.includes(s.layout) && <X.PictureField s={s} setSlide={setSlide} />}
         {X && s.layout === 'video' && <X.VideoRow s={s} T={T} onOpen={() => setVid(true)} />}
         {X && vid && <X.VideoSheet s={s} T={T} onPatch={p2 => setSlide(p2, true)} onClose={() => setVid(false)} />}
-        {!NO_BODY.includes(s.layout) && (s.layout === 'title' ? <TextBox label={t('plan.box_sub')} hint={t('plan.sub_hint')} value={s.body} onInput={v => setSlide({ body: v })} rows={3} data-box="body" />
-          : <R.RichBox key={i + 'body'} label={t('plan.box_body')} hint={t('edit.body_hint')} value={s.body} onInput={v => setSlide({ body: v })} data-focus="slide-body" data-box="body" />)}
-        <TextBox label={t('plan.speaker_notes')} value={s.notes} onInput={v => setSlide({ notes: v })} rows={3} />
         <h3 class="sub">{t('plan.comments_slide', { name: ai })}</h3>
         <Talk talk={s.talk} ai={ai} label={t('plan.comments_slide', { name: ai })} onChange={v => setSlide({ talk: v }, true)} />
-      </div>
+      </div></div>
     </div>
   </div>;
 }

@@ -7,7 +7,7 @@
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef, useLayoutEffect } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import { Button, Icon, TextInput, Sheet, Checkbox, toast } from '../../ui/index.js';
+import { Button, IconButton, Icon, TextInput, Sheet, Checkbox, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import '../plan/les-lines.js';
 import '../plan/edit-lines.js';
@@ -18,6 +18,7 @@ import { LazyDrive } from '../drive-lazy.js';
 import { TextBox } from '../../ui/services.jsx';
 import { planTime } from '../../planning/index.js';
 import { pieces, isMac } from '../../services/shortcuts.js';
+import { SlideTools } from '../plan/onslide.jsx';
 
 const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 // The link to open: a YouTube video starts where the slide says (lessons.js videoLink).
@@ -100,11 +101,27 @@ export function PictureField({ s, setSlide }) {
 
 // The frame round the box picked on the slide (src/planner/boxes.js boxFrame): drag the bar to move it, a corner or side to resize it,
 // snapped to 4 slide units and kept on the slide. Kept on the slide as s.box[k] = { x, y, w, h } in 1280 x 720 slide units.
-const BOX_MIN_W = 80, BOX_MIN_H = 36;
+// As in slide editors, a box whose middle comes near the slide's middle (across or down) is pulled onto it, and a thin guide line
+// across the whole slide shows it is centred; the lines go when the box is let go.
+const BOX_MIN_W = 80, BOX_MIN_H = 36, PULL = 10;
+// The box pulled onto the slide's middle: moved as a whole, or the side being dragged set so the box is centred on that line.
+function pull(hd, b) {
+  let { x, y, w, h } = b, gx = false, gy = false;
+  const axis = (p, q, mid, min, lo, hi) => {   // p: start, q: size, the side dragged (lo: the start side, hi: the end side)
+    if (Math.abs(p + q / 2 - mid) >= PULL) return null;
+    if (hd === 'move') return [Math.round(mid - q / 2), q];
+    if (hi) { const nq = 2 * (mid - p); return nq >= min && p + nq <= 2 * mid ? [p, nq] : null; }
+    if (lo) { const e = p + q, np = 2 * mid - e; return np >= 0 && e - np >= min ? [np, e - np] : null; }
+    return null;
+  };
+  const ax = axis(x, w, 640, BOX_MIN_W, hd.includes('w'), hd.includes('e')); if (ax) { [x, w] = ax; gx = true; }
+  const ay = axis(y, h, 360, BOX_MIN_H, hd.includes('n'), hd.includes('s')); if (ay) { [y, h] = ay; gy = true; }
+  return { x, y, w, h, gx, gy };
+}
 const HANDLES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 const sameBox = (a, b) => a === b || (!!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && a.kk === b.kk);
 export function Frame({ host, k, name, moved, onDone, onBack }) {
-  const [r, setR] = useState(null), drag = useRef(null), tick = useRef(0);
+  const [r, setR] = useState(null), [g, setG] = useState(null), drag = useRef(null), tick = useRef(0);
   // the box being typed in on the slide moves with the frame while it is dragged (plan/onslide.jsx), else the slide's own box
   const find = () => { const el = host.current && (host.current.querySelector('.edtype [data-k="' + k + '"]') || host.current.querySelector('.ls-slide [data-k="' + k + '"]')), sb = host.current && host.current.querySelector('.slidebox'); return el && sb ? { el, kk: sb.clientWidth / 1280 } : null; };
   // Measured when the frame opens or the box is put back, and after that only when the slide itself is drawn again or changes
@@ -116,7 +133,7 @@ export function Frame({ host, k, name, moved, onDone, onBack }) {
     const soon = () => { if (!id) id = requestAnimationFrame(measure); };
     measure();
     // the frame's own drawing is inside the same place: its changes are not news
-    const mo = new MutationObserver(list => { if (list.some(m => { const x = m.target.nodeType === 1 ? m.target : m.target.parentElement; return !x || !x.closest('.edframe'); })) soon(); });
+    const mo = new MutationObserver(list => { if (list.some(m => { const x = m.target.nodeType === 1 ? m.target : m.target.parentElement; return !x || !x.closest('.edframe, .edguide'); })) soon(); });
     mo.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class'] });
     const sb = el.querySelector('.slidebox'), ro = sb && typeof ResizeObserver === 'function' ? new ResizeObserver(soon) : null;
     if (ro) ro.observe(sb);
@@ -125,7 +142,7 @@ export function Frame({ host, k, name, moved, onDone, onBack }) {
   useEffect(() => () => cancelAnimationFrame(tick.current), []);
   if (!r) return null;
   // Where the pointer has got to is put on the slide once a frame, however many moves the pointer sends in between.
-  const paint = () => { tick.current = 0; const D = drag.current; if (!D || !D.now) return; const { x, y, w, h } = D.now; Object.assign(D.el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); setR({ ...D.now, kk: D.kk }); };
+  const paint = () => { tick.current = 0; const D = drag.current; if (!D || !D.now) return; const { x, y, w, h } = D.now; Object.assign(D.el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); setR({ ...D.now, kk: D.kk }); setG(o => o && D.g && o.gx === D.g.gx && o.gy === D.g.gy ? o : D.g); };
   const down = (e, hd) => {
     const f = find(); if (!f) return; e.preventDefault(); e.stopPropagation();
     drag.current = { hd, el: f.el, kk: f.kk, x0: e.clientX, y0: e.clientY, b: { x: r.x, y: r.y, w: r.w, h: r.h }, now: null };
@@ -138,15 +155,18 @@ export function Frame({ host, k, name, moved, onDone, onBack }) {
     else { if (D.hd.includes('e')) w += dx; if (D.hd.includes('s')) h += dy; if (D.hd.includes('w')) { x += dx; w -= dx; } if (D.hd.includes('n')) { y += dy; h -= dy; }
       if (w < BOX_MIN_W) { if (D.hd.includes('w')) x -= BOX_MIN_W - w; w = BOX_MIN_W; } if (h < BOX_MIN_H) { if (D.hd.includes('n')) y -= BOX_MIN_H - h; h = BOX_MIN_H; } }
     x = Math.max(0, Math.min(1280 - w, sn(x))); y = Math.max(0, Math.min(720 - h, sn(y))); w = Math.min(1280 - x, sn(w)); h = Math.min(720 - y, sn(h));
-    D.now = { x, y, w, h }; if (!tick.current) tick.current = requestAnimationFrame(paint);
+    const p = pull(D.hd, { x, y, w, h });
+    D.now = { x: p.x, y: p.y, w: p.w, h: p.h }; D.g = p.gx || p.gy ? { gx: p.gx, gy: p.gy } : null; if (!tick.current) tick.current = requestAnimationFrame(paint);
   };
-  const up = () => { if (tick.current) { cancelAnimationFrame(tick.current); paint(); } const D = drag.current; drag.current = null; if (D && D.now) onDone(D.now); };
+  const up = () => { if (tick.current) { cancelAnimationFrame(tick.current); paint(); } const D = drag.current; drag.current = null; setG(null); if (D && D.now) onDone(D.now); };
   const kk = r.kk;
-  return <div class="edframe" style={{ left: r.x * kk + 'px', top: r.y * kk + 'px', width: r.w * kk + 'px', height: r.h * kk + 'px' }} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+  return <>{g && g.gx && <i class="edguide v" style={{ left: 640 * kk + 'px', height: 720 * kk + 'px' }} aria-hidden="true" />}
+    {g && g.gy && <i class="edguide h" style={{ top: 360 * kk + 'px', width: 1280 * kk + 'px' }} aria-hidden="true" />}
+    <div class="edframe" style={{ left: r.x * kk + 'px', top: r.y * kk + 'px', width: r.w * kk + 'px', height: r.h * kk + 'px' }} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
     <span class={'grips' + (r.y * kk < 30 ? ' in' : '')}><b class="grip" onPointerDown={e => down(e, 'move')} data-h="move" title={t('edit.box_drag')}><Icon name="grip" size="xs" />{name}</b>
       {moved && <button type="button" class="grip back" onPointerDown={e => e.stopPropagation()} onClick={onBack} data-focus="box-back">{t('edit.box_back')}</button>}</span>
     {HANDLES.map(hd => <i class={'hd hd-' + hd} onPointerDown={e => down(e, hd)} data-h={hd} aria-hidden="true" />)}
-  </div>;
+  </div></>;
 }
 
 // Beside the lesson's name: the time spent planning it (src/planner/plantime.js ptBadge, from a minute), whether it is saved
@@ -454,6 +474,37 @@ export function SlideKeys({ n, i, setCur, k }) {
 
 // Typing on the slide itself, and the text tools above it (plan/onslide.jsx).
 export { OnSlide, SlideTools } from '../plan/onslide.jsx';
+
+// The bar right above the slide, as slide editors have it, so nothing about the slide needs a look away from it: the text tools; the
+// text size of the box picked on the slide (or the slide's text) a step smaller or bigger through the sizes the timetable allows, and
+// Biggest that fits when it runs over; the layout; and on a picture or video slide, its picture or link. Pressing any of them keeps
+// the cursor in the box being typed in on the slide (the press never takes the keyboard), so the words change as she watches.
+// k: what the editor hands over (the slide, the tools, the boxes on the slide and the one picked, and the editor's own size, fit,
+// layout, picture and video doings).
+export function StageBar({ live, R, k: { s, T, keys, box, sizeOf, setSize, fit, over, setLy, setVid, pickPic, host, LAYOUT_LINE } }) {
+  const kk = keys.includes(box) ? box : keys.includes('body') ? 'body' : keys[0] || '';
+  // the size it has now: set on the slide, the layout's usual one, or (a template's own) read off the slide as drawn
+  let cur = kk ? sizeOf(kk) || T.boxUsual(s, kk) : 0;
+  if (kk && !cur) { const el = host.current && host.current.querySelector('.slidebox .ls-slide [data-k="' + kk + '"]'); if (el) cur = Math.round(parseFloat(getComputedStyle(el).fontSize) / T.PT) || 0; }
+  const list = kk ? T.boxSizes(s, kk).slice().sort((a, b) => a - b) : [];
+  const up = cur ? list.find(v => v - cur > .01) : 0, dn = cur ? list.slice().reverse().find(v => cur - v > .01) : 0;
+  const step = (icon, to, id) => <IconButton icon={icon} size="sm" label={to ? t('plan.text_size') + ': ' + t('plan.pt', { n: to }) : t('plan.text_size')} disabled={!to} onClick={() => setSize(kk, to)} data-stage={id} />;
+  const name = LAYOUT_LINE[s.layout] ? t(LAYOUT_LINE[s.layout]) : s.layout;
+  // a press anywhere on the bar keeps the keyboard where it is (on the slide's box being typed in); the keys still reach every control
+  return <div class="ed-stagebar" onMouseDown={e => { if (!(e.target.closest && e.target.closest('input, select, textarea'))) e.preventDefault(); }}>
+    <SlideTools live={live} R={R} />
+    <span class="grow" />
+    {kk && <span class="sbx" role="group" aria-label={t('plan.text_size')}>{step('minus', dn, 'smaller')}
+      <span class="sbpt" title={t('plan.text_size')}>{cur ? t('plan.pt', { n: cur }) : t('edit.size_usual')}</span>{step('plus', up, 'bigger')}
+      {over && over === kk && <Button size="sm" variant="quiet" onClick={() => fit(kk)} data-stage="fit">{t('edit.size_fit')}</Button>}</span>}
+    {kk && <span class="sbsep" />}
+    {/* the same doing as the Layout button on the shelf below the slide; this one, right above the slide and never moved by what
+        the slide holds, is the one found first */}
+    <Button size="sm" variant="quiet" icon="slides" onClick={() => setLy('change')} title={t('les.layout_for')} data-focus="layout" data-stage="layout">{words.layoutN(name)}</Button>
+    {PIC.includes(s.layout) && <Button size="sm" variant="quiet" icon="image" onClick={pickPic} data-stage="picture">{s.img ? t('plan.replace_picture') : t('plan.choose_picture')}</Button>}
+    {s.layout === 'video' && <Button size="sm" variant="quiet" icon="play" onClick={() => setVid(true)} data-stage="video">{s.video ? t('les.video_change') : t('les.video_add')}</Button>}
+  </div>;
+}
 
 // What she wants on this slide, for the assistant and never shown (the slide's ask, src/planner/lessons.js), from the slide's actions.
 export function AskSheet({ s, ai, onSave, onClose }) {
