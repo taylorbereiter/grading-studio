@@ -13,7 +13,11 @@ export function readLibrary() {
   const loose = l.loose && typeof l.loose === 'object' ? l.loose : { id: '', units: [] };
   return { classes: cls, loose: { ...loose, id: loose.id || '', units: (Array.isArray(loose.units) ? loose.units : []).map(u => ({ ...u, items: Array.isArray(u && u.items) ? u.items : [] })) }, todo: l.todo || {}, me: l.me && typeof l.me === 'object' ? l.me : {} };
 }
-export async function readKept() { return new Map((await meta.entries()).map(([k, v]) => [k, v])); }
+let keptReq = null;
+export function readKept() {
+  if (!keptReq) keptReq = meta.entries().then(e => new Map(e)).finally(() => { keptReq = null; });
+  return keptReq;
+}
 
 // Where each download stands, through the lifted engine (engines/gkept.js, from the current app's own functions), handed this
 // library and these kept rows.

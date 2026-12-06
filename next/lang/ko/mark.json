@@ -300,5 +300,8 @@
  "mark.sw_dl": "다운로드",
  "mark.sw_unscored": "아직 채점 안 함",
  "mark.sw_nothing": "제출 안 함",
- "mark.not_papers": "이것은 가지고 가기 파일이고 과제가 아닙니다. 가져오려면 설정의 저장과 동기화에서 작업 가져오기를 쓰세요."
+ "mark.not_papers": "이것은 가지고 가기 파일이고 과제가 아닙니다. 가져오려면 설정의 저장과 동기화에서 작업 가져오기를 쓰세요.",
+ "mark.m_open_link": "링크 열기",
+ "mark.m_copy_link": "링크 복사",
+ "mark.pdf_links": "이 과제에 있는 링크"
 }

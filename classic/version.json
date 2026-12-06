@@ -1,0 +1,23 @@
+{
+ "version": "2.0.0",
+ "build": "ef56aaf13e3d",
+ "notes": [
+  "The new Grading Studio now opens at this address. Your classes, papers, marks, lessons and settings are the same: nothing is moved or copied.",
+  "You choose which version opens on each device, in Settings, About and updates: On this device, Grading Studio opens in New version or Previous version. Both use the same saved work, and the same choice in the previous version brings you back any time.",
+  "Bookmarks to the old screens and to the Planner open the matching screen in the version you chose. The installed app and the phone’s home screen icon follow your choice too, with no reinstall."
+ ],
+ "files": {
+  "index.html": "87e486ab2ea2177929e55b400a6318eaf9972fdb8cf7354a0d10932b5f8d2808",
+  "planner.html": "2f2c34028f6bfe3613b4f90e33cc4629ed63c508ceb6796958f2629563ed39ec"
+ },
+ "langs": {
+  "lang/zh-Hant.js": "5412587f48a5bf2b711443698964b6d0bdfa3b9e898f7753babd9affcc1b7e3a",
+  "lang/zh-Hans.js": "740ac3d2b08d8212661b526344118f9d288f3872860619a2285c9dbb2025e637",
+  "lang/es.js": "8bc22e202c7c161d13fa60a1cf23783bfb86b62f5aea47b8d052b99333294ee8",
+  "lang/fr.js": "975510fb134abc7daa26da4ac642d2be9aebb43cc3d2b6900721814463e60da7",
+  "lang/de.js": "1a5780e669b77e8a8038a29414c58fee386a3a69f464bce0cc4c0e67b2b72352",
+  "lang/pt-BR.js": "669b77d471f0ddfc228158b3f7a3120677b9fad89b095c52a9410c1f68411133",
+  "lang/ja.js": "80d58ea96716ab7387cefac33604b20418a6e9ed12254e0a9f1eb39f71fd803a",
+  "lang/ko.js": "d4db62028981e180566b85544550f4a131d4d3c246af0deaa6050739a8686bb2"
+ }
+}

@@ -54,7 +54,7 @@
  "edit.look_about": "Cores e fundo de todos os slides desta aula. Os layouts e o seu texto continuam iguais.",
  "edit.look_yours": "(seu modelo)",
  "edit.tips": "Dicas de edição",
- "edit.tip_box": "Clique em uma caixa de texto do slide para selecioná-la: o tamanho do texto aparece ao lado do slide, com O maior que cabe.",
+ "edit.tip_box": "Clique em uma caixa do slide para digitar nela ali mesmo: o tamanho do texto aparece ao lado do slide, com O maior que cabe.",
  "edit.tip_move": "Arraste a barra de uma caixa selecionada para movê-la, ou um canto ou lado para redimensioná-la. Restaurar devolve a caixa ao lugar previsto pelo layout.",
  "edit.tip_lists": "No texto do slide, Ctrl+Shift+8 cria marcadores e Ctrl+Shift+7 números. Tab cria um subitem abaixo do item de cima; Shift+Tab o traz de volta.",
  "edit.tip_format": "Ctrl+B, I e U deixam as palavras em negrito, itálico ou sublinhado; A dá a elas uma das cores do slide. Shift+Enter começa um novo parágrafo sem marcador.",
@@ -70,6 +70,11 @@
  "edit.size_usual_n": "Normal ({n} pt)",
  "edit.size_usual": "Normal",
  "edit.size_fit": "O maior que cabe",
- "edit.box_hint": "Clique em uma caixa do slide para selecioná-la. Arraste a barra para movê-la e um canto para redimensioná-la.",
- "edit.body_hint": "Negrito, cores, marcadores e números aparecem como vão ficar no slide."
+ "edit.box_hint": "Clique em uma caixa do slide para digitar nela. Arraste a barra para movê-la e um canto para redimensioná-la.",
+ "edit.body_hint": "Negrito, cores, marcadores e números aparecem como vão ficar no slide.",
+ "edit.ph_title": "Clique para digitar um título",
+ "edit.ph_text": "Clique para digitar",
+ "edit.ph_pic": "Clique para adicionar uma imagem",
+ "edit.ph_video": "Clique para adicionar um link de vídeo",
+ "edit.ph_source": "Clique para dizer de onde é a imagem"
 }

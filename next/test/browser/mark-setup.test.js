@@ -10,14 +10,15 @@ const { zipOf, makePaper } = require('../../../test/helpers/fixtures.js');
 const { gradingSeed, STEADY } = require('../../../test/helpers/steady.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
+const onDisk = require('./site-path');
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', woff2: 'font/woff2', webp: 'image/webp', png: 'image/png', webmanifest: 'application/manifest+json' };
 function serveSite() {
   const srv = http.createServer((req, res) => {
     let p = decodeURIComponent(req.url.split('?')[0]);
     if (p === '/blank') { res.writeHead(200, { 'Content-Type': TYPES.html }); return res.end('<!doctype html><title>blank</title>'); }
     if (p === '/') p = '/index.html'; if (p === '/next/') p = '/next/index.html';
-    const ok = /^\/(index|planner)\.html$|^\/(sw\.js|version\.json|manifest\.webmanifest)$|^\/icons\/[\w-]+\.png$|^\/lang\/[\w-]+\.js$|^\/next\/(index\.html|sw\.js|version\.json|dist\/[\w-]+\.(js|css|woff2|webp))$/.test(p);
-    const f = path.join(ROOT, p);
+    const ok = /^\/(index|planner)\.html$|^\/(sw\.js|version\.json|manifest\.webmanifest)$|^\/icons\/[\w-]+\.png$|^\/lang\/[\w-]+\.js$|^\/next\/(index\.html|sw\.js|version\.json|dist\/[\w-]+\.(js|css|woff2|webp))$/.test(p) || onDisk.extra(p);
+    const f = onDisk(p);
     if (!ok || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store' }); res.end(fs.readFileSync(f));
   });
@@ -159,6 +160,17 @@ test('under the score: leave out of the average, extra credit, a retake that kee
   await p.waitForSelector('[data-smout]');
   await p.click('[data-undo]');
   await p.waitForFunction(() => !window.__mark.state().batch.students[0].grade.outAvg);
+
+  // Keys already waiting when the extra credit box appears (a busy page takes typing before timers) are kept as typed: the box
+  // takes the keyboard as it is drawn, so nothing selects "0." afterwards and lets the 5 replace it.
+  await p.evaluate(() => { const mo = new MutationObserver(() => { const e = document.querySelector('[data-smxc]'); if (!e) return; mo.disconnect();
+    e.focus(); document.execCommand('insertText', false, '0.'); setTimeout(() => { document.execCommand('insertText', false, '5'); setTimeout(() => e.blur(), 30); }, 30); });
+    mo.observe(document.body, { childList: true, subtree: true }); });
+  await menu('^Extra credit');
+  await p.waitForFunction(() => window.__mark.state().batch.students[0].grade.xc != null, { timeout: 5000 });
+  assert.equal(await p.evaluate(() => window.__mark.state().batch.students[0].grade.xc), 0.5, 'typed at once as the box appears, 0.5 is kept as 0.5');
+  await p.click('[data-undo]');
+  await p.waitForFunction(() => window.__mark.state().batch.students[0].grade.xc == null);
 
   // Extra credit: 2 points
   await menu('^Extra credit');

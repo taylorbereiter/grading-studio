@@ -75,10 +75,13 @@ async function studentsOf(raw) {
   if (!state().PDFLib && raw.some(r => /\.(png|jpe?g|gif|webp|bmp|heic|heif|tiff?|avif)$/i.test(r.path))) use({ PDFLib: await PARTS.pdflib() });
   heicSay(raw.map(r => r.path));
   const map = E.groupRaw(raw), keys = [...map.keys()].sort(E.natural), students = [], keepList = [];
+  // Read raw File objects in parallel instead of sequentially awaiting every file across 30+ students
+  const needRead = raw.filter(r => !r.data && r.file);
+  if (needRead.length) await Promise.all(needRead.map(async r => { r.data = new Uint8Array(await r.file.arrayBuffer()); }));
   for (const key of keys) {
     const files = [];
     for (const r of map.get(key).sort((a, b) => E.natural(a.path, b.path))) {
-      const data = r.data || (r.file ? new Uint8Array(await r.file.arrayBuffer()) : null);
+      const data = r.data || null;
       keepList.push({ path: r.path, data });
       if (!E.houseFile(r.path)) files.push(await E.makeFile(r.path, data));
     }

@@ -153,10 +153,11 @@ function Card({ st, r }) {
         const pdfjs = await libs(), pdf = await pdfjs.getDocument({ data: f.data.slice(), isEvalSupported: false }).promise;
         if (!live) return pdf.destroy();
         close = () => pdf.destroy();
-        const box = document.createElement('div'); box.className = 'rd-pages'; host.replaceChildren(box); setKind('frame');
+        const box = document.createElement('div'); box.className = 'rd-pages';
         const dpr = window.devicePixelRatio || 1, w = Math.min(860, (host.clientWidth || 900) - 16), turn = { rot: f.photoTurn ? { 0: f.photoTurn } : null };
         const pgs = [];
         for (let i = 1; i <= pdf.numPages; i++) { const page = await pdf.getPage(i), c = document.createElement('canvas'); pgs.push({ page, c, v1: vpRot(turn, i - 1, page, 1), i, drawn: 0 }); box.append(c); }
+        if (!live) return;
         // a quick look while zooming: what is drawn is stretched; then each page is drawn sharp at the new size
         let job = 0;
         view.current = { apply: async quick => {
@@ -175,6 +176,7 @@ function Card({ st, r }) {
             p.c.width = off.width; p.c.height = off.height; p.c.getContext('2d').drawImage(off, 0, 0); p.drawn = pw;
           }
         } };
+        view.current.apply(true); host.replaceChildren(box); setKind('frame');
         await view.current.apply();
       } else if (f.kind === 'media') {
         const v = document.createElement(/\.(mp4|mov|webm|m4v)$/i.test(r.name) ? 'video' : 'audio'), url = URL.createObjectURL(new Blob([data]));

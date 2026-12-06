@@ -22,11 +22,13 @@
  "settings.about": "情報と更新",
  "settings.about_page": "どれもあとで変更できます。",
  "settings.theme_about": "変わるのは色だけです。レイアウトと操作は同じです。「ミッドナイト」はダークテーマです。",
- "settings.later_title": "これらの設定は、対応する画面と一緒に追加されます",
- "settings.later_text": "それまでは現在のバージョンで変更してください。どちらのバージョンも同じ設定を読み込みます。",
  "settings.install_h": "アプリとしてインストール",
  "settings.install_about": "アプリのように専用のウィンドウで開き、このタブと同じ作業が表示されます。Chrome や Edge では、アドレスバーかブラウザのメニューにある「インストール」を使います。",
  "settings.install_done": "インストール済み：専用のウィンドウで開き、ブラウザのタブと同じ作業が表示されます。",
  "settings.install": "インストール",
- "settings.lang_miss": "{name} を今は読み込めなかったため、今回は英語で表示しています。次にインターネットにつながった状態で開くと元に戻ります。"
+ "settings.lang_miss": "{name} を今は読み込めなかったため、今回は英語で表示しています。次にインターネットにつながった状態で開くと元に戻ります。",
+ "update.opens_in": "このデバイスで開く Grading Studio",
+ "update.opens_new": "新しいバージョン",
+ "update.opens_previous": "以前のバージョン",
+ "update.opens_text": "どちらも同じ保存データを使います。いつでも戻せます。"
 }

@@ -55,9 +55,10 @@ export function useClasses() {
 }
 
 // The To do count, read again with the classes.
-function useTodoCount() {
+function useTodoCount(chunk) {
   const [n, set] = useState(0);
   useEffect(() => {
+    if (chunk === 'mark') return;
     let live = true;
     const read = () => todoCountForSidebar().then(v => live && set(v), e => console.error(e));
     read();
@@ -65,7 +66,7 @@ function useTodoCount() {
     const off = onSaved(read), iv = setInterval(read, 60000);
     document.addEventListener('visibilitychange', vis); window.addEventListener('storage', read);
     return () => { live = false; off(); clearInterval(iv); document.removeEventListener('visibilitychange', vis); window.removeEventListener('storage', read); };
-  }, []);
+  }, [chunk === 'mark']);
   return n;
 }
 // "Saved 2 min ago" at the foot of the sidebar: the last save this window made through the write functions.
@@ -87,12 +88,12 @@ function useLock() {
   return s;
 }
 
-function Sidebar({ route, classes, folded, onFold }) {
-  const ai = assistant(), look = useLookValue(), plan = usePlan(), todo = useTodoCount();
+function Sidebar({ route, classes, folded, onFold, onSwitch }) {
+  const ai = assistant(), look = useLookValue(), plan = usePlan(), todo = useTodoCount(route.chunk);
   const on = id => route.nav === id;
   const cls = route.nav === 'class' ? route.params.id : null;
   return <nav class={'side' + (folded ? ' folded' : '')} aria-label={t('nav.main')} data-shell-nav>
-    <div class="brand"><span class="logo"><Icon name="line" /></span><span class="bn">{t('app.name')}</span>
+    <div class="brand"><button type="button" class="bpick" onClick={onSwitch} aria-haspopup="dialog" data-switch><span class="logo"><Icon name="line" /></span><span class="bn">{t('app.name')}</span><Icon name="chd" size="xs" /></button>
       <IconButton icon="chl" size="sm" label={t('nav.collapse')} onClick={onFold} data-focus="fold" /></div>
     <button type="button" class="find" onClick={openCommandBar}><Icon name="search" /><span>{t('nav.find')}</span><span class="fk">{pieces('mod+k').map(k => <kbd>{k}</kbd>)}</span></button>
     {TOP.map(([id, icon, line]) => <NavItem icon={icon} label={t(line)} href={router.href(id)} current={on(id)} count={id === 'todo' && todo ? todo : null} />)}
@@ -186,7 +187,8 @@ function Screen({ route, classes }) {
 }
 
 export function Shell() {
-  const [route, setRoute] = useState(router.current());
+  const [route, setRoute] = useState(router.current()), [sw, setSw] = useState(null);
+  const openSwitch = useCallback(() => router.CHUNKS.settings().then(m => setSw(() => m.VersionDialog), e => console.error(e)), []);
   const [folded, setFolded] = useState(() => { try { return sessionStorage.getItem('gsn.fold') === '1'; } catch { return false; } });
   const classes = useClasses(), lock = useLock(), main = useRef(null), first = useRef(true);
   useLayoutEffect(() => { router.setMain(main.current); router.start(); return router.onRoute(setRoute); }, []);
@@ -229,7 +231,8 @@ export function Shell() {
   // time the bar opens
   return <div class={'shell' + (folded ? ' folded' : '') + (route.chunk === 'mark' ? ' marking' : '')} data-lock={lock}>
     <a class="skip" href="#main" onClick={e => { e.preventDefault(); const hd = main.current && main.current.querySelector('h1'); if (hd) { hd.setAttribute('tabindex', '-1'); hd.focus(); } }}>{t('nav.skip')}</a>
-    <Sidebar route={route} classes={classes} folded={folded} onFold={fold} />
+    <Sidebar route={route} classes={classes} folded={folded} onFold={fold} onSwitch={openSwitch} />
+    {sw && h(sw, { open: true, onClose: () => setSw(null) })}
     {folded && <IconButton class="unfold" icon="menu" label={t('nav.expand')} onClick={fold} />}
     <div class="mainwrap">
       <SampleStrip />

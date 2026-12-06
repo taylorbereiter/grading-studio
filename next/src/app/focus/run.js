@@ -126,6 +126,7 @@ function goTo() {
 // A lesson's session opens the lesson; a class meeting with nothing planned yet opens the class, where it is planned.
 function lesOpen() {
   const r = E.fcRun(); if (!r || r.k !== 'l') return;
+  const cur = router.current(); if (r.l && cur.chunk === 'lesson' && cur.params.id === r.l) return;
   if (r.l) router.go('lesson', r.l); else if (r.nw) router.go('class', r.nw.c); else router.go('calendar');
 }
 let pre = '';

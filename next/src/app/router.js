@@ -159,6 +159,8 @@ export const PARTS = {
   stranger: () => import('./mark/stranger.jsx'),
   // video and audio papers, their transcripts, and notes pages (mark/media.jsx)
   media: () => import('./mark/media.jsx'),
+  // clickable links inside student PDFs and inline video preview (mark/pdflinks.jsx)
+  pdflinks: () => import('./mark/pdflinks.jsx'),
   // typed notes and the Timer under the comment (mark/typed.jsx)
   typed: () => import('./mark/typed.jsx'),
   setup: () => import('./mark/setup.jsx'),

@@ -3,11 +3,16 @@
 // a click goes on. The class's tools, each on its key as today: N speaker notes, B or . a blank screen, A the agenda, L the
 // lesson's links (a number opens one), T the class timer (1 to 9 starts that many minutes, + and - add or take a minute), P picks a
 // name, G makes groups (a number sets their size), F full screen, W the class screen in its own window (the slide, or the blank
-// screen, for a second screen; the keys work in either window and the speaker notes show here). Esc closes what is open, then ends. Names come from the class's
+// screen, for a second screen; the keys work in either window and the speaker notes show here), O every slide small, to jump to
+// one. Esc closes what is open, then ends. Names come from the class's
 // roster as the grading side last left it (crossings.js rosterNamesForPresent): shown, never kept.
+// While the class screen is in its own window this window is hers alone (the presenter's view): the slide, the next one small
+// beside it, the time of day and how long she has been going, and under them whatever is open, the speaker notes to begin with.
+// A slide change is a short crossfade: the slide before stays under the new one while it comes in, and the next slide is already
+// drawn underneath both, so its pictures are ready when she gets there.
 import { h, Fragment } from 'preact';
 import { useState, useLayoutEffect, useEffect, useRef } from 'preact/hooks';
-import { IconButton, Button, Switch, Sheet, Select, TextInput, toast } from '../../ui/index.js';
+import { IconButton, Button, Icon, Switch, Sheet, Select, TextInput, toast } from '../../ui/index.js';
 import { changeLesson } from '../../planning/lesson-change.js';
 import { saveErrorMessage } from '../plan/save.js';
 import { prSlotNow } from '../../engines/present.js';
@@ -163,12 +168,14 @@ export function Session({ p, l, slot, explicitClass, explicitDay, start, onSlide
 function Present({ p, l, start = 0, className, slot, onClose }) {
   const n = l.slides.length;
   const [i, setI] = useState(Math.max(0, Math.min(start, n - 1)));
-  const [size, setSize] = useState(() => fit());
+  const [vp, setVp] = useState(view), size = Math.floor(Math.min(vp[0], vp[1] * 1280 / 720));
   const [panel, setPanel] = useState(''), [blank, setBlank] = useState(false), [typed, setTyped] = useState('');
   const [tm, setTm] = useState(() => PT.timer()), [pick, setPick] = useState(''), [groups, setGroups] = useState([]), [gsize, setGsize] = useState(4);
   const [ticks, setTicks] = useState(() => new Set()), [now, setNow] = useState(() => new Date()), [isFull, setIsFull] = useState(false);
   const box = useRef(null), st = useRef({}), pop = useRef(null), [out, setOut] = useState(false), far = useRef(i), began = useRef(Date.now()); st.current = { ...st.current, i, panel, typed, gsize, blank }; far.current = Math.max(far.current, i);
-  function fit() { const w = window.innerWidth, hh = window.innerHeight; return Math.floor(Math.min(w, hh * 1280 / 720)); }
+  // The slide shown before this one, kept under it while the new one comes in.
+  const seen = useRef({ at: i, was: -1 }); if (seen.current.at !== i) seen.current = { at: i, was: seen.current.at };
+  function view() { return [window.innerWidth, window.innerHeight]; }
   const names = () => { const r = rosterNamesForPresent(), k = nameKey(className || ''); const c = r.find(x => nameKey(x.name) === k); return c ? c.names : []; };
   const groupsL = linkGroups(p, l, className), links = groupsL.flatMap(g => g.links);
   const ag = l.slides.find(s => s.layout === 'agenda'), items = ag ? rtParse(ag.body).filter(x => x.text.trim()) : [];
@@ -181,7 +188,10 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
   const tick = j => setTicks(s => { const x = new Set(s); if (x.has(j)) x.delete(j); else x.add(j); return x; });
   // The timer lives on outside Present (plan/ptimer.js); here it is drawn, and its chip shows the time of day when none runs.
   useEffect(() => PT.subscribe(x => setTm(x ? { ...x } : null)), []);
-  useEffect(() => { const id = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(id); }, []); // not-words
+  // the presenter's view counts the seconds she has been going; the bar's clock needs only the minute
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), out ? 1000 : 15000); return () => clearInterval(id); }, [out]); // not-words
+  // Every slide small (O): the one on show is brought into view.
+  useLayoutEffect(() => { const x = panel === 'overview' && box.current && box.current.querySelector('.pr-overview .on'); if (x && x.scrollIntoView) x.scrollIntoView({ block: 'center' }); }, [panel]);
   // Before the first paint, so a key pressed as soon as Present shows is not lost.
   useLayoutEffect(() => {
     const key = e => {
@@ -201,6 +211,7 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
       if ((k === '+' || k === '=') && s.panel === 'timer') { stop(); PT.add(60); return; }
       if (k === '-' && s.panel === 'timer') { stop(); PT.add(-60); return; }
       if (k === 'Enter' && s.typed) { stop(); const m = +s.typed; setTyped(''); if (m >= 1 && m <= n) setI(m - 1); return; }
+      if (k === 'Enter' && s.panel === 'overview') { stop(); setPanel(''); return; }
       if (k === 'ArrowRight' || k === 'PageDown' || k === ' ' || k === 'ArrowDown' || k === 'Enter') { if (e.target && e.target.closest && e.target.closest('.prpanel button')) return; stop(); go(1); return; }
       if (k === 'ArrowLeft' || k === 'PageUp' || k === 'ArrowUp' || k === 'Backspace') { stop(); go(-1); return; }
       if (k === 'Home') { stop(); setI(0); return; }
@@ -209,13 +220,13 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
       if (c === 'n') { stop(); toggle('notes'); } else if (c === 'b' || c === '.') { stop(); setBlank(b => !b); } else if (c === 'a') { stop(); toggle('agenda'); }
       else if (c === 'l') { stop(); toggle('links'); } else if (c === 't') { stop(); toggle('timer'); } else if (c === 'p') { stop(); pickName(); }
       else if (c === 'g') { stop(); if (s.panel === 'groups') setPanel(''); else makeGroups(s.gsize); } else if (c === 'f') { stop(); if (e.view && e.view !== window) popFull(); else full(); }
-      else if (c === 'w') { stop(); popOut(key); }
+      else if (c === 'w') { stop(); popOut(key); } else if (c === 'o') { stop(); toggle('overview'); }
     };
     st.current.key = key;
-    const rs = () => setSize(fit());
+    const rs = () => setVp(view());
     window.addEventListener('keydown', key, true); window.addEventListener('resize', rs);
     try { if (box.current && box.current.requestFullscreen && !document.fullscreenElement) box.current.requestFullscreen().catch(() => {}); } catch {}
-    const fs = () => { setIsFull(!!document.fullscreenElement); if (!document.fullscreenElement) setSize(fit()); };
+    const fs = () => { setIsFull(!!document.fullscreenElement); if (!document.fullscreenElement) setVp(view()); };
     document.addEventListener('fullscreenchange', fs);
     if (box.current) box.current.focus();
     // The class screen window closes with this page too (a reload, the tab closed), not left frozen on the projector; and the
@@ -269,10 +280,18 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
   const chip = tm ? (tm.done ? t('present.up') : mmss(tm.left)) : '', clock = date(now, { hour: 'numeric', minute: '2-digit' });
   const chipLabel = tm ? (tm.done ? t('present.up_clear') : t(tm.paused ? 'present.chip_go' : 'present.chip_pause', { time: mmss(tm.left) })) : '';
   let ln = 0;
-  return <div class={'present' + (blank ? ' blank' : '')} ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('plan.presenting', { title: l.title })}
-    onClick={e => { if (!e.target.closest('button,a,input,label,.prpanel')) go(1); }}>
-    {!blank && <Slide slide={s} lesson={l} plan={p} width={size} label={t('plan.slide_of', { n: i + 1, of: n })} />}
-    {panel && !blank && <div class={'prpanel pr-' + panel} role="region" aria-label={t(PANEL[panel])}>
+  // The presenter's view: the slide takes the left of the window, as large as fits beside the column of her own things.
+  const pv = out && !blank, wide = pv ? Math.max(240, Math.floor(Math.min((vp[0] - 84) * .64, (vp[1] - 56) * 1280 / 720))) : size;
+  const was = seen.current.was, shown = [...new Set([was, i, i + 1])].filter(j => j >= 0 && j < n).sort((a, b) => a - b);
+  const gone = Math.max(0, Math.floor((now - began.current) / 1000));   // seconds since she began
+  return <div class={'present' + (blank ? ' blank' : '') + (pv ? ' presenter' : '')} ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('plan.presenting', { title: l.title })}
+    onClick={e => { if (!e.target.closest('button,a,input,label,.prpanel,.pr-overview')) go(1); }}>
+    {!blank && <div class="pr-cur">{shown.map(j => <div key={j} class={'prstage' + (j === i ? ' on' : j === was ? ' under' : ' pre')} aria-hidden={j === i ? undefined : 'true'} inert={j !== i}>
+      <Slide slide={l.slides[j]} lesson={l} plan={p} width={wide} label={j === i ? t('plan.slide_of', { n: i + 1, of: n }) : undefined} /></div>)}</div>}
+    {pv && <div class="pr-meta"><b title={t('present.clock')} data-raw>{clock}</b><span><Icon name="timer" /><span data-raw>{gone >= 3600 ? Math.floor(gone / 3600) + ':' + String(Math.floor(gone / 60) % 60).padStart(2, '0') + ':' + String(gone % 60).padStart(2, '0') : mmss(gone)}</span></span></div>}
+    {pv && <div class="pr-next" aria-hidden="true"><small>{t('plan.next_slide')}</small>
+      {i + 1 < n ? <Slide slide={l.slides[i + 1]} lesson={l} plan={p} width={320} fill /> : <span class="pr-end"><Icon name="check" size="lg" /></span>}</div>}
+    {panel && panel !== 'overview' && !blank && <div class={'prpanel pr-' + panel} role="region" aria-label={t(PANEL[panel])}>
       {panel === 'notes' && (s.notes ? <p data-raw>{s.notes}</p> : <p class="mute">{t('plan.no_notes')}</p>)}
       {panel === 'agenda' && (total ? <ul class="pragenda">{items.map((x, j) => {
         const words = <span data-raw dangerouslySetInnerHTML={{ __html: rtInlineHtml(x.text) }} />;
@@ -284,9 +303,12 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
       {panel === 'pick' && (pick ? <p class="prpick" data-raw>{pick}</p> : <p class="mute">{t('plan.no_roster')}</p>)}
       {panel === 'groups' && (groups.length ? <div class="prgroups">{groups.map((g, j) => <div><b>{t('plan.group_n', { n: j + 1 })}</b><ul>{g.map(x => <li data-raw>{x}</li>)}</ul></div>)}</div> : <p class="mute">{t('plan.no_roster')}</p>)}
     </div>}
+    {panel === 'overview' && !blank && <div class="pr-overview" role="region" aria-label={t('plan.all_slides')} onClick={e => { if (!e.target.closest('button')) setPanel(''); }}>
+      {l.slides.map((x, j) => <button type="button" class={j === i ? 'on' : ''} aria-current={j === i ? 'true' : undefined} aria-label={t('plan.slide_n', { n: j + 1 })} onClick={() => { setI(j); setPanel(''); }} data-ov={j}>
+        <Slide slide={x} lesson={l} plan={p} width={200} /><b aria-hidden="true">{j + 1}</b></button>)}</div>}
     {typed && <div class="prtyped" aria-live="polite">{t('plan.go_to_slide', { n: typed })}</div>}
     {tm && panel !== 'timer' && <button type="button" class={'prclock' + (big ? ' big' : '') + (tm.done ? ' done' : tm.paused ? ' paused' : '')} onClick={PT.press} aria-label={chipLabel} data-chip>{chip}{tm.paused && !tm.done && <small>{t('present.paused')}</small>}</button>}
-    <div class="prbar" role="toolbar" aria-label={t('plan.presenting', { title: l.title })}><span class="num">{t('plan.slide_of', { n: i + 1, of: n })}</span>
+    <div class="prbar" role="toolbar" aria-label={t('plan.presenting', { title: l.title })} onClick={e => { if (e.detail && box.current && !e.target.closest('[data-pb="timer"]')) box.current.focus({ preventScroll: true }); }}><span class="num">{t('plan.slide_of', { n: i + 1, of: n })}</span>
       <IconButton icon="chl" label={t('plan.prev_slide')} onClick={() => go(-1)} />
       <IconButton icon="chr" label={t('plan.next_slide')} onClick={() => go(1)} />
       <IconButton icon="todo" label={t('plan.pr_agenda')} kbd="A" aria-pressed={String(panel === 'agenda')} onClick={() => toggle('agenda')} data-pb="agenda" />
@@ -294,6 +316,7 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
       <IconButton icon="people" label={t('plan.pr_pick')} kbd="P" onClick={pickName} data-pb="pick" />
       <IconButton icon="shuffle" label={t('plan.pr_groups')} kbd="G" onClick={() => panel === 'groups' ? setPanel('') : makeGroups(gsize)} data-pb="groups" />
       <IconButton icon="note" label={t('plan.pr_notes')} kbd="N" aria-pressed={String(panel === 'notes')} onClick={() => toggle('notes')} data-pb="notes" />
+      <IconButton icon="seat" label={t('plan.all_slides')} kbd="O" aria-pressed={String(panel === 'overview')} onClick={() => toggle('overview')} data-pb="overview" />
       {links.length > 0 && <IconButton icon="link" label={t('plan.pr_links')} kbd="L" aria-expanded={String(panel === 'links')} onClick={() => toggle('links')} data-pb="links" />}
       <IconButton icon="eye" label={t('present.blank')} kbd="B" aria-pressed={String(blank)} onClick={() => setBlank(b => !b)} data-pb="blank" />
       <IconButton icon="slides" label={out ? t('plan.pr_out_close') : t('plan.pr_out')} kbd="W" onClick={() => popOut(st.current.key)} data-pb="out" />

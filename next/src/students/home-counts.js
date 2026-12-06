@@ -32,8 +32,9 @@ function lists(kept, g, C, oldSets) {
 }
 
 export async function countsForHome(now = Date.now()) {
-  const C = await import('./counts.js'), T = await import('../planning/today.js');
-  const lib = C.readLibrary(), kept = await C.readKept(), plan = await T.readPlan();
+  const [C, T] = await Promise.all([import('./counts.js'), import('../planning/today.js')]);
+  const lib = C.readLibrary();
+  const [kept, plan] = await Promise.all([C.readKept(), T.readPlan()]);
   const g = C.groups(lib, kept), where = m => { const w = C.whereOf(lib, kept, m.id); return w.cls ? String(w.cls.name || '') : ''; };
   const sets = list => list.map(m => { const st = C.stateOf(lib, kept, m); return { id: m.id, name: String(m.name || ''), cls: where(m), of: st.of, done: st.done, left: st.left, fm: st.fm, open: C.canOpen(m), t: m.t || 0 }; });
   let teach = null;

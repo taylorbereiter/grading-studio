@@ -75,7 +75,16 @@
 .wlsteps b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);font-size:11px}.wlsteps .on{color:var(--ink)}.wlsteps .on b{background:var(--acc);border-color:var(--acc);color:var(--white)}
 .wlbody{display:grid;gap:10px}.wlq{font-weight:600}.wlfields{display:grid;gap:8px}.wlact{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.wlfoot{display:grid;gap:4px;color:var(--mute);font-size:var(--t1)}.wlfoot p{margin:0}
 .st-pre{white-space:pre-wrap;max-height:60vh;overflow:auto;font-size:var(--t1);background:var(--bg);border:1px solid var(--line);border-radius:var(--r1,6px);padding:12px;margin:0}
-.hdrop{position:fixed;inset:12px;z-index:50;display:flex;gap:14px;align-items:center;justify-content:center;border:2px dashed var(--acc);border-radius:var(--r2);background:var(--accSoft);pointer-events:none}
+.hdrop{position:fixed;inset:12px;z-index:50;display:flex;gap:14px;align-items:center;justify-content:center;border:2px dashed var(--acc);border-radius:var(--r2);background:var(--acc-soft);pointer-events:none}
 .hdrop h2{margin:0 0 4px;font-size:var(--t4)}.hdrop p{margin:0;color:var(--mute)}
 .st-dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:12px 0 16px}.st-dl dt{color:var(--mute)}.st-dl dd{margin:0}
 @media (max-width:640px){.st-dl{grid-template-columns:1fr}.st-dl dd{margin-bottom:8px}}
+
+/* ── v2 polish: School and Help rows answer the pointer smoothly; only colours, shadows and a small scale move. ── */
+.schrow,.schprow,.schopen,.hlph{transition:background-color var(--d1)}
+.schic{transition:background-color var(--d1),color var(--d1),transform var(--d2) var(--spring)}
+.schrow:hover .schic{transform:scale(1.06)}
+.hlph:active,.schrow:active{background:var(--g100)}
+.cf-side{transition:box-shadow var(--d1)}
+.wlsteps b{transition:background-color var(--d2),border-color var(--d2),color var(--d2)}
+.hdrop{animation:fade var(--d1) var(--ease) both}

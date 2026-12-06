@@ -22,7 +22,6 @@ const onPaper = () => { const p = paperEl(); return !!(batch && state().pages.le
 const withMarks = () => prefs.get('gs.snipMarks', 1) !== 0;
 let host = null, say = () => {};
 
-export function snipOpen() { return !!host; }
 export function startSnip({ toast }) {
   if (host) return; say = toast || say;
   commitEditors();

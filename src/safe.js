@@ -188,6 +188,7 @@ const updStandalone = () => { try { return matchMedia('(display-mode: standalone
 const updNext = () => upd.st && upd.st.next && upd.st.current && upd.st.next.build !== upd.st.current.build ? upd.st.next : null;
 // Another tab took the update: this one is still the old pages until it is reloaded.
 const updStale = () => !!(upd.st && upd.st.current && upd.mine && upd.st.current.build !== upd.mine);
+const OPENS_IN = 'gsc.opensIn', opensPrev = () => { try { return localStorage.getItem(OPENS_IN) === 'classic'; } catch { return false; } };
 function updRender() {
   if (!shellReady) return;
   const next = updNext(), stale = updStale(), rail = $('#railUpdate');
@@ -198,6 +199,15 @@ function updRender() {
   const el = $('#setAbout'), box = $('#setInstall'); if (!el || el.hidden) return;
   const notes = v => (WHATS_NEW[v] || []).map(n => '<li>' + esc(n) + '</li>').join('');
   let h = '<div class="lhead"><h2 data-raw>Grading Studio ' + esc(gsData.APP_VERSION) + '</h2><span class="muted">' + (upd.on ? 'Kept on this computer, so it opens with no internet.' : '') + '</span></div>';
+  // This is the previous version, at classic/: the new one is at the address above it. Which of the two this device opens there
+  // is gsc.opensIn (the root page reads it before anything loads; never synced or carried). Opening classic/ writes nothing: only
+  // this control does, and it shows what is kept. New version takes the choice away and goes to the new one.
+  if (/^https?:$/.test(location.protocol) && /\/classic\/(index\.html)?$/.test(location.pathname)) {
+    const prev = opensPrev();
+    h += '<div class="setp updopens" data-opens><b>On this device, Grading Studio opens in</b><span class="seg" role="group" aria-label="On this device, Grading Studio opens in">' +
+      '<button type="button" data-opensin="new" aria-pressed="' + !prev + '">New version</button><button type="button" data-opensin="classic" aria-pressed="' + prev + '">Previous version</button></span>' +
+      '<span class="muted">Both use the same saved work. You can change back any time.</span></div>';
+  }
   if (!upd.on) h += '<p class="setp">' + (location.protocol === 'file:' ? 'This is a copy saved on this computer. It stays on this version until you download a newer copy.' : 'This copy gets the newest version each time the page is loaded.') + '</p>';
   else if (stale) h += '<p class="setp"><b>Another tab has updated.</b> This tab is still on the older version. <button class="btn sm primary" data-updreload>Reload this tab</button></p>';
   else if (next) h += '<div class="updbox"><p class="setp"><b>' + (next.version !== gsData.APP_VERSION ? 'Version ' + esc(next.version) + ' is ready.' : 'An update is ready.') + '</b> It waits here until you say so, so nothing changes while you are marking.</p>' +
@@ -227,6 +237,12 @@ async function updApply() {
   upd.applying = true; updSend({ type: 'gs-apply' });
 }
 $('#setAbout').addEventListener('click', e => {
+  const op = e.target.closest('[data-opensin]');
+  if (op) {
+    if (op.dataset.opensin === 'new') { try { localStorage.removeItem(OPENS_IN); } catch {} return location.assign('../'); }
+    try { localStorage.setItem(OPENS_IN, 'classic'); } catch {}
+    return updRender();
+  }
   if (e.target.closest('[data-updnow]')) return updApply();
   if (e.target.closest('[data-updreload]')) return location.reload();
   if (e.target.closest('[data-updcheck]')) { upd.checking = true; upd.err = ''; upd.said = ''; updRender(); updSend({ type: 'gs-check' }); }

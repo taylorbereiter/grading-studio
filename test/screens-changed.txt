@@ -256,3 +256,6 @@ class-assignments
 *
 # Rubric bank sync (1.28.81): About lists what is new, and the version line reads 1.28.81.
 *
+# The switch 2.0.0: the previous version moves to classic/. About lists what is new, has the On this device, Grading Studio opens in
+# choice (New version, Previous version), and the version line reads 2.0.0.
+*

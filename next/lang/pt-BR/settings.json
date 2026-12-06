@@ -22,11 +22,13 @@
  "settings.about": "Sobre e atualizações",
  "settings.about_page": "Tudo pode ser mudado depois.",
  "settings.theme_about": "Só as cores. O layout e os controles continuam iguais. Meia-noite é o escuro.",
- "settings.later_title": "Estas configurações chegam com as telas delas",
- "settings.later_text": "Até lá, mude-as na versão atual. As duas versões leem as mesmas configurações.",
  "settings.install_h": "Instalar como aplicativo",
  "settings.install_about": "Abre como um programa, na própria janela, com o mesmo trabalho desta aba. No Chrome ou no Edge, use Instalar na barra de endereço ou no menu do navegador.",
  "settings.install_done": "Instalado: ele abre na própria janela, com o mesmo trabalho da aba do navegador.",
  "settings.install": "Instalar",
- "settings.lang_miss": "Não foi possível baixar {name} agora, então esta visita está em inglês. Volta sozinho da próxima vez que você abrir o aplicativo com internet."
+ "settings.lang_miss": "Não foi possível baixar {name} agora, então esta visita está em inglês. Volta sozinho da próxima vez que você abrir o aplicativo com internet.",
+ "update.opens_in": "Neste dispositivo, o Grading Studio abre",
+ "update.opens_new": "Versão nova",
+ "update.opens_previous": "Versão anterior",
+ "update.opens_text": "As duas usam o mesmo trabalho salvo. Você pode voltar a qualquer momento."
 }

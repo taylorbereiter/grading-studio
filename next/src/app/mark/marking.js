@@ -74,10 +74,16 @@ export const deleteSelected = () => { K.deleteSelected(); tell(); };
 let menu = null;
 export const menuAt = () => menu;
 export function closeMenu() { if (menu) { menu = null; tell(); } }
-function openMenu(pg, x, y, cx, cy) { menu = { pg, x, y, cx, cy, word: K.wordUnder(pg, x, y), on: (h => (h && !h.ro ? h : null))(K.hitMark(pg, x, y, 3)) }; tell(); }
+function openMenu(pg, x, y, cx, cy) {
+  const lk = (pg && pg.links || []).find(l => x >= l.x - 2 && x <= l.x + l.w + 2 && y >= l.y - 2 && y <= l.y + l.h + 2) || null;
+  menu = { pg, x, y, cx, cy, word: K.wordUnder(pg, x, y), on: (h => (h && !h.ro ? h : null))(K.hitMark(pg, x, y, 3)), link: lk };
+  tell();
+}
 export function menuDo(act, k) {
   const m0 = menu; if (!m0) return; menu = null;
-  const { pg, x, y, on, word } = m0, s = state(), pick = m => use({ selected: { page: pg, mark: m, fresh: true } });
+  const { pg, x, y, on, word, link } = m0, s = state(), pick = m => use({ selected: { page: pg, mark: m, fresh: true } });
+  if (act === 'openLink' && link) { const w = window.open(link.url, '_blank', 'noopener,noreferrer'); if (w) w.opener = null; tell(); return; }
+  if (act === 'copyLink' && link) { PARTS.pdflinks().then(m => m.copyLink(link.url)).catch(e => console.error(e)); tell(); return; }
   if (act === 'stamp') { pick(K.placeStamp(pg, k, x, y)); K.redrawAll(); }
   else if (act === 'check') { const m = { t: 'check', color: s.CHECK_INK, x: K.r1(x), y: K.r1(y), size: K.newCheckSize() }; K.snap(pg); pg.marks().push(m); pick(m); K.changed(pg); K.redrawAll(); }
   else if (act === 'note') openNote(pg, { t: 'note', color: COLORS[s.inkColor], ax: K.r1(x), ay: K.r1(y), text: '' }, true);
@@ -115,7 +121,13 @@ export function setPoints(raw, box) {
 }
 export const leftPoints = () => { ptsVisit = null; };
 export function setStatus(k) { const st = open(); if (!st) return; K.gradeSnap(st); K.setStatus(st, k); tell(); }
-export function setComment(text) { const st = open(); if (!st) return; st.grade.comment = text; K.touchGrade(st); saveSoon(); tell(); }
+export function setComment(text, { quiet } = {}) {
+  const st = open(); if (!st) return;
+  st.grade.comment = text; K.touchGrade(st);
+  const was = saveState;
+  saveSoon(quiet && was === 'saving');
+  if (!quiet || was !== 'saving') tell();
+}
 // The next paper that still needs a score; null when everyone has one.
 export function nextUnscored() { const before = state().cur; K.nextUnscored(); return state().cur !== before || null; }
 // A number scores the row in hand and moves to the next row; a full stop right after adds or takes off the half (src/app/panels.js
@@ -167,7 +179,7 @@ export function endOnce() { const o = state().once; if (!o) return; use({ once: 
 // groupSync comes with the group engine (mark/group.jsx), loaded with the file tools; until then there are no group changes to share
 let groupSync = () => {};
 export const useGroupSync = f => { groupSync = f; };
-function saveSoon() { groupSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; K.saveNow(); }, 500); saveState = 'saving'; tell(); }
+function saveSoon(quiet) { groupSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; K.saveNow(); }, 500); const prev = saveState; saveState = 'saving'; if (!quiet || prev !== 'saving') tell(); }
 let W0 = null, leaving = false;
 // What goes on each save before it is stamped (src/folder.js stampWork): a Word paper edited in the app, and what was taken off, so a
 // copy elsewhere doesn't bring it back. The stamps themselves, and the merge with another window's save, are students/write.js saveWork's.
@@ -179,11 +191,11 @@ async function writeWork(b, data) {
   // 'saving' from the moment a write starts until the last one ends with no other due: an earlier write that ends while a change
   // waits its half second, or while a later write is under way, doesn't say saved (saveNowDone waits on it)
   const seq = ++saveSeq; saveState = 'saving';
-  if (leaving && W0) { try { W0.saveWorkLeaving(b.id, d => Object.assign(d, JSON.parse(JSON.stringify(data))), { hold: b }); } catch (e) { console.error(e); } return; }
+  if (leaving && W0) { try { W0.saveWorkLeaving(b.id, d => Object.assign(d, data), { hold: b }); } catch (e) { console.error(e); } return; }
   try {
     // the save layer (students/write.js) loads with the first save, so it isn't part of the tools' first load
     const W = W0 = await PARTS.write();
-    const r = await W.saveWork(b.id, d => Object.assign(d, JSON.parse(JSON.stringify(data))), { fresh: !!b.fresh, hold: b });
+    const r = await W.saveWork(b.id, d => Object.assign(d, data), { fresh: !!b.fresh, hold: b });
     if (r.full || r.quick) delete b.fresh;
     if (seq === saveSeq && !saveT) saveState = r.full ? 'saved' : r.quick ? 'partly' : 'not';
     if (r.full) saveWorked(b.id); else if (seq === saveSeq || b !== state().batch) saveFailed(b.id, again(b, data), r.quick);   // the red bar (saving/trouble.js)
@@ -319,21 +331,16 @@ export function pasteMark() {
 }
 export function letGo() { if (!state().selected) return false; use({ selected: null }); K.redrawAll(); tell(); return true; }
 
-// The highlighter snaps to typed lines (where a page has them) or goes freehand; H with the highlighter in hand switches.
-export const hlFree = () => K.hlMode === 'free';
-export function setHlFree(free) { K.setHlMode(free ? 'free' : 'auto'); tell(); }
-// or draws a box dragged over anything (scans, tables, odd layouts): 'auto', 'free' or 'box', kept in gs.hlMode
+// The highlighter snaps to typed lines (where a page has them), goes freehand, or draws a box dragged over anything (scans, tables, odd layouts): 'auto', 'free' or 'box', kept in gs.hlMode
 export const hlHow = () => (K.hlMode === 'free' || K.hlMode === 'box' ? K.hlMode : 'auto');
 export function setHlHow(how) { K.setHlMode(how); tell(); }
 // How wide a freehand highlight is (src/marking.js hlBarClick): 8, 14 or 22, kept in gs.hlW; the current app's button steps round them.
-export const HL_WIDTHS = [8, 14, 22];
 export const hlWidth = () => prefs.get('gs.hlW', 14);
 export function setHlWidth(w) { const hit = { target: { closest: s => (s === '[data-hlw]' ? {} : null) } }; for (let n = 0; n < 3 && hlWidth() !== w; n++) K.hlBarClick(hit); tell(); }
 
 // The score, or one rubric row's score, put on the paper where she clicks next (src/app/calc.js startScorePlace, placeScore): a picture
 // of it follows the pointer, Esc or a click off the paper stops. It is the same stamp the current app places, and it keeps up with the score.
 let placing = null;
-export const placingNow = () => !!placing;
 export function scoreStamp(row) {
   const st = open(); if (!st) return false;
   if (row != null) { const c = K.critStampOf(st, row); if (!c) return false; startPlace(c.text, { k: 'crit', of: c.of, name: c.name }); return true; }

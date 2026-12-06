@@ -54,7 +54,7 @@
  "edit.look_about": "這堂課每張投影片的顏色和背景。版面配置和你的文字不變。",
  "edit.look_yours": "（你的範本）",
  "edit.tips": "編輯小技巧",
- "edit.tip_box": "按一下投影片上的文字方塊來選取：它的文字大小會顯示在投影片旁，還有「最大可容納」。",
+ "edit.tip_box": "按一下投影片上的方塊，就能直接在原處輸入：它的文字大小會顯示在投影片旁，還有「最大可容納」。",
  "edit.tip_move": "拖曳選取方塊的橫條可移動，拖曳角落或邊緣可調整大小。「放回原位」會讓它回到版面配置的位置。",
  "edit.tip_lists": "在投影片文字中，Ctrl+Shift+8 產生項目符號，Ctrl+Shift+7 產生編號。Tab 會在上一點下面加一個小點；Shift+Tab 移回來。",
  "edit.tip_format": "Ctrl+B、I 和 U 讓文字變粗體、斜體或加底線；A 讓文字套用投影片的一種顏色。Shift+Enter 開始新段落，不加項目符號。",
@@ -70,6 +70,11 @@
  "edit.size_usual_n": "一般（{n} pt）",
  "edit.size_usual": "一般",
  "edit.size_fit": "最大可容納",
- "edit.box_hint": "按一下投影片上的方塊來選取。拖曳橫條可移動，拖曳角落可調整大小。",
- "edit.body_hint": "粗體、顏色、項目符號和編號會照投影片上的樣子顯示。"
+ "edit.box_hint": "按一下投影片上的方塊即可輸入。拖曳橫條可移動，拖曳角落可調整大小。",
+ "edit.body_hint": "粗體、顏色、項目符號和編號會照投影片上的樣子顯示。",
+ "edit.ph_title": "按一下輸入標題",
+ "edit.ph_text": "按一下輸入文字",
+ "edit.ph_pic": "按一下加入圖片",
+ "edit.ph_video": "按一下加入影片連結",
+ "edit.ph_source": "按一下加入圖片出處"
 }

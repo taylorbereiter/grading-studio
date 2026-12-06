@@ -3,6 +3,7 @@
 // what opened it. Tab and Shift+Tab are kept inside as well, so focus never leaves for the browser's own bar.
 import { h, Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState, useId } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { IconButton } from './controls.jsx';
 import { Icon } from './icons.js';
 import { t } from '../i18n/t.js';
@@ -77,7 +78,8 @@ export function ToastHost() {
     return () => { push = null; };
   }, []);
   const drop = id => setList(l => l.filter(y => y.id !== id));
-  return <div class="toasts" role="region" aria-label={t('toast.region')}>
+  const host = document.fullscreenElement;
+  const el = <div class="toasts" role="region" aria-label={t('toast.region')}>
     {list.map(x => <div class={'toast' + (x.undo || x.action ? '' : ' plain')} key={x.id} role="status" aria-live="polite">
       <span>{x.text}</span>
       {x.undo && <button type="button" onClick={() => { drop(x.id); x.undo(); }}>{t('common.undo')}</button>}
@@ -85,4 +87,5 @@ export function ToastHost() {
       {(x.undo || x.action) && <button type="button" class="x" aria-label={t('common.dismiss')} onClick={() => drop(x.id)}><Icon name="x" size="xs" /></button>}
     </div>)}
   </div>;
+  return host ? createPortal(el, host) : el;
 }

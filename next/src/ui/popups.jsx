@@ -4,12 +4,15 @@ import { useState, useRef, useEffect, useLayoutEffect, useId } from 'preact/hook
 import { createPortal } from 'preact/compat';
 import { Icon } from './icons.js';
 
+// Portal host: stay in the top layer of an open modal <dialog> or fullscreen Present element so menus and tooltips are never hidden under them.
+const hostOf = el => (el && el.closest && el.closest('dialog[open]')) || document.fullscreenElement || document.body;
+
 // Puts a floating box under (or over, when there is no room) the element it belongs to, inside the window.
 function place(box, anchor, gap = 6) {
   if (!box || !anchor) return;
-  const a = anchor.getBoundingClientRect(), b = box.getBoundingClientRect(), W = innerWidth, H = innerHeight;
-  let top = a.bottom + gap; if (top + b.height > H - 8 && a.top - gap - b.height > 8) top = a.top - gap - b.height;
-  let left = Math.min(Math.max(8, a.left), W - b.width - 8);
+  const a = anchor.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, W = innerWidth, H = innerHeight;
+  let top = a.bottom + gap; if (top + h > H - 8 && a.top - gap - h > 8) top = a.top - gap - h;
+  let left = Math.min(Math.max(8, a.left), W - w - 8);
   box.style.top = Math.max(8, top) + 'px'; box.style.left = left + 'px';
 }
 
@@ -21,9 +24,9 @@ export function Tooltip({ text, kbd, children }) {
   const show = later => { clearTimeout(timer.current); timer.current = setTimeout(() => setOn(true), later ? 450 : 0); };
   const hide = () => { clearTimeout(timer.current); setOn(false); };
   const child = toChildArray(children)[0];
-  return <span ref={wrap} style={{ display: 'contents' }} onMouseEnter={() => show(true)} onMouseLeave={hide} onFocusIn={e => { if (e.target.matches(':focus-visible')) show(false); }} onFocusOut={hide} onKeyDown={e => { if (e.key === 'Escape' && on) { hide(); e.stopPropagation(); } }} onPointerDown={hide}>
+  return <span ref={wrap} style={{ display: 'contents' }} onPointerEnter={e => { if (e.pointerType === 'mouse') show(true); }} onPointerLeave={hide} onFocusIn={e => { if (e.target.matches(':focus-visible')) show(false); }} onFocusOut={hide} onKeyDown={e => { if (e.key === 'Escape' && on) { hide(); e.stopPropagation(); } }} onPointerDown={hide}>
     {cloneElement(child, { 'aria-describedby': on ? id : undefined })}
-    {on && createPortal(<div ref={box} class="tip" role="tooltip" id={id}>{text}{kbd && <kbd>{kbd}</kbd>}</div>, document.body)}
+    {on && createPortal(<div ref={box} class="tip" role="tooltip" id={id}>{text}{kbd && <kbd>{kbd}</kbd>}</div>, hostOf(wrap.current && (wrap.current.firstElementChild || wrap.current)))}
   </span>;
 }
 
@@ -37,10 +40,18 @@ export function Menu({ trigger, items, label }) {
   useLayoutEffect(() => {
     if (!open) return;
     place(box.current, btn.current);
-    const it = real(); if (it.length) it[first.current === -1 ? it.length - 1 : 0].focus();
+    const it = real(); if (it.length) it[first.current === -1 ? it.length - 1 : 0].focus({ preventScroll: true });
     const away = e => { if (!box.current.contains(e.target) && !btn.current.contains(e.target)) close(false); };
+    const reposition = () => {
+      if (!box.current || !btn.current) return;
+      const a = btn.current.getBoundingClientRect();
+      if (a.bottom < 0 || a.top > innerHeight) close(false);
+      else place(box.current, btn.current);
+    };
     document.addEventListener('pointerdown', away, true);
-    return () => document.removeEventListener('pointerdown', away, true);
+    window.addEventListener('scroll', reposition, true);
+    window.addEventListener('resize', reposition);
+    return () => { document.removeEventListener('pointerdown', away, true); window.removeEventListener('scroll', reposition, true); window.removeEventListener('resize', reposition); };
   }, [open]);
   const openAt = where => { first.current = where; setOpen(true); };
   const onBtnKey = e => {
@@ -67,6 +78,6 @@ export function Menu({ trigger, items, label }) {
         <button type="button" class="mi" role={x.checked != null ? 'menuitemradio' : 'menuitem'} aria-checked={x.checked != null ? String(!!x.checked) : undefined} aria-disabled={x.disabled ? 'true' : undefined} tabIndex={-1} onClick={() => pick(x)}>
           {x.checked != null ? <span class="chk" style={{ width: 16 }}>{x.checked && <Icon name="check" />}</span> : x.icon && <Icon name={x.icon} />}
           <span class="mt"><b>{x.label}</b>{x.sub && <small>{x.sub}</small>}</span>{x.kbd && <kbd>{x.kbd}</kbd>}</button>)}
-    </div>, document.body)}
+    </div>, hostOf(btn.current))}
   </>;
 }

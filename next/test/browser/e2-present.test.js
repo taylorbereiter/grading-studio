@@ -289,7 +289,8 @@ test('E2-077: plan/<class>/<day> (the old planner.html#plan address) opens that 
   assert.deepEqual(p.errors, []); await p.ctx.close();
   p = await h.fresh();
   await p.goto(h.srv.url + 'next/#/plan/B1/2026-10-30');
-  await p.waitForFunction(() => /^#\/lesson\/[^/]+$/.test(location.hash) && location.hash !== '#/lesson/L3', { timeout: 20000 });
+  // a lesson made here opens in the editor (lesson/<id>/edit; it opened on the Lesson view before)
+  await p.waitForFunction(() => /^#\/lesson\/[^/]+\/edit$/.test(location.hash) && !location.hash.includes('/L3/'), { timeout: 20000 });
   const id = await p.evaluate(() => location.hash.split('/')[2]);
   const l = await h.lessonInDb(p, id);
   assert.deepEqual(l.slots.map(s => s.classId + ' ' + s.date), ['B1 2026-10-30'], 'a lesson is made for that meeting');
