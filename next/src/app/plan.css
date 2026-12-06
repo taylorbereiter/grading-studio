@@ -533,3 +533,105 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 /* a right-click in the Planner (plan/ctx.jsx): the menu, and the comment box inside a sheet */
 .ctxmenu{width:auto;max-width:340px;gap:2px;padding:6px}.ctxmenu .btn{justify-content:flex-start;text-align:left}.ctxmenu small{padding:4px 8px 2px}
 .notepop.inside{position:absolute}
+
+/* ── v2 polish ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Motion here only ever moves transform, opacity, colours and shadows, on the tokens' times (so "less motion" stills all of it). */
+
+/* lesson editor: the slides down the side and the slide itself stay in view while the boxes beside them scroll */
+@media (min-width:1101px) and (min-height:600px){
+  .ed-list,.ed-stage{position:sticky;top:12px}
+  .ed-list{max-height:calc(100vh / var(--uz,1) - 24px)}
+}
+.ed-list{gap:10px;padding:10px 6px;overflow-x:hidden;scrollbar-width:thin;scrollbar-gutter:stable;scroll-padding:12px}
+/* room for a thumbnail, its ring and the scroll bar, so the slides never need to scroll sideways */
+@media (min-width:601px){.ed-grid{grid-template-columns:178px minmax(0,1fr)}}
+@media (min-width:1101px){.ed-grid{grid-template-columns:178px minmax(0,1fr) 320px}}
+@media (max-width:600px){.ed-list{overflow-x:auto;scrollbar-gutter:auto}}
+.ed-list .th{border-color:transparent;transition:border-color var(--d1),box-shadow var(--d1),transform var(--d1) var(--ease),opacity var(--d1)}
+.ed-list .th:hover{border-color:var(--line-3)}
+.ed-list .th:active{transform:scale(.98)}
+.ed-list .th.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-ring)}
+.ed-list .th.dragging{opacity:.45}
+.ed-list .th .slidebox{display:block}
+/* the slide's number stands in a margin of its own beside the thumbnail, so it never covers the slide's words */
+.ed-list .n{font-size:11px;line-height:1;font-variant-numeric:tabular-nums;transition:color var(--d1)}
+@media (min-width:601px){
+  .ed-list{padding-left:26px}
+  .ed-list .n{left:-24px;top:3px;width:18px;padding:0;text-align:right;background:none;border-radius:0;color:var(--mute);font-weight:500}
+  .ed-list .th.on .n{color:var(--acc-ink);font-weight:700}
+}
+@media (max-width:600px){
+  .ed-list .n{left:4px;top:auto;bottom:4px;min-width:18px;height:18px;padding:0 5px;display:grid;place-items:center;border-radius:var(--rf);font-weight:600;color:var(--ink2);background:var(--s);box-shadow:0 0 0 1px var(--line-2)}
+  .ed-list .th.on .n{background:var(--acc);color:var(--white);box-shadow:none}
+}
+.ed-list .thc{position:absolute;right:4px;bottom:4px;z-index:1;display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 6px;border-radius:var(--rf);font-size:11px;font-weight:600;color:var(--acc-ink);background:var(--acc-soft);box-shadow:0 0 0 1px var(--line-2)}
+.ed-list .thc .i{width:11px;height:11px}
+/* where a dragged slide will land: a line in the gap, with a dot at its start */
+.ed-list .th.drop-before::before,.ed-list .th.drop-after::before{content:"";position:absolute;left:2px;right:-2px;height:2px;border-radius:2px;background:var(--acc);pointer-events:none;z-index:3}
+.ed-list .th.drop-before::after,.ed-list .th.drop-after::after{content:"";position:absolute;left:-5px;width:8px;height:8px;border-radius:50%;background:var(--s);box-shadow:inset 0 0 0 2px var(--acc);pointer-events:none;z-index:3}
+.ed-list .th.drop-before::before{top:-8px}.ed-list .th.drop-before::after{top:-11px}
+.ed-list .th.drop-after::before{bottom:-8px}.ed-list .th.drop-after::after{bottom:-11px}
+@media (max-width:600px){
+  .ed-list .th.drop-before::before,.ed-list .th.drop-after::before{top:2px;bottom:2px;left:auto;right:auto;width:2px;height:auto}
+  .ed-list .th.drop-before::before{left:-8px}.ed-list .th.drop-after::before{right:-8px}
+  .ed-list .th.drop-before::after,.ed-list .th.drop-after::after{display:none}
+}
+.ed-bar{padding:2px 0}
+.slidemenu{min-width:232px}
+.look{transition:background-color var(--d1),box-shadow var(--d1)}
+.strip button{transition:border-color var(--d1)}
+
+/* Present: the slide before stays under the new one while it comes in; the next one is drawn beneath both, ready */
+.pr-cur{display:grid;place-items:center;min-width:0;isolation:isolate}
+.prstage{grid-area:1/1;position:relative;z-index:0}
+.prstage.under{z-index:1}
+.prstage.on{z-index:2;animation:prfade 120ms linear both}
+@keyframes prfade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.prstage.on{animation:none}}
+html.still .prstage.on{animation:none}
+/* the bar: dark glass (the blur is on the bar itself, never on what holds it) */
+.prbar{z-index:5;gap:2px;padding:5px 6px 5px 16px;background:rgba(16,18,22,.62);-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);box-shadow:0 0 0 1px rgba(255,255,255,.1),0 10px 30px -10px rgba(0,0,0,.7);transition:opacity var(--d2)}
+.prbar>.num{font-size:13px;margin-right:6px;opacity:.92}
+.prbar .btn .i,.prbar .btn[aria-pressed="true"] .i{color:inherit}
+.prbar .btn:hover{background:rgba(255,255,255,.14)}
+.prbar .btn:active{background:rgba(255,255,255,.22)}
+.prbar .btn[aria-pressed="true"],.prbar .btn[aria-expanded="true"]{background:rgba(255,255,255,.2);color:#fff;box-shadow:none}
+.prbar .btn:focus-visible,.pr-overview button:focus-visible{outline-color:#fff}
+.prpanel{z-index:4;animation:popin var(--d2) var(--spring) both;transform-origin:top right;box-shadow:var(--sh-f)}
+.pragenda button{transition:background-color var(--d1),opacity var(--d1)}
+.prclock,.prtyped{z-index:4}
+/* every slide small (O) */
+.pr-overview{position:absolute;inset:0;z-index:3;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));justify-items:center;align-content:start;gap:26px 18px;padding:48px 48px 96px;background:#0d0f12;animation:fade var(--d1) var(--ease) both}
+.pr-overview button{position:relative;display:block;padding:0;border-radius:6px;box-shadow:0 0 0 1px rgba(255,255,255,.14);transition:transform var(--d1) var(--ease),box-shadow var(--d1)}
+.pr-overview button:hover{transform:translateY(-2px);box-shadow:0 0 0 2px rgba(255,255,255,.55),0 14px 30px -12px rgba(0,0,0,.9)}
+.pr-overview button:active{transform:none}
+.pr-overview button.on,.pr-overview button.on:hover{box-shadow:0 0 0 3px #0d0f12,0 0 0 6px #fff}
+.pr-overview .slidebox{display:block;border-radius:6px}
+.pr-overview b{position:absolute;left:6px;bottom:6px;min-width:22px;padding:0 6px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font:600 12px/22px var(--f);text-align:center;font-variant-numeric:tabular-nums}
+.pr-overview .on b{background:var(--acc)}
+/* the presenter's view, while the class screen is in its own window: the slide, and beside it the time, the next slide and what is open */
+.present.presenter{grid-template-columns:minmax(0,64fr) minmax(0,36fr);grid-template-rows:auto auto minmax(0,1fr);gap:20px 28px;padding:28px;place-items:stretch;background:#0d0f12;color:#eef0f3}
+.presenter .pr-cur{grid-area:1/1/-1/2;place-self:center}
+.presenter .pr-cur .slidebox{border-radius:8px;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 20px 50px -20px #000}
+.pr-meta{grid-area:1/2;display:flex;align-items:baseline;justify-content:space-between;gap:16px;font-variant-numeric:tabular-nums}
+.pr-meta b{font-size:40px;font-weight:600;letter-spacing:-.02em;line-height:1}
+.pr-meta>span{display:inline-flex;align-items:center;gap:7px;font-size:18px;opacity:.72}
+.pr-next{grid-area:2/2;display:flex;flex-direction:column;gap:8px;min-width:0}
+.pr-next small{font-size:13px;font-weight:500;opacity:.66}
+.pr-next .slidebox{border-radius:6px;box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+.pr-end{display:grid;place-items:center;width:min(320px,100%);aspect-ratio:16/9;border-radius:6px;border:1.5px dashed rgba(255,255,255,.26);color:rgba(255,255,255,.5)}
+.presenter .prpanel{grid-area:3/2;position:static;align-self:stretch;max-width:none;max-height:none;min-height:0;margin-bottom:52px;font-size:22px;line-height:1.5;animation:none;box-shadow:none}
+.presenter .prbar{opacity:1}
+.presenter .prclock:not(.big){left:28px;right:auto;bottom:24px}
+.presenter .prtyped{left:36px;top:36px}
+
+/* calendar: a lesson lifts a little under the pointer; where a dragged lesson may land is marked; today stands out */
+.lc{transition:background-color var(--d1),box-shadow var(--d1),transform var(--d1) var(--ease)}
+a.lc:hover,button.lc:hover{transform:translateY(-1px);box-shadow:0 1px 2px rgba(var(--shc),.06),0 5px 12px -5px rgba(var(--shc),.18)}
+a.lc:active,button.lc:active{transform:none;box-shadow:none}
+.cal .cc{transition:background-color var(--d1)}
+.cal .cc.can{background:color-mix(in oklab,var(--acc-soft) 70%,transparent);outline:1.5px dashed var(--acc);outline-offset:-4px;border-radius:var(--r2)}
+.cal .dh.now{box-shadow:inset 0 2px 0 var(--acc);font-weight:500}
+.due,.wu{transition:border-color var(--d1),box-shadow var(--d1)}
+.lcw>[data-cardmenu]{box-shadow:var(--sh-btn)}
+.us .bar,.dl{transition:background-color var(--d1)}

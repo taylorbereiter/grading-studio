@@ -8,7 +8,8 @@ import { readPlan, toPlan, isoDay } from '../planning/today.js';
 // today). Kinds she switched off are left out. classId is the grading class (a timetable class is matched to one by name, as
 // src/todo.js tdGradeClass does).
 export async function autoLines(now = Date.now(), had = {}) {
-  const lib = had.lib || C.readLibrary(), kept = had.kept || await C.readKept(), plan = had.plan !== undefined ? had.plan : await readPlan();
+  const lib = had.lib || C.readLibrary();
+  const [kept, plan] = await Promise.all([had.kept || C.readKept(), had.plan !== undefined ? had.plan : readPlan()]);
   const today = isoDay(now), ch = C.todoChoices(lib), out = [];
   const add = (kind, key, day, sig, o) => {
     const a = ch.auto[key] || {}; if (a.h != null && a.h === sig) return;

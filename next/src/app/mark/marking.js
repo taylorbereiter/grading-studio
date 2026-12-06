@@ -331,21 +331,16 @@ export function pasteMark() {
 }
 export function letGo() { if (!state().selected) return false; use({ selected: null }); K.redrawAll(); tell(); return true; }
 
-// The highlighter snaps to typed lines (where a page has them) or goes freehand; H with the highlighter in hand switches.
-export const hlFree = () => K.hlMode === 'free';
-export function setHlFree(free) { K.setHlMode(free ? 'free' : 'auto'); tell(); }
-// or draws a box dragged over anything (scans, tables, odd layouts): 'auto', 'free' or 'box', kept in gs.hlMode
+// The highlighter snaps to typed lines (where a page has them), goes freehand, or draws a box dragged over anything (scans, tables, odd layouts): 'auto', 'free' or 'box', kept in gs.hlMode
 export const hlHow = () => (K.hlMode === 'free' || K.hlMode === 'box' ? K.hlMode : 'auto');
 export function setHlHow(how) { K.setHlMode(how); tell(); }
 // How wide a freehand highlight is (src/marking.js hlBarClick): 8, 14 or 22, kept in gs.hlW; the current app's button steps round them.
-export const HL_WIDTHS = [8, 14, 22];
 export const hlWidth = () => prefs.get('gs.hlW', 14);
 export function setHlWidth(w) { const hit = { target: { closest: s => (s === '[data-hlw]' ? {} : null) } }; for (let n = 0; n < 3 && hlWidth() !== w; n++) K.hlBarClick(hit); tell(); }
 
 // The score, or one rubric row's score, put on the paper where she clicks next (src/app/calc.js startScorePlace, placeScore): a picture
 // of it follows the pointer, Esc or a click off the paper stops. It is the same stamp the current app places, and it keeps up with the score.
 let placing = null;
-export const placingNow = () => !!placing;
 export function scoreStamp(row) {
   const st = open(); if (!st) return false;
   if (row != null) { const c = K.critStampOf(st, row); if (!c) return false; startPlace(c.text, { k: 'crit', of: c.of, name: c.name }); return true; }

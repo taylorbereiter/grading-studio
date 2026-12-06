@@ -51,7 +51,7 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
   // Each change is one step back with Ctrl+Z (src/planner/lessons.js slide editing undo); typing in one box is one step.
   const put = (next, now, group) => {
     const before = dRef.current;
-    if (JSON.stringify(before.slides) !== JSON.stringify(next.slides)) undo.record({ label: t('plan.slide_change'), group, undo: () => keep(copy(before)), redo: () => keep(copy(next)) });
+    if (before !== next && (before.slides !== next.slides || before.look !== next.look || before.title !== next.title)) undo.record({ label: t('plan.slide_change'), group, undo: () => keep(before), redo: () => keep(next) });
     keep(next, now);
   };
   const keep = (next, now) => {
@@ -60,8 +60,15 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
     if (now) go(); else timer.current = setTimeout(go, 400);
   };
   const n = d.slides.length, i = Math.max(0, Math.min(cur, n - 1)), s = d.slides[i];
-  const setSlide = (patch, now) => { let next = copy(dRef.current); next.slides[i] = { ...next.slides[i], ...patch }; for (const k in patch) if (patch[k] === undefined) delete next.slides[i][k]; if ('title' in patch && X) next = X.linkTitles(next, i); put(next, now, 'slide:' + (next.slides[i].id || i) + ':' + Object.keys(patch).join(',')); };
-  const at = (k, j) => { const next = copy(d); k(next.slides, next); put(next, true); if (typeof j === 'number') setCur(j); };
+  const setSlide = (patch, now) => {
+    const curD = dRef.current, sl = { ...curD.slides[i], ...patch };
+    for (const k in patch) if (patch[k] === undefined) delete sl[k];
+    const slides = curD.slides.slice(); slides[i] = sl;
+    let next = { ...curD, slides };
+    if ('title' in patch && X) next = X.linkTitles(next, i);
+    put(next, now, 'slide:' + (sl.id || i) + ':' + Object.keys(patch).join(','));
+  };
+  const at = (k, j) => { const next = copy(dRef.current); k(next.slides, next); put(next, true); if (typeof j === 'number') setCur(j); };
   const add = (layout = E.deckAdd()) => at(sl => sl.splice(i + 1, 0, E.normSlide({ layout, fmt: 2 })), i + 1);
   const dup = () => at(sl => sl.splice(i + 1, 0, { ...copy(sl[i]), id: E.lid(), talk: [] }), i + 1);
   const del = () => n > 1 && at(sl => sl.splice(i, 1), Math.max(0, i - 1));
@@ -76,11 +83,13 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
       sl.splice(i + 1, 0, E.normSlide({ layout: s.layout, title: s.title + (/\(continued\)/i.test(s.title) ? '' : ' ' + t('plan.continued')), body: lines.slice(cut).join('\n'), size: s.size, fmt: 2 })); }, i);
   };
   // Measured after each drawing, on the slide at its full size (offsets are not scaled).
-  useLayoutEffect(() => { const el = stage.current && stage.current.querySelector('.ls-slide'); let o = []; try { o = el ? E.slideFit(el, 'edit') : []; } catch { } setOver(o.length > 0 ? (o.includes('body') ? 'body' : o[0]) : false);
+  useLayoutEffect(() => { const el = stage.current && stage.current.querySelector('.ls-slide'); let o = []; try { o = el ? E.slideFit(el, 'edit') : []; } catch { }
+    const ov = o.length > 0 ? (o.includes('body') ? 'body' : o[0]) : false;
+    setOver(prev => prev === ov ? prev : ov);
     // The boxes on the slide that can be sized and moved, the title first (src/planner/boxes.js sizable).
     const ks = el ? [...el.querySelectorAll('[data-k]')].map(e => e.dataset.k).filter((k, j, a) => T.BOX_KEYS.includes(k) && a.indexOf(k) === j) : [];
-    if (ks.join() !== keys.join()) setKeys(ks);
-  });
+    setKeys(prev => prev.join() === ks.join() ? prev : ks);
+  }, [s, d.look, i]);
   // The box the size and place are about: the one last clicked on the slide, or the slide's main text.
   const k = keys.includes(box) ? box : '';
   const sizeOf = kk => kk === 'body' ? s.size : (s.fs && s.fs[kk]) || 0;
@@ -111,20 +120,20 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
     return () => offs.forEach(f => f());
   }, [i, n]);
   // The slides down the side are one Tab stop (the slide in view); the arrow keys move along them, and the keyboard goes with them.
-  useLayoutEffect(() => { const a = document.activeElement, b = grid.current && grid.current.querySelector('.ed-list [data-slide-i="' + i + '"]'); if (b && a && a !== b && a.matches('.ed-list .th')) b.focus(); }, [i]);
+  useLayoutEffect(() => { const a = document.activeElement, b = grid.current && grid.current.querySelector('.ed-list [data-slide-i="' + i + '"]'); if (!b) return; if (a && a !== b && a.matches('.ed-list .th')) b.focus(); b.scrollIntoView?.({ block: 'nearest' }); }, [i]);
   const openTalk = x => (x.talk || []).filter(c => !c.done).length;
   return <div class="editor">
-    <div class="ed-top"><TextInput label={t('plan.lesson_title')} value={d.title} onInput={v => { const n = copy(d); n.title = v; put(X ? X.linkTitles(n) : n); }} />
+    <div class="ed-top"><TextInput label={t('plan.lesson_title')} value={d.title} onInput={v => { const curD = dRef.current, slides = curD.slides.slice(), ti = slides.findIndex(x => x.layout === 'title'); if (ti >= 0) slides[ti] = { ...slides[ti] }; const next = { ...curD, title: v, slides }; put(X ? X.linkTitles(next) : next, false, 'title'); }} />
       <Button icon="image" onClick={() => setLooking(true)} data-focus="look">{t('edit.look_n', { name: t(LOOK_LINE[T.lookOf(d)] || 'edit.look') })}</Button>
       <Button variant="quiet" icon="info" onClick={() => setTips(true)} data-focus="tips">{t('edit.tips')}</Button>
       {X && <X.TopExtras d={d} saving={saving} />}</div>
-    {X && looking && <X.LookSheet k={{ p, E, T, Slide, saveKv, LOOK_LINE }} d={d} s={s} onPick={lk => put({ ...d, look: lk }, true)} onClose={() => setLooking(false)} />}
+    {X && looking && <X.LookSheet k={{ p, E, T, Slide, saveKv, LOOK_LINE }} d={d} s={s} onPick={lk => put({ ...dRef.current, look: lk }, true)} onClose={() => setLooking(false)} />}
     {X && tips && <X.Tips onClose={() => setTips(false)} />}
     {X && ly && <X.LayoutSheet k={{ p, E, Slide, LAYOUT_LINE }} d={d} s={s} mode={ly} onPick={x => ly === 'add' ? add(x) : setSlide({ layout: x }, true)} onExample={() => { setLy(''); setExs(true); }} onClose={() => setLy('')} />}
     {X && exs && <X.ExampleSlides k={{ E, at, i }} onClose={() => setExs(false)} />}
-    {X && <X.SlideKeys n={n} i={i} setCur={setCur} />}
+    {X && <X.SlideKeys n={n} i={i} setCur={setCur} k={{ d, s, E, add, dup, del, move, at, undo, host, grid, onAsk, ai, setLy, setAsking }} />}
     {X && asking && <X.AskSheet s={s} ai={ai} onSave={v => setSlide({ ask: v || '' }, true)} onClose={() => setAsking(false)} />}
-    <div class="ed-grid" ref={grid}>{X && <X.Drops root={grid} k={{ d, i, at, setCur, E, T }} />}
+    <div class="ed-grid" ref={grid}>{X && <X.Drops root={grid} k={{ d, i, at, setCur, E, T, add, dup, del, move, undo, onAsk, ai, setLy, setAsking }} />}
       <ol class="ed-list" aria-label={t('plan.all_slides')}>{d.slides.map((x, j) => <li><button type="button" draggable class={'th' + (j === i ? ' on' : '')} tabIndex={j === i ? 0 : -1} aria-current={j === i ? 'true' : undefined} onClick={() => setCur(j)} aria-label={t('plan.slide_n', { n: j + 1 })} data-slide-i={j}>
         <span class="n">{j + 1}</span><Slide slide={x} lesson={d} plan={p} width={132} />{openTalk(x) > 0 && <span class="thc" title={X ? X.words.openComments(openTalk(x)) : ''}><Icon name="comment" size="xs" />{openTalk(x)}</span>}</button></li>)}
         <li><Button size="sm" icon="plus" onClick={() => add()} data-focus="add-slide">{t('plan.add_slide')}</Button></li></ol>

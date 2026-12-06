@@ -79,3 +79,12 @@
 .hdrop h2{margin:0 0 4px;font-size:var(--t4)}.hdrop p{margin:0;color:var(--mute)}
 .st-dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:12px 0 16px}.st-dl dt{color:var(--mute)}.st-dl dd{margin:0}
 @media (max-width:640px){.st-dl{grid-template-columns:1fr}.st-dl dd{margin-bottom:8px}}
+
+/* ── v2 polish: School and Help rows answer the pointer smoothly; only colours, shadows and a small scale move. ── */
+.schrow,.schprow,.schopen,.hlph{transition:background-color var(--d1)}
+.schic{transition:background-color var(--d1),color var(--d1),transform var(--d2) var(--spring)}
+.schrow:hover .schic{transform:scale(1.06)}
+.hlph:active,.schrow:active{background:var(--g100)}
+.cf-side{transition:box-shadow var(--d1)}
+.wlsteps b{transition:background-color var(--d2),border-color var(--d2),color var(--d2)}
+.hdrop{animation:fade var(--d1) var(--ease) both}

@@ -9,7 +9,7 @@
 // Loaded with the editor's second part (lesson-edit2.jsx), so the editor's first part stays inside its budget. The planner's tools (T)
 // and the text box's own reading, writing, keys and tools (R, plan/richbox.jsx) come in from the editor, so this part carries none.
 import { h, Fragment } from 'preact';
-import { useState, useRef, useLayoutEffect } from 'preact/hooks';
+import { useState, useRef, useLayoutEffect, useEffect } from 'preact/hooks';
 import { t } from '../../i18n/t.js';
 import './edit-lines.js';
 import './les-lines.js';
@@ -74,7 +74,11 @@ function Typing({ host, k, s, E, T, R, d, at, live, onPatch, onEnd }) {
   // Each drawing: kept over its box (a new text size, the box moved), and a change that came from elsewhere (undo, the box beside
   // the slide, another window) shown, never one typed here that is only on its way.
   useLayoutEffect(() => { place(); if (value !== last.current) put(value); });
-  const blur = () => setTimeout(() => { const e = el.current; if (e && document.activeElement !== e) onEnd(); }, 0);
+  const blur = e => {
+    const to = e && e.relatedTarget;
+    if (to && to.closest && to.closest('.slidetools, .ed-stagebar, .edframe')) return;
+    setTimeout(() => { const e2 = el.current, a = document.activeElement; if (e2 && a !== e2 && !(a && a.closest && a.closest('.slidetools, .ed-stagebar, .edframe'))) onEnd(); }, 0);
+  };
   const key = e => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return onEnd(k); }
     if (rich) { if (R.rtKeys(e, el.current)) changed(); return; }
@@ -96,6 +100,8 @@ const BOX_LINE = { title: 'edit.box_title', body: 'edit.box_body', body2: 'edit.
 export function OnSlide({ host, live, k }) {
   const K = useRef(k); K.current = k;
   const [ty, setTy] = useState(null), n = useRef(0), back = useRef('');
+  // Switching slides closes any open on-slide editor cleanly so it never bleeds onto the new slide.
+  useEffect(() => { setTy(null); }, [k.s && k.s.id]);
   const start = (key, o) => { const { s } = K.current; if (!TEXT.includes(key) || (key === 'source' && !s.img)) return; if (K.current.setBox) K.current.setBox(key); live.current.want = o && (o.text || o.cmd) ? o : null; setTy({ k: key, id: ++n.current, at: o && o.x != null ? o : null }); };
   live.current.start = cmd => { const b = host.current && host.current.querySelector('.slidebox .ls-ed[data-k="body"]:not(.ls-sub), .slidebox .ls-ed[data-k="body2"]'); if (b) start(b.dataset.k, { cmd }); };
   // Ends this box's typing (and no newer one's); with a box's key, the keyboard goes to that box on the slide.
@@ -103,7 +109,8 @@ export function OnSlide({ host, live, k }) {
   useLayoutEffect(() => {
     const el = host.current; if (!el) return;
     const click = e => {
-      const b = e.target.closest && e.target.closest('.slidebox .ls-ed[data-k]'); if (!b) return;
+      const b = e.target.closest && e.target.closest('.slidebox .ls-ed[data-k]');
+      if (!b) { if (e.target.closest && e.target.closest('.slidebox') && !e.target.closest('.edframe') && K.current.setBox) K.current.setBox(''); return; }
       if (b.dataset.k === 'video') return K.current.setVid(true);
       start(b.dataset.k, { x: e.clientX, y: e.clientY });
     };

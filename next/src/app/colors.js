@@ -12,8 +12,3 @@ export function classTone(plan, name, i = 0) {
   if (c) return toneOf(c.color);
   return i < 0 ? 'var(--g500)' : 'var(--c' + ((i % 8) + 1) + ')';
 }
-// A timetable class by its id.
-export function classToneById(plan, id) {
-  const c = ((plan && plan.setup && plan.setup.classes) || []).find(x => x && String(x.id) === String(id));
-  return c ? toneOf(c.color) : 'var(--g500)';
-}

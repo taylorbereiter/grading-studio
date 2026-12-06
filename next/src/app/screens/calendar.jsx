@@ -217,6 +217,11 @@ function WeekUnits({ p, list }) {
       {u ? <><b data-raw>{u.title}</b><span>{t('plan.unit_week', { n: n + 1, of: u.weeks.length })}{w && w.focus ? <>: <span data-raw>{w.focus}</span></> : null}</span></> : <span class="mute">{t('cal.no_unit')}</span>}</span>; })}</div>;
 }
 
+// The day a step along lands on: a week on in the week views, the first of the next month in the month.
+const stepped = (view, anchor, n) => { if (view !== 'month') return plus(anchor, n * 7); const d = at(anchor); d.setDate(1); d.setMonth(d.getMonth() + n); return iso(d); };
+// A control that uses the arrow keys itself (the view switch, a menu, a slider) keeps them; so does any box being typed in.
+const KEEPS = 'input,textarea,select,[contenteditable],[role="radiogroup"],[role="tablist"],[role="menu"],[role="listbox"],[role="slider"]';
+
 export default function Calendar({ route }) {
   const p = usePlan();
   const view = VIEWS.includes(route.params.view) ? route.params.view : (keep('view') && VIEWS.includes(keep('view')) ? keep('view') : 'class');
@@ -238,13 +243,26 @@ export default function Calendar({ route }) {
     (l ? Promise.resolve(l) : newLesson(p, cls, day)).then(x => { startFocus('les:' + x.id); location.replace(href('lesson', x.id, l ? '' : 'edit')); }, saveFailed);
   }, [!!p, cls, day]);
   const setView = v => { keep('view', v); go('calendar', v); };
+  // The keys, when nothing is being typed and nothing is open over the calendar: T goes to today, the left and right arrows to
+  // the week before and after (the month, in the month). The semester has no week to step along.
+  const keys = useRef(null); keys.current = p && p.setup && (p.setup.classes || []).length && view !== 'semester' ? { view, anchor } : null;
+  useEffect(() => {
+    const key = e => {
+      const c = keys.current, a = e.target, k = e.key;
+      if (!c || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if ((a && a.closest && a.closest(KEEPS)) || document.querySelector('dialog[open], [role="menu"], .present')) return;
+      if (k === 't' || k === 'T') { e.preventDefault(); setAnchor(today()); }
+      else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); setAnchor(stepped(c.view, c.anchor, k === 'ArrowLeft' ? -1 : 1)); }
+    };
+    document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
+  }, []);
   if (!p) return <div class="page" aria-busy="true"><header class="ph"><h1>{t('nav.calendar')}</h1></header><div class="loading" /></div>;
   if (!p.setup || !(p.setup.classes || []).length) return <div class="page"><header class="ph"><h1>{t('nav.calendar')}</h1></header>
     <EmptyState icon="cal" title={t('home.no_timetable')} text={t('cal.no_timetable_text')} action={<><a class="btn pri" href={href('settings', 'timetable')} data-type-classes>{t('cal.type_classes')}</a>
       <Button onClick={() => PARTS.setupFile().then(m => m.loadSetupFile())} data-load-setup>{t('cal.setup_load')}</Button>
       <Button onClick={() => PARTS.calx().then(m => m.newLoose(p))} data-loose>{t('cal.new_loose')}</Button></>} /></div>;
-  const mon = mondayOf(p, anchor), days = weekDays(p, mon), step = view === 'month' ? null : 7;
-  const move = n => { if (step) setAnchor(plus(anchor, n * 7)); else { const d = at(anchor); d.setDate(1); d.setMonth(d.getMonth() + n); setAnchor(iso(d)); } };
+  const mon = mondayOf(p, anchor), days = weekDays(p, mon);
+  const move = n => setAnchor(stepped(view, anchor, n));
   const shown = id => !hidden.includes(String(id));
   const flip = id => { const n = shown(id) ? [...hidden, String(id)] : hidden.filter(x => x !== String(id)); setHidden(n); keep('hide', n); };
   const layer = k => { const n = { ...layers, [k]: !layers[k] }; setLayers(n); keep('layers', n); };

@@ -2,7 +2,7 @@
 // width asked for. The teacher's words in it are escaped by slideHtml and marked as hers (data-raw). edit: drawn as the Planner's
 // editor draws it, each box marked to be clicked and typed in (the lesson editor's plan/onslide.jsx names the boxes).
 import { h } from 'preact';
-import { useState, useRef, useLayoutEffect } from 'preact/hooks';
+import { useState, useRef, useLayoutEffect, useMemo } from 'preact/hooks';
 import CSS from '../../engines/slidecss.js';
 import { engine } from '../../planning/engine.js';
 import { isExample, exampleUrl, loadExample } from './examples.js';
@@ -11,24 +11,41 @@ import { isExample, exampleUrl, loadExample } from './examples.js';
 export const SLIDE_CSS = CSS + '.ls-slide p{margin:0 0 6px}';
 let put = false;
 function sheet() { if (put) return; put = true; const s = document.createElement('style'); s.dataset.slides = ''; s.textContent = SLIDE_CSS; document.head.appendChild(s); }
+const HTML_CACHE = new WeakMap();
+function cachedHtml(E, shown, lesson, edit) {
+  if (!shown) return '';
+  const look = (lesson && lesson.look) || '', sub = shown.layout === 'title' && !shown.body ? JSON.stringify(lesson && lesson.slots || '') : '';
+  const key = (edit ? '1|' : '0|') + look + '|' + sub;
+  let by = HTML_CACHE.get(shown);
+  if (by && by.has(key)) return by.get(key);
+  let html = ''; try { html = E.slideHtml(shown, lesson, !!edit); } catch (e) { console.error(e); }
+  if (!by) HTML_CACHE.set(shown, by = new Map());
+  if (by.size > 6) by.clear();
+  by.set(key, html);
+  return html;
+}
 // fill: as wide as the space it is in (up to width), measured, so the scale always matches the box.
 export function Slide({ slide, lesson, plan, width = 320, label, fill, edit, ...rest }) {
   sheet();
   const box = useRef(null), [room, setRoom] = useState(0);
   useLayoutEffect(() => {
     if (!fill || !box.current || !box.current.parentNode) return;
-    const el = box.current.parentNode, m = () => setRoom(Math.floor(el.clientWidth));
+    const el = box.current.parentNode; let raf = 0;
+    const m = () => { const w = Math.floor(el.clientWidth); setRoom(prev => prev === w ? prev : w); };
     m(); if (typeof ResizeObserver !== 'function') return;
-    const ro = new ResizeObserver(m); ro.observe(el); return () => ro.disconnect();
+    const ro = new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; m(); }); });
+    ro.observe(el); return () => { ro.disconnect(); if (raf) cancelAnimationFrame(raf); };
   }, [fill]);
   if (fill && room) width = Math.min(width, room);
   // A strong example is drawn from the examples database, never kept in the lesson (plan/examples.js).
-  const ex = slide && slide.img && isExample(slide.img.src) ? slide.img.src : '', [, redraw] = useState(0);
+  const ex = slide && slide.img && isExample(slide.img.src) ? slide.img.src : '', [exTick, redraw] = useState(0);
   useLayoutEffect(() => { if (ex && exampleUrl(ex) == null) loadExample(ex).then(() => redraw(n => n + 1)); }, [ex]);
-  const shown = ex ? { ...slide, img: { ...slide.img, src: exampleUrl(ex) || '' } } : slide;
+  const exSrc = ex ? exampleUrl(ex) || '' : '';
+  const shown = useMemo(() => (ex ? { ...slide, img: { ...slide.img, src: exSrc } } : slide), [slide, ex, exSrc]);
   const E = engine(plan), k = width / 1280;
-  let html = ''; try { html = shown ? E.slideHtml(shown, lesson, !!edit) : ''; } catch (e) { console.error(e); }
+  const html = useMemo(() => cachedHtml(E, shown, lesson, !!edit), [E, shown, lesson && lesson.look, shown && shown.layout === 'title' && !shown.body ? lesson && lesson.slots : null, !!edit, exTick]);
+  const inner = useMemo(() => ({ __html: html }), [html]);
   return <div class="slidebox" ref={box} style={{ width: width + 'px', height: Math.round(width * 720 / 1280) + 'px' }} role="img" aria-label={label} {...rest}>
-    <div class="ls-slide" data-raw style={{ transform: 'scale(' + k + ')', transformOrigin: '0 0' }} dangerouslySetInnerHTML={{ __html: html }} />
+    <div class="ls-slide" data-raw style={{ transform: 'scale(' + k + ')', transformOrigin: '0 0' }} dangerouslySetInnerHTML={inner} />
   </div>;
 }

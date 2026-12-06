@@ -307,14 +307,6 @@ export async function loadPageLinks(pg) {
   return p;
 }
 
-// Hit-test for right-click menu or keyboard/pointer helpers (page coordinates).
-export function linkAt(pg, x, y) {
-  const list = pg && pg.links;
-  if (!list || !list.length) return null;
-  for (const lk of list) if (x >= lk.x - 2 && x <= lk.x + lk.w + 2 && y >= lk.y - 2 && y <= lk.y + lk.h + 2) return lk;
-  return null;
-}
-
 export function openExternal(url) {
   const clean = safeUrl(url);
   if (!clean) return;

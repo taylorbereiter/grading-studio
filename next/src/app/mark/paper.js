@@ -99,5 +99,3 @@ export async function renderPage(pg, s, dpr = window.devicePixelRatio || 1) {
 }
 export const redraw = pg => D.draw(pg);
 export const redrawAll = () => { for (const pg of state().pages) D.draw(pg); };
-export const studentName = (st, i) => D.shownName(st, i);
-export const currentBatch = () => B;

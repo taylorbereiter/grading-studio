@@ -169,3 +169,56 @@ section.now .empty{padding-bottom:22px}
 .now .day .tm a{color:var(--acc-ink);text-decoration:none}.now .day .tm a:hover{text-decoration:underline}
 .sampletry a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}.strip.sample>span{flex:1;min-width:0}
 .hfoot{margin-top:24px;font-size:var(--t1)}
+
+/* ── v2 polish: hover, press and focus feel for the shell and Home. Only transform, opacity, colours and shadows move. ── */
+/* the app switcher: a pill that lifts under the pointer, its chevron nudging down */
+.side .bpick{transition:background-color var(--d1),box-shadow var(--d1),transform var(--d1) var(--ease)}
+.side .bpick:hover{background:var(--s);box-shadow:var(--sh-btn)}
+.side .bpick:active{transform:scale(.985);background:var(--g50)}
+.side .bpick:focus-visible{outline-offset:1px}
+.side .bpick>.i{transition:transform var(--d1) var(--ease),color var(--d1)}
+.side .bpick:hover>.i{color:var(--ink);transform:translateY(1px)}
+.side .logo{transition:transform var(--d2) var(--spring)}
+.side .bpick:hover .logo{transform:rotate(-5deg)}
+.side .find{transition:box-shadow var(--d1),color var(--d1),background-color var(--d1)}
+.side .find:hover{color:var(--ink2);box-shadow:0 0 0 1px var(--line-3),0 1px 2px rgba(var(--shc),.07)}
+.side .find:active{background:var(--g50)}
+.swt{transition:transform var(--d1) var(--ease),box-shadow var(--d1)}
+.swt:hover{transform:scale(1.1)}
+.swt:active{transform:scale(.96)}
+/* phone tabs: the tab in view carries a short accent line; a press gives a little */
+@media (max-width:640px){
+  .tb{position:relative;transition:color var(--d1),transform var(--d1) var(--ease)}
+  .tb .i{transition:transform var(--d2) var(--spring)}
+  .tb:active{transform:scale(.94)}
+  .tb[aria-current="page"]::before{content:"";position:absolute;top:-6px;left:50%;width:22px;height:2px;margin-left:-11px;border-radius:0 0 2px 2px;background:var(--acc)}
+  .tb[aria-current="page"] .i{transform:translateY(-1px)}
+}
+/* Home */
+.now .cd b{font-variant-numeric:tabular-nums}
+.now .day .p{transition:background-color var(--d1),box-shadow var(--d1)}
+.now .day li.on .p{box-shadow:0 0 0 2px var(--acc),0 0 0 5px var(--acc-ring)}
+.ctable .row:active{background:var(--g100)}
+.ctable .row .tm b{font-variant-numeric:tabular-nums}
+.hl{transition:background-color var(--d1)}
+/* (the arrow's drawing moves, never the button: the button's ::after is what makes the whole row press) */
+.hl .go{transition:background-color var(--d1),color var(--d1)}
+.hl .go .i{transition:transform var(--d1) var(--ease)}
+.hl:has(>.go):hover>.go{color:var(--ink)}
+.hl:has(>.go):hover>.go .i{transform:translateX(2px)}
+.hl:has(>.go):active{background:var(--g150)}
+.hrow .link{transition:color var(--d1)}
+.htodo .tick{transition:background-color var(--d1),box-shadow var(--d1),transform var(--d2) var(--spring)}
+.htodo .tick:hover{box-shadow:inset 0 0 0 1.5px var(--edge)}
+.htodo .tick:active{transform:scale(.86)}
+.htodo .hl .tx b{transition:color var(--d2)}
+.htodo .tdadd{transition:background-color var(--d1)}
+.htodo .tdadd:focus-within{background:var(--s2)}
+/* the bars fill from the left as they come in (a scale, so nothing is laid out again) */
+.hnext .bt i{border-radius:inherit;transform-origin:left center;animation:barin var(--d3) var(--ease) both}
+@keyframes barin{from{transform:scaleX(0)}}
+html.still .hnext .bt i{animation:none}
+@media (prefers-reduced-motion:reduce){.hnext .bt i{animation:none}}
+.prf{transition:opacity var(--d1),background-color var(--d2)}
+.prf button{transition:background-color var(--d1)}
+.prf button:hover{background:color-mix(in srgb,currentColor 16%,transparent)}

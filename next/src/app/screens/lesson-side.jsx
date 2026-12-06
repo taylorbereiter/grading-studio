@@ -8,7 +8,10 @@ import { Button, IconButton, Icon, Select, TextInput, Sheet, Menu, toast } from 
 import { t, date } from '../../i18n/t.js';
 import { toneOf } from '../colors.js';
 import { engine } from '../../planning/engine.js';
-import { school, words } from '../../planning/index.js';
+import { school, words, taughtIn } from '../../planning/index.js';
+import { saveTaughtNote } from '../../planning/taught-in.js';
+import { saveFailed } from '../plan/save.js';
+import { TextBox } from '../../ui/services.jsx';
 import { classOf, at, today, periods } from '../plan/lessons.js';
 import '../plan/les-lines.js';
 import '../plan/rev-lines.js';
@@ -211,3 +214,29 @@ export function AtlasSheet({ p, l, save }) {
 export const matWords = () => ({ editCopy: t('rev.edit_copy'), download: t('rev.download') });
 // The line for a lesson another window saved while this one was changing it (screens/lesson.jsx useLesson).
 export const otherWindow = () => t('rev.other_window');
+
+// What happened in class, kept on the class's place in "taught" as the current Planner's After class note keeps it
+// (src/planner/present.js taughtDlg). On a phone the lesson is never written, as today (src/phone.js phAfter): the note waits in gsp.taughtIn.
+const onPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches;
+const sameSlot = (x, s) => x.classId === s.classId && x.date === s.date;
+export function AfterClass({ l, slot, onSave }) {
+  const had = (l.taught || []).find(x => sameSlot(x, slot)), key = l.id + '|' + slot.classId + '|' + slot.date;
+  const waiting = () => { const T = taughtIn.json(null), it = T && T.items && T.items[key]; return it && +it.t > ((had && had.at) || 0) ? it : null; };
+  const shown = () => { const w = waiting(); return w ? w.x || '' : had ? had.note || '' : ''; };
+  const [v, setV] = useState(shown);
+  useEffect(() => { setV(shown()); }, [l.id, slot.classId, slot.date, had && had.at]);
+  const put = (slide, note) => {
+    const of = l.slides.length;
+    if (onPhone()) { try { saveTaughtNote(key, { slide, of, x: note.replace(/\s+/g, ' ').trim().slice(0, 300), t: Date.now() }); toast(t('plan.note_waits')); } catch (e) { saveFailed(e); } return; }
+    const n = copy(l), t0 = had ? { ...had, slide, of, note, at: Date.now() } : { classId: slot.classId, date: slot.date, slide, of, note, at: Date.now() };
+    n.taught = [...(n.taught || []).filter(x => !sameSlot(x, slot)), t0];
+    onSave(n);
+  };
+  const keep = () => { if (shown() !== v.trim()) put(had ? had.slide : l.slides.length, v.trim()); };
+  const reached = v2 => { const of = l.slides.length; put(Math.max(1, Math.min(of, +v2 || of)), onPhone() ? shown() : v.trim()); };
+  const of = l.slides.length;
+  return <section class="after"><TextBox label={t('plan.after_class')} hint={t('plan.after_class_hint')} value={v} onInput={setV} onBlur={keep} rows={3} />
+    <Select label={t('plan.got_to_label')} value={had ? String(Math.min(had.slide, of)) : ''} data-focus="got-to"
+      options={[...(had ? [] : [{ value: '', label: t('plan.got_to_none') }]), ...l.slides.map((x, i) => ({ value: String(i + 1), label: i + 1 === of ? t('plan.got_to_last', { n: i + 1 }) : t('plan.slide_n', { n: i + 1 }) }))]}
+      onChange={reached} /></section>;
+}

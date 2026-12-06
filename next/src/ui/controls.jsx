@@ -143,4 +143,3 @@ export function Progress({ value, max = 1, label, text }) {
     <div class={cx('bar', !known && 'ind')} role="progressbar" aria-label={label} aria-valuemin="0" aria-valuemax={known ? max : undefined} aria-valuenow={known ? value : undefined}><i style={known ? { width: Math.min(100, value / max * 100) + '%' } : undefined} /></div></div>;
 }
 export const Spinner = ({ label }) => <span class="spin" role="status" aria-label={label} />;
-export const Kbd = ({ keys }) => <>{keys.map(k => <kbd>{k}</kbd>)}</>;

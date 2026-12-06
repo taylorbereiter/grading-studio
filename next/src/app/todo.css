@@ -77,3 +77,20 @@
 .tdwadd{margin-top:auto}
 .tdwadd input{width:100%}
 @media (max-width:900px){.tdsec{display:none}.tdpane{position:fixed;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;z-index:30;border-radius:var(--r3) var(--r3) 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18)}.tdpage{padding:20px 16px 48px}.tdgrid{grid-template-columns:minmax(0,1fr);gap:24px}.tdaside{position:static}.tdhead{flex-wrap:wrap}.tdl .btn.sm{opacity:1}}
+
+/* ── v2 polish: ticking a to-do off feels like a press; a day takes a dragged to-do with a soft highlight. Only transform,
+   opacity, colours and shadows move. ── */
+.tdck{transition:background-color var(--d),box-shadow var(--d),border-color var(--d),transform var(--d2) var(--spring)}
+.tdck:active{transform:scale(.84)}
+.tdck.done{animation:tdtick var(--d3) var(--spring) both}
+@keyframes tdtick{from{transform:scale(.6)}}
+html.still .tdck.done{animation:none}
+@media (prefers-reduced-motion:reduce){.tdck.done{animation:none}}
+.tdx{transition:color var(--d2)}
+.tdl:active{background:var(--g100)}
+.tdday{transition:box-shadow var(--d1),background-color var(--d1),opacity var(--d2)}
+.tdday.over{background:var(--acc-soft)}
+.tdw{transition:background-color var(--d1),opacity var(--d1)}
+.tdw:active{cursor:grabbing;opacity:.7}
+.tdpbar{transition:background-color var(--d1)}
+.tdcat{transition:background-color var(--d1)}

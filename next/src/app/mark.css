@@ -208,10 +208,10 @@
 .mk-lfoot{display:flex;align-items:center;gap:6px;padding:8px 10px;border-top:1px solid var(--line)}
 .mk-list.fold .mk-lfoot{display:none}
 .mk-lfoot .hn-sw{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:4px 2px;font:inherit;font-size:var(--t2);color:var(--ink);cursor:pointer}
-.mk-lfoot .hn-sw i{width:28px;height:16px;border-radius:8px;background:var(--line-2);position:relative;transition:background .15s}
-.mk-lfoot .hn-sw i::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--s);transition:left .15s}
+.mk-lfoot .hn-sw i{width:28px;height:16px;border-radius:8px;background:var(--line-2);position:relative;transition:background-color var(--d1)}
+.mk-lfoot .hn-sw i::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--s);transition:transform var(--d1) var(--ease)}
 .mk-lfoot .hn-sw[aria-checked="true"] i{background:var(--acc)}
-.mk-lfoot .hn-sw[aria-checked="true"] i::after{left:14px}
+.mk-lfoot .hn-sw[aria-checked="true"] i::after{transform:translateX(12px)}
 .mk-hn ul{margin:4px 0 0;padding-left:20px}
 .mk-hn .mk-warn{background:var(--warn-soft);border-radius:var(--r2);padding:8px 12px;margin:8px 0}
 dialog.dlg:has(.mk-cc){width:min(1200px,96vw);max-width:none;height:92vh}
@@ -465,7 +465,7 @@ dialog.dlg.mk-split[open]{display:flex}
 .mk-split .spg .ph{background:var(--s2)}
 .mk-split .spg.sel{border-color:var(--acc)}.mk-split .spg.own{opacity:.62}.mk-split .spg.own.sel{opacity:1}.mk-split .spg.skip{opacity:.4}
 .mk-split .sppick{position:absolute;top:6px;left:6px;padding:1px 7px;border-radius:var(--rf);background:var(--acc);color:#fff;font-size:var(--t1);font-weight:600}
-.mk-split .spbtns{position:absolute;top:4px;right:4px;display:flex;gap:2px;opacity:0;transition:opacity .12s}
+.mk-split .spbtns{position:absolute;top:4px;right:4px;display:flex;gap:2px;opacity:0;transition:opacity var(--d1)}
 .mk-split .spg:hover .spbtns,.mk-split .spbtns:focus-within{opacity:1}@media (hover:none){.mk-split .spbtns{opacity:1}}
 .mk-split .spbtns button{background:var(--sf)}
 .mk-split .sptags{position:absolute;left:6px;right:6px;bottom:44px;display:flex;flex-wrap:wrap;gap:3px}
@@ -534,7 +534,7 @@ dialog.dlg.mk-split[open]{display:flex}
 .trl[data-t]:hover{background:var(--hv,var(--s2))}
 .trl.now{background:var(--acc-soft);color:var(--acc-ink)}
 .prog{height:6px;border-radius:var(--rf);background:var(--s2);overflow:hidden}
-.prog i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.prog i{display:block;height:100%;background:var(--acc);transition:width var(--d3) var(--ease)}
 .nptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:8px 0}
 .nptile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px;border:1px solid var(--line);border-radius:var(--r2);background:var(--s);color:var(--ink);font:inherit;font-size:var(--t2);cursor:pointer}
 .nptile[aria-checked="true"]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);background:var(--acc-soft)}
@@ -1138,8 +1138,8 @@ dialog.dlg:has(.mk-rd){width:min(640px,calc(100vw - 32px))}
 :root[data-mkpeek] .markscreen .mk-fstab{display:none}
 :root[data-mkfs] .mk-body{position:relative;grid-template-columns:minmax(0,1fr) 380px}
 :root[data-mkfs] .markscreen.nor .mk-body{grid-template-columns:minmax(0,1fr)}
-:root[data-mkfs] .mk-body .mk-list{position:absolute;left:0;top:0;bottom:0;width:280px;z-index:8;box-shadow:var(--sh-f);transform:translateX(-100%);visibility:hidden;transition:transform .16s ease,visibility 0s .16s}
-:root[data-mkfs][data-mkpeek] .mk-body .mk-list{transform:none;visibility:visible;transition:transform .16s ease}
+:root[data-mkfs] .mk-body .mk-list{position:absolute;left:0;top:0;bottom:0;width:280px;z-index:8;box-shadow:var(--sh-f);transform:translateX(-100%);visibility:hidden;transition:transform var(--d1) var(--ease),visibility 0s var(--d1)}
+:root[data-mkfs][data-mkpeek] .mk-body .mk-list{transform:none;visibility:visible;transition:transform var(--d1) var(--ease)}
 :root[data-mkfs] .mk-list.fold .mk-lhead{display:flex}
 :root[data-mkfs] .mk-list.fold .mk-find{display:block}
 :root[data-mkfs] .mk-list.fold .mk-lf,:root[data-mkfs] .mk-list.fold .mk-row .pill{display:inline}
@@ -1147,7 +1147,7 @@ dialog.dlg:has(.mk-rd){width:min(640px,calc(100vw - 32px))}
 :root[data-mkfs] .mk-list.fold .mk-row .nm{display:-webkit-box}
 :root[data-mkfs] .mk-list.fold .mk-lbar{justify-content:flex-start;padding-top:0}
 :root[data-mkfs] .mk-list.fold .mk-row{flex-direction:row;gap:10px;padding:7px 10px}
-:root[data-mkfs=all] .markscreen .mk-tools{opacity:0;pointer-events:none;transition:opacity .15s}
+:root[data-mkfs=all] .markscreen .mk-tools{opacity:0;pointer-events:none;transition:opacity var(--d1)}
 :root[data-mkfs=all][data-mktools] .markscreen .mk-tools{opacity:1;pointer-events:auto}
 @media (prefers-reduced-motion:reduce){:root[data-mkfs] .mk-body .mk-list,:root[data-mkfs=all] .markscreen .mk-tools{transition:none}}
 /* files dragged over the marking screen (mark/fileui.jsx dropWire): where they would go, and the folded list opened to its names */
@@ -1236,3 +1236,20 @@ dialog.dlg:has(.mk-rd){width:min(640px,calc(100vw - 32px))}
 .pdflk-frame iframe,.pdflk-frame video{width:100%;height:100%;border:0;display:block}
 .pdflk-ctl{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .pdflk-ctl .grow{flex:1}
+
+/* ── v2 polish: the student being marked carries a crisp bar; rows, link chips and the video dock answer smoothly. Only
+   transform, opacity, colours and shadows move, on the tokens' times. ── */
+.mk-row{transition:background-color var(--d1),color var(--d1),box-shadow var(--d1)}
+.mk-row:active{background:var(--g150)}
+.mk-row.on{box-shadow:inset 3px 0 0 var(--acc)}
+.mk-row .pill{transition:background-color var(--d1),color var(--d1)}
+.mk-swrow{transition:background-color var(--d1)}
+.pdflk-row{transition:box-shadow var(--d1)}
+.pdflk-chip{transition:box-shadow var(--d1),background-color var(--d1)}
+.pdflk-chip:hover{background:var(--s);box-shadow:inset 0 0 0 1px var(--line-3)}
+.pdflk-act{transition:background-color var(--d1),color var(--d1),transform var(--d1) var(--ease)}
+.pdflk-act:active{transform:scale(.95)}
+.pdflk-play{animation:pdflkin var(--d2) var(--ease) both}
+@keyframes pdflkin{from{opacity:0;transform:translateY(6px)}}
+html.still .pdflk-play{animation:none}
+@media (prefers-reduced-motion:reduce){.pdflk-play{animation:none}}
