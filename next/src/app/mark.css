@@ -18,16 +18,16 @@
 .mk-prog .prog{width:130px}
 .mk-side .vh,.mk-find .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .mk-find .field>label.lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.mk-body{flex:1;min-height:0;display:grid;grid-template-columns:280px minmax(0,1fr) 380px}
+.mk-body{flex:1;min-height:0;display:grid;grid-template-columns:216px minmax(0,1fr) 336px}
 .mk-list{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--s2,var(--bg))}
-.mk-lhead{display:flex;justify-content:space-between;gap:10px;padding:14px 18px 6px;font-size:var(--t2)}
-.mk-find{padding:4px 12px 8px}
-.mk-rows{list-style:none;margin:0;padding:0 8px 12px;overflow:auto;flex:1}
-.mk-row{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border:0;border-radius:var(--r2);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.mk-lhead{display:flex;justify-content:space-between;gap:8px;padding:10px 12px 4px;font-size:var(--t1)}
+.mk-find{padding:4px 10px 6px}
+.mk-rows{list-style:none;margin:0;padding:0 6px 12px;overflow:auto;flex:1}
+.mk-row{display:flex;align-items:center;gap:6px;width:100%;padding:5px 8px;border:0;border-radius:var(--r2);background:none;color:var(--ink);font:inherit;font-size:var(--t2);text-align:left;cursor:pointer}
 .mk-row:hover{background:var(--g100)}
 .mk-row.on{background:var(--acc-soft);color:var(--acc-ink)}
-.mk-row .nm{flex:1;min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.mk-row .sc{display:inline-flex;align-items:center;gap:3px;font-size:var(--t2);color:var(--mute);white-space:nowrap}
+.mk-row .nm{flex:1;min-width:0;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mk-row .sc{display:inline-flex;align-items:center;gap:3px;font-size:var(--t1);color:var(--mute);white-space:nowrap}
 .mk-row .sc .i{color:var(--ok)}
 .mk-row .sc.warn{color:var(--warn)}
 .mk-mid{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column}
@@ -41,7 +41,7 @@
 .mk-paper .fcard{display:flex;gap:10px;align-items:center;max-width:720px;margin:0 auto 14px;padding:16px;border-radius:var(--r3);background:var(--s);box-shadow:var(--sh-r)}
 .mk-zoom{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:var(--rf);background:var(--s);box-shadow:var(--sh-r);font-size:var(--t2)}
 .mk-side{border-left:1px solid var(--line);background:var(--s);display:flex;flex-direction:column;min-height:0;overflow:hidden}
-.mk-sbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:18px;padding:20px 22px}
+.mk-sbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:16px 18px}
 .mk-side .who{display:flex;gap:12px;align-items:center}
 .mk-side .who p{margin:2px 0 0;font-size:var(--t2)}
 .mk-side .who>div{flex:1;min-width:0}
@@ -60,7 +60,7 @@
 .mk-side .foot .btn{flex:1;height:44px;font-size:var(--t3)}
 .mk-side .foot .btn.icon{flex:none;width:52px}
 .mk-side .foot .btn kbd{background:rgba(255,255,255,.18);color:inherit;border:0}
-@media (max-width:1100px){.mk-body{grid-template-columns:220px minmax(0,1fr) 300px}}
+@media (max-width:1100px){.mk-body{grid-template-columns:184px minmax(0,1fr) 288px}}
 @media (max-width:760px){
   .mk-top{flex-wrap:wrap;gap:8px;padding:8px 12px}.mk-prog .prog{display:none}
   .mk-body{display:flex;flex-direction:column}
@@ -719,7 +719,7 @@ dialog.dlg:has(.mk-su)>.body{max-height:calc(88vh - 120px);overflow:auto}
 .mk-su .su-blist small{color:var(--mute)}
 .mk-su .su-ask{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:var(--r2);background:var(--s2)}
 /* the student list's bar: which papers it shows, percent or points, folding it to a strip */
-.mk-lbar{display:flex;align-items:center;gap:6px;padding:0 12px 8px}
+.mk-lbar{display:flex;align-items:center;gap:6px;padding:0 10px 6px}
 .mk-lf,.mk-cbm{position:relative}
 .mk-lf .chip.on{color:var(--acc-ink);box-shadow:inset 0 0 0 1px var(--acc)}
 .mk-lfmenu{position:absolute;left:0;top:calc(100% + 4px);z-index:30;min-width:200px;max-width:320px;max-height:60vh;overflow:auto;display:flex;flex-direction:column;padding:6px;background:var(--sf);border-radius:var(--r3);box-shadow:var(--sh-f)}
@@ -729,15 +729,15 @@ dialog.dlg:has(.mk-su)>.body{max-height:calc(88vh - 120px);overflow:auto}
 .mk-lfmenu button[aria-checked=true]{color:var(--acc-ink);font-weight:600}
 .mk-lfmenu p,.mk-lfmenu .link{padding:7px 10px;font-size:var(--t2)}
 .mk-lfmenu b.sep{border-top:1px solid var(--line);margin-top:4px;padding:8px 10px 2px;font-size:var(--t1);font-weight:600}
-.mk-row .pill{font-size:var(--t1);padding:1px 7px;border-radius:var(--rf);background:var(--g100);color:var(--mute)}
+.mk-row .pill{font-size:11px;padding:1px 5px;border-radius:var(--rf);background:var(--g100);color:var(--mute);flex:none}
 .mk-lfnone{padding:10px;font-size:var(--t2)}
-.mk-body:has(.mk-list.fold){grid-template-columns:76px minmax(0,1fr) 380px}
+.mk-body:has(.mk-list.fold){grid-template-columns:64px minmax(0,1fr) 336px}
 .mk-list.fold .mk-lhead,.mk-list.fold .mk-find,.mk-list.fold .mk-lf,.mk-list.fold .grow,.mk-list.fold .mk-row .nm,.mk-list.fold .mk-row .pill,.mk-list.fold .mk-lfnone{display:none}
 .mk-list.fold .mk-lbar{justify-content:center;padding-top:10px}
 .mk-list.fold .mk-row{flex-direction:column;gap:2px;padding:6px 2px}
-.markscreen.nor .mk-body{grid-template-columns:280px minmax(0,1fr)}
-.markscreen.nor .mk-body:has(.mk-list.fold){grid-template-columns:76px minmax(0,1fr)}
-.markscreen.solo .mk-body,.markscreen.solo.nor .mk-body{grid-template-columns:minmax(0,1fr) 380px}
+.markscreen.nor .mk-body{grid-template-columns:216px minmax(0,1fr)}
+.markscreen.nor .mk-body:has(.mk-list.fold){grid-template-columns:64px minmax(0,1fr)}
+.markscreen.solo .mk-body,.markscreen.solo.nor .mk-body{grid-template-columns:minmax(0,1fr) 336px}
 .markscreen.solo.nor .mk-body{grid-template-columns:minmax(0,1fr)}
 /* the highlighter's snap or freehand */
 .mk-hlm{display:flex;flex-direction:column;gap:2px;padding:4px 0}
@@ -1136,9 +1136,9 @@ dialog.dlg:has(.mk-rd){width:min(640px,calc(100vw - 32px))}
 :root[data-mkfs] .markscreen[data-tab=mark]:not(.solo) .mk-fstab{display:flex;align-items:center;justify-content:center;position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:7;width:22px;height:56px;padding:0;border:1px solid var(--line);border-left:0;border-radius:0 var(--r2) var(--r2) 0;background:var(--s);color:var(--mute);font:inherit;cursor:pointer;box-shadow:var(--sh-r)}
 @media (pointer:fine){:root[data-mkfs] .markscreen[data-tab=mark]:not(.solo) .mk-fstab{opacity:.55}}
 :root[data-mkpeek] .markscreen .mk-fstab{display:none}
-:root[data-mkfs] .mk-body{position:relative;grid-template-columns:minmax(0,1fr) 380px}
+:root[data-mkfs] .mk-body{position:relative;grid-template-columns:minmax(0,1fr) 336px}
 :root[data-mkfs] .markscreen.nor .mk-body{grid-template-columns:minmax(0,1fr)}
-:root[data-mkfs] .mk-body .mk-list{position:absolute;left:0;top:0;bottom:0;width:280px;z-index:8;box-shadow:var(--sh-f);transform:translateX(-100%);visibility:hidden;transition:transform var(--d1) var(--ease),visibility 0s var(--d1)}
+:root[data-mkfs] .mk-body .mk-list{position:absolute;left:0;top:0;bottom:0;width:216px;z-index:8;box-shadow:var(--sh-f);transform:translateX(-100%);visibility:hidden;transition:transform var(--d1) var(--ease),visibility 0s var(--d1)}
 :root[data-mkfs][data-mkpeek] .mk-body .mk-list{transform:none;visibility:visible;transition:transform var(--d1) var(--ease)}
 :root[data-mkfs] .mk-list.fold .mk-lhead{display:flex}
 :root[data-mkfs] .mk-list.fold .mk-find{display:block}

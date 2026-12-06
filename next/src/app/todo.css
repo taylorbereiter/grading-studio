@@ -1,9 +1,9 @@
 /* To do (app/screens/todo.jsx), after the approved design (one-app c2-classes 4-todo). */
-.tdpage{max-width:1180px;margin:0 auto;padding:40px 32px 64px}
-.tdhead{display:flex;align-items:flex-end;gap:16px;margin-bottom:24px}
+.tdpage{max-width:1400px;margin:0 auto;padding:28px 36px 64px}
+.tdhead{display:flex;align-items:flex-end;gap:16px;margin-bottom:20px}
 .tdhead h1{font-size:var(--t5);margin:0 0 6px;outline:none}
-.tdhead p{margin:0;max-width:60ch}
-.tdgrid{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:44px;align-items:start}
+.tdhead p{margin:0;max-width:68ch}
+.tdgrid{display:grid;grid-template-columns:minmax(0,1fr) 356px;gap:32px;align-items:start}
 .tdpage.wk .tdgrid{grid-template-columns:minmax(0,1fr)}
 .tdpage.wk .tdaside:empty{display:none}
 .tdadder{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:0 6px 0 14px;min-height:44px;margin-bottom:8px;background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-r);transition:box-shadow var(--d)}
@@ -42,24 +42,24 @@
 .tdl .btn.sm{align-self:center;opacity:0;transition:opacity var(--d)}
 .tdl:hover .btn.sm,.tdl .btn.sm:focus-visible,.tdl.sel .btn.sm{opacity:1}
 .tdnone{margin:24px 2px}
-.tdaside{display:flex;flex-direction:column;position:sticky;top:24px}
-.tdsec{padding:0 0 20px;margin-bottom:20px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
-.tdsec:last-child{border:0}
+.tdaside{display:flex;flex-direction:column;gap:14px;position:sticky;top:24px}
+.tdsec{padding:16px 18px;margin:0;background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-r);display:flex;flex-direction:column;gap:10px}
+.tdsec:last-child{margin:0}
 .tdsec>summary{cursor:pointer}
-.tdcap{font-size:var(--t2);font-weight:500;color:var(--mute);margin:0 0 4px}
+.tdcap{font-size:var(--t2);font-weight:600;color:var(--ink2);margin:0 0 2px}
 .tdcatrow{display:grid;grid-template-columns:1fr auto auto auto;gap:4px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
 .tdcatrow .tdcatw{grid-column:1/-1}
 .tdcatadd{display:flex;gap:6px}
 .tdcatadd input{flex:1}
-.tdpane{position:relative;display:flex;flex-direction:column;gap:12px;padding:16px;background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-r)}
-.tdpane .tdclose{position:absolute;top:8px;right:8px}
+.tdpane{position:relative;display:flex;flex-direction:column;gap:14px;padding:18px 20px;background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-r)}
+.tdpane .tdclose{position:absolute;top:10px;right:10px}
 .tdpane .tdtitle{font-size:var(--t4);font-weight:600;margin:0 32px 0 0;resize:vertical}
-.tdf{display:grid;grid-template-columns:84px 1fr;gap:8px;align-items:center}
+.tdf{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center}
 .tdf.top{align-items:start}
 .tdlab{font-size:var(--t1);color:var(--mute)}
 .tdv{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
-.tdv select,.tdv textarea{max-width:100%}
-.tdv textarea{width:100%}
+.tdv select,.tdv textarea,.tdv .selwrap,.tdv .input{width:100%;max-width:100%}
+.tdv .chip{white-space:nowrap}
 .tdacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .tdweek{margin-top:16px}
 .tdwbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}

@@ -2,7 +2,7 @@
 html,body{height:100%}
 a.btn{text-decoration:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:var(--t3)/1.5 var(--f);-webkit-font-smoothing:antialiased}
-.shell{display:grid;grid-template-columns:calc(248px * var(--uz,1)) minmax(0,1fr);height:100vh;height:100dvh}
+.shell{display:grid;grid-template-columns:calc(228px * var(--uz,1)) minmax(0,1fr);height:100vh;height:100dvh}
 .shell.folded{grid-template-columns:0 minmax(0,1fr)}
 .skip{position:absolute;left:8px;top:-60px;z-index:50;background:var(--s);padding:8px 12px;border-radius:var(--r2);box-shadow:var(--sh-f)}
 .skip:focus{top:8px}
@@ -40,7 +40,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:var(--t3)/1.5 var(--f);
 .strip.sample{background:var(--g100)}
 .strip.bad{background:var(--s);color:var(--warn);border-bottom:2px solid var(--warn)}.strip .sbacts{margin-left:auto}.strip .sbacts .btn{margin-left:0}
 .tabover{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:40px;text-align:center;font-size:var(--t4,18px);color:#fff;background:rgba(10,14,20,.78)}
-.page{max-width:1160px;margin:0 auto;padding:32px 44px 72px;animation:vin var(--d2) var(--ease) both}
+.page{max-width:1440px;margin:0 auto;padding:32px 36px 64px;animation:vin var(--d2) var(--ease) both}
 .page.narrow{max-width:720px}
 @keyframes vin{from{opacity:0}}
 .ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:4px 0 22px}
@@ -54,7 +54,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:var(--t3)/1.5 var(--f);
 
 /* Home */
 .home .say{margin:-12px 0 20px;color:var(--mute)}
-section.now{padding:22px 22px 0;border-radius:16px;box-shadow:var(--sh-r2);background:var(--s);overflow:hidden}
+section.now{padding:22px 24px 0;border-radius:16px;box-shadow:var(--sh-r2);background:var(--s);overflow:hidden}
+@media (min-width:780px){
+  .now .nowtop:has(.first){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:32px;align-items:start}
+  .now .nowtop:has(.first)>:not(.first){grid-column:1}
+  .now .nowtop .first{grid-column:2;grid-row:1 / span 5;align-self:center;margin:0}
+}
+.now .nowtop .first .slidebox{box-shadow:var(--sh-r2)}
 .now .cls{display:flex;align-items:center;gap:8px;font-size:var(--t2);color:var(--ink2);font-weight:500}
 .now .cls .mute{font-weight:400}
 .now .cd{display:flex;align-items:baseline;gap:10px;margin-top:10px}

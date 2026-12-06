@@ -141,9 +141,9 @@ function SlidesView({ p, l, cur, setCur, onAsk, onTool, onEdit, Tools, save }) {
       <Menu label={t('plan.slides_menu')} items={[{ id: 'final', label: t('plan.finished_pptx'), icon: 'slides', onSelect: () => onTool('finished') }, { id: 'zip', label: t('plan.download_all'), icon: 'download', onSelect: () => onTool('zip') }]}
         trigger={q => <IconButton icon="dots" label={t('plan.slides_menu')} {...q} data-focus="slides-menu" />} /></div>
     {s.notes && <p class="notes"><Icon name="note" size="sm" /><span data-raw>{s.notes}</span></p>}
-    {Tools && <Tools.Shots p={p} l={l} i={cur} save={save} setCur={setCur} />}
     <ol class="strip" ref={strip} aria-label={t('plan.all_slides')}>{l.slides.map((x, i) => <li><button type="button" tabIndex={i === cur ? 0 : -1} class={i === cur ? 'on' : ''} aria-current={i === cur ? 'true' : undefined} onClick={() => setCur(i)} aria-label={t('plan.slide_n', { n: i + 1 })} data-slide-i={i}>
       <Slide slide={x} lesson={l} plan={p} width={150} /></button></li>)}</ol>
+    {Tools && <Tools.Shots p={p} l={l} i={cur} save={save} setCur={setCur} />}
   </div>;
 }
 

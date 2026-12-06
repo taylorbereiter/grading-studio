@@ -42,18 +42,20 @@ function Typing({ host, k, s, E, T, R, d, at, live, onPatch, onEnd }) {
   P.current = { s, onPatch };
   const value = valueOf(s, k, sub0.current);
   // Laid exactly over the box: the slide's scale, the look's colors and fonts, the box's own classes and place.
+  const grow = () => { const e = el.current; if (rich || !e) return; const b = base(); e.style.height = b ? b.style.height || '' : ''; if (e.scrollHeight > e.clientHeight) e.style.height = e.scrollHeight + 'px'; };
   const place = () => {
     const b = base(), sb = host.current && host.current.querySelector('.slidebox'), l0 = sb && sb.querySelector('.ls-lk'); if (!b || !sb) return;
     root.current.style.transform = 'scale(' + sb.clientWidth / 1280 + ')';
     if (l0) { lk.current.className = l0.className; lk.current.setAttribute('style', l0.getAttribute('style') || ''); }
     el.current.className = (rich ? 'ls-rted ' : 'ls-ta ') + b.className.replace(/\bls-ed\b/, '');
     el.current.setAttribute('style', b.getAttribute('style') || '');
+    grow();
   };
   const show = () => live.current.show && live.current.show(rich ? R.rtState(el.current) : {}, rich);
-  const put = v => { const e = el.current; if (rich) e.innerHTML = T.rtHtml(v, true) || R.rtEmpty(); else e.value = v; last.current = v; };
+  const put = v => { const e = el.current; if (rich) e.innerHTML = T.rtHtml(v, true) || R.rtEmpty(); else { e.value = v; grow(); } last.current = v; };
   const changed = () => {
     const e = el.current, p = patchOf(P.current.s, k, rich ? R.rtValue(e) : e.value, sub0.current), now = valueOf({ ...P.current.s, ...p }, k, sub0.current);
-    last.current = now; if (!rich && e.value !== now) e.value = now;
+    last.current = now; if (!rich) { if (e.value !== now) e.value = now; grow(); }
     P.current.onPatch(p); show();
   };
   // Set up before the page is painted, so keys typed straight after the click land in the box.

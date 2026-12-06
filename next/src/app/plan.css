@@ -42,7 +42,8 @@
 .offl{font-size:var(--t1);color:var(--mute);font-weight:500}
 .lc{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--r2);background:color-mix(in oklab,var(--cc) 14%,var(--s));border-left:3px solid var(--cc);color:var(--ink);text-decoration:none;font:inherit;text-align:left;cursor:pointer;min-width:0}
 .lc b{font-weight:500;font-size:var(--t2);line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.lc .lm{display:flex;justify-content:space-between;gap:6px;font-size:var(--t1);color:var(--ink2)}
+.lc .lm{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 8px;font-size:var(--t1);color:var(--ink2)}
+.lc .lm>*{white-space:nowrap}
 .lc:hover{background:color-mix(in oklab,var(--cc) 22%,var(--s))}
 .lc:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .lc.open{background:transparent;border:1.5px dashed color-mix(in oklab,var(--cc) 60%,var(--line));border-left-width:1.5px}
@@ -59,7 +60,7 @@
 .due,.todo,.evc{display:flex;align-items:center;gap:6px;font-size:var(--t1);padding:4px 8px;border-radius:var(--r2);min-width:0}
 .due{border:1px solid color-mix(in oklab,var(--cc) 45%,var(--line));background:var(--s)}
 .due .i{color:var(--cc)}
-.due small{margin-left:auto;color:var(--mute)}
+.due small{margin-left:auto;color:var(--mute);white-space:nowrap;flex:none}
 .due span,.todo span,.evc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .due.plain{border:0;padding:0;background:none}
 .todo{color:var(--ink2)}
@@ -109,7 +110,7 @@
 .us[aria-pressed="true"] b{font-weight:600}
 .us:focus-visible{outline:2px solid var(--acc);outline-offset:4px;border-radius:var(--r1)}
 .calk{display:flex;gap:6px;align-items:center;white-space:nowrap;align-self:center}
-.clgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:40px}
+.clgrid{display:grid;grid-template-columns:minmax(0,1fr) 332px;gap:32px;align-items:start}
 .cl-main .hrow{display:flex;gap:12px;align-items:baseline;margin-bottom:16px;flex-wrap:wrap}
 .weeks{list-style:none;margin:0;padding:0;border-left:1px solid var(--line);margin-left:94px}
 .wk{position:relative;padding:0 0 18px 20px}
@@ -131,7 +132,8 @@
 .dl.open{color:var(--acc-ink)}
 .dl.open .pip{background:var(--bg);box-shadow:0 0 0 1.5px var(--g300),0 0 0 4px var(--bg)}
 .dl.none{cursor:default}.dl.none:hover{background:none}
-.side-sec{padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+.cl-side{display:flex;flex-direction:column;gap:18px}
+.side-sec{padding:18px 20px;margin:0;border-bottom:0;background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-r)}
 .side-sec p{margin:0 0 8px}
 .pacebar{display:flex;gap:4px;align-items:center;margin-top:10px}
 .pacebar i{flex:1;height:6px;border-radius:3px;background:var(--g150)}
@@ -141,14 +143,18 @@
 .share{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 
 /* a lesson */
-.lessonpage{max-width:1240px}
+.lessonpage{max-width:1480px}
+.lessonpage[data-view="slides"] .lh,.lessonpage[data-view="edit"] .lh{margin-bottom:8px}
+.lessonpage[data-view="slides"] .when,.lessonpage[data-view="edit"] .when{margin:0 0 2px;font-size:var(--t1)}
+.lessonpage[data-view="slides"] .lt,.lessonpage[data-view="edit"] .lt{font-size:var(--t5);margin:0 0 8px}
+.lessonpage[data-view="slides"] .lbar,.lessonpage[data-view="edit"] .lbar{padding-bottom:10px;margin-bottom:14px;gap:10px}
 .lh{display:flex;align-items:center;gap:16px;margin-bottom:18px}
 .lh .crumbs{flex:1}
 .lh .crumbs a{display:inline-flex;align-items:center;gap:6px;color:var(--ink2)}
 .when{display:flex;align-items:center;gap:6px;margin:0 0 4px}
 .lt{font-size:var(--t6);font-weight:600;letter-spacing:-.025em;margin:0 0 14px;outline:none}
 .lbar{display:flex;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid var(--line);margin-bottom:24px;flex-wrap:wrap}
-.lgrid{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:44px}
+.lgrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:32px;align-items:start}
 .lgrid.edit{grid-template-columns:minmax(0,1fr)}
 .lsec{padding-bottom:22px;margin-bottom:22px;border-bottom:1px solid var(--line)}
 .lsec:last-child{border-bottom:0}
@@ -164,11 +170,12 @@
 .thumb{position:relative;padding:0;border:0;background:none;cursor:pointer;border-radius:var(--r2)}
 .thumb:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 .talkn{position:absolute;right:8px;top:8px;background:var(--acc);color:var(--white);border-radius:var(--rf);font-size:var(--t1);padding:1px 8px;display:flex;gap:4px;align-items:center}
-.lside section{margin-bottom:22px}
+.lside{display:flex;flex-direction:column;gap:14px}
+.lside section{margin:0;padding:16px 18px;background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-r)}
 .lside p{margin:0 0 4px;display:flex;align-items:center}
 .lside .acts{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-top:16px;border-top:1px solid var(--line)}
 .sv{max-width:1080px;margin:0 auto}
-.sv .stage{display:flex;justify-content:center;padding:14px;border-radius:var(--r3);background:var(--g100);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.sv .stage{display:flex;justify-content:center;padding:18px 24px;border-radius:var(--r3);background:var(--g100);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
 .sv .stage .slidebox{box-shadow:var(--sh-r2)}
 .svbar{display:flex;align-items:center;gap:10px;margin:14px 0}
 .sv .notes{display:flex;gap:8px;color:var(--ink2);white-space:pre-wrap}
@@ -361,9 +368,10 @@
 .ed-stagewrap .ls-pic.ls-ed,.ed-stagewrap .ls-vid.ls-ed{cursor:pointer}
 .ed-stagewrap .ls-pic.ls-ed:hover,.ed-stagewrap .ls-vid.ls-ed:hover{outline-style:solid;filter:brightness(.96)}
 .ed-stagewrap .ls-ph{color:#77716b}
+.ed-stagewrap .ls-slide :is(.ls-t,.ls-ttl,.ls-sub,.ls-body,.ls-bx){overflow:visible}
 .edtype.ls-slide{position:absolute;left:0;top:0;transform-origin:0 0;background:none;overflow:visible;pointer-events:none}
 .edtype .ls-lk{background:none}
-.edtype .ls-rted,.edtype .ls-ta{pointer-events:auto;outline:3px solid var(--acc);outline-offset:0;border-radius:4px;background:rgba(var(--hv),.02);text-transform:none;cursor:text;overflow:auto;z-index:2}
+.edtype .ls-rted,.edtype .ls-ta{pointer-events:auto;outline:3px solid var(--acc);outline-offset:0;border-radius:4px;background:rgba(var(--hv),.02);text-transform:none;cursor:text;overflow:visible;z-index:2}
 .edtype .ls-rted.ls-bx{display:block}
 .edtype .ls-ta.ls-t{line-height:1.1}.edtype .ls-ta.ls-ttl{display:block;line-height:1.05}
 :where(.edtype) textarea{display:block;margin:0;padding:0;border:0;resize:none;font-family:inherit;font-size:inherit;font-weight:inherit;font-style:inherit;line-height:inherit;letter-spacing:inherit;text-align:inherit;color:inherit;tab-size:2}
@@ -507,7 +515,7 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 .calendar .ahh .pace { margin-left: auto; color: var(--mute); font-size: .875rem; }
 .calendar .nwk { display: inline-flex; align-items: center; gap: var(--s2); font-size: .875rem; color: var(--mute); }
 .calendar .nwk.all { color: var(--ok); }
-.calendar .nwk .dots, .calendar .sem .dots { display: inline-flex; gap: 3px; align-items: center; }
+.calendar .nwk .dots, .calendar .sem .dots { display: inline-flex; gap: 3px; align-items: center; margin-left: 6px; }
 .calendar .nwk .dots i, .calendar .sem .dots i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--g300); }
 .calendar .nwk .dots i.pl { background: color-mix(in srgb, var(--acc) 35%, transparent); border-color: var(--acc); }
 .calendar .nwk .dots i.on, .calendar .sem .dots i.on { background: var(--acc); border-color: var(--acc); }
@@ -593,7 +601,8 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
   .ed-list{grid-row:1/span 2}
   .ed-form{grid-column:2}
   /* Saving… and Saved at the end of the lesson's own row (a fixed room, so nothing beside it moves), leaving the height to the slide */
-  .ed-top{max-width:none}
+  .ed-top{max-width:none;align-items:center}
+  .ed-top .fld .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .ed-top .edstat{flex-basis:auto;margin-left:auto;min-width:96px;height:36px;justify-content:flex-end}
 }
 .ed-stage{gap:8px}

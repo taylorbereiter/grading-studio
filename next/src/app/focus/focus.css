@@ -1,6 +1,6 @@
 /* The focus timer: its panel in the bottom left over every screen, its start, To do's Focus, Grading plan and Time this week, Home's
    Focus button, the time tracker page and Settings > Focus and goals. Tokens only. */
-.fcpanel{position:fixed;left:264px;bottom:16px;width:340px;max-height:calc(100vh - 32px);overflow:auto;z-index:40;background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-f,0 10px 30px rgba(0,0,0,.18));padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;font-size:var(--t2)}
+.fcpanel{position:fixed;left:244px;bottom:16px;width:340px;max-height:calc(100vh - 32px);overflow:auto;z-index:40;background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-f,0 10px 30px rgba(0,0,0,.18));padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;font-size:var(--t2)}
 body:has(.shell.folded) .fcpanel{left:16px}
 .fcpanel.fold{width:auto;padding:0;background:none;box-shadow:none;overflow:visible}
 .fcpanel p{margin:0}
@@ -18,7 +18,8 @@ body:has(.shell.folded) .fcpanel{left:16px}
 .fcpill .fcclock{display:inline-flex;gap:6px}
 .fcpill .fcclock .fct{grid-area:auto}
 .fcclock.paused .fct{color:var(--mute)}
-.fcring .bg{stroke:var(--g100)}
+.fcring .bg{stroke:var(--g200)}
+.fcgoal.none .fcring .bg{stroke:var(--g300);stroke-dasharray:3 3}
 .fcring .on{stroke:var(--acc);transition:stroke-dashoffset .4s linear}
 .fcring.met .on,.fcclock.brk .fcring .on{stroke:var(--ok)}
 .fcwhat{display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere}
@@ -64,6 +65,8 @@ body:has(.shell.folded) .fcpanel{left:16px}
 .gpn{flex:1;min-width:0;overflow-wrap:anywhere}
 .gpt{color:var(--ink-2,var(--ink));white-space:nowrap}
 .tkbars,.tkchart{display:flex;align-items:flex-end;gap:10px;height:110px}
+.tksec .tkbars{height:64px;padding-top:6px}
+.tksec .tkcol{border-bottom:1px solid var(--line);padding-bottom:4px}
 .tkchart{height:220px;gap:6px;overflow-x:auto}
 .tkb{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;min-width:14px}
 .tkcol{flex:1;width:100%;max-width:64px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px}
