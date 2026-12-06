@@ -40,14 +40,18 @@ export function Menu({ trigger, items, label }) {
   useLayoutEffect(() => {
     if (!open) return;
     place(box.current, btn.current);
-    const it = real(); if (it.length) it[first.current === -1 ? it.length - 1 : 0].focus();
+    const it = real(); if (it.length) it[first.current === -1 ? it.length - 1 : 0].focus({ preventScroll: true });
     const away = e => { if (!box.current.contains(e.target) && !btn.current.contains(e.target)) close(false); };
-    const scrolled = e => { if (!box.current || !box.current.contains(e.target)) close(false); };
-    const resized = () => close(false);
+    const reposition = () => {
+      if (!box.current || !btn.current) return;
+      const a = btn.current.getBoundingClientRect();
+      if (a.bottom < 0 || a.top > innerHeight) close(false);
+      else place(box.current, btn.current);
+    };
     document.addEventListener('pointerdown', away, true);
-    window.addEventListener('scroll', scrolled, true);
-    window.addEventListener('resize', resized);
-    return () => { document.removeEventListener('pointerdown', away, true); window.removeEventListener('scroll', scrolled, true); window.removeEventListener('resize', resized); };
+    window.addEventListener('scroll', reposition, true);
+    window.addEventListener('resize', reposition);
+    return () => { document.removeEventListener('pointerdown', away, true); window.removeEventListener('scroll', reposition, true); window.removeEventListener('resize', reposition); };
   }, [open]);
   const openAt = where => { first.current = where; setOpen(true); };
   const onBtnKey = e => {

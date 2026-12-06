@@ -78,8 +78,7 @@ export function ToastHost() {
     return () => { push = null; };
   }, []);
   const drop = id => setList(l => l.filter(y => y.id !== id));
-  const ds = list.length ? document.querySelectorAll('dialog[open]') : [];
-  const host = (ds.length ? ds[ds.length - 1] : null) || document.fullscreenElement || document.body;
+  const host = document.fullscreenElement;
   const el = <div class="toasts" role="region" aria-label={t('toast.region')}>
     {list.map(x => <div class={'toast' + (x.undo || x.action ? '' : ' plain')} key={x.id} role="status" aria-live="polite">
       <span>{x.text}</span>
@@ -88,5 +87,5 @@ export function ToastHost() {
       {(x.undo || x.action) && <button type="button" class="x" aria-label={t('common.dismiss')} onClick={() => drop(x.id)}><Icon name="x" size="xs" /></button>}
     </div>)}
   </div>;
-  return host && host !== document.body ? createPortal(el, host) : el;
+  return host ? createPortal(el, host) : el;
 }

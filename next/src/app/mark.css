@@ -1103,9 +1103,12 @@ dialog.dlg:has(.mk-rd){width:min(640px,calc(100vw - 32px))}
 .mk-rd .rd-hint{font-size:var(--t1)}
 .mk-paper .rd-cards{max-width:900px;min-width:0;width:100%;margin:0 auto 14px;display:flex;flex-direction:column;gap:10px}
 .mk-paper .rd-card{min-width:0;overflow:hidden;border-radius:var(--r3);background:var(--s);box-shadow:var(--sh-r);padding:10px 14px}
-.mk-paper .rd-card summary{cursor:pointer;font-weight:600}
+.mk-paper .rd-card summary{cursor:pointer;font-weight:600;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;list-style:none}
+.mk-paper .rd-card summary::-webkit-details-marker{display:none}
+.mk-paper .rd-card summary::before{content:'▸';color:var(--mute);font-size:var(--t1);transition:transform var(--d1)}
+.mk-paper .rd-card[open] summary::before{transform:rotate(90deg)}
 .mk-paper .rd-card summary .mute,.mk-paper .rd-card summary .link{font-weight:400;font-size:var(--t1)}
-.mk-paper .rd-card summary .link{margin-left:6px}
+.mk-paper .rd-card summary .link{margin-left:auto}
 .mk-paper .rd-body{margin-top:8px}
 .mk-paper .rd-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:var(--t1);margin-bottom:6px}
 .mk-paper .rd-bar .seg{display:inline-flex;border-radius:var(--r2);box-shadow:0 0 0 1px var(--line);overflow:hidden}
