@@ -22,8 +22,6 @@
  "settings.about": "정보와 업데이트",
  "settings.about_page": "모두 나중에 바꿀 수 있어요.",
  "settings.theme_about": "색만 바뀌어요. 레이아웃과 버튼은 그대로예요. 미드나이트가 어두운 테마예요.",
- "settings.later_title": "이 설정은 해당 화면과 함께 나와요",
- "settings.later_text": "그때까지는 현재 버전에서 바꾸세요. 두 버전 모두 같은 설정을 읽어요.",
  "settings.install_h": "앱으로 설치",
  "settings.install_about": "프로그램처럼 별도 창에서 열리고, 이 탭과 같은 작업이 보여요. Chrome이나 Edge에서는 주소창이나 브라우저 메뉴의 '설치'를 사용하세요.",
  "settings.install_done": "설치됨: 별도 창에서 열리고, 브라우저 탭과 같은 작업이 보여요.",

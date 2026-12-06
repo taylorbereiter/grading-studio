@@ -286,7 +286,7 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
     </div>}
     {typed && <div class="prtyped" aria-live="polite">{t('plan.go_to_slide', { n: typed })}</div>}
     {tm && panel !== 'timer' && <button type="button" class={'prclock' + (big ? ' big' : '') + (tm.done ? ' done' : tm.paused ? ' paused' : '')} onClick={PT.press} aria-label={chipLabel} data-chip>{chip}{tm.paused && !tm.done && <small>{t('present.paused')}</small>}</button>}
-    <div class="prbar" role="toolbar" aria-label={t('plan.presenting', { title: l.title })}><span class="num">{t('plan.slide_of', { n: i + 1, of: n })}</span>
+    <div class="prbar" role="toolbar" aria-label={t('plan.presenting', { title: l.title })} onClick={e => { if (e.detail && box.current && !e.target.closest('[data-pb="timer"]')) box.current.focus({ preventScroll: true }); }}><span class="num">{t('plan.slide_of', { n: i + 1, of: n })}</span>
       <IconButton icon="chl" label={t('plan.prev_slide')} onClick={() => go(-1)} />
       <IconButton icon="chr" label={t('plan.next_slide')} onClick={() => go(1)} />
       <IconButton icon="todo" label={t('plan.pr_agenda')} kbd="A" aria-pressed={String(panel === 'agenda')} onClick={() => toggle('agenda')} data-pb="agenda" />

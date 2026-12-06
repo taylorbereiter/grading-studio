@@ -15,8 +15,8 @@ export function Button({ variant = 'plain', size, icon, iconEnd, kbd, state, cla
   </button>;
 }
 // An icon button always has a label: read out, and shown as a tooltip.
-export function IconButton({ icon, label, variant = 'quiet', size, kbd, tip = true, ...rest }) {
-  const b = <Button variant={variant} size={size} class="icon" aria-label={label} {...rest}><Icon name={icon} size={size === 'lg' ? 'lg' : undefined} /></Button>;
+export function IconButton({ icon, label, variant = 'quiet', size, kbd, tip = true, class: c, ...rest }) {
+  const b = <Button variant={variant} size={size} class={cx('icon', c)} aria-label={label} {...rest}><Icon name={icon} size={size === 'lg' ? 'lg' : undefined} /></Button>;
   return tip ? <Tooltip text={label} kbd={kbd}>{b}</Tooltip> : b;
 }
 

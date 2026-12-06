@@ -22,8 +22,6 @@
  "settings.about": "情報と更新",
  "settings.about_page": "どれもあとで変更できます。",
  "settings.theme_about": "変わるのは色だけです。レイアウトと操作は同じです。「ミッドナイト」はダークテーマです。",
- "settings.later_title": "これらの設定は、対応する画面と一緒に追加されます",
- "settings.later_text": "それまでは現在のバージョンで変更してください。どちらのバージョンも同じ設定を読み込みます。",
  "settings.install_h": "アプリとしてインストール",
  "settings.install_about": "アプリのように専用のウィンドウで開き、このタブと同じ作業が表示されます。Chrome や Edge では、アドレスバーかブラウザのメニューにある「インストール」を使います。",
  "settings.install_done": "インストール済み：専用のウィンドウで開き、ブラウザのタブと同じ作業が表示されます。",

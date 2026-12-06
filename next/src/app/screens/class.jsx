@@ -135,10 +135,15 @@ export default function ClassPage({ route, classes }) {
       if (!live) return;
       if (nm != null) { const k = all.find(c => !c.loose && String(c.name).trim().toLowerCase() === String(nm).trim().toLowerCase()); if (k) return location.replace(href('class', k.id)); }
       else if (all.some(c => (c.id || '-') === id)) return;
+      else if (p && p.setup && Array.isArray(p.setup.classes)) {
+        const pc = p.setup.classes.find(c => String(c.id) === String(id));
+        const k = pc && all.find(c => !c.loose && String(c.name).trim().toLowerCase() === String(pc.name).trim().toLowerCase());
+        if (k) return location.replace(href('class', k.id));
+      }
       toast(t('plan.no_such_class', { name: nm != null ? nm : id })); go('classes');
     }, e => console.error(e));
     return () => { live = false; };
-  }, [id, nm, !!classes, !!x]);
+  }, [id, nm, !!classes, !!x, !!p]);
   const Work = usePart('work', tab === 'work'), People = usePart('people', tab === 'people' || route.params.id === 'new'), Grades = usePart('grades', tab === 'grades'), Todo = usePart('ctodo', tab === 'todo');
   if (route.params.id === 'new') return <div class="page classpage"><header class="ph"><h1>{t('nav.add_class')}</h1></header>
     {People ? <People.RosterDialog c={null} onClose={id => (id ? go('class', id, 'people') : history.length > 1 ? history.back() : go('home'))} /> : <div class="loading" aria-busy="true" />}</div>;

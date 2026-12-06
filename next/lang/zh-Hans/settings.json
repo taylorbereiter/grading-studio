@@ -22,8 +22,6 @@
  "settings.about": "关于与更新",
  "settings.about_page": "所有设置之后都可以更改。",
  "settings.theme_about": "只改颜色。布局和控件不变。“午夜”是深色主题。",
- "settings.later_title": "这些设置会随对应的页面推出",
- "settings.later_text": "在此之前，请在当前版本中更改。两个版本读取的是同一份设置。",
  "settings.install_h": "安装成应用程序",
  "settings.install_about": "像程序一样在独立窗口中打开，内容和这个标签页相同。在 Chrome 或 Edge 中，请使用地址栏或浏览器菜单里的“安装”。",
  "settings.install_done": "已安装：会在独立窗口中打开，内容和浏览器标签页相同。",

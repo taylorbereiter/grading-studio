@@ -20,7 +20,7 @@ import { saveLesson, saveVersion } from '../../planning/write.js';
 import { saveTaughtNote } from '../../planning/taught-in.js';
 import { taughtIn } from '../../planning/index.js';
 import { Slide } from '../plan/slide.jsx';
-import { stateOf, arrived, classOf, today, at, mins, lessonsOn } from '../plan/lessons.js';
+import { stateOf, arrived, classOf, today, at } from '../plan/lessons.js';
 import { saveFailed } from '../plan/save.js';
 import { Talk } from '../plan/talk.jsx';
 import { PARTS } from '../router.js';
@@ -34,6 +34,9 @@ import { startFocus } from '../focus/bus.js';
 import { planCtx } from '../plan/ctx-on.js';
 
 const VIEWS = ['lesson', 'slides', 'edit'];
+const clone = x => JSON.parse(JSON.stringify(x));
+const aiName = () => assistant().name || t('assistant.generic');
+const sameSlot = (x, s) => x.classId === s.classId && x.date === s.date;
 // The editor, Present and the lesson's tools come in their own files when first wanted (router.js PARTS).
 export { usePart };
 const clock = s => { const m = /^(\d{1,2}):(\d\d)$/.exec(s || ''); return m ? date(new Date(2000, 0, 1, +m[1], +m[2]), { hour: 'numeric', minute: '2-digit' }) : ''; };
@@ -80,10 +83,10 @@ function StateSeg({ l, slot, onSave }) {
   const s = slot ? stateOf(l, slot.classId, slot.date) : (l.ready ? 'ready' : 'draft');
   const pick = v => {
     if (v === s) return;
-    const n = JSON.parse(JSON.stringify(l));
-    if (v === 'ready') { n.ready = { at: Date.now() }; delete n.pending; if (n.status === 'review') n.status = ''; if (slot) n.taught = (n.taught || []).filter(x => !(x.classId === slot.classId && x.date === slot.date)); }
-    else if (v === 'draft') { delete n.ready; if (slot) n.taught = (n.taught || []).filter(x => !(x.classId === slot.classId && x.date === slot.date)); }
-    else if (v === 'taught' && slot) { const of = n.slides.length; n.taught = [...(n.taught || []).filter(x => !(x.classId === slot.classId && x.date === slot.date)), { classId: slot.classId, date: slot.date, slide: of, of, note: '', at: Date.now() }]; }
+    const n = clone(l);
+    if (v === 'ready') { n.ready = { at: Date.now() }; delete n.pending; if (n.status === 'review') n.status = ''; if (slot) n.taught = (n.taught || []).filter(x => !sameSlot(x, slot)); }
+    else if (v === 'draft') { delete n.ready; if (slot) n.taught = (n.taught || []).filter(x => !sameSlot(x, slot)); }
+    else if (v === 'taught' && slot) { const of = n.slides.length; n.taught = [...(n.taught || []).filter(x => !sameSlot(x, slot)), { classId: slot.classId, date: slot.date, slide: of, of, note: '', at: Date.now() }]; }
     if (n.taught && !n.taught.length) delete n.taught;
     onSave(n);
   };
@@ -103,20 +106,20 @@ function LessonView({ p, l, slot, per, onOpenSlide, onStep }) {
   const obj = l.slides.find(s => s.layout === 'objectives'), ag = l.slides.find((s, i) => i > 0 && s.layout === 'agenda');
   const rest = l.slides.map((s, i) => ({ s, i })).filter(x => x.s.layout !== 'title' && x.s !== ag);
   // Last time you taught it: the latest class it was taught to, where that class got to, and the note kept then.
-  const last = [...(l.taught || [])].filter(x => x && x.date && x.date <= today()).sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0)).pop();
+  const last = (l.taught || []).filter(x => x?.date <= today()).sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0)).pop();
   return <div class="lv">
     {obj && lines(obj.body).length > 0 && <section class="lsec" aria-labelledby="h-obj"><h2 id="h-obj" class="t3" data-raw>{obj.title || t('plan.today_you_will')}</h2>
       <ul class="obj">{lines(obj.body).map(x => <li data-raw>{plain(x)}</li>)}</ul></section>}
     {ag && lines(ag.body).length > 0 && <section class="lsec" aria-labelledby="h-ag"><h2 id="h-ag" class="t3">{t('plan.agenda')} {per && per.m && <small class="mute" data-raw>{t('plan.time_range', { from: clock(per.m.start), to: clock(per.m.end) })}</small>}</h2>
       <ol class="agenda">{lines(ag.body).map(x => <li data-raw>{plain(x)}</li>)}</ol></section>}
     {last && <section class="lsec last" aria-labelledby="h-last"><h2 id="h-last" class="t3">{t('plan.last_time')}</h2>
-      <p><span data-raw>{(classOf(p, last.classId) || {}).name || ''}</span> · <span data-raw>{date(at(last.date), { weekday: 'short', day: 'numeric', month: 'short' })}</span> · {last.slide >= last.of ? t('plan.got_to_end') : t('plan.got_to_n', { n: last.slide, of: last.of })}</p>
+      <p><span data-raw>{classOf(p, last.classId)?.name || ''}</span> · <span data-raw>{date(at(last.date), { weekday: 'short', day: 'numeric', month: 'short' })}</span> · {last.slide >= last.of ? t('plan.got_to_end') : t('plan.got_to_n', { n: last.slide, of: last.of })}</p>
       {last.note && <p class="mute" data-raw>{last.note}</p>}</section>}
     <section class="lsec" aria-labelledby="h-steps"><h2 id="h-steps" class="t3">{t('plan.slides_n', { n: l.slides.length })}</h2>
       <ol class="steps">{rest.map(({ s, i }) => <li class="step">
         <div class="stx"><div class="sth"><h3 data-raw>{plain(s.title) || t('plan.slide_n', { n: i + 1 })}</h3>
           <Menu label={t('plan.step_menu', { n: i + 1 })} items={[{ id: 'edit', label: t('common.edit'), icon: 'pen', onSelect: () => onStep('edit', i) }, { id: 'dup', label: t('plan.duplicate'), icon: 'copy', onSelect: () => onStep('dup', i) },
-            { id: 'ask', label: t('plan.redo_with', { name: assistant().name || t('assistant.generic') }), icon: 'assist', onSelect: () => onStep('ask', i) }, { id: 'del', label: t('common.remove'), icon: 'trash', disabled: l.slides.length < 2, onSelect: () => onStep('del', i) }]}
+            { id: 'ask', label: t('plan.redo_with', { name: aiName() }), icon: 'assist', onSelect: () => onStep('ask', i) }, { id: 'del', label: t('common.remove'), icon: 'trash', disabled: l.slides.length < 2, onSelect: () => onStep('del', i) }]}
             trigger={q => <IconButton icon="dots" size="sm" label={t('plan.step_menu', { n: i + 1 })} {...q} data-step={i} />} /></div>
           {s.notes && <p class="notes" data-raw>{s.notes}</p>}
           {!s.notes && s.body && <p class="mute body" data-raw>{lines(s.body).slice(0, 3).map(plain).join(' · ')}</p>}</div>
@@ -132,13 +135,13 @@ function LessonView({ p, l, slot, per, onOpenSlide, onStep }) {
 function SlidesView({ p, l, cur, setCur, onAsk, onTool, Tools, save }) {
   const s = l.slides[cur] || l.slides[0], strip = useRef();
   // The strip is one Tab stop; the arrow keys (the page's own slide keys) move along it and the focus follows.
-  useEffect(() => { const o = strip.current; o.contains(document.activeElement) && o.querySelector('.on').focus(); }, [cur]);
+  useEffect(() => { const o = strip.current, b = o?.querySelector('.on'); if (!b) return; if (o.contains(document.activeElement)) b.focus(); b.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }, [cur]);
   return <div class="sv">
     <div class="stage"><Slide slide={s} lesson={l} plan={p} width={960} fill label={t('plan.slide_of', { n: cur + 1, of: l.slides.length })} /></div>
     <div class="svbar"><IconButton icon="chl" label={t('plan.prev_slide')} onClick={() => setCur(Math.max(0, cur - 1))} disabled={cur === 0} kbd="←" />
       <span class="num">{t('plan.slide_of', { n: cur + 1, of: l.slides.length })}</span>
       <IconButton icon="chr" label={t('plan.next_slide')} onClick={() => setCur(Math.min(l.slides.length - 1, cur + 1))} disabled={cur >= l.slides.length - 1} kbd="→" />
-      <span class="grow" /><Button icon="assist" onClick={() => onAsk(cur)} data-focus="redo-slide">{t('plan.redo_with', { name: assistant().name || t('assistant.generic') })}</Button>
+      <span class="grow" /><Button icon="assist" onClick={() => onAsk(cur)} data-focus="redo-slide">{t('plan.redo_with', { name: aiName() })}</Button>
       <Menu label={t('plan.slides_menu')} items={[{ id: 'final', label: t('plan.finished_pptx'), icon: 'slides', onSelect: () => onTool('finished') }, { id: 'zip', label: t('plan.download_all'), icon: 'download', onSelect: () => onTool('zip') }]}
         trigger={q => <IconButton icon="dots" label={t('plan.slides_menu')} {...q} data-focus="slides-menu" />} /></div>
     {s.notes && <p class="notes"><Icon name="note" size="sm" /><span data-raw>{s.notes}</span></p>}
@@ -149,28 +152,28 @@ function SlidesView({ p, l, cur, setCur, onAsk, onTool, Tools, save }) {
 }
 
 function Side({ p, l, slot, per, onSave, onDownload, onAssistant, onTool, Sd }) {
-  const ai = assistant(), E = engine(p);
-  const shared = (l.slots || []).filter(x => !slot || x.classId !== slot.classId || x.date !== slot.date);
+  const E = engine(p);
+  const shared = (l.slots || []).filter(x => !slot || !sameSlot(x, slot));
   const partners = slot ? E.partnerSlots(slot.classId, slot.date) : [];
   const talk = (l.slides || []).reduce((n, s) => n + (s.talk || []).length, 0);
   const share = async on => {
-    const n = JSON.parse(JSON.stringify(l));
-    if (on) n.slots = [...n.slots, ...partners.filter(x => !n.slots.some(y => y.classId === x.classId && y.date === x.date))];
-    else n.slots = n.slots.filter(x => x.classId === slot.classId && x.date === slot.date);
+    const n = clone(l);
+    if (on) n.slots = [...n.slots, ...partners.filter(x => !n.slots.some(y => sameSlot(y, x)))];
+    else n.slots = n.slots.filter(x => sameSlot(x, slot));
     onSave(n);
   };
   return <aside class="lside">
     {Sd && <Sd.Classes p={p} l={l} />}
     {(shared.length > 0 || partners.length > 0) && <section>
-      {(partners.length > 0 || shared.length > 0) && <Switch label={shared.length ? t('plan.shared_on') : t('plan.also_give', { names: partners.map(x => (classOf(p, x.classId) || {}).name || '').join(', ') })} checked={shared.length > 0} onChange={share} />}
+      <Switch label={shared.length ? t('plan.shared_on') : t('plan.also_give', { names: partners.map(x => classOf(p, x.classId)?.name || '').join(', ') })} checked={shared.length > 0} onChange={share} />
     </section>}
     <Materials p={p} l={l} slot={slot} onSave={onSave} onTool={onTool} More={Sd} />
     {slot && slot.date <= today() && <AfterClass l={l} slot={slot} onSave={onSave} />}
     {Sd && <Sd.Taught p={p} l={l} save={onSave} />}
-    <section><h2 class="sub">{t('plan.comments_for', { name: ai.name || t('assistant.generic') })}</h2>
+    <section><h2 class="sub">{t('plan.comments_for', { name: aiName() })}</h2>
       <p class="mute">{t('plan.n_lesson_comments', { n: (l.talk || []).length })} · {t('plan.n_slide_comments', { n: talk })}</p>
-      <Talk talk={l.talk || []} ai={ai.name || t('assistant.generic')} label={t('plan.comments_for', { name: ai.name || t('assistant.generic') })} onChange={v => { const n = JSON.parse(JSON.stringify(l)); if (v.length) n.talk = v; else delete n.talk; onSave(n); }} /></section>
-    <div class="acts"><Button icon="assist" onClick={onAssistant} data-focus="assistant">{t('plan.work_with', { name: ai.name || t('assistant.generic') })}</Button><Button icon="download" onClick={onDownload}>{t('plan.download_slides')}</Button></div>
+      <Talk talk={l.talk || []} ai={aiName()} label={t('plan.comments_for', { name: aiName() })} onChange={v => { const n = clone(l); if (v.length) n.talk = v; else delete n.talk; onSave(n); }} /></section>
+    <div class="acts"><Button icon="assist" onClick={onAssistant} data-focus="assistant">{t('plan.work_with', { name: aiName() })}</Button><Button icon="download" onClick={onDownload}>{t('plan.download_slides')}</Button></div>
   </aside>;
 }
 
@@ -180,29 +183,20 @@ function Side({ p, l, slot, per, onSave, onDownload, onAssistant, onTool, Sd }) 
 // computer puts it on the lesson (present.js taughtFold). Whichever is newer is shown.
 const onPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches;
 export function AfterClass({ l, slot, onSave }) {
-  const had = (l.taught || []).find(x => x.classId === slot.classId && x.date === slot.date), key = l.id + '|' + slot.classId + '|' + slot.date;
+  const had = (l.taught || []).find(x => sameSlot(x, slot)), key = l.id + '|' + slot.classId + '|' + slot.date;
   const waiting = () => { const T = taughtIn.json(null), it = T && T.items && T.items[key]; return it && +it.t > ((had && had.at) || 0) ? it : null; };
   const shown = () => { const w = waiting(); return w ? w.x || '' : had ? had.note || '' : ''; };
   const [v, setV] = useState(shown);
   useEffect(() => { setV(shown()); }, [l.id, slot.classId, slot.date, had && had.at]);
-  const keep = () => {
-    if (shown() === v.trim()) return;
+  const put = (slide, note) => {
     const of = l.slides.length;
-    if (onPhone()) { try { saveTaughtNote(key, { slide: had ? had.slide : of, of, x: v.replace(/\s+/g, ' ').trim().slice(0, 300), t: Date.now() }); toast(t('plan.note_waits')); } catch (e) { saveFailed(e); } return; }
-    const n = JSON.parse(JSON.stringify(l));
-    const t0 = had ? { ...had, note: v.trim(), at: Date.now() } : { classId: slot.classId, date: slot.date, slide: of, of, note: v.trim(), at: Date.now() };
-    n.taught = [...(n.taught || []).filter(x => !(x.classId === slot.classId && x.date === slot.date)), t0];
+    if (onPhone()) { try { saveTaughtNote(key, { slide, of, x: note.replace(/\s+/g, ' ').trim().slice(0, 300), t: Date.now() }); toast(t('plan.note_waits')); } catch (e) { saveFailed(e); } return; }
+    const n = clone(l), t0 = had ? { ...had, slide, of, note, at: Date.now() } : { classId: slot.classId, date: slot.date, slide, of, note, at: Date.now() };
+    n.taught = [...(n.taught || []).filter(x => !sameSlot(x, slot)), t0];
     onSave(n);
   };
-  // Where the class got to, set by hand outside Present.
-  const reached = v2 => {
-    const of = l.slides.length, sl = Math.max(1, Math.min(of, +v2 || of));
-    if (onPhone()) { try { saveTaughtNote(key, { slide: sl, of, x: shown(), t: Date.now() }); toast(t('plan.note_waits')); } catch (e) { saveFailed(e); } return; }
-    const n = JSON.parse(JSON.stringify(l));
-    const t0 = had ? { ...had, slide: sl, of, at: Date.now() } : { classId: slot.classId, date: slot.date, slide: sl, of, note: v.trim(), at: Date.now() };
-    n.taught = [...(n.taught || []).filter(x => !(x.classId === slot.classId && x.date === slot.date)), t0];
-    onSave(n);
-  };
+  const keep = () => { if (shown() !== v.trim()) put(had ? had.slide : l.slides.length, v.trim()); };
+  const reached = v2 => { const of = l.slides.length; put(Math.max(1, Math.min(of, +v2 || of)), onPhone() ? shown() : v.trim()); };
   const of = l.slides.length;
   return <section class="after"><TextBox label={t('plan.after_class')} hint={t('plan.after_class_hint')} value={v} onInput={setV} onBlur={keep} rows={3} />
     <Select label={t('plan.got_to_label')} value={had ? String(Math.min(had.slide, of)) : ''} data-focus="got-to"
@@ -241,13 +235,13 @@ export default function LessonPage({ route }) {
     setTool({ name, arg });
   };
   // A slide made elsewhere (a video from Beside) goes after the one she is on.
-  const addSlide = sl => { const n = JSON.parse(JSON.stringify(l)), at2 = Math.min(cur, n.slides.length - 1) + 1; n.slides.splice(at2, 0, sl); save(n); setCur(at2); toast(t('plan.slide_added')); };
+  const addSlide = sl => { const n = clone(l), at2 = Math.min(cur, n.slides.length - 1) + 1; n.slides.splice(at2, 0, sl); save(n); setCur(at2); toast(t('plan.slide_added')); };
   const onStep = (what, i) => {
     if (what === 'edit') { setCur(i); return setView('edit'); }
     if (what === 'ask') return ask(i);
-    const n = JSON.parse(JSON.stringify(l)), E = engine(p);
-    if (what === 'dup') { n.slides.splice(i + 1, 0, { ...JSON.parse(JSON.stringify(l.slides[i])), id: E.lid(), talk: [] }); save(n); return toast(t('plan.slide_duplicated')); }
-    if (what === 'del' && n.slides.length > 1) { n.slides.splice(i, 1); save(n); toast(t('plan.slide_removed'), { undo: () => save(JSON.parse(JSON.stringify(l))) }); }
+    const n = clone(l), E = engine(p);
+    if (what === 'dup') { n.slides.splice(i + 1, 0, { ...clone(l.slides[i]), id: E.lid(), talk: [] }); save(n); return toast(t('plan.slide_duplicated')); }
+    if (what === 'del' && n.slides.length > 1) { const [gone] = n.slides.splice(i, 1); save(n); toast(t('plan.slide_removed'), { undo: () => { const back = clone(p?.lessons.find(x => x.id === l.id) || n); back.slides.splice(Math.min(i, back.slides.length), 0, gone); save(back); } }); }
   };
   // Right-click on the lesson page (src/planner/extras.js ctxOpen): a comment for the assistant on that slide, on the lesson with the
   // words selected or clicked, or any of them put in the assistant's box (plan/ctx.jsx).
@@ -262,7 +256,7 @@ export default function LessonPage({ route }) {
       // E opens the editor, and from the editor goes back to the lesson (a box on the slide that has the keyboard takes the letter)
       register({ id: 'lesson-edit', keys: 'e', label: 'plan.edit_lesson', when: () => !presenting, run: editing }),
       addCommand({ id: 'lesson-present', label: () => t('plan.present_this'), group: t('cmd.group_do'), icon: 'play', run: () => setPresenting(true) }),
-      addCommand({ id: 'lesson-assistant', label: () => t('plan.work_with', { name: assistant().name || t('assistant.generic') }), group: t('cmd.group_do'), icon: 'assist', run: () => ask() }),
+      addCommand({ id: 'lesson-assistant', label: () => t('plan.work_with', { name: aiName() }), group: t('cmd.group_do'), icon: 'assist', run: () => ask() }),
       addCommand({ id: 'lesson-download', label: () => t('plan.download_slides'), group: t('cmd.group_do'), icon: 'download', run: dl }),
       addCommand({ id: 'lesson-beside', label: () => t('plan.beside'), group: t('cmd.group_do'), icon: 'book', run: () => setBeside(b => !b) }),
     ];
@@ -276,12 +270,12 @@ export default function LessonPage({ route }) {
     : cls ? { classId: cls, date: today() } : slotOf(p, l);
   const per = periodOf(p, slot);
   const n = l.slides.length;
-  return <div class={'page lessonpage' + (beside ? ' with-beside' : '')} data-view={view} onContextMenu={onContext} onDragOver={e => Sd && Sd.pageOver(e)} onDrop={e => Sd && Sd.pageDrop(e, p, l, save, Tools)}>
+  return <div class={'page lessonpage' + (beside ? ' with-beside' : '')} data-view={view} onContextMenu={onContext} onDragOver={e => Sd?.pageOver(e)} onDrop={e => Sd?.pageDrop(e, p, l, save, Tools)}>
     <header class="lh">
       <div class="crumbs"><a class="link" href={from && !/^lesson\//.test(from) ? '#/' + from : href('calendar')} data-focus="lesson-back"><Icon name="back" size="sm" />{per ? <><span class="dot" style={{ '--cc': toneOf(per.c.color) }} /><span data-raw>{per.c.name}</span></> : t('nav.calendar')}</a></div>
       <Segmented label={t('plan.lesson_view')} value={view} onChange={setView} options={[{ value: 'lesson', label: t('plan.lesson') }, { value: 'slides', label: t('plan.slides') }, { value: 'edit', label: t('common.edit') }]} />
       <IconButton icon="book" label={t('plan.beside')} state={beside ? 'on' : undefined} aria-pressed={String(beside)} onClick={() => setBeside(!beside)} data-focus="beside" />
-      <LessonMenu p={p} l={l} save={save} onTool={onTool} extra={Sd ? Sd.slotItems(p, l, save) : []} />
+      <LessonMenu p={p} l={l} save={save} onTool={onTool} extra={Sd?.slotItems(p, l, save) || []} />
     </header>
     {per && slot && <p class="mute when"><span class="dot" style={{ '--cc': toneOf(per.c.color) }} /><span data-raw>{per.c.name}</span> <span data-raw>{date(at(slot.date), { weekday: 'short', day: 'numeric', month: 'short' })}{per.m ? ', ' + (per.m.label ? per.m.label + ', ' : '') + clock(per.m.start) : ''}</span></p>}
     <h1 class="lt" data-raw>{l.title || t('plan.untitled')}</h1>
@@ -295,11 +289,11 @@ export default function LessonPage({ route }) {
       <div class="lmain">
         {view === 'lesson' && <LessonView p={p} l={l} slot={slot} per={per} onOpenSlide={i => { setCur(i); setView('slides'); }} onStep={onStep} />}
         {view === 'slides' && <SlidesView p={p} l={l} cur={Math.min(cur, n - 1)} setCur={setCur} onAsk={ask} onTool={onTool} Tools={Tools} save={save} />}
-        {view === 'edit' && (EditMod ? <EditMod.default key={l.id} p={p} l={l} cur={cur} setCur={setCur} save={save} ai={assistant().name || t('assistant.generic')} onAsk={ask} /> : <div class="loading" aria-busy="true" />)}
+        {view === 'edit' && (EditMod ? <EditMod.default key={l.id} p={p} l={l} cur={cur} setCur={setCur} save={save} ai={aiName()} onAsk={ask} /> : <div class="loading" aria-busy="true" />)}
       </div>
       {view !== 'edit' && <Side Sd={Sd} p={p} l={l} slot={slot} per={per} onSave={save} onDownload={dl} onAssistant={() => ask()} onTool={onTool} />}
     </div>
-    {Sd && <><Sd.SlotSheet p={p} l={l} save={save} /><Sd.Comments l={l} ai={assistant().name || t('assistant.generic')} save={save} onGo={i => onStep('edit', i)} /><Sd.TaughtAdd p={p} l={l} save={save} /><Sd.AtlasSheet p={p} l={l} save={save} /></>}
+    {Sd && <><Sd.SlotSheet p={p} l={l} save={save} /><Sd.Comments l={l} ai={aiName()} save={save} onGo={i => onStep('edit', i)} /><Sd.TaughtAdd p={p} l={l} save={save} /><Sd.AtlasSheet p={p} l={l} save={save} /></>}
     {beside && Side2 && <Side2.default p={p} l={l} save={save} onClose={() => setBeside(false)} onSlide={addSlide} />}
     <AssistantSheet key={asking ? 'a' + redo : 'x'} p={p} l={l} open={asking} slide={redo} onClose={() => { setAsking(false); setRedo(null); }} save={save} />
     {Tools && tool && <Tools.default name={tool.name} arg={tool.arg} p={p} l={l} slot={slot} save={save} onClose={() => setTool(null)} />}

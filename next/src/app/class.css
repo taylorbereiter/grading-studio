@@ -609,8 +609,8 @@ dialog.dlg:has([data-wl-ask]){width:min(760px,calc(100vw - 32px));margin-top:6vh
 .stsi{display:flex;flex-direction:column;gap:2px;width:132px;font-size:var(--t1)}
 .stsi b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stc{display:block;border-radius:var(--r1);padding:6px 8px;font-size:var(--t1);font-variant-numeric:tabular-nums;background:var(--g100);color:var(--ink)}
-.stc.b5{background:color-mix(in oklab,var(--acc) 85%,var(--s));color:var(--acc-on)}
-.stc.b4{background:color-mix(in oklab,var(--acc) 62%,var(--s));color:var(--acc-on)}
+.stc.b5{background:color-mix(in oklab,var(--acc) 85%,var(--s));color:var(--white)}
+.stc.b4{background:color-mix(in oklab,var(--acc) 62%,var(--s));color:var(--white)}
 .stc.b3{background:color-mix(in oklab,var(--acc) 40%,var(--s))}
 .stc.b2{background:color-mix(in oklab,var(--acc) 22%,var(--s))}
 .stc.b1{background:color-mix(in oklab,var(--acc) 10%,var(--s))}

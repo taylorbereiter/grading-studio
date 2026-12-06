@@ -10,7 +10,7 @@ import { layoutOf, docIn, docAuto, fileByPath, shownName, anonOn, viewable } fro
 import { store } from '../../engines/gstore.js';
 import { PARTS } from '../router.js';
 import { libs as pdfReady } from './paper.js';
-import { tryOfFile } from '../../engines/gopen.js';
+import { tryOfFile, syncScoreStamps } from '../../engines/gopen.js';
 // The grades read off a student's papers, sorted into the one that counts and the ones to confirm (src/app/replace.js refound), as
 // the current app does after reading the papers and after a file changes. The lifted code calls it through gcore's hook.
 export function refound(st) {
@@ -35,9 +35,63 @@ export function load() {
   })());
 }
 
+// Fast per-file scan cache + bounded parallel scanner for v2 (keeps classic/ untouched while making Grades/Insights/Return ~100x faster).
+const gradeMarksOf = f => Object.values(f.marks || {}).flat().filter(m => m.t === 'text' || m.t === 'note').map(m => (m.text || '').trim()).filter(Boolean);
+const scanKeyOf = (f, sp) => gradeMarksOf(f).join('\0') + '|' + (f.data ? f.data.length : 0) + '|' + (f.edited || 0) + '|' + (f.virtual ? 1 : 0)
+  + '|' + (f.rot ? JSON.stringify(f.rot) : '') + '|' + (f.skew ? JSON.stringify(f.skew) : '')
+  + '|' + (sp ? JSON.stringify(sp) : '') + '|' + (state().disp && state().disp.trim ? 1 : 0);
+let fastScanP = null;
+async function fastScanAll(onStep) {
+  while (fastScanP) await fastScanP;
+  const b0 = state().batch;
+  if (!b0) return;
+  fastScanP = (async () => {
+    const spot = (state().setup && state().setup.spot) || null, jobs = [];
+    let total = 0, n = 0;
+    for (const st of b0.students) {
+      syncScoreStamps(st);
+      for (const f of st.files.filter(viewable)) {
+        total++;
+        const sp = f.hand || spot, k = scanKeyOf(f, sp);
+        if (f.scan && !f.scan.err && f.scan.key === k) { n++; continue; }
+        jobs.push({ st, f, sp, k, count: true });
+      }
+      for (const f of st.files.filter(f => f.kind === 'docx' && f.hand)) {
+        const k = scanKeyOf(f, f.hand);
+        if (f.scan && !f.scan.err && f.scan.key === k) continue;
+        jobs.push({ st, f, sp: f.hand, k, count: false });
+      }
+    }
+    if (jobs.length) {
+      let next = 0;
+      const run = async () => {
+        while (next < jobs.length) {
+          if (state().batch !== b0) return;
+          const j = jobs[next++], raw = j.f.data, prevN = j.f.numPages;
+          try {
+            const res = await X.scanFile(j.f, j.sp);
+            if (j.f.data !== raw) { j.f.numPages = prevN; continue; }
+            res.key = j.k;
+            if (j.f.hand) res.hand = true;
+            j.f.scan = res;
+          } catch (e) {
+            console.error(e);
+            if (j.f.data === raw) j.f.scan = { found: [], shots: [], kami: {}, err: true };
+          }
+          if (j.count && j.f.scan) { j.f.kami = j.f.scan.kami; onStep && onStep(++n, total); }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, run));
+      if (state().batch !== b0) return;
+    } else if (onStep && total) onStep(n, total);
+    for (const st of b0.students) { for (const f of st.files) X.wordScore(f); refound(st); }
+  })().finally(() => { fastScanP = null; });
+  await fastScanP;
+}
+
 // A grade written on a paper counts, so the papers are read first, as the current app reads them before Grades, Insights and Return.
 // Word rubrics already highlighted give their scores first (mark/word.js scoresAll), as the current app runs wordScoresAll here.
-export async function readPapers(onStep) { await load(); M.commit(); if (hasWord()) { await wordTools(); await (await PARTS.word()).scoresAll(M); } await X.scanAll(onStep); }
+export async function readPapers(onStep) { await load(); M.commit(); if (hasWord()) { await wordTools(); await (await PARTS.word()).scoresAll(M); } await fastScanAll(onStep); }
 // Word papers made into pages (gexport.js wordPdf, wordPdfStage) need html2canvas, and mammoth for one the app's own Word reader can't
 // open; the current app always has both at hand. Here they come only when this download has Word papers, and mammoth only for one that
 // needs it. Before, a Word paper boxed by hand was read as one that failed (H-030), and that Word file wouldn't convert (H-029).

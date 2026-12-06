@@ -22,8 +22,6 @@
  "settings.about": "Info und Updates",
  "settings.about_page": "Alles lässt sich später ändern.",
  "settings.theme_about": "Nur Farben. Layout und Bedienelemente bleiben gleich. Mitternacht ist das dunkle.",
- "settings.later_title": "Diese Einstellungen kommen mit ihren Ansichten",
- "settings.later_text": "Bis dahin ändern Sie sie in der aktuellen Version. Beide Versionen lesen dieselben Einstellungen.",
  "settings.install_h": "Als App installieren",
  "settings.install_about": "Öffnet sich wie ein Programm in einem eigenen Fenster, mit derselben Arbeit wie dieser Tab. In Chrome oder Edge nutzen Sie Installieren in der Adressleiste oder im Browsermenü.",
  "settings.install_done": "Installiert: Die App öffnet sich in einem eigenen Fenster, mit derselben Arbeit wie der Browser-Tab.",

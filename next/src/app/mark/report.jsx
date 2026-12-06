@@ -15,7 +15,17 @@ import './setup-lines.js';
 import './inout-lines.js';
 
 // null when the papers have changed meanwhile (another download brought in)
-async function facts() { const b = state().batch; if (!b) return null; await libs(); await R.checkStack(b); return state().batch === b ? R.openingFacts() : null; }
+async function facts() {
+  const b = state().batch; if (!b) return null;
+  await libs();
+  for (const st of b.students) for (const f of [...st.files]) {
+    if (state().batch !== b) return null;
+    const raw = f.data, prevN = f.numPages;
+    await R.checkFile(f);
+    if (f.data !== raw) f.numPages = prevN;
+  }
+  return state().batch === b ? R.openingFacts() : null;
+}
 const keysOf = x => x.keys.concat(x.zip ? ['zip'] : []).map(R.hash);
 function sawAll(id, keys) { const all = prefs.get('gs.openSeen', {}) || {}; all[id] = [...new Set((all[id] || []).concat(keys))]; prefs.set('gs.openSeen', all); }
 

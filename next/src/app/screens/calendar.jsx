@@ -116,7 +116,7 @@ function ByClass({ p, days, shown, work, layers, dragging, setDragging, busy, se
       {days.map(d => {
         const off = dayOff(p, d), ms = off ? [] : periods(p, d).filter(x => x.c.id === c.id);
         const dues = layers.work ? work.due.filter(x => x.day === d && nameKey(x.cls) === nameKey(c.name)) : [];
-        return <span role="cell" class={'cc' + (d === now ? ' now' : '') + (off ? ' off' : '')} {...drop(c, d)}>
+        return <span role="cell" class={'cc' + (d === now ? ' now' : '') + (off ? ' off' : '') + (dragging === c.id ? ' can' : '')} {...drop(c, d)}>
           {off && c === classes[0] ? <span class="offl" data-raw>{off.label || t('plan.day_off')}</span> : null}
           {layers.lessons && ms.map(x => { const ls = lessonsOn(p, c.id, d); return ls.length ? ls.map(l => <LessonCard l={l} c={c} m={x.m} day={d} onDrag={setDragging} p={p} onTool={onTool} />) : d >= now ? <PlanIt p={p} c={c} m={x.m} day={d} busy={busy} setBusy={setBusy} onTool={onTool} /> : null; })}
           {dues.map(x => <DueChip x={x} p={p} />)}
@@ -140,7 +140,9 @@ function ByTime({ p, days, shown, work, layers, dragging, setDragging, busy, set
   const from = Math.floor(Math.min(8 * 60, ...all.map(x => mins(x.m.start)).filter(v => v != null)) / 60) * 60;
   const to = Math.ceil(Math.max(15 * 60, ...all.map(x => mins(x.m.end) || mins(x.m.start) + 45).filter(v => v != null)) / 60) * 60;
   const px = 1.3, hours = []; for (let m = from; m <= to; m += 60) hours.push(m);
-  const nowD = new Date(), nowM = nowD.getHours() * 60 + nowD.getMinutes();
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => { const iv = setInterval(() => setNowTick(Date.now()), 60000); return () => clearInterval(iv); }, []);
+  const nowD = new Date(nowTick), nowM = nowD.getHours() * 60 + nowD.getMinutes();
   return <div class="cal bytime" style={{ '--days': days.length }}>
     <div class="cr hd"><span />{days.map(d => <span class={'dh' + (d === now ? ' now' : '') + (dayOff(p, d) ? ' off' : '')}><span data-raw>{date(at(d), { weekday: 'short' })}</span> <b class="num">{at(d).getDate()}</b></span>)}</div>
     {eventRow(p, days, layers, work) || null}
@@ -262,7 +264,10 @@ export default function Calendar({ route }) {
         {view !== 'semester' && <span class="pn"><IconButton icon="chl" label={t(view === 'month' ? 'plan.prev_month' : 'plan.prev_week')} onClick={() => move(-1)} data-focus="cal-prev" />
           <Button onClick={() => setAnchor(today())} data-focus="cal-today">{t('plan.today')}</Button>
           <IconButton icon="chr" label={t(view === 'month' ? 'plan.next_month' : 'plan.next_week')} onClick={() => move(1)} data-focus="cal-next" />
-          <input type="date" class="input datejump" aria-label={t('cal.go_date')} title={t('cal.go_date')} value={anchor} onInput={e => /^\d{4}-\d\d-\d\d$/.test(e.currentTarget.value) && setAnchor(e.currentTarget.value)} data-focus="cal-date" /></span>}
+          <input type="date" class="input datejump" aria-label={t('cal.go_date')} title={t('cal.go_date')} value={anchor}
+            onBlur={e => { const v = e.currentTarget.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01' && v !== anchor) setAnchor(v); }}
+            onKeyDown={e => { if (e.key === 'Enter') { const v = e.currentTarget.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01') setAnchor(v); } }}
+            onInput={e => { const v = e.currentTarget.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01' && document.activeElement !== e.currentTarget) setAnchor(v); }} data-focus="cal-date" /></span>}
       </div>
     </header>
     {view === 'semester' && (Sem ? <Sem.Semester p={p} onTool={setTool} onOpen={m => { setAnchor(m); setView('class'); }} /> : <div class="loading" aria-busy="true" />)}

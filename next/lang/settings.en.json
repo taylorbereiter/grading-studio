@@ -22,8 +22,6 @@
  "settings.about": "About and updates",
  "settings.about_page": "Everything can be changed later.",
  "settings.theme_about": "Colours only. Layout and controls stay the same. Midnight is the dark one.",
- "settings.later_title": "These settings come with their screens",
- "settings.later_text": "Until then, change them in the current version. Both versions read the same settings.",
  "settings.install_h": "Install as an app",
  "settings.install_about": "Opens like a program, in its own window, with the same work as this tab. In Chrome or Edge, use Install in the address bar or the browser’s menu.",
  "settings.install_done": "Installed: it opens in its own window, with the same work as the browser tab.",

@@ -23,8 +23,9 @@ export async function buildEntry(st, live, before) {
   for (const f of st.files.filter(D.viewable)) {
     try {
       if (before) { try { await before(f); } catch (e) { console.error(e); } if (!live()) return kill(); }
+      const raw = f.data;
       const doc = await pdfjs.getDocument({ data: (await D.viewBytes(f)).slice(), isEvalSupported: false, worker: viewWorker() }).promise;
-      if (!live()) { doc.destroy(); return kill(); }
+      if (!live() || f.data !== raw) { doc.destroy(); return kill(); }
       docs.push(doc); docMap.set(f.path, doc); f.numPages = doc.numPages;
     } catch (e) { console.error(e); f.bad = true; }
   }

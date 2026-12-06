@@ -20,7 +20,7 @@ h1,h2,h3{margin:0;font-weight:600}
 .i.lg{width:20px;height:20px}.i.xs{width:14px;height:14px}
 
 /* button: primary, plain, quiet. No danger colour: anything that removes work can be undone. */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:var(--h3);padding:0 12px;border-radius:var(--r2);font-size:var(--t2);font-weight:500;background:var(--sb);color:var(--ink);box-shadow:var(--sh-btn);transition:background var(--d),box-shadow var(--d),transform 120ms var(--ease);white-space:nowrap;user-select:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:var(--h3);padding:0 12px;border-radius:var(--r2);font-size:var(--t2);font-weight:500;background:var(--sb);color:var(--ink);box-shadow:var(--sh-btn);transition:background var(--d),box-shadow var(--d),transform var(--d1) var(--ease);white-space:nowrap;user-select:none}
 .btn .i{color:var(--g600)}
 .btn:hover{background:var(--g50);box-shadow:0 0 0 1px var(--line-3),0 1px 2px rgba(var(--shc),.07)}
 .btn:active{transform:scale(.97);background:var(--g100)}
@@ -32,6 +32,8 @@ h1,h2,h3{margin:0;font-weight:600}
 .btn.quiet{background:transparent;box-shadow:none;color:var(--ink2)}
 .btn.quiet:hover{background:rgba(var(--hv),.05)}
 .btn.quiet:active{background:rgba(var(--hv),.08)}
+.btn[aria-pressed="true"]{background:var(--acc-soft);color:var(--acc-ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 35%,transparent)}
+.btn[aria-pressed="true"] .i{color:var(--acc-ink)}
 .btn.sm{height:var(--h2);padding:0 10px;font-size:var(--t1);border-radius:var(--r1)}
 .btn.lg{height:var(--h4);padding:0 16px;font-size:var(--t3)}
 .btn.icon{width:var(--h3);padding:0}.btn.icon.sm{width:var(--h2)}.btn.icon.lg{width:var(--h4)}
@@ -95,11 +97,12 @@ select.input{appearance:none;padding-right:30px;background-image:none;cursor:poi
 .mic .lv i:nth-child(2){animation-delay:-.25s}.mic .lv i:nth-child(3){animation-delay:-.5s}.mic .lv i:nth-child(4){animation-delay:-.12s}
 @keyframes lvl{from{height:3px}to{height:14px}}
 html.still .mic .lv i,html.still .spin{animation:none}
+@media (prefers-reduced-motion:reduce){.mic .lv i,.spin,.prog .bar.ind i{animation:none}}
 
 /* checkbox: green tick */
 .cb{display:inline-flex;align-items:flex-start;gap:9px;cursor:pointer;font-size:var(--t3);line-height:20px}
 .cb input{position:absolute;opacity:0;width:1px;height:1px}
-.cb .box{width:18px;height:18px;margin-top:1px;border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--edge);display:grid;place-items:center;flex:none;color:transparent;background:var(--s);transition:background var(--d),box-shadow var(--d),transform 220ms var(--spring)}
+.cb .box{width:18px;height:18px;margin-top:1px;border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--edge);display:grid;place-items:center;flex:none;color:transparent;background:var(--s);transition:background var(--d),box-shadow var(--d),transform var(--d2) var(--spring)}
 .cb:hover .box{box-shadow:inset 0 0 0 1.5px var(--ink2)}
 .cb input:checked+.box{background:var(--ok);box-shadow:none;color:var(--ok-fg)}
 .cb input:focus-visible+.box{outline:2px solid var(--acc);outline-offset:2px}
@@ -204,7 +207,7 @@ html.still .prog .bar.ind i{animation:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* menu (and the select-like popups) */
-.pop{position:fixed;z-index:80;min-width:200px;max-width:min(340px,calc(100vw - 16px));background:var(--sf);border-radius:var(--r3);box-shadow:var(--sh-f);padding:6px;animation:popin var(--d) var(--spring) both;max-height:70vh;overflow:auto}
+.pop{position:fixed;z-index:80;min-width:200px;max-width:min(340px,calc(100vw - 16px));background:var(--sf);border-radius:var(--r3);box-shadow:var(--sh-f);padding:6px;transform-origin:top left;animation:popin var(--d) var(--spring) both;max-height:70vh;overflow:auto}
 @keyframes popin{from{opacity:0;transform:scale(.97) translateY(-4px)}}
 .pop .mh{font-size:var(--t1);color:var(--mute);padding:6px 10px}
 .pop .sep{height:1px;background:var(--line);margin:4px 6px}
