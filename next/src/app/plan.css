@@ -167,7 +167,9 @@
 .lside section{margin-bottom:22px}
 .lside p{margin:0 0 4px;display:flex;align-items:center}
 .lside .acts{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-top:16px;border-top:1px solid var(--line)}
-.sv .stage{display:flex;justify-content:center}
+.sv{max-width:1080px;margin:0 auto}
+.sv .stage{display:flex;justify-content:center;padding:14px;border-radius:var(--r3);background:var(--g100);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
+.sv .stage .slidebox{box-shadow:var(--sh-r2)}
 .svbar{display:flex;align-items:center;gap:10px;margin:14px 0}
 .sv .notes{display:flex;gap:8px;color:var(--ink2);white-space:pre-wrap}
 .strip{list-style:none;margin:16px 0 0;padding:0 0 6px;display:flex;gap:10px;overflow-x:auto}

@@ -133,7 +133,7 @@ function SlidesView({ p, l, cur, setCur, onAsk, onTool, onEdit, Tools, save }) {
   // The strip is one Tab stop; the arrow keys (the page's own slide keys) move along it and the focus follows.
   useEffect(() => { const o = strip.current, b = o?.querySelector('.on'); if (!b) return; if (o.contains(document.activeElement)) b.focus(); b.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }, [cur]);
   return <div class="sv">
-    <div class="stage" onDblClick={onEdit}><Slide slide={s} lesson={l} plan={p} width={960} fill label={t('plan.slide_of', { n: cur + 1, of: l.slides.length })} /></div>
+    <div class="stage" onDblClick={onEdit}><Slide slide={s} lesson={l} plan={p} width={1080} fill label={t('plan.slide_of', { n: cur + 1, of: l.slides.length })} /></div>
     <div class="svbar"><IconButton icon="chl" label={t('plan.prev_slide')} onClick={() => setCur(Math.max(0, cur - 1))} disabled={cur === 0} kbd="←" />
       <span class="num">{t('plan.slide_of', { n: cur + 1, of: l.slides.length })}</span>
       <IconButton icon="chr" label={t('plan.next_slide')} onClick={() => setCur(Math.min(l.slides.length - 1, cur + 1))} disabled={cur >= l.slides.length - 1} kbd="→" />
@@ -254,13 +254,13 @@ export default function LessonPage({ route }) {
       {!l.ready && <Button icon="timer" onClick={() => startFocus('les:' + l.id)} data-focus="lesson-focus">{t('plan.focus_lesson')}</Button>}
       <Button icon="pen" onClick={editing} data-focus="edit-lesson">{t(view === 'edit' ? 'plan.edit_done' : 'plan.edit_lesson')}</Button>
       <Button variant="primary" icon="play" onClick={() => setPresenting(true)} data-focus="present">{t('plan.present')}</Button></div>
-    <div class={'lgrid' + (view === 'edit' ? ' edit' : '')}>
+    <div class={'lgrid' + (view !== 'lesson' ? ' edit' : '')}>
       <div class="lmain">
         {view === 'lesson' && <LessonView p={p} l={l} slot={slot} per={per} onOpenSlide={i => { setCur(i); setView('slides'); }} onStep={onStep} />}
         {view === 'slides' && <SlidesView p={p} l={l} cur={Math.min(cur, n - 1)} setCur={setCur} onAsk={ask} onTool={onTool} onEdit={() => setView('edit')} Tools={Tools} save={save} />}
         {view === 'edit' && (EditMod ? <EditMod.default key={l.id} p={p} l={l} cur={cur} setCur={setCur} save={save} ai={aiName()} onAsk={ask} /> : <div class="loading" aria-busy="true" />)}
       </div>
-      {view !== 'edit' && <Side Sd={Sd} p={p} l={l} slot={slot} per={per} onSave={save} onDownload={dl} onAssistant={() => ask()} onTool={onTool} />}
+      {view === 'lesson' && <Side Sd={Sd} p={p} l={l} slot={slot} per={per} onSave={save} onDownload={dl} onAssistant={() => ask()} onTool={onTool} />}
     </div>
     {Sd && <><Sd.SlotSheet p={p} l={l} save={save} /><Sd.Comments l={l} ai={aiName()} save={save} onGo={i => onStep('edit', i)} /><Sd.TaughtAdd p={p} l={l} save={save} /><Sd.AtlasSheet p={p} l={l} save={save} /></>}
     {beside && Side2 && <Side2.default p={p} l={l} save={save} onClose={() => setBeside(false)} onSlide={addSlide} />}
