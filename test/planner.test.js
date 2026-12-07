@@ -65,6 +65,7 @@ test('units line up with the semester and the week, and screenshots and files st
     assert.match(await page.$eval('.pl-row[data-wk="2026-11-16"] .pl-cell', c => c.textContent), /No unit/);
 
     // clicking a week opens the week view with the unit strip
+    await page.$eval('.pl-row[data-wk="2026-11-02"] .pl-cell', el => el.scrollIntoView({ block: 'center' }));
     await page.click('.pl-row[data-wk="2026-11-02"] .pl-cell');
     await page.waitForSelector('.pl-wbar');
     assert.match(await page.$eval('.pl-wbar', b => b.textContent), /Unit 2: Argument.*Week 2 of 3: Evidence/);

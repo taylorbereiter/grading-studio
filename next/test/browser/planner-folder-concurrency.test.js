@@ -302,3 +302,38 @@ for (const reconnect of [false, true]) {
     }
   });
 }
+
+test('consecutive edits and undo in the lesson editor keep the linked folder file in sync with no false conflicts', async () => {
+  const { app, other } = await open();
+  await link(app);
+  await h.open(app, 'lesson/' + kept.id + '/edit');
+  await app.click('[data-slide-i="2"]');
+  const title = await app.evaluateHandle(() => Array.from(document.querySelectorAll('input')).find(i => i.value === 'Warm-up'));
+  const expectSaved = async expected => {
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline) {
+      const saved = await h.lessonInDb(other, kept.id);
+      const disk = (await files(other)).find(f => f.data.id === kept.id);
+      if (saved.slides[2].title === expected && disk?.data?.slides?.[2]?.title === expected && saved._mod === disk.mod) {
+        assert.equal(saved._file, disk.name);
+        return;
+      }
+      await wait(100);
+    }
+    const saved = await h.lessonInDb(other, kept.id);
+    const disk = (await files(other)).find(f => f.data.id === kept.id);
+    assert.deepEqual([saved.slides[2].title, disk?.data?.slides?.[2]?.title, saved._mod === disk?.mod], [expected, expected, true]);
+  };
+  for (const text of ['First edit', 'Second edit', 'Third edit']) {
+    await setText(app, title.asElement(), text);
+    await expectSaved(text);
+  }
+  // Undo via the app's Undo stack (outside the input) also preserves the latest _mod.
+  await app.evaluate(() => document.activeElement?.blur());
+  await app.keyboard.down('Control'); await app.keyboard.press('z'); await app.keyboard.up('Control');
+  await expectSaved('Warm-up');
+  const badToasts = await app.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.textContent).filter(s => /another window|couldn.t be saved/i.test(s)));
+  assert.deepEqual(badToasts, [], 'no conflict or save-failed toasts after consecutive edits and undo');
+  const versions = (await h.kvInDb(other, 'ver:' + kept.id)) || [];
+  assert.equal(versions.length, 0, 'no bogus other-window versions created');
+});

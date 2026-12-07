@@ -38,6 +38,14 @@ const LOOK_LINE = { wood: 'edit.look_wood', white: 'edit.look_white', cream: 'ed
 const BOXN = { title: 'edit.box_title', body: 'edit.box_body', body2: 'edit.box_body2', sub: 'edit.box_sub', tag: 'edit.box_tag', foot: 'edit.box_foot', h1: 'edit.box_h1', h2: 'edit.box_h2', cite: 'edit.box_cite', word: 'edit.box_word', pos: 'edit.box_pos' };
 
 const copy = x => JSON.parse(JSON.stringify(x));
+const syncMeta = (cur, s) => {
+  if (!cur || !s || cur.id !== s.id) return cur;
+  const out = { ...cur, updated: s.updated };
+  if (s._file !== undefined) out._file = s._file; else delete out._file;
+  if (s._mod !== undefined) out._mod = s._mod; else delete out._mod;
+  if (s._sync !== undefined) out._sync = s._sync; else delete out._sync;
+  return out;
+};
 
 export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }) {
   const E = engine(p);
@@ -57,7 +65,13 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
   };
   const keep = (next, now) => {
     setD(dRef.current = next); clearTimeout(timer.current);
-    setSaving(true); const go = async () => { timer.current = 0; const s = await save(next); if (s) last.current = s.updated; setSaving(false); };
+    setSaving(true);
+    const go = async () => {
+      timer.current = 0;
+      const s = await save(next);
+      if (s) { last.current = s.updated; dRef.current = syncMeta(dRef.current, s); setD(cur => syncMeta(cur, s)); }
+      setSaving(false);
+    };
     if (now) go(); else timer.current = setTimeout(go, 400);
   };
   const n = d.slides.length, i = Math.max(0, Math.min(cur, n - 1)), s = d.slides[i];
