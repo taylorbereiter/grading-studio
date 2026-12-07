@@ -923,3 +923,45 @@ test('H-033 H-036 H-060: Picked up where you left off, once a visit; the right-c
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('box highlight creates one mark even after a same-student page rebuild and zoom change', async () => {
+  const ctx = await browser.createBrowserContext(), errors = [];
+  const made = await page(ctx, errors);
+  await made.goto(srv.url + 'blank'); await plant(made, gradingSeed());
+  await made.goto(srv.url); await appReady(made);
+  await openZip(made, zipOf(await standardFiles()));
+  await made.evaluate(() => window.__gs.saveNow()); await settle(made);
+  const id = await made.evaluate(() => window.__gs.state().batch.id);
+  await made.close();
+  const p = await page(ctx, errors);
+  await p.goto(srv.url + 'next/#/mark/' + encodeURIComponent(id));
+  await p.waitForFunction(() => window.__mark && window.__mark.ready, { timeout: 60000 });
+  await nextReady(p, 0);
+  // Trigger a same-student page rebuild (reuses the key on a fresh pg object) via Hide names on -> off on student 0, then zoom.
+  await p.click('[data-anonsw]');
+  await p.waitForSelector('dialog[open] [data-hnstart]');
+  await p.click('dialog[open] [data-hnstart]');
+  await p.waitForFunction(() => window.__mark && window.__mark.ready, { timeout: 30000 });
+  await p.click('.mk-rows [data-st="0"]');
+  await p.waitForFunction(() => window.__mark && window.__mark.ready && window.__mark.state().cur === 0 && window.__mark.state().pages.length > 0, { timeout: 30000 });
+  await nextReady(p, 0);
+  await p.evaluate(() => { window.__pg0 = window.__mark.state().pages[0]; window.__c0 = window.__pg0.canvas; });
+  await p.click('[data-anonsw]');
+  await p.waitForFunction(() => window.__mark && window.__mark.ready && window.__mark.state().pages[0] && window.__mark.state().pages[0] !== window.__pg0, { timeout: 30000 });
+  await nextReady(p, 0);
+  assert.equal(await p.evaluate(() => window.__mark.state().pages[0].canvas !== window.__c0), true, 'rebuilt page mounts a fresh canvas so stale listeners are dropped');
+  // Change scale after rebuild so any stale listener would draw a second offset rectangle.
+  await p.click('.mk-zoom button[aria-label="Zoom in"]');
+  await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  // Select Highlight -> Box mode and drag one box highlight.
+  const beforeN = (await marksOf(p, 0)).length;
+  await press(p, '.mk-tools [data-tool="hl"]');
+  await press(p, '.mk-hlm [data-hlm="box"]');
+  await nextDrag(p, 0, [[80, 140], [260, 220]]);
+  const marks = await marksOf(p, 0);
+  assert.equal(marks.length - beforeN, 1, 'one box drag produces exactly one highlight mark: ' + JSON.stringify(marks));
+  assert.equal(marks[0].t, 'hl');
+  assert.ok(marks[0].w > 100 && marks[0].h > 50, 'box highlight has dragged dimensions');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

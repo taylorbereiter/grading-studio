@@ -143,22 +143,30 @@ const snip = () => PARTS.snip().then(m => m.startSnip({ toast: say })).catch(e =
 const HL_HOW = [['auto', 'mark.hl_snap', 'mark.hl_snap_tip'], ['free', 'mark.hl_free', 'mark.hl_free_tip'], ['box', 'mark.hl_box', 'mark.hl_box_tip']];
 const HL_ON = { auto: 'mark.hl_snap_on', free: 'mark.hl_free_on', box: 'mark.hl_box_on' };
 const hlSwitch = () => { const now = M.hlHow(), how = now === 'auto' ? 'free' : now === 'free' ? 'box' : 'auto'; M.setHlHow(how); say(t(HL_ON[how])); };
+// Capture one steady zoom scroll anchor across continuous trackpad pinch ticks so scroll never oscillates between frames.
+export function anchorZoom(ref, at) {
+  const P = document.querySelector('.mk-paper'); if (!P || !ref) return;
+  const now = Date.now(), a = ref.current;
+  if (!a || now - a.t > 180) {
+    const r = P.getBoundingClientRect(), ay = at ? at.y - r.top : P.clientHeight / 2, ax = at ? at.x - r.left : P.clientWidth / 2;
+    ref.current = { fx: (P.scrollLeft + ax) / Math.max(1, P.scrollWidth), fy: (P.scrollTop + ay) / Math.max(1, P.scrollHeight), ax, ay, t: now };
+  } else a.t = now;
+}
 export function start({ toast, openStudent, changed, zoom }) {
   say = toast; M.startMarking({ toast, openStudent });
   const up = e => { if (/^Arrow/.test(e.key)) M.nudgeDone(); }; addEventListener('keyup', up);
-  // Zoom: Ctrl (Cmd) and the scroll wheel or a trackpad pinch zoom at the pointer (src/app/panels.js), and Ctrl + − 0 (src/app/wiring.js)
-  const zoomAt = (z, at) => {
-    const P = document.querySelector('.mk-paper'); z = Math.min(3, Math.max(0.5, Math.round(z * 100) / 100)); if (!P || z === zoom.get()) return;
-    const r = P.getBoundingClientRect(), ay = at ? at.y - r.top : P.clientHeight / 2, ax = at ? at.x - r.left : P.clientWidth / 2;
-    const fy = (P.scrollTop + ay) / Math.max(1, P.scrollHeight), fx = (P.scrollLeft + ax) / Math.max(1, P.scrollWidth);
-    zoom.set(z);
-    // the spot under the pointer stays put once the pages are their new size
-    const keep = () => { P.scrollTop = fy * P.scrollHeight - ay; P.scrollLeft = fx * P.scrollWidth - ax; };
-    requestAnimationFrame(() => requestAnimationFrame(keep)); setTimeout(keep, 250);
+  // Zoom: Ctrl (Cmd) and the scroll wheel or a trackpad pinch zoom at the pointer (src/app/panels.js), and Ctrl + − 0 (src/app/wiring.js).
+  // Anchoring happens atomically inside Paper's layout effect (screens/mark.jsx) with no delayed timers fighting the user's scroll.
+  const zoomAt = (z, at) => zoom.set(z, at);
+  const wheel = e => {
+    if (!e.target.closest || !e.target.closest('.mk-paper')) return;
+    if (!(e.ctrlKey || e.metaKey)) { if (zoom.anchor) zoom.anchor.current = null; return; }
+    e.preventDefault();
+    zoomAt(zoom.get() * Math.exp(-Math.max(-40, Math.min(40, e.deltaY * (e.deltaMode ? 20 : 1))) * 0.005), { x: e.clientX, y: e.clientY });
   };
-  const wheel = e => { if (!(e.ctrlKey || e.metaKey) || !e.target.closest || !e.target.closest('.mk-paper')) return; e.preventDefault();
-    zoomAt(zoom.get() * Math.exp(-Math.max(-40, Math.min(40, e.deltaY * (e.deltaMode ? 20 : 1))) * 0.005), { x: e.clientX, y: e.clientY }); };
+  const pdown = e => { if (zoom.anchor && e.target.closest && e.target.closest('.mk-paper')) zoom.anchor.current = null; };
   addEventListener('wheel', wheel, { passive: false });
+  addEventListener('pointerdown', pdown, { passive: true });
   const onPaper = () => !!document.querySelector('.mk-paper');
   for (const pg of state().pages) if (pg.wrapEl && pg.canvas) M.bind(pg, pg.wrapEl);
   const offs = [
@@ -182,6 +190,6 @@ export function start({ toast, openStudent, changed, zoom }) {
     register({ id: 'mark-zoom-100', keys: 'mod+0', label: 'mark.zoom_100', group: 'mark.tools', when: onPaper, run: () => zoomAt(1) }),
     register({ id: 'mark-del', keys: ['delete', 'backspace'], label: 'mark.delete_mark', group: 'mark.tools', when: () => !!state().selected, run: () => M.deleteSelected() }),
   ];
-  return () => { removeEventListener('keyup', up); removeEventListener('wheel', wheel); offs.forEach(f => f()); };
+  return () => { removeEventListener('keyup', up); removeEventListener('wheel', wheel); removeEventListener('pointerdown', pdown); offs.forEach(f => f()); };
 }
 const TOOL_KEY = { select: 'mark.t_select', pen: 'mark.t_pen', hl: 'mark.t_hl', oval: 'mark.t_oval', text: 'mark.t_text', note: 'mark.t_note', check: 'mark.t_check', erase: 'mark.t_erase' };

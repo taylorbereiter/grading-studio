@@ -5,14 +5,14 @@ import { use, state, batch as B } from '../../engines/gcore.js';
 import * as D from '../../engines/gdraw.js';
 import { PARTS } from '../router.js';
 
-let pdfjs = null, viewW = null, cacheHook = null;
+let pdfjs = null, viewW = null, cacheHook = null, pgSeq = 0;
 export const setPaperCache = h => { cacheHook = h; };
 export async function libs() {
   if (!pdfjs) { const m = await PARTS.pdf(); pdfjs = m.pdfjs(); use({ pdfjsLib: pdfjs }); }
   return pdfjs;
 }
 function viewWorker() { try { if (!viewW || viewW.destroyed) viewW = new pdfjs.PDFWorker({ name: 'papers' }); return viewW; } catch { return undefined; } }
-const stopTasks = pgs => { for (const pg of pgs || []) if (pg._task) { try { pg._task.cancel(); } catch {} pg._task = null; } };
+const stopTasks = pgs => { for (const pg of pgs || []) { if (pg._zT) { clearTimeout(pg._zT); pg._zT = 0; } if (pg._task) { try { pg._task.cancel(); } catch {} pg._task = null; } } };
 
 export const peekPages = st => (cacheHook ? cacheHook.peek(st) : null);
 
@@ -41,7 +41,7 @@ export async function buildEntry(st, live, before) {
     got.forEach((page, i) => {
       if (!page) return;
       const { f, p } = specs[i], vp = D.vpRot(f, p, page, 1);
-      const pg = { file: f, idx: p, page, W: vp.width, H: vp.height, side: D.sideScreen(vp.width), marks: () => (f.marks[p] ||= []), extra: (f.kami && f.kami[p] && f.kami[p].notes) || [], out: !on };
+      const pg = { _id: ++pgSeq, file: f, idx: p, page, W: vp.width, H: vp.height, side: D.sideScreen(vp.width), marks: () => (f.marks[p] ||= []), extra: (f.kami && f.kami[p] && f.kami[p].notes) || [], out: !on };
       if (!pages.some(q => q.file === f)) pg.impTop = true;
       pages.push(pg); doc.pages.push(pg);
     });
@@ -78,8 +78,16 @@ export async function renderPage(pg, s, dpr = window.devicePixelRatio || 1) {
   if (!pg.bmp) { const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#F6F7F9'; x.fillRect(Math.round(pg.W * s * dpr), 0, c.width, c.height); }
   D.draw(pg);
   const k = bmpKey(pg, s, dpr);
+  if (pg._zT) { clearTimeout(pg._zT); pg._zT = 0; }
   if (pg.bmp && pg._bk === k && (!anon || pg.covers)) { D.loadLines(pg); await D.stickersReady; if (shown(pg, job)) D.draw(pg); return; }
   if (pg._task) { try { pg._task.cancel(); } catch {} pg._task = null; }
+  // During continuous pinch/wheel zoom, stretch the existing bitmap at 60fps and sharpen once the gesture pauses.
+  const now = Date.now(), rapid = !!(pg.bmp && (!anon || pg.covers) && pg._rAt && now - pg._rAt < 140);
+  pg._rAt = now;
+  if (rapid) {
+    await new Promise(r => { pg._zT = setTimeout(() => { pg._zT = 0; r(); }, 120); });
+    if (!shown(pg, job)) return;
+  }
   if (anon && !pg.covers) {
     try { const C = await PARTS.covers(); if (job !== pg.job) return; pg.covers = await C.pageCovers(pg); } catch (e) { console.error(e); pg.covers = []; }
     if (!shown(pg, job)) return;
