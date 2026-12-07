@@ -12,7 +12,7 @@ export async function libs() {
   return pdfjs;
 }
 function viewWorker() { try { if (!viewW || viewW.destroyed) viewW = new pdfjs.PDFWorker({ name: 'papers' }); return viewW; } catch { return undefined; } }
-const stopTasks = pgs => { for (const pg of pgs || []) if (pg._task) { try { pg._task.cancel(); } catch {} pg._task = null; } };
+const stopTasks = pgs => { for (const pg of pgs || []) { if (pg._zT) { clearTimeout(pg._zT); pg._zT = 0; } if (pg._task) { try { pg._task.cancel(); } catch {} pg._task = null; } } };
 
 export const peekPages = st => (cacheHook ? cacheHook.peek(st) : null);
 
@@ -78,8 +78,16 @@ export async function renderPage(pg, s, dpr = window.devicePixelRatio || 1) {
   if (!pg.bmp) { const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#F6F7F9'; x.fillRect(Math.round(pg.W * s * dpr), 0, c.width, c.height); }
   D.draw(pg);
   const k = bmpKey(pg, s, dpr);
+  if (pg._zT) { clearTimeout(pg._zT); pg._zT = 0; }
   if (pg.bmp && pg._bk === k && (!anon || pg.covers)) { D.loadLines(pg); await D.stickersReady; if (shown(pg, job)) D.draw(pg); return; }
   if (pg._task) { try { pg._task.cancel(); } catch {} pg._task = null; }
+  // During continuous pinch/wheel zoom, stretch the existing bitmap at 60fps and sharpen once the gesture pauses.
+  const now = Date.now(), rapid = !!(pg.bmp && (!anon || pg.covers) && pg._rAt && now - pg._rAt < 140);
+  pg._rAt = now;
+  if (rapid) {
+    await new Promise(r => { pg._zT = setTimeout(() => { pg._zT = 0; r(); }, 120); });
+    if (!shown(pg, job)) return;
+  }
   if (anon && !pg.covers) {
     try { const C = await PARTS.covers(); if (job !== pg.job) return; pg.covers = await C.pageCovers(pg); } catch (e) { console.error(e); pg.covers = []; }
     if (!shown(pg, job)) return;

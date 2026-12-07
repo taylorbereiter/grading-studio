@@ -161,9 +161,13 @@ test('C-034 Ctrl (Cmd) and the scroll wheel or a trackpad pinch zoom the paper a
   await p.keyboard.down('Control'); await p.mouse.wheel({ deltaY: -300 }); await p.keyboard.up('Control');
   await p.waitForFunction(() => document.querySelector('[data-zoom0]').textContent.trim() !== '100%');
   assert.ok(parseInt(await zoomSay(p), 10) > 100, 'zoomed in');
-  // a plain scroll still scrolls and doesn't zoom
-  const z = await zoomSay(p); await p.mouse.wheel({ deltaY: 200 }); await new Promise(r => setTimeout(r, 300));
+  // a plain scroll right after zooming stays put and is never yanked back by a stale timer
+  const z = await zoomSay(p);
+  await p.mouse.wheel({ deltaY: 200 });
+  const scrolledAt = await p.$eval('.mk-paper', e => e.scrollTop);
+  await new Promise(r => setTimeout(r, 350));
   assert.equal(await zoomSay(p), z);
+  assert.ok(Math.abs((await p.$eval('.mk-paper', e => e.scrollTop)) - scrolledAt) < 2, 'scroll after zoom is never snapped back');
   await p.keyboard.down('Control'); await p.mouse.wheel({ deltaY: 600 }); await p.mouse.wheel({ deltaY: 600 }); await p.keyboard.up('Control');
   await p.waitForFunction(was => parseInt(document.querySelector('[data-zoom0]').textContent, 10) < parseInt(was, 10), {}, z);
 }));
