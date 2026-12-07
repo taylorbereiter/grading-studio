@@ -1,0 +1,1 @@
+import{b as s}from"./chunk-MWG32HAS.js";import{I as i}from"./chunk-U6JQOSO2.js";import{e as p}from"./chunk-A7TIQSNA.js";import{a as u,b as e}from"./chunk-DBQTDO3S.js";var r={};function S(t,f=!0){let[,c]=u(0);return e(()=>{f&&!r[t]&&s[t]().then(o=>{r[t]=o,c(m=>m+1)},o=>{console.error(o),i(p("app.chunk_failed"))})},[t,f]),r[t]||null}export{S as a};

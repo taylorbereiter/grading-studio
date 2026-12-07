@@ -39,7 +39,7 @@ function evict(keep) {
 }
 function activate(e) {
   for (const pg of e.pages) {
-    pg.bound = false; pg.canvas = pg.wrapEl = pg.wrap = null;
+    if (!pg.canvas || !pg.canvas.isConnected) { pg.bound = false; pg.canvas = pg.wrapEl = pg.wrap = null; }
     pg.extra = (pg.file.kami && pg.file.kami[pg.idx] && pg.file.kami[pg.idx].notes) || [];
     const vp = D.vpRot(pg.file, pg.idx, pg.page, 1);
     pg.W = vp.width; pg.H = vp.height; pg.side = D.sideScreen(vp.width);

@@ -219,7 +219,14 @@ export async function saveNowDone() { await Promise.all([...flushers].map(f => f
 setOpenFlush(saveNowDone);
 
 // Every page on screen gets the current app's pointer handling once its canvas is there.
-export function bind(pg, wrap) { pg.wrap = wrap; if (pg.bound) return; pg.bound = true; K.bindPage(pg); reach(pg); }
+// Track bound canvases directly on the DOM element too so the same canvas never receives duplicate pointer listeners.
+export function bind(pg, wrap) {
+  const c = pg.canvas; if (!c) return;
+  pg.wrap = wrap;
+  if (pg.bound || c._boundPg) return;
+  pg.bound = true; c._boundPg = pg;
+  K.bindPage(pg); reach(pg);
+}
 // The marks a tablet can't right-click for (inventory 294): a finger or a pencil held still for half a second opens the same menu as a
 // right-click, and the Stamp tool in the strip opens it wherever she taps. A right-click still works.
 let stampOn = false;

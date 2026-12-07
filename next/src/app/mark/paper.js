@@ -5,7 +5,7 @@ import { use, state, batch as B } from '../../engines/gcore.js';
 import * as D from '../../engines/gdraw.js';
 import { PARTS } from '../router.js';
 
-let pdfjs = null, viewW = null, cacheHook = null;
+let pdfjs = null, viewW = null, cacheHook = null, pgSeq = 0;
 export const setPaperCache = h => { cacheHook = h; };
 export async function libs() {
   if (!pdfjs) { const m = await PARTS.pdf(); pdfjs = m.pdfjs(); use({ pdfjsLib: pdfjs }); }
@@ -41,7 +41,7 @@ export async function buildEntry(st, live, before) {
     got.forEach((page, i) => {
       if (!page) return;
       const { f, p } = specs[i], vp = D.vpRot(f, p, page, 1);
-      const pg = { file: f, idx: p, page, W: vp.width, H: vp.height, side: D.sideScreen(vp.width), marks: () => (f.marks[p] ||= []), extra: (f.kami && f.kami[p] && f.kami[p].notes) || [], out: !on };
+      const pg = { _id: ++pgSeq, file: f, idx: p, page, W: vp.width, H: vp.height, side: D.sideScreen(vp.width), marks: () => (f.marks[p] ||= []), extra: (f.kami && f.kami[p] && f.kami[p].notes) || [], out: !on };
       if (!pages.some(q => q.file === f)) pg.impTop = true;
       pages.push(pg); doc.pages.push(pg);
     });
