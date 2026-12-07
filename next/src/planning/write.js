@@ -33,10 +33,21 @@ export const tell = name => { try { const ch = new BroadcastChannel(name); ch.po
 // is waited for first, so its work can be kept as a version before this one replaces it.
 export async function saveLesson(lesson, { file = true, base = 0, behind = null, folderLock } = {}) {
   check('gs-lessons/lessons');
-  if (base && behind) { const s = await lessons.get(lesson.id); if (s && (s.updated || 0) > base) await behind(s); }
+  const prev = await lessons.get(lesson.id);
+  if (base && behind && prev && (prev.updated || 0) > base) await behind(prev);
   const l = JSON.parse(JSON.stringify(lesson)); l.updated = Date.now();
+  // Keep the latest folder-mirror metadata from storage so stale editor or undo snapshots never clobber _file/_mod.
+  if (file && prev && prev._file !== undefined) {
+    l._file = prev._file;
+    if (prev._mod !== undefined) l._mod = prev._mod; else delete l._mod;
+  }
   await lessons.put(l);
-  return finishLessonSave(l, file, folderLock);
+  try {
+    return await finishLessonSave(l, file, folderLock);
+  } catch (e) {
+    if (e && typeof e === 'object') e.updated = l.updated;
+    throw e;
+  }
 }
 export async function finishLessonSave(l, file, folderLock) {
   try {

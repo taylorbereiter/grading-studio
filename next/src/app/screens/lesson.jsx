@@ -69,7 +69,7 @@ function useLesson(p, id) {
     const behind = async s => { const E = engine(pp.current), say = overSay ? overSay() : ''; await saveVersion(s, say, E.snap, E.MAX_VERSIONS); if (say) toast(say); };
     return (q.current = q.current.then(async () => {
       try { const s = await saveLesson(next, { base: base.current, behind }); base.current = s.updated; setL(cur => (cur && cur.id === s.id ? { ...cur, updated: s.updated, _file: s._file, _mod: s._mod, _sync: s._sync } : cur)); return s; }
-      catch (e) { saveFailed(e); return null; }
+      catch (e) { if (e && e.updated) base.current = Math.max(base.current, e.updated); saveFailed(e); return null; }
     }));
   }, []);
   return [l, save];
