@@ -2,7 +2,8 @@
 // so the screen's own load stays as it was.
 // Prog: how many are marked, how many are missing or excused, the class average (the one Insights gives) and the time tracker's
 // line, as one button that opens Insights (src/app/panels.js renderProg, src/tracker.js tkAsgHtml).
-// Full and FullBtn: full screen on the marking screen (src/fullscreen.js, src/app/wiring.js). The button in the View toolbar and F;
+// Full and FullBtn: full screen on the marking screen (src/fullscreen.js, src/app/wiring.js). The labelled button in the top bar
+// (FullTop, beside the progress), the icon in the View toolbar and F; with the score panel folded, a tab at the right edge brings it back;
 // in full screen the student list steps aside as she chose in Settings (gs.fullSide: 'hide', 'all' hides the tool dock as well,
 // 'show'). It comes back while the pointer rests at the left edge, with the tab there (a finger), with / to find someone, and with
 // [ until full screen ends (nothing is kept).
@@ -10,7 +11,7 @@
 // something went to her assistant. commands: Find's lines while the assignment is open (A-001, A-004, C-062).
 import { h, Fragment } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
-import { IconButton, Progress, ICONS } from '../../ui/index.js';
+import { Button, IconButton, Progress, ICONS } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { go } from '../router.js';
 import { register } from '../../services/shortcuts.js';
@@ -54,7 +55,14 @@ export function Prog({ batch, fm, X, onOpen }) {
       {!fm && <b class={'pg-avg' + (has ? '' : ' none')} data-avg>{t('top.pg_avg', { v: has ? (cs.meanPct != null ? X.pctAvgText(cs.meanPct) : oneDp(cs.mean)) : '–' })}</b>}</button>
     <Progress value={n} max={Math.max(1, N)} label={say} />
     {bits.length > 0 && <span class="pg-tk mute" title={t('top.tk_tip')} data-progtk>{bits.join(' · ')}</span>}
+    <FullTop />
   </span>;
+}
+// Full screen as a labelled button in the top bar, where she looks for it; the same button leaves it (F and Esc do too)
+function FullTop() {
+  const on = useFull(); if (!fullCan()) return null;
+  const say = t(on ? 'top.fs_leave' : 'top.fs_go');
+  return <Button size="sm" icon={on ? 'gsfullx' : 'gsfull'} title={say + ' (F)'} aria-label={say} aria-pressed={on ? 'true' : 'false'} onClick={fullToggle} data-fulltop><span class="fl">{say}</span></Button>;
 }
 
 /* ---------------- full screen ---------------- */
@@ -120,6 +128,7 @@ export function Full({ fm }) {
   return <>
     <div class="mk-fsedge" aria-hidden="true" onPointerDown={e => { if (e.pointerType !== 'mouse') { e.preventDefault(); peek(true); } }} />
     <button type="button" class="mk-fstab" title={t('top.fs_tab') + ' ( [ )'} aria-label={t('top.fs_tab')} onClick={() => peek(true)} data-fstab><span aria-hidden="true">›</span></button>
+    <button type="button" class="mk-rtab" title={t('mark.panel_show') + ' ( ] )'} aria-label={t('mark.panel_show')} onClick={() => { const b = q('[data-panelshow]'); if (b) b.click(); }} data-rtab><span aria-hidden="true">‹</span></button>
   </>;
 }
 

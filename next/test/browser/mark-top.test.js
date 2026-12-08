@@ -212,6 +212,40 @@ test('A-125 A-094 A-102 A-115: full screen from the View toolbar and F; the stud
   await ctx.close();
 });
 
+// Taylor 12/8: full screen is a labelled button in the top bar and the same button leaves it; the paper never scrolls under the tool
+// dock, even zoomed in; sideways scrolling over it cannot become the browser's Back; the folded score panel comes back from a tab at
+// the right edge.
+test('full screen from the top bar, the paper clear of the tool dock, no Back from a sideways swipe, the score panel back from the right edge', async () => {
+  const errors = [], ctx = await browser.createBrowserContext();
+  const { p } = await both(ctx, errors, await standardFiles());
+  await p.waitForSelector('.mk-acts [data-fulltop]', { timeout: 60000 });
+  assert.equal(await p.$eval('[data-fulltop]', b => b.textContent.trim()), 'Full screen');
+  await p.click('[data-fulltop]');
+  await p.waitForFunction(() => document.fullscreenElement === document.documentElement, { timeout: 10000 });
+  await p.waitForFunction(() => document.querySelector('[data-fulltop]').getAttribute('aria-pressed') === 'true');
+  assert.equal(await p.$eval('[data-fulltop]', b => b.getAttribute('aria-label')), 'Leave full screen');
+  await p.click('[data-fulltop]');
+  await p.waitForFunction(() => !document.fullscreenElement, { timeout: 10000 });
+  // zoomed in and scrolled to the paper's left end: its viewport starts right of the dock
+  for (let i = 0; i < 4; i++) await p.$eval('.mk-zoom', z => { const b = [...z.querySelectorAll('button')].pop(); b.click(); });
+  await p.waitForFunction(() => { const e = document.querySelector('.mk-paper'); return e.scrollWidth > e.clientWidth; }, { timeout: 10000 });
+  const g = await p.evaluate(() => { const e = document.querySelector('.mk-paper'); e.scrollLeft = 0;
+    return { dock: document.querySelector('.mk-tools').getBoundingClientRect().right, paper: e.getBoundingClientRect().left, pg: e.querySelector('.pg').getBoundingClientRect().left,
+      ob: getComputedStyle(e).overscrollBehaviorX, root: getComputedStyle(document.documentElement).overscrollBehaviorX, top: document.scrollingElement.scrollTop }; });
+  assert.ok(g.paper >= g.dock && g.pg >= g.dock, 'nothing of the paper is under the dock: ' + JSON.stringify(g));
+  assert.equal(g.ob, 'contain'); assert.equal(g.root, 'none'); assert.equal(g.top, 0, 'the page itself does not scroll');
+  // ] folds the score panel; the tab at the right edge brings it back
+  assert.equal(await p.$eval('.mk-rtab', e => getComputedStyle(e).display), 'none');
+  await p.evaluate(() => document.activeElement && document.activeElement.blur());
+  await p.keyboard.press(']');
+  await p.waitForSelector('.markscreen.nor');
+  await p.waitForFunction(() => getComputedStyle(document.querySelector('.mk-rtab')).display === 'flex');
+  await p.click('[data-rtab]');
+  await p.waitForFunction(() => !document.querySelector('.markscreen.nor'));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 // The current app's top bar and More menu, where the new app keeps them (A-116 A-118 A-121 A-126): What opened is in Setup (and the
 // list's menu); where her work is saved and Reconnect are Find's Where your work is saved, in Settings > Saving; the × goes back to
 // the class page

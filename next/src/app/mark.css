@@ -86,6 +86,15 @@
 .mk-w button[aria-pressed=true]{background:var(--acc-soft)}
 .mk-w i{display:block;width:16px;height:calc(var(--w) * 1.4px);border-radius:2px;background:var(--ink)}
 .mk-paper{padding-left:64px}
+/* The paper scrolls only right of the tool dock, so nothing of it slides under the dock; sideways scrolling over it never becomes the
+   browser's Back (a trackpad swipe at the paper's left end, or with nothing to scroll sideways). */
+.mk-mid{background:var(--g100)}
+/* On a short window the dock scrolls in itself rather than making the whole page scroll under the top bar. */
+.mk-tools{max-height:calc(100% - 24px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.mk-paper{margin-left:58px;padding-left:6px;overscroll-behavior:contain}
+:root:has(.markscreen){overscroll-behavior-x:none}
+:root[data-mkfs=all] .mk-paper{margin-left:0;padding-left:64px}
+@media (max-width:760px) and (pointer:coarse){.mk-paper{margin-left:0;padding-left:8px}}
 .mk-paper .pg{position:relative;touch-action:none}
 .mk-paper .pg[data-tool=select] canvas{cursor:default}
 .mk-paper .pg[data-tool=text] canvas{cursor:text}
@@ -1256,3 +1265,13 @@ dialog.dlg:has(.mk-rd){width:min(640px,calc(100vw - 32px))}
 @keyframes pdflkin{from{opacity:0;transform:translateY(6px)}}
 html.still .pdflk-play{animation:none}
 @media (prefers-reduced-motion:reduce){.pdflk-play{animation:none}}
+/* Full screen in the top bar (mark/topbar.jsx FullTop): its words go when the bar is narrow; pressed, it shows it is on. The score
+   panel, folded, comes back from a tab at the right edge as the list does at the left. */
+.mk-prog [data-fulltop]{margin-left:4px}
+.mk-prog [data-fulltop][aria-pressed=true]{background:var(--acc-soft);color:var(--acc-ink);border-color:var(--acc)}
+@media (max-width:1100px){.mk-prog [data-fulltop] .fl{display:none}}
+.markscreen.solo [data-fulltop]{display:none}
+.mk-rtab{display:none}
+.markscreen.nor[data-tab=mark]:not(.solo) .mk-rtab{display:flex;align-items:center;justify-content:center;position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:7;width:22px;height:56px;padding:0;border:1px solid var(--line);border-right:0;border-radius:var(--r2) 0 0 var(--r2);background:var(--s);color:var(--mute);font:inherit;cursor:pointer;box-shadow:var(--sh-r)}
+.mk-rtab:hover,.mk-fstab:hover{color:var(--acc-ink);opacity:1}
+@media (pointer:coarse){.markscreen.nor[data-tab=mark]:not(.solo) .mk-rtab,:root[data-mkfs] .markscreen[data-tab=mark]:not(.solo) .mk-fstab{width:32px;height:64px}.mk-lbar .ibtn,.mk-lbar .btn.icon{min-width:44px;min-height:44px}}
