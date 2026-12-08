@@ -94,7 +94,7 @@ export default function Grades({ classId, sub }) {
   ];
   return <section class="book-wrap" aria-labelledby="h-book">
     <div class="lhead"><h2 id="h-book">{t('class.gradebook')}</h2>
-      <span class="mute" data-book-sum><span data-raw>{termName}</span>{weights ? ', ' + t('class.weighted', { list: weights }) : ''}</span>
+      <span class="mute" data-book-sum><span data-raw>{termName}</span>{weights && !myp ? ', ' + t('class.weighted', { list: weights }) : ''}</span>
       <span class="end">{pick && <Button size="sm" onClick={() => setPick(false)} data-pick-done>{t('class.done')}</Button>}
         {!myp && <Button size="sm" variant="primary" icon="plus" onClick={() => setBox({ add: true })} data-book-add>{t('class.add_scores')}</Button>}
         <Menu label={t('class.more')} items={more} trigger={m => <Button {...m} size="sm" iconEnd="chd" data-book-more>{t('class.more')}</Button>} /></span></div>

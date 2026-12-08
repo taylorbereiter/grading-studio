@@ -13,25 +13,10 @@ import { Button, Icon, Menu, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { PARTS } from '../router.js';
 import { useSaving } from '../../services/saving.js';
+import { fromDrop, oneFolder, entriesOf } from '../dropped.js';
 
 const files = e => !!e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
 const busyElse = () => !!document.querySelector('dialog[open], [data-welcome]');
-// A dropped folder or file, walked into [{ path, file }] (src/app/wiring.js walkEntry)
-async function walk(en, at, out) {
-  if (en.isFile) { const f = await new Promise((ok, no) => en.file(ok, no)); out.push({ path: at + f.name, file: f }); return; }
-  const r = en.createReader();
-  for (;;) { const l = await new Promise((ok, no) => r.readEntries(ok, no)); if (!l.length) break; for (const x of l) await walk(x, at + en.name + '/', out); }
-}
-// One folder holding everything is the download itself: its name is the download's, and it is taken off each path.
-const oneFolder = list => {
-  const top = list.length && list[0].path.includes('/') ? list[0].path.split('/')[0] : '';
-  return top && list.every(x => x.path.startsWith(top + '/')) ? { list: list.map(x => ({ ...x, path: x.path.slice(top.length + 1) })), label: top } : { list, label: '' };
-};
-export async function fromDrop(entries, list) {
-  if (!entries.length) return { list: list.map(f => ({ path: f.name, file: f })), label: '' };
-  const out = []; for (const en of entries) await walk(en, '', out);
-  return entries.length === 1 && entries[0].isDirectory ? oneFolder(out) : { list: out, label: '' };
-}
 const picked = l => oneFolder([...l].map(f => ({ path: f.webkitRelativePath || f.name, file: f })));
 const readLib = () => import('../../students/counts.js').then(m => m.readLibrary());
 // Files only, and each a lesson file, a .json or a ZIP that is a lesson pack: the Planner's, not student work.
@@ -47,8 +32,9 @@ async function lessonDrop(entries, list) {
 function useBring(L) {
   const [job, setJob] = useState(null);
   const bring = (got, { cls, drive } = {}) => {
-    if (!got.list.length || job) return;
-    PARTS.homebring().then(m => setJob({ B: m.Bring, got, cls, drive }), e => { console.error(e); toast(L.failed); });
+    if (job) return;
+    // nothing in it (an empty folder): said in the bringing part's words
+    PARTS.homebring().then(m => (got.list.length ? setJob({ B: m.Bring, got, cls, drive }) : m.nothing()), e => { console.error(e); toast(L.failed); });
   };
   return [bring, job && <job.B job={job} onEnd={() => setJob(null)} />, !!job];
 }
@@ -64,7 +50,7 @@ export function HomeDrop({ L }) {
       if (!files(e) || busyElse()) return;
       e.preventDefault(); left = 0; setOver(false);
       // what was dropped is read while the drop lasts; the folders are walked after
-      const entries = [...(e.dataTransfer.items || [])].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean), list = [...e.dataTransfer.files];
+      const entries = entriesOf(e.dataTransfer), list = [...e.dataTransfer.files];
       try {
         if (await lessonDrop(entries, list)) return (await PARTS.packs()).dropped(list);
         bringRef.current(await fromDrop(entries, list));

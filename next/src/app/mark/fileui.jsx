@@ -34,6 +34,7 @@ import { lightApply } from './light.jsx';
 import { use } from '../../engines/gcore.js';
 import { rotOf, skewOf, lightLive } from '../../engines/gdraw.js';
 import { scanAsks } from '../../engines/gfiles.js';
+import { dropOf } from '../dropped.js';
 
 // m: the marking code; open(i): show this student again. Lighting changed by the lifted code (a scan's Fix the lighting) draws
 // every page again and saves, as the panel does.
@@ -70,8 +71,9 @@ function impFind() {
     run: () => { shut(); impHost = document.body.appendChild(document.createElement('div')); render(<Imported onClose={shut} />, impHost); } });
 }
 // Files dropped on the marking screen (src/app/wiring.js dragover/drop, A-098 A-101): on a student's name they are added to that
-// student; on the paper, to the student on screen, and several at once go to Bring in files. Dragging a file over the folded list
-// opens it so a name can be picked. A dropped file never replaces the page. Not while a box is open over the screen.
+// student; on the paper, to the student on screen, and several at once go to Bring in files. A dropped folder is walked as on Home
+// (app/dropped.js), its files keeping their folders. Dragging a file over the folded list opens it so a name can be picked. A dropped
+// file never replaces the page. Not while a box is open over the screen.
 let dropHere = null, dropOn = null, dropWired = false;
 const hasFiles = e => !!e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
 const dropAt = e => { if (document.querySelector('dialog[open]') || !e.target.closest) return null; const r = e.target.closest('.mk-row[data-st]'); if (r) return { el: r, i: +r.dataset.st }; const p = e.target.closest('.mk-paper'); return p ? { el: p, i: -1 } : null; };
@@ -84,13 +86,15 @@ function dropWire() {
   document.addEventListener('drop', async e => {
     if (!state().batch || !document.querySelector('.markscreen') || !hasFiles(e)) return;
     e.preventDefault(); dropMark(null); const l = document.querySelector('.mk-list.peek'); if (l) l.classList.remove('peek');
-    const x = dropAt(e), files = [...e.dataTransfer.files]; if (!x || !files.length) return;
-    const bb = state().batch;
-    if (x.i < 0 || x.i === state().cur) { if (x.i >= 0 && files.length > 1) { const st = bb.students[x.i], made = await C.addFiles(st, files.map(file => ({ path: file.name, file }))); if (made.length) toast(t('setup.f_added', { n: made.length, name: shownName(st, x.i) })); return; } if (dropHere) dropHere(files); return; }
-    const st = bb.students[x.i]; if (!st) return;
-    const made = await C.addFiles(st, files.map(file => ({ path: file.name, file })));
-    if (made.notKept) toast(t('setup.f_not_kept', { name: made.notKept[0] }));
-    if (made.length) toast(t('setup.f_added', { n: made.length, name: shownName(st, x.i) }));
+    const x = dropAt(e); if (!x) return;
+    const read = dropOf(e.dataTransfer);   // read while the drop lasts, walked after
+    try {
+      const { list } = await read, bb = state().batch, st = x.i < 0 ? null : bb.students[x.i]; if (!list.length) return;
+      if (!st || (x.i === state().cur && list.length === 1)) { if (dropHere) await dropHere(list); return; }
+      const made = await C.addFiles(st, list);
+      if (made.notKept) toast(t('setup.f_not_kept', { name: made.notKept[0] }));
+      if (made.length) toast(t('setup.f_added', { n: made.length, name: shownName(st, x.i) }));
+    } catch (er) { console.error(er); toast(t('setup.w_failed')); }
   });
 }
 const pickFile = (multiple, done) => { const i = document.createElement('input'); i.type = 'file'; i.multiple = multiple; i.onchange = () => done([...i.files]); i.click(); };
@@ -240,7 +244,7 @@ export function FilesFoot({ st, name }) {
     { label: t('setup.s_into'), icon: 'image', onSelect: scan }];
   if (drive) items.splice(1, 0, { label: t('file.from_drive_pick'), icon: 'drive', onSelect: drive });
   // a file dropped on the paper adds to this student, several at once go to Bring in files (src/app/wiring.js drop; A-098)
-  useEffect(() => { dropHere = files => (files.length > 1 ? PARTS.bringin().then(B => B.bringFiles(files.map(file => ({ path: file.name, file })), o => setBring({ B, ...o }))) : addList(files)); return () => { dropHere = null; }; });
+  useEffect(() => { dropHere = list => (list.length > 1 ? PARTS.bringin().then(B => B.bringFiles(list, o => setBring({ B, ...o }))) : addList(list.map(e => e.file))); return () => { dropHere = null; }; });
   const none = !st.files.length;
   return <div class={'mk-ffoot' + (none ? ' none' : '')}>
     {/* nothing turned in yet (src/app/student.js nofile): what she can do, Add their file… first, and the other ways in the Add menu */}

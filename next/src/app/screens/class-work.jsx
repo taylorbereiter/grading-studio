@@ -21,6 +21,7 @@ import { onSaved } from '../../shared/saved.js';
 import '../mark/lines.js';
 import '../mark/setup-lines.js';
 import { useSaving } from '../../services/saving.js';
+import { dropOf } from '../dropped.js';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const lc = (label, fn) => libraryChange(t(label), fn, true).catch(e => { console.error(e); toast(t('mark.cannot')); });
@@ -35,7 +36,7 @@ function NameUnit({ was, onDone }) {
   const ok = () => { if (v.trim()) onDone(v.trim()); };
   return <Dialog open title={t(was.id ? 'setup.u_rename_t' : 'setup.u_add_t')} onClose={() => onDone(null)}
     actions={<><Button onClick={() => onDone(null)}>{t('setup.u_cancel')}</Button><Button variant="primary" disabled={!v.trim()} onClick={ok} data-uok>{t(was.id ? 'setup.u_rename' : 'setup.u_add')}</Button></>}>
-    <TextInput label={t('setup.u_name')} value={v} onInput={setV} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } }} data-uname autofocus />
+    <TextInput label={t('setup.u_name')} value={v} onInput={setV} onFocus={e => e.currentTarget.select()} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } }} data-uname autofocus />
   </Dialog>;
 }
 // Move to…: every unit of every class, and No class; the card goes to the end of the one picked and takes that class.
@@ -48,6 +49,8 @@ function MoveTo({ lib, it, onDone }) {
 }
 
 const KIND = { sum: 'setup.k_sum', ic: 'setup.k_ic', fm: 'setup.k_fm', xc: 'setup.k_xc' };
+// a card's type: the teacher's own name for it (the gradebook's types, gs.lib book.cats), else the usual one
+const kindOf = (lib, ty) => { const c = ty && ty !== 'xc' && (((lib.book || {}).cats) || []).find(x => x && x.id === ty), nm = c && String(c.name || '').trim(); return nm || (KIND[ty] && t(KIND[ty])); };
 // Where the papers stand, in the words the current app uses on its class page and Home (keptState).
 function standing(lib, kept, it) {
   const m = it.batchId ? kept.get(it.batchId) : null;
@@ -131,14 +134,15 @@ export default function ClassWork({ classId, sub }) {
   // list: picked or dropped files, or entries made already (matched to a roster: each path "Name/file", and the class they matched)
   // pv: the videos and partners of an assignment with no papers, made once the pages open (StartNotes, D-022)
   const bring = async (it, list, cls, pv) => {
-    if (!list.length || busy) return;
+    if (busy) return;
+    if (!list.length) return toast(t('setup.w_nothing'));   // an empty folder
     setBusy(it ? it.id : 'match');
     try {
       const O = await PARTS.bring();
       // a newer copy of a download she has worked on: asked whether her marks and scores come over, when it isn't plainly the same one
       const carry = e => new Promise(done => setAsk({ e, done: v => { setAsk(null); done(v); } }));
       const drive = fromDrive.current; fromDrive.current = null;
-      const r = await O.bringIn(list[0] && list[0].file ? list : entriesOf(list), { assignment: it, label: it ? it.name : 'Matched files', carry, drive });
+      const r = await O.bringIn(list[0] && list[0].file ? list : entriesOf(list), { assignment: it, label: it ? it.name : '', carry, drive });
       if (r && cls) (await PARTS.bringin()).classAfter(r.batch.id, cls.id);
       if (r && pv) (await PARTS.bringin()).partnersAfter(r.batch.id, pv);
       if (r && r.changed) toast(t('setup.c_changed_toast', { n: r.changed }), { ms: 7000 });
@@ -158,7 +162,7 @@ export default function ClassWork({ classId, sub }) {
   const driveScan = it => (canDrive ? [{ label: t('setup.w_dscan'), icon: 'drive', onSelect: () => dFill(it, scan, { title: t('drive.pick_one') }) }] : []);
   // Files to match to a roster (mark/bringin.jsx MatchRoster): picked, matched to a class's names, then opened as above
   const [match, setMatch] = useState(null);
-  // first: files or a whole folder (folder names often carry the student's name); it null: no assignment, a new download "Matched files"
+  // first: files or a whole folder (folder names often carry the student's name); it null: no assignment, a new download named as Home names one
   const matchFor = it => PARTS.bringin().then(B => setMatch({ B, it, ask: true }), e => console.error(e));
   const units = c.units;
   const named = async v => {
@@ -251,12 +255,12 @@ export default function ClassWork({ classId, sub }) {
         {!!u.items.length && <ul class="wlist">{u.items.map(it => { const st = standing(lib, kept, it), open = st.m && canOpen(st.m);
           return <li class="wrow" data-item={it.id} draggable="true" onDragStart={e => { if (e.target.closest && e.target.closest('a,button')) return; e.dataTransfer.setData(CARD, it.id); e.dataTransfer.effectAllowed = 'move'; }}
             onDragOver={e => { if (dragging(e, UNIT)) return; e.preventDefault(); e.currentTarget.classList.add('over'); }} onDragLeave={e => e.currentTarget.classList.remove('over')}
-            onDrop={e => { if (dragging(e, UNIT)) return; e.currentTarget.classList.remove('over'); e.preventDefault(); e.stopPropagation(); if (dragging(e, CARD)) dropCard(e.dataTransfer.getData(CARD), u.id, it.id); else bring(it, e.dataTransfer.files); }}>
+            onDrop={e => { if (dragging(e, UNIT)) return; e.currentTarget.classList.remove('over'); e.preventDefault(); e.stopPropagation(); if (dragging(e, CARD)) dropCard(e.dataTransfer.getData(CARD), u.id, it.id); else { const d = dropOf(e.dataTransfer); d.then(g => bring(it, g.list), er => { console.error(er); toast(t('setup.w_failed')); }); } }}>
             <div class="wn"><span class="wnm"><IconButton icon={shown.has(it.id) ? 'chd' : 'chr'} size="sm" label={t('setup.w_more', { name: it.name })} aria-expanded={shown.has(it.id) ? 'true' : 'false'} onClick={() => flip(it.id)} data-wmore={it.id} />{open ? <a class="wname" href={href('mark', st.m.id)} data-wname={it.id}><b data-raw>{it.name}</b></a>
                 : it.typed && !it.batchId ? <a class="wname" href={href('class', classId, 'grades', 'type-' + it.id)} data-wname={it.id}><b data-raw>{it.name}</b></a>
                 : <button type="button" class="wname" onClick={e => { const b = e.currentTarget.closest('.wrow').querySelector('[data-bring-for]'); if (b) b.click(); }} data-wname={it.id}><b data-raw>{it.name}</b></button>}
               {it.typed && it.type !== 'xc' && <span class="tag" data-wtyped>{t('mark.cw_typed')}</span>}</span>{L && <L.AlsoIn lib={lib} it={it} />}
-              <small class="mute">{[KIND[it.type] && t(KIND[it.type]), it.due && t('setup.w_due', { d: date(new Date(it.due + 'T12:00'), { day: 'numeric', month: 'short' }) }), tm && tm.A.asgTime(tm.E, it.id)].filter(Boolean).join(' · ')}</small></div>
+              <small class="mute">{[kindOf(lib, it.type), it.due && t('setup.w_due', { d: date(new Date(it.due + 'T12:00'), { day: 'numeric', month: 'short' }) }), tm && tm.A.asgTime(tm.E, it.id)].filter(Boolean).join(' · ')}</small></div>
             <span class={'wst ' + st.cls}>{t(st.key)}{st.s && st.s.left ? ' · ' + t('home.left_of', { left: st.s.left, of: st.s.of }) : ''}
               {/* some got theirs early, one at a time */}
               {st.s && st.m.sent > 0 && st.m.sent < st.s.of && !backOf(st.m) && <span class="wearly" title={t('setup.w_early_tip')} data-wearly>{t('setup.w_early', { sent: st.m.sent, of: st.s.of })}</span>}</span>

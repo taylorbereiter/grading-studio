@@ -11,6 +11,8 @@ import '../mark/lines.js';
 import '../mark/setup-lines.js';
 import '../mark/inout-lines.js';
 
+// Nothing was in what was dropped or picked (an empty folder).
+export const nothing = () => toast(t('setup.w_nothing'));
 // job: { got: { list, label }, cls, drive }. onEnd runs once it is opened, or could not be.
 export function Bring({ job, onEnd }) {
   const [ask, setAsk] = useState(null);

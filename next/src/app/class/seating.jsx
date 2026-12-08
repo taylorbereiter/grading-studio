@@ -57,11 +57,15 @@ export function SeatingSheet({ x, onClose }) {
   // Dragging a student by mouse, finger or pencil; a press that doesn't move is left to be a click
   const down = e => {
     const from = e.target.closest && e.target.closest('[data-n]'); if (!from || arrange || (e.button != null && e.button > 0)) return;
-    const n = +from.dataset.n, name = c.names[n], x0 = e.clientX, y0 = e.clientY; let ghost = null, over = null;
+    const n = +from.dataset.n, name = c.names[n], x0 = e.clientX, y0 = e.clientY; let ghost = null, over = null, ox = 0, oy = 0;
     const at = ev => { ghost.hidden = true; const el = document.elementFromPoint(ev.clientX, ev.clientY); ghost.hidden = false; return el ? el.closest('[data-desk]') || el.closest('[data-seat-tray]') : null; };
     const move = ev => {
-      if (!ghost) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return; ghost = document.createElement('div'); ghost.className = 'seatghost'; ghost.textContent = B.pkShort(c.names)[n]; document.body.appendChild(ghost); from.classList.add('lift'); }
-      ev.preventDefault(); ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px';
+      if (!ghost) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return; ghost = document.createElement('div'); ghost.className = 'seatghost'; ghost.textContent = B.pkShort(c.names)[n];
+        // inside the sheet, which is drawn over the page (a modal's top layer); where 0,0 lands there is measured, since the sheet
+        // can be what places it
+        (from.closest('dialog') || document.body).appendChild(ghost); ghost.style.left = ghost.style.top = '0px';
+        const r = ghost.getBoundingClientRect(); ox = r.left + r.width / 2; oy = r.top + r.height / 2; from.classList.add('lift'); }
+      ev.preventDefault(); ghost.style.left = ev.clientX - ox + 'px'; ghost.style.top = ev.clientY - oy + 'px';
       const o = at(ev); if (o !== over) { if (over) over.classList.remove('over'); over = o; if (over) over.classList.add('over'); }
     };
     const up = ev => {

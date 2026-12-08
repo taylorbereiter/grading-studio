@@ -406,7 +406,7 @@ test('Match files (D-002 D-005 D-028 B-009): a whole folder through the Mac app 
   await p.click('[data-mrgo]');
   await p.waitForFunction(() => /^#\/mark\//.test(location.hash) && window.__mark && window.__mark.ready, { timeout: 60000 });
   const got = await p.evaluate(() => { const b = window.__mark.state().batch; return { name: b.name, cls: b.classId, have: b.students.filter(s => s.files.length).map(s => s.key).sort() }; });
-  assert.equal(got.name, 'Matched files'); assert.equal(got.cls, 'c1'); assert.deepEqual(got.have, ['Aria Testwell', 'Bram Sample']);
+  assert.equal(got.name, 'Your download'); assert.equal(got.cls, 'c1'); assert.deepEqual(got.have, ['Aria Testwell', 'Bram Sample']);
   // B-009: an assignment with papers: the Again menu has the scan, the match and no papers, as Open other papers… does
   await p.goto(srv.url + 'next/#/class/c1/work');
   await p.waitForSelector('[data-bring-for="i9"]', { timeout: 60000 });
