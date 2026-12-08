@@ -10,6 +10,7 @@ import { t } from '../../i18n/t.js';
 import { go, PARTS } from '../router.js';
 import { useBook, classBook, fullLibrary } from './data.js';
 import { classIn, classLink, setClassLink, linkUrl, change } from '../../students/book.js';
+import { ME_OLD } from '../screens/settings-me.js';   // a library from before she was asked keeps the first teacher's words
 import './lines.js';
 
 export function ClassLink({ classId }) {
@@ -49,7 +50,7 @@ export function KeptTabs({ onTabs }) {
 }
 function TabsDialog({ lib, onClose }) {
   const k = Array.isArray((lib.me || {}).tabs) ? lib.me.tabs : [];
-  const flip = (key, on) => change(t('class.kt_step'), l => { const now = Array.isArray((l.me || {}).tabs) ? l.me.tabs.filter(x => x !== key) : []; l.me = { ...(l.me || {}), tabs: on ? [...now, key] : now }; }, true).catch(e => console.error(e));
+  const flip = (key, on) => change(t('class.kt_step'), l => { const now = Array.isArray((l.me || {}).tabs) ? l.me.tabs.filter(x => x !== key) : []; l.me = { ...(l.me || ME_OLD), tabs: on ? [...now, key] : now }; }, true).catch(e => console.error(e));
   return <Dialog open title={t('class.kt_title')} onClose={onClose} actions={<Button variant="primary" onClick={onClose}>{t('common.close')}</Button>}>
     <p class="mute">{t('class.kt_text')}</p>
     <div class="stack" data-kept-tabs>{pinsOf(lib).map(([key, l]) => <span data-kt={key}><Switch label={t(l)} checked={k.includes(key)} onChange={v => flip(key, v)} /></span>)}</div></Dialog>;

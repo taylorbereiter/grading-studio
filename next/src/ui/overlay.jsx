@@ -17,24 +17,39 @@ export function trapTab(e, root) {
   if (e.shiftKey && (document.activeElement === a || !root.contains(document.activeElement))) { e.preventDefault(); z.focus(); }
   else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
 }
+// The dialogs open now, the last opened last: the top of the browser's own top layer, where toasts go (ToastHost).
+const stack = [];
+const topDialog = () => { for (let i = stack.length - 1; i >= 0; i--) { const d = stack[i]; if (d.isConnected && d.open) return d; stack.splice(i, 1); } return null; };
+let moved = () => {};
+// The first thing to take the keyboard: what the caller names, a field marked autofocus, or the first control that isn't the
+// header's Close (on that one the first Space or Enter would close the sheet before she starts; with nothing else the browser has
+// already put it there).
+const firstIn = (d, initial) => (initial && d.querySelector(initial)) || d.querySelector('[data-autofocus],[autofocus]') || [...d.querySelectorAll(FOCUSABLE)].find(el => !el.closest('dialog>header,.toasts'));
 // Opens a <dialog> modal while open is true; Escape or a click on the dim area calls onClose. Gives focus back on closing.
 // Shown in the same step that puts it on the page (a layout effect, not a later one): until showModal its fields are in the page
 // but can't take the focus, so keys typed in that moment went to the page behind, where a plain key is a shortcut ('n', 't').
 export function useModal(open, onClose, { initial } = {}) {
-  const ref = useRef(), back = useRef(null);
+  const ref = useRef(), back = useRef(null), node = useRef(null);
   useLayoutEffect(() => {
     const d = ref.current; if (!d) return;
+    node.current = d;   // kept here: by the time the dialog leaves the page its ref is already cleared
     if (open && !d.open) {
       back.current = document.activeElement;
-      d.showModal();
-      const first = (initial && d.querySelector(initial)) || d.querySelector('[data-autofocus]') || d.querySelector(FOCUSABLE);
+      d.showModal(); stack.push(d); moved();
+      const first = firstIn(d, initial);
       if (first) first.focus();
     } else if (!open && d.open) {
-      d.close();
+      d.close(); moved();
       if (back.current && back.current.isConnected) back.current.focus();
     }
   });   // every render, not only when open changes: a dialog element made again by a redraw behind it is shown again
-  useEffect(() => () => { const d = ref.current; if (d && d.open) { d.close(); if (back.current && back.current.isConnected) back.current.focus(); } }, []);
+  // A dialog drawn only while it is wanted goes with its owner: it closes, and focus goes back to what opened it.
+  useLayoutEffect(() => () => {
+    const d = node.current, b = back.current; if (!d) return;
+    if (d.open) d.close();
+    moved();
+    if (b && b.isConnected && (d.contains(document.activeElement) || document.activeElement === document.body)) b.focus();
+  }, []);
   const props = {
     ref,
     onCancel: e => { e.preventDefault(); onClose && onClose(); },
@@ -67,8 +82,12 @@ export function toast(text, o = {}) {
   if (push) push(x); else waiting.push(x);
   return x.id;
 }
+// The toasts stay in one box that moves to the top open dialog (a toast with Undo under a sheet could not be pressed, and a click
+// there closed the sheet), else to a full-screen Present, else to the page. The box is moved, never drawn again, so a toast keeps
+// its time and its place when a dialog opens or closes.
 export function ToastHost() {
-  const [list, setList] = useState([]);
+  const [list, setList] = useState([]), box = useRef(null);
+  if (!box.current) { box.current = document.createElement('div'); box.current.style.display = 'contents'; }
   useEffect(() => {
     push = x => {
       setList(l => [...l.slice(-2), x]);
@@ -77,15 +96,20 @@ export function ToastHost() {
     waiting.splice(0).forEach(push);
     return () => { push = null; };
   }, []);
+  useLayoutEffect(() => {
+    // a dialog shown or closed moves it (useModal), and so does Present going full screen or back
+    const b = box.current, place = () => (topDialog() || document.fullscreenElement || document.body).appendChild(b);
+    place(); moved = place;
+    document.addEventListener('fullscreenchange', place);
+    return () => { document.removeEventListener('fullscreenchange', place); moved = () => {}; b.remove(); };
+  }, []);
   const drop = id => setList(l => l.filter(y => y.id !== id));
-  const host = document.fullscreenElement;
-  const el = <div class="toasts" role="region" aria-label={t('toast.region')}>
+  return createPortal(<div class="toasts" role="region" aria-label={t('toast.region')}>
     {list.map(x => <div class={'toast' + (x.undo || x.action ? '' : ' plain')} key={x.id} role="status" aria-live="polite">
       <span>{x.text}</span>
       {x.undo && <button type="button" onClick={() => { drop(x.id); x.undo(); }}>{t('common.undo')}</button>}
       {x.action && <button type="button" onClick={() => { drop(x.id); x.action.run(); }}>{x.action.label}</button>}
       {(x.undo || x.action) && <button type="button" class="x" aria-label={t('common.dismiss')} onClick={() => drop(x.id)}><Icon name="x" size="xs" /></button>}
     </div>)}
-  </div>;
-  return host ? createPortal(el, host) : el;
+  </div>, box.current);
 }

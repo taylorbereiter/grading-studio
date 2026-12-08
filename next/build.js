@@ -523,12 +523,15 @@ export const tkCount = (k, secs) => { tkPend.g += secs; tkPend.a[k] = (tkPend.a[
 const FC_ON = true, tkReady = true, gpReady = true, batch = null, cur = 0, $ = () => ({ hidden: true });
 const fcRender = () => H.render(), fcClockDraw = () => H.clock(), fcTitle = () => H.title(), fcGoTo = n => H.goTo(n), fcLesOpen = () => H.lesOpen();
 const fcChime = () => H.chime(), fcAudioWake = () => H.wake(), tkPageRender = () => H.page(), renderProg = () => {}, routeNow = () => ({});
-const me = () => lib.me || {}, meDrop = (k, v) => { const m = { ...me() }; if (v) m[k] = v; else delete m[k]; lib.me = m; };
+// a library saved before she was asked anything reads as the first teacher's words (src/app/library.js me), so a timer setting
+// changed there keeps them rather than leaving only the timer's
+const ME_OLD = { sys: 'ManageBac', unit: 'Atlas', scale12: true, ai: 'Claude' };
+const me = () => lib.me || ME_OLD, meDrop = (k, v) => { const m = { ...me() }; if (v) m[k] = v; else delete m[k]; lib.me = m; };
 // The music's moods, by id (engines/glofi.js LOFI_STYLES, which next/test/focus.test.js holds this to): fcConf only checks a mood is one.
 const LOFI_STYLES = ['rain', 'library', 'coffee', 'night', 'tape', 'garden', 'blue', 'quiet'].map(id => ({ id }));
 const tr = s => s;
 `, ['lib', 'keptMeta', 'keptRead', 'plan', 'LANG_LOCALE', 'store', 'canOpen', 'FC_ON', 'tkReady', 'gpReady', 'batch', 'cur', '$', 'fcRender', 'fcClockDraw', 'fcTitle',
-    'fcGoTo', 'fcLesOpen', 'fcChime', 'fcAudioWake', 'tkPageRender', 'renderProg', 'routeNow', 'me', 'meDrop', 'LOFI_STYLES', 'tr', 'useKept', 'todoUse', 'countUse', 'once'], ['gkept', 'gtodo', 'gcount']],
+    'fcGoTo', 'fcLesOpen', 'fcChime', 'fcAudioWake', 'tkPageRender', 'renderProg', 'routeNow', 'ME_OLD', 'me', 'meDrop', 'LOFI_STYLES', 'tr', 'useKept', 'todoUse', 'countUse', 'once'], ['gkept', 'gtodo', 'gcount']],
   ['gpanel', ['stpPanelRecord', 'stpPanelWidth'], '', [], []],
   ['gstp', [
     // My setup (src/setupin.js): a setup pasted back from an assistant read key by key, never running anything and never taking a

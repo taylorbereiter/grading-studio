@@ -40,16 +40,20 @@ function Welcome({ close }) {
   const typed = (i, v) => setClasses(l => { const n = l.slice(); n[i] = v; if (n.length < 12 && n[n.length - 1].trim()) n.push(''); return n; });
   const save = async () => {
     const w = GRADE_WAYS.find(x => x[0] === way) || GRADE_WAYS[0], said = (sys === 'other' ? other : sys).trim().slice(0, 40);
+    // Work that came in while she was being asked (her own folder or Drive, from another computer) keeps the settings it had there
+    // (src/welcome.js wlSave): her answers add classes only.
+    let came = false;
     await saveLibrary(l => {
       l.classes ||= []; l.loose ||= { id: '', units: [] };
+      came = !!(l.me && typeof l.me === 'object') || l.classes.some(c => (c.names || []).length || (c.units || []).some(u => (u.items || []).length));
       const seen = new Set(l.classes.map(c => norm(c.name)));
       for (const raw of classes) {
         const name = raw.trim().replace(/\s+/g, ' ').slice(0, 60); if (!name || seen.has(norm(name))) continue;
         seen.add(norm(name)); l.classes.push({ id: uid(), name, names: [], units: [], ...(w[0] === 'myp' ? { way: 'myp' } : {}) });   // MYP teachers start with MYP classes
       }
-      l.me = { sys: said, unit: '', ai: '', grade: { way: w[0], setup: J(w[3]), ...(w[4] ? { bands: w[4].map(b => b.slice()) } : {}) }, hi: Date.now() };
+      if (!came) l.me = { sys: said, unit: '', ai: '', grade: { way: w[0], setup: J(w[3]), ...(w[4] ? { bands: w[4].map(b => b.slice()) } : {}) }, hi: Date.now() };
     });
-    saveSetting('gs.setup', null);   // nothing scored yet in this browser: her answer is what the next assignment starts with
+    if (!came) saveSetting('gs.setup', null);   // nothing scored yet in this browser: her answer is what the next assignment starts with
   };
   const next = async () => {
     if (step < 2) return setStep(step + 1);

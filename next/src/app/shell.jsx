@@ -201,8 +201,8 @@ export function Shell() {
   useEffect(() => {
     keysStart();
     const offs = [
-      register({ id: 'undo', keys: 'mod+z', label: 'keys.undo', run: () => { const e = undo.undo(); if (e) toast(t('undo.undone', { what: e.label })); } }),
-      register({ id: 'redo', keys: ['mod+shift+z', 'mod+y'], label: 'keys.redo', run: () => undo.redo() }),
+      register({ id: 'undo', keys: 'mod+z', label: 'keys.undo', inDialogs: true, run: () => { const e = undo.undo(); if (e) toast(t('undo.undone', { what: e.label })); } }),
+      register({ id: 'redo', keys: ['mod+shift+z', 'mod+y'], label: 'keys.redo', inDialogs: true, run: () => undo.redo() }),
       register({ id: 'fold', keys: 'mod+\\', label: 'keys.fold', run: fold }),
       register({ id: 'todo-add', keys: 'n', label: 'nav.todo_add', when: () => router.current().chunk !== 'mark', run: () => { askAdd(); router.go('todo'); } }),
       register({ id: 'full', keys: 'f', label: 'keys.full', when: () => { const r = router.current(); return fullCan() && r.chunk !== 'mark' && r.params.view !== 'present' && (!document.fullscreenElement || document.fullscreenElement === document.documentElement); }, run: fullToggle }),
@@ -214,8 +214,6 @@ export function Shell() {
       (loadWhenOpened(() => router.PARTS.planFind().then(m => addLines.ready().then(() => m.addPlanCommands()), e => console.error(e))), () => {}),
       (loadWhenOpened(() => router.PARTS.planFind().then(m => addLines.ready().then(() => m.addUnitCommands()), e => console.error(e)), true), () => {}),
       (loadWhenOpened(() => router.PARTS.planFind().then(m => addLines.ready().then(() => m.addFolderCommand()), e => console.error(e)), true), () => {}),
-      // Dark mode / Light mode flips between Midnight and the light theme she had (src/planner/rail.js); Change theme picks any
-      addCommand({ id: 'dark', label: () => t(currentLook() === 'midnight' ? 'cmd.light_mode' : 'cmd.dark_mode'), group: t('cmd.group_do'), icon: 'moon', run: () => { const was = currentLook(); if (was !== 'midnight') lightWas = was; pickLook(was === 'midnight' ? lightWas : 'midnight'); } }),
       addCommand({ id: 'theme', label: () => t('cmd.change_theme'), group: t('cmd.group_do'), icon: 'sun', run: () => router.go('settings', 'display') }),
       addCommand({ id: 'fold', label: () => t('keys.fold'), group: t('cmd.group_do'), icon: 'menu', keys: 'mod+\\', run: fold }),
     ];
