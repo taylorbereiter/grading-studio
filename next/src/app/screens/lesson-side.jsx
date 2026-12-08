@@ -106,7 +106,9 @@ export function Taught({ p, l, save }) {
   if (!ts.length) return null;
   const who = whoOf(p);
   const where = x => x.slide >= x.of ? t('rev.finished', { n: x.of }) : t('rev.got_slide', { slide: x.slide, of: x.of });
-  const del = i => { const n = copy(l); n.taught.splice(i, 1); if (!n.taught.length) delete n.taught; save(n); toast(t('rev.removed'), { undo: () => save(l) }); };
+  const del = i => { const n = copy(l), [x] = n.taught.splice(i, 1); if (!n.taught.length) delete n.taught; save(n);
+    // Undo puts back only that note, onto the lesson as it is then.
+    toast(t('rev.removed'), { undo: () => save(m => { const ts = m.taught || []; if (ts.some(y => JSON.stringify(y) === JSON.stringify(x))) return null; ts.splice(Math.min(i, ts.length), 0, x); m.taught = ts; return m; }) }); };
   return <section class="taught" data-taught><h2 class="sub">{t('rev.taught')}</h2>
     <p class="mute">{t('rev.taught_about')}</p>
     {<ul class="tglist">{ts.map((x, i) => <li data-tg={i}><b data-raw>{who(x)}</b><span>{where(x)}{x.agenda ? ' · ' + t('rev.agenda', { a: x.agenda[0], b: x.agenda[1] }) : ''}</span>

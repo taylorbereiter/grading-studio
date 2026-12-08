@@ -63,13 +63,14 @@ export async function shareSave(p, l) {
   saveAs(name, new Blob([u8], { type: 'application/octet-stream' }));
   toast(t('tool.share_saved', { name, size: size(u8.length) }), { ms: 6000 });
 }
-// A lesson file opened: always a lesson of its own (a copy when this lesson is already here), on slot when one is given.
+// A lesson file opened: always a lesson of its own (a copy when this lesson is already here), on slot when one is given. Nothing
+// (after saying so) when the file is not a lesson.
 export async function shareOpen(p, file, slot) {
   const E = engine(p);
   let z, j;
-  try { z = fflate.unzipSync(new Uint8Array(await file.arrayBuffer())); } catch { return toast(t('tool.not_opened')); }
-  try { j = JSON.parse(fflate.strFromU8(z['gslesson.json'])); } catch { return toast(t('tool.not_lesson')); }
-  if (!j || j.kind !== SHARE_KIND || !j.lesson || !Array.isArray(j.lesson.slides)) return toast(t('tool.not_lesson'));
+  try { z = fflate.unzipSync(new Uint8Array(await file.arrayBuffer())); } catch { return void toast(t('tool.not_opened')); }
+  try { j = JSON.parse(fflate.strFromU8(z['gslesson.json'])); } catch { return void toast(t('tool.not_lesson')); }
+  if (!j || j.kind !== SHARE_KIND || !j.lesson || !Array.isArray(j.lesson.slides)) return void toast(t('tool.not_lesson'));
   const pic = src => { const m = /^images\/[^/]+\.(png|jpe?g)$/i.exec(src || ''); const d = m && z[src]; return d ? 'data:image/' + (/png/i.test(m[1]) ? 'png' : 'jpeg') + ';base64,' + u8ToB64(d) : src; };
   const x = T.shareLesson(E.normLesson({ ...j.lesson, slides: (j.lesson.slides || []).map(s => s && typeof s === 'object' ? { ...s, img: s.img && typeof s.img === 'object' ? { ...s.img, src: pic(s.img.src) } : undefined } : s) }));
   const l = E.normLesson(x); l.slides.forEach(s => { if (s.img && !T.imgSrc(s.img.src) && !isExample(s.img.src)) delete s.img; });

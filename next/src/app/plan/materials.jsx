@@ -1,7 +1,7 @@
 // A lesson's materials and links (design: Lesson > Materials), kept as the current Planner keeps them (src/planner/materials.js,
 // links.js): files in l.files [{ id, name, kind, type, size, added }] with the bytes in kv file:<id>; links in l.links
 // [{ id, name, url }], only addresses, each opening in a new tab. Replace keeps the file's id, so anything that points at it still
-// does. Taking a file or link off can be undone from the toast. Planning material only, never student work.
+// does. Taking a file or link off can be undone from the toast, onto the lesson as it is then (onSave takes a function). Planning material only, never student work.
 import { h, Fragment } from 'preact';
 import { useState, useRef } from 'preact/hooks';
 import { Button, IconButton, Icon, Menu, toast } from '../../ui/index.js';
@@ -70,11 +70,11 @@ export function Materials({ p, l, onSave, onTool = () => {}, More }) {
   const remove = async f => {
     const ex = isExample(f.id), b = ex ? null : await lessonBlob(f.id), n = copy(l); n.files = n.files.filter(x => x.id !== f.id); if (!n.files.length) delete n.files;
     await put(n); if (!ex) await dropLessonFile(f.id).catch(e => console.error(e));
-    toast(t('plan.removed', { name: f.name }), { undo: async () => { if (b) await saveLessonFile(b, f.id); const m = copy(n); m.files = [...(m.files || []), f]; await put(m); } });
+    toast(t('plan.removed', { name: f.name }), { undo: async () => { if (b) await saveLessonFile(b, f.id); await put(m => !(m.files || []).some(x => x.id === f.id) && (m.files = [...(m.files || []), f], m)); } });
   };
   const removeLink = async x => {
     const n = copy(l); n.links = n.links.filter(y => y.id !== x.id); if (!n.links.length) delete n.links;
-    await put(n); toast(t('plan.removed', { name: x.name }), { undo: () => { const m = copy(n); m.links = E.normLinks([...(m.links || []), x]); put(m); } });
+    await put(n); toast(t('plan.removed', { name: x.name }), { undo: () => put(m => (m.links = E.normLinks([...(m.links || []), x]), m)) });
   };
   return <section class={'mats' + (over ? ' over' : '')} aria-labelledby="h-mats"
     onDragOver={e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}

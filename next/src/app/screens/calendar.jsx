@@ -284,8 +284,8 @@ export default function Calendar({ route }) {
           <IconButton icon="chr" label={t(view === 'month' ? 'plan.next_month' : 'plan.next_week')} onClick={() => move(1)} data-focus="cal-next" />
           <input type="date" class="input datejump" aria-label={t('cal.go_date')} title={t('cal.go_date')} value={anchor}
             onBlur={e => { const v = e.currentTarget.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01' && v !== anchor) setAnchor(v); }}
-            onKeyDown={e => { if (e.key === 'Enter') { const v = e.currentTarget.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01') setAnchor(v); } }}
-            onInput={e => { const v = e.currentTarget.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01' && document.activeElement !== e.currentTarget) setAnchor(v); }} data-focus="cal-date" /></span>}
+            onFocus={e => { e.currentTarget.typed = 0; }} onKeyDown={e => { e.currentTarget.typed = 1; if (e.key === 'Enter') { const v = e.currentTarget.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01') setAnchor(v); } }}
+            onInput={e => { const v = e.currentTarget.value; if (/^\d{4}-\d\d-\d\d$/.test(v) && v >= '2000-01-01' && (document.activeElement !== e.currentTarget || !e.currentTarget.typed)) setAnchor(v); }} data-focus="cal-date" /></span>}
       </div>
     </header>
     {view === 'semester' && (Sem ? <Sem.Semester p={p} onTool={setTool} onOpen={m => { setAnchor(m); setView('class'); }} /> : <div class="loading" aria-busy="true" />)}

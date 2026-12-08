@@ -56,16 +56,19 @@ function periodOf(p, slot) {
 // the stored lesson it was made from: one that another window saved in between (within the 1.5 s her own saves keep the screen
 // steady) is kept as a version first and she is told (audit hook H-017).
 let overSay = null;
+// save(change) also takes a function, given a copy of the lesson as it is now (an undo puts back only its own part).
 function useLesson(p, id) {
-  const [l, setL] = useState(null), mine = useRef(0), base = useRef(0), q = useRef(Promise.resolve()), pp = useRef(p);
-  pp.current = p;
+  const [l, setL] = useState(null), mine = useRef(0), base = useRef(0), q = useRef(Promise.resolve()), pp = useRef(p), now = useRef();
+  pp.current = p; now.current = l;
   useEffect(() => {
     if (!p) return;
     const got = p.lessons.find(x => x.id === id) || null;
     if (!l || !got || got.id !== l.id || got.updated !== l.updated && Date.now() - mine.current > 1500) { setL(got); base.current = got ? got.updated || 0 : 0; }
   }, [p, id]);
   const save = useCallback(next => {
-    setL(next); mine.current = Date.now();
+    if (typeof next == 'function') next = now.current && next(clone(now.current));
+    if (!next) return Promise.resolve(null);
+    setL(now.current = next); mine.current = Date.now();
     const behind = async s => { const E = engine(pp.current), say = overSay ? overSay() : ''; await saveVersion(s, say, E.snap, E.MAX_VERSIONS); if (say) toast(say); };
     return (q.current = q.current.then(async () => {
       try { const s = await saveLesson(next, { base: base.current, behind }); base.current = s.updated; setL(cur => (cur && cur.id === s.id ? { ...cur, updated: s.updated, _file: s._file, _mod: s._mod, _sync: s._sync } : cur)); return s; }
@@ -210,7 +213,7 @@ export default function LessonPage({ route }) {
     if (what === 'ask') return ask(i);
     const n = clone(l), E = engine(p);
     if (what === 'dup') { n.slides.splice(i + 1, 0, { ...clone(l.slides[i]), id: E.lid(), talk: [] }); save(n); return toast(t('plan.slide_duplicated')); }
-    if (what === 'del' && n.slides.length > 1) { const [gone] = n.slides.splice(i, 1); save(n); toast(t('plan.slide_removed'), { undo: () => { const back = clone(p?.lessons.find(x => x.id === l.id) || n); back.slides.splice(Math.min(i, back.slides.length), 0, gone); save(back); } }); }
+    if (what === 'del' && n.slides.length > 1) { const [gone] = n.slides.splice(i, 1); save(n); toast(t('plan.slide_removed'), { undo: () => save(b => !b.slides.some(x => x.id === gone.id) && (b.slides.splice(Math.min(i, b.slides.length), 0, gone), b)) }); }
   };
   // Right-click on the lesson page (src/planner/extras.js ctxOpen): a comment for the assistant on that slide, on the lesson with the
   // words selected or clicked, or any of them put in the assistant's box (plan/ctx.jsx).

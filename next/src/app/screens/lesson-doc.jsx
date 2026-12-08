@@ -46,10 +46,11 @@ export function DocEditor({ p, l, id, save, onClose }) {
   const [bes, setBes] = useState(false), Bs = usePart('beside', bes);
   const f = (l.files || []).find(x => x.id === id), pg = useRef(), timer = useRef(0), [state, setState] = useState(''), [name, setName] = useState(f ? f.name : '');
   const lRef = useRef(l); lRef.current = l;
-  useEffect(() => { lessonBlob(id).then(async b => { if (pg.current) pg.current.innerHTML = T.docClean(b ? await b.text() : ''); }); return () => { if (timer.current) { clearTimeout(timer.current); keep(); } }; }, [id]);
-  const keep = async () => {
-    timer.current = 0; if (!pg.current) return;
-    const b = new Blob([pg.current.innerHTML], { type: DOC_TYPE });
+  // Closed within half a second of typing: the page is kept from the element held here (the ref is already cleared by then).
+  useEffect(() => { const el = pg.current; lessonBlob(id).then(async b => { if (pg.current) pg.current.innerHTML = T.docClean(b ? await b.text() : ''); }); return () => { if (timer.current) { clearTimeout(timer.current); keep(el); } }; }, [id]);
+  const keep = async (el = pg.current) => {
+    timer.current = 0; if (!el) return;
+    const b = new Blob([el.innerHTML], { type: DOC_TYPE });
     try { await saveLessonFile(b, id); const n = copy(lRef.current), x = (n.files || []).find(y => y.id === id); if (x) { x.size = b.size; await save(n); } setState('saved'); } catch (e) { saveFailed(e); }
   };
   const changed = () => { setState('saving'); clearTimeout(timer.current); timer.current = setTimeout(keep, 500); };
