@@ -37,6 +37,11 @@ function evict(keep) {
   const old = [...cache.entries()].filter(([k]) => k !== keep && k !== cur).sort((a, b) => a[1].t - b[1].t);
   while (cache.size > MAX_CACHE && old.length) dropEntry(old.shift()[0]);
 }
+async function changedBy(st, before) {
+  let any = false;
+  for (const f of st.files.filter(D.viewable)) try { if (await before(f)) any = true; } catch (e) { console.error(e); }
+  return any;
+}
 function activate(e) {
   for (const pg of e.pages) {
     if (!pg.canvas || !pg.canvas.isConnected) { pg.bound = false; pg.canvas = pg.wrapEl = pg.wrap = null; }
@@ -58,7 +63,10 @@ setPaperCache({
     syncBatch();
     if (fresh) dropEntry(st);
     const sig = fileSig(st), hit = !fresh && cache.get(st);
-    if (hit && hit.sig === sig) { hit.t = Date.now(); activate(hit); return hit; }
+    // a paper read ahead (prefetchNext) or opened before is kept, but what has to happen as a paper opens still does: marks from other
+    // apps made hers (gs.impAuto). When that changed it, its pages are read again, without the marks the other app drew.
+    // (shown at once, as before: its pages are drawn only while they are the ones open)
+    if (hit && hit.sig === sig) { hit.t = Date.now(); activate(hit); if (!before || !await changedBy(st, before)) return hit; if (!live()) return null; }
     if (hit) dropEntry(st);
     // Adopt the already-open student entry into cache if one was opened before this part loaded
     const s = state(), prevSt = s.batch && s.pages && s.pages[0] && s.batch.students.find(x => x.files.includes(s.pages[0].file));

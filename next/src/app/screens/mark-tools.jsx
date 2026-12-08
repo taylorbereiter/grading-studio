@@ -17,8 +17,8 @@ import '../mark/lines.js';
 export { M };
 // The tools down the left of the paper, as the current app has them: the tools, what the tool in hand can be set to, undo and redo.
 const TOOLS = [['select', 'cursor', 'v'], ['pen', 'pen', 'p'], ['hl', 'hl', 'h'], ['oval', 'oval', 'o'], ['text', 'text', 't'], ['note', 'comment', 'c'], ['check', 'check', 'k'], ['erase', 'eraser', 'e']];
-const TOOL_LINE = { select: () => t('mark.t_select'), pen: () => t('mark.t_pen'), hl: () => t('mark.t_hl'), oval: () => t('mark.t_oval'), text: () => t('mark.t_text'), note: () => t('mark.t_note'), check: () => t('mark.t_check'), erase: () => t('mark.t_erase') };
-const COLOR_LINE = { red: () => t('mark.c_red'), blue: () => t('mark.c_blue'), green: () => t('mark.c_green'), purple: () => t('mark.c_purple'), black: () => t('mark.c_black'), yellow: () => t('mark.c_yellow'), pink: () => t('mark.c_pink') };
+const TOOL_LINE = { select: 'mark.t_select', pen: 'mark.t_pen', hl: 'mark.t_hl', oval: 'mark.t_oval', text: 'mark.t_text', note: 'mark.t_note', check: 'mark.t_check', erase: 'mark.t_erase' };
+const COLOR_LINE = { red: 'mark.c_red', blue: 'mark.c_blue', green: 'mark.c_green', purple: 'mark.c_purple', black: 'mark.c_black', yellow: 'mark.c_yellow', pink: 'mark.c_pink' };
 const WIDTHS = [[1.2, () => t('mark.w_fine')], [2, () => t('mark.w_medium')], [3.5, () => t('mark.w_bold')]];
 // a freehand highlight's width (src/marking.js hlBar): the current app's S, M and L
 const HL_W = [[8, () => t('mark.hlw_s')], [14, () => t('mark.hlw_m')], [22, () => t('mark.hlw_l')]];
@@ -27,12 +27,12 @@ function ToolSet({ class: c, label, children }) { const rv = useRove(true); retu
 function Tools() {
   const s = state(), bar = M.stampTool() ? 'stamp' : s.once ? s.once.prev : s.tool;
   const sw = (list, on, pick, label) => <ToolSet class="mk-sw" label={label}>{Object.entries(list).map(([k, v]) =>
-    <button type="button" class="sw" style={'background:' + v} aria-pressed={k === on ? 'true' : 'false'} title={COLOR_LINE[k] ? COLOR_LINE[k]() : k} aria-label={COLOR_LINE[k] ? COLOR_LINE[k]() : k} data-sw={k} onClick={() => pick(k)} />)}</ToolSet>;
+    <button type="button" class="sw" style={'background:' + v} aria-pressed={k === on ? 'true' : 'false'} title={COLOR_LINE[k] ? t(COLOR_LINE[k]) : k} aria-label={COLOR_LINE[k] ? t(COLOR_LINE[k]) : k} data-sw={k} onClick={() => pick(k)} />)}</ToolSet>;
   const rv = useRove(true);
   // a phone shows the papers and the scores, as the current phone layout does: a finger moves the page and never draws
   useEffect(() => { if (matchMedia('(max-width:760px) and (pointer:coarse)').matches && state().tool !== 'select') M.chooseTool('select'); }, []);
   return <div class="mk-tools" role="toolbar" aria-label={t('mark.tools')} aria-orientation="vertical" {...rv}>
-    {TOOLS.map(([k, icon, key]) => <IconButton icon={icon} label={TOOL_LINE[k]()} kbd={key.toUpperCase()} aria-pressed={bar === k ? 'true' : 'false'} data-tool={k} onClick={() => M.chooseTool(k)} />)}
+    {TOOLS.map(([k, icon, key]) => <IconButton icon={icon} label={t(TOOL_LINE[k])} kbd={key.toUpperCase()} aria-pressed={bar === k ? 'true' : 'false'} data-tool={k} onClick={() => M.chooseTool(k)} />)}
     <IconButton icon="stamp" label={t('mark.t_stamp')} aria-pressed={bar === 'stamp' ? 'true' : 'false'} onClick={() => M.setStampTool(bar !== 'stamp')} data-tool="stamp" />
     {bar !== 'select' && bar !== 'erase' && bar !== 'stamp' && <span class="sep" />}
     {bar === 'hl' ? sw(HL, s.hlColor, M.chooseHl, t('mark.hl_color')) : bar === 'check' ? sw(COLORS, s.checkInk, M.chooseCheck, t('mark.check_color')) : bar !== 'select' && bar !== 'erase' && bar !== 'stamp' ? sw(COLORS, s.inkColor, M.chooseInk, t('mark.ink')) : null}
@@ -120,8 +120,8 @@ function StampMenu() {
       <div class="st-sep" />
       {sub('punct', null, t('mark.m_punct'))}{sub('proof', null, t('mark.m_proof'))}{sub('stick', 'stamp', t('mark.m_stickers'))}
       <div class="st-sep" />
-      <div class="st-inks st-hls" role="group" aria-label={t('mark.hl_color')}>{Object.entries(HL).map(([k, v]) => <button type="button" class="st-sw sq" style={'background:' + v} aria-pressed={k === s.hlColor ? 'true' : 'false'} aria-label={COLOR_LINE[k]()} title={COLOR_LINE[k]()} data-hl-pick={k} onClick={() => M.chooseHl(k)} />)}</div>
-      <div class="st-inks" role="group" aria-label={t('mark.ink')}>{Object.entries(COLORS).map(([k, v]) => <button type="button" class="st-sw" style={'background:' + v} aria-pressed={k === s.inkColor ? 'true' : 'false'} aria-label={COLOR_LINE[k]()} data-ink-pick={k} onClick={() => M.chooseInk(k)} />)}</div>
+      <div class="st-inks st-hls" role="group" aria-label={t('mark.hl_color')}>{Object.entries(HL).map(([k, v]) => <button type="button" class="st-sw sq" style={'background:' + v} aria-pressed={k === s.hlColor ? 'true' : 'false'} aria-label={t(COLOR_LINE[k])} title={t(COLOR_LINE[k])} data-hl-pick={k} onClick={() => M.chooseHl(k)} />)}</div>
+      <div class="st-inks" role="group" aria-label={t('mark.ink')}>{Object.entries(COLORS).map(([k, v]) => <button type="button" class="st-sw" style={'background:' + v} aria-pressed={k === s.inkColor ? 'true' : 'false'} aria-label={t(COLOR_LINE[k])} data-ink-pick={k} onClick={() => M.chooseInk(k)} />)}</div>
     </div>
     {fly && <div ref={flyBox} onKeyDown={flyKey} class="mk-fly" role="menu" aria-label={fly === 'punct' ? t('mark.m_punct') : fly === 'proof' ? t('mark.m_proof') : t('mark.m_stickers')} style={flyAt(box.current)}>
       {fly === 'punct' && <div class="st-puncs">{K.PUNCT.map(p => stamp(p[0], 'st-punc'))}</div>}
@@ -169,27 +169,28 @@ export function start({ toast, openStudent, changed, zoom }) {
   addEventListener('pointerdown', pdown, { passive: true });
   const onPaper = () => !!document.querySelector('.mk-paper');
   for (const pg of state().pages) if (pg.wrapEl && pg.canvas) M.bind(pg, pg.wrapEl);
+  // the paper on screen (the Mark tab, or Only this student): on Grades, Insights or Return no key changes the paper out of sight
+  const reg = s => register({ ...s, group: 'mark.tools', when: () => onPaper() && (!s.when || s.when()) });
   const offs = [
     M.onMarking(changed),
-    ...TOOLS.map(([k, , key]) => register({ id: 'mark-tool-' + k, keys: key, label: TOOL_KEY[k], group: 'mark.tools', run: () => (k === 'hl' && state().tool === 'hl' ? hlSwitch() : M.chooseTool(k)) })),
+    ...TOOLS.map(([k, , key]) => reg({ id: 'mark-tool-' + k, keys: key, label: TOOL_LINE[k], run: () => (k === 'hl' && state().tool === 'hl' ? hlSwitch() : M.chooseTool(k)) })),
     // a picked mark: the arrow keys move it, + and − resize it, copy, paste and a copy beside it, Esc lets go (src/app/wiring.js keydown)
     ...[['arrowleft', -1, 0], ['arrowright', 1, 0], ['arrowup', 0, -1], ['arrowdown', 0, 1]].flatMap(([a, x, y]) => [
-      register({ id: 'mark-nudge-' + a, keys: a, label: 'mark.k_nudge', group: 'mark.tools', hidden: a !== 'arrowleft', when: M.pickedNow, run: e => M.nudge(x, y, e.repeat) }),
-      register({ id: 'mark-nudge10-' + a, keys: 'shift+' + a, label: 'mark.k_nudge10', group: 'mark.tools', hidden: a !== 'arrowleft', when: M.pickedNow, run: e => M.nudge(10 * x, 10 * y, e.repeat) })]),
-    register({ id: 'mark-bigger', keys: ['+', '='], label: 'mark.k_bigger', group: 'mark.tools', when: M.resizable, run: () => M.resize(1) }),
-    register({ id: 'mark-smaller', keys: ['-', '_'], label: 'mark.k_smaller', group: 'mark.tools', when: M.resizable, run: () => M.resize(-1) }),
-    register({ id: 'mark-copy', keys: 'mod+c', label: 'mark.k_copy', group: 'mark.tools', when: () => !!state().selected && !String(getSelection()), run: () => { if (M.copyMark()) say(t('mark.k_copied')); } }),
-    register({ id: 'mark-paste', keys: 'mod+v', label: 'mark.k_paste', group: 'mark.tools', when: M.hasClip, run: () => M.pasteMark() }),
-    register({ id: 'mark-dup', keys: 'mod+d', label: 'mark.k_dup', group: 'mark.tools', when: () => !!state().selected, run: () => { if (M.copyMark()) M.pasteMark(); } }),
-    register({ id: 'mark-letgo', keys: 'escape', label: 'mark.k_letgo', group: 'mark.tools', when: () => !!state().selected && !state().once, run: () => M.letGo() }),
-    register({ id: 'mark-once-end', keys: 'escape', label: 'mark.once_esc', group: 'mark.tools', when: () => !!state().once, run: () => M.endOnce() }),
+      reg({ id: 'mark-nudge-' + a, keys: a, label: 'mark.k_nudge', hidden: a !== 'arrowleft', when: M.pickedNow, run: e => M.nudge(x, y, e.repeat) }),
+      reg({ id: 'mark-nudge10-' + a, keys: 'shift+' + a, label: 'mark.k_nudge10', hidden: a !== 'arrowleft', when: M.pickedNow, run: e => M.nudge(10 * x, 10 * y, e.repeat) })]),
+    reg({ id: 'mark-bigger', keys: ['+', '='], label: 'mark.k_bigger', when: M.resizable, run: () => M.resize(1) }),
+    reg({ id: 'mark-smaller', keys: ['-', '_'], label: 'mark.k_smaller', when: M.resizable, run: () => M.resize(-1) }),
+    reg({ id: 'mark-copy', keys: 'mod+c', label: 'mark.k_copy', when: () => !!state().selected && !String(getSelection()), run: () => { if (M.copyMark()) say(t('mark.k_copied')); } }),
+    reg({ id: 'mark-paste', keys: 'mod+v', label: 'mark.k_paste', when: M.hasClip, run: () => M.pasteMark() }),
+    reg({ id: 'mark-dup', keys: 'mod+d', label: 'mark.k_dup', when: () => !!state().selected, run: () => { if (M.copyMark()) M.pasteMark(); } }),
+    reg({ id: 'mark-letgo', keys: 'escape', label: 'mark.k_letgo', when: () => !!state().selected && !state().once, run: () => M.letGo() }),
+    reg({ id: 'mark-once-end', keys: 'escape', label: 'mark.once_esc', when: () => !!state().once, run: () => M.endOnce() }),
     // the screenshot: S on the paper, Alt S (on a Mac Alt S types ß)
-    register({ id: 'mark-snip', keys: ['s', 'alt+s', 'alt+ß'], label: 'mark.k_snip', group: 'mark.tools', when: () => !document.querySelector('[data-sniplayer]'), run: snip }),
-    register({ id: 'mark-zoom-in', keys: ['mod+=', 'mod++'], label: 'mark.zoom_in', group: 'mark.tools', when: onPaper, run: () => zoomAt(Math.round((zoom.get() + 0.1) * 10) / 10) }),
-    register({ id: 'mark-zoom-out', keys: ['mod+-', 'mod+_'], label: 'mark.zoom_out', group: 'mark.tools', when: onPaper, run: () => zoomAt(Math.round((zoom.get() - 0.1) * 10) / 10) }),
-    register({ id: 'mark-zoom-100', keys: 'mod+0', label: 'mark.zoom_100', group: 'mark.tools', when: onPaper, run: () => zoomAt(1) }),
-    register({ id: 'mark-del', keys: ['delete', 'backspace'], label: 'mark.delete_mark', group: 'mark.tools', when: () => !!state().selected, run: () => M.deleteSelected() }),
+    reg({ id: 'mark-snip', keys: ['s', 'alt+s', 'alt+ß'], label: 'mark.k_snip', when: () => !document.querySelector('[data-sniplayer]'), run: snip }),
+    reg({ id: 'mark-zoom-in', keys: ['mod+=', 'mod++'], label: 'mark.zoom_in', run: () => zoomAt(Math.round((zoom.get() + 0.1) * 10) / 10) }),
+    reg({ id: 'mark-zoom-out', keys: ['mod+-', 'mod+_'], label: 'mark.zoom_out', run: () => zoomAt(Math.round((zoom.get() - 0.1) * 10) / 10) }),
+    reg({ id: 'mark-zoom-100', keys: 'mod+0', label: 'mark.zoom_100', run: () => zoomAt(1) }),
+    reg({ id: 'mark-del', keys: ['delete', 'backspace'], label: 'mark.delete_mark', when: () => !!state().selected, run: () => M.deleteSelected() }),
   ];
   return () => { removeEventListener('keyup', up); removeEventListener('wheel', wheel); removeEventListener('pointerdown', pdown); offs.forEach(f => f()); };
 }
-const TOOL_KEY = { select: 'mark.t_select', pen: 'mark.t_pen', hl: 'mark.t_hl', oval: 'mark.t_oval', text: 'mark.t_text', note: 'mark.t_note', check: 'mark.t_check', erase: 'mark.t_erase' };

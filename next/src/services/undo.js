@@ -31,4 +31,6 @@ export function redo() { const e = future.pop(); if (!e) return null; e.redo(); 
 // One step taken out again because what it recorded came to nothing (a text box closed empty, as the current app pops it).
 // Also out of the redo list, for steps whose screen has closed (the lesson editor drops its own when it closes).
 export function drop(e) { for (const a of [past, future]) { const i = a.lastIndexOf(e); if (i >= 0) { a.splice(i, 1); tell(); } } }
+// The steps as they stand (newest last), for a screen that takes its own steps out (app/mark/change.js impForget).
+export const lists = () => ({ past: past.slice(), future: future.slice() });
 export function forget() { past.length = 0; future.length = 0; tell(); }

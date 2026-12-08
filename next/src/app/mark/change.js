@@ -16,6 +16,7 @@ import { getLocale } from '../../i18n/t.js';
 import { libs } from './paper.js';
 import { prefs } from '../../students/prefs.js';
 import { heicSay } from './heic.js';
+import * as undoList from '../../services/undo.js';
 
 const prefsGet = k => !!prefs.get(k, false);
 
@@ -442,9 +443,16 @@ export const outPages = st => F.outPages(st);
 // current app these are not undo steps: Put back is the way back, and the file's earlier undo steps go, since they would bring back
 // marks that no longer match what's drawn (impForgetUndo).
 export const impCount = f => F.impCount(f);
+// Their entries in the app's list go too, or Ctrl Z there would take back some other step under that one's name. The list holds the
+// screen's entries in the order of the two stacks (undo, then redo), so each step is paired with its entry from the top.
 function impForget(f) {
-  const { undoStack: u, redoStack: r } = state();
-  for (const s of [u, r]) { const keep = s.filter(x => x.file !== f); s.splice(0, s.length, ...keep); }
+  const s = state(), mine = M ? M.ownSteps() : [], L = undoList.lists(), out = [];
+  for (const [stack, list] of [[s.undoStack, L.past], [s.redoStack, L.future]]) {
+    const es = list.filter(e => mine.includes(e));
+    for (let k = 1; k <= stack.length; k++) if (stack[stack.length - k].file === f && es[es.length - k]) out.push(es[es.length - k]);
+    const keep = stack.filter(x => x.file !== f); Array.prototype.splice.call(stack, 0, stack.length, ...keep);
+  }
+  for (const e of out) { undoList.drop(e); mine.splice(mine.indexOf(e), 1); }
   if (state().selected && state().selected.page && state().selected.page.file === f) use({ selected: null });
 }
 export async function impMake(f, read) {
@@ -494,7 +502,10 @@ export async function impMakeAll(reads, each) {
   return { n, bad };
 }
 // As a paper opens, when she asked for it (impAuto).
-export async function impAuto(f) {
+// One at a time for a file: the paper opening and the papers' first read (screens/mark.jsx) can both ask, and the marks go in once.
+const impBusy = new Map();
+export function impAuto(f) { if (!impBusy.has(f)) impBusy.set(f, impAutoOne(f).finally(() => impBusy.delete(f))); return impBusy.get(f); }
+async function impAutoOne(f) {
   if (!prefsGet('gs.impAuto') || f.impNo || f.virtual || f.kind !== 'pdf' || !F.impCount(f)) return false;
   const r = await impMake(f); if (!r.n) return false;
   K.thumbCache.clear(); await rescan(f); tell();
