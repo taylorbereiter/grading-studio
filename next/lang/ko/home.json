@@ -146,5 +146,9 @@
  "home.dr_folder": "폴더…",
  "home.dr_scan": "나눌 스캔 파일…",
  "home.dr_match": "명단과 맞출 파일…",
- "home.dr_failed": "이 제출물들은 가져올 수 없었어요."
+ "home.dr_failed": "이 제출물들은 가져올 수 없었어요.",
+ "home.dr_dfolder": "Google Drive의 폴더…",
+ "home.dr_dfolder_sub": "안에 있는 폴더는 읽지 않습니다. 폴더를 ZIP으로 만들면 한 번에 모두 가져옵니다.",
+ "home.dr_dfolder_pick": "폴더를 고르거나, 열어서 안의 과제를 선택하세요",
+ "home.dr_dscan": "Google Drive의 스캔 파일…"
 }

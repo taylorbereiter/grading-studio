@@ -142,5 +142,9 @@
  "home.dr_folder": "Uma pasta…",
  "home.dr_scan": "Um escaneamento para dividir…",
  "home.dr_match": "Arquivos para associar a uma lista…",
- "home.dr_failed": "Não foi possível trazer estes trabalhos."
+ "home.dr_failed": "Não foi possível trazer estes trabalhos.",
+ "home.dr_dfolder": "Uma pasta do Google Drive…",
+ "home.dr_dfolder_sub": "As pastas dentro dela não são lidas. Um ZIP da pasta traz tudo de uma vez.",
+ "home.dr_dfolder_pick": "Escolha a pasta, ou abra-a e selecione os trabalhos",
+ "home.dr_dscan": "Um escaneamento do Google Drive…"
 }

@@ -22,7 +22,7 @@ export function CommandBar() {
   const p = useModal(open, () => setOpen(false), { initial: 'input' });
   useEffect(() => {
     setCommandOpener(() => { setQ(''); setAt(0); setOpen(true); });
-    const off1 = register({ id: 'command-bar', keys: 'mod+k', label: 'cmd.open', inInputs: true, run: () => setOpen(o => { if (!o) { setQ(''); setAt(0); } return !o; }) });
+    const off1 = register({ id: 'command-bar', keys: 'mod+k', label: 'cmd.open', inInputs: true, inDialogs: true, run: () => setOpen(o => { if (!o) { setQ(''); setAt(0); } return !o; }) });
     const off2 = onCommandsChange(() => bump(n => n + 1));
     return () => { off1(); off2(); setCommandOpener(null); };
   }, []);

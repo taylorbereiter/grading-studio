@@ -36,7 +36,17 @@ const NAV = [['time', 'nav.time', 'clock'], ['keys', 'keys.title', 'keyboard', '
   ['cal-class', 'plan.by_class', 'cal', 'calendar/class', 'nav.calendar'], ['cal-time', 'plan.by_time', 'week', 'calendar/time', 'nav.calendar'], ['cal-month', 'plan.month', 'cal', 'calendar/month', 'nav.calendar'],
   ['timetable', 'settings.timetable', 'cal', 'settings/timetable', 'nav.settings'], ['lib-activities', 'plan.lib_activities', 'spark', 'library', 'nav.library'], ['lib-past', 'plan.lib_past', 'slides', 'library/past', 'nav.library'],
   ['lib-units', 'plan.lib_units', 'cal', 'library/units', 'nav.library'], ['lib-rubrics', 'plan.lib_rubrics', 'grades', 'library/rubrics', 'nav.library']];
-const JOBS = [['help.cmd_open_work', 'upload', 'work'], ['help.cmd_open_folder', 'folder', 'work'], ['help.cmd_split', 'image', 'work'], ['help.cmd_match', 'people', 'match'], ['help.cmd_new_asg', 'plus', 'asg'], ['help.cmd_add_class', 'plus', 'new'], ['help.cmd_gc', 'school', 'new']];
+const JOBS = [['help.cmd_open_work', 'upload', 'files'], ['help.cmd_open_folder', 'folder', 'folder'], ['help.cmd_split', 'image', 'scan'], ['help.cmd_match', 'people', 'match'], ['help.cmd_new_asg', 'plus', 'asg'], ['help.cmd_add_class', 'plus', 'new'], ['help.cmd_gc', 'school', 'new']];
+// Open student work, Open a folder of papers, Split a scan (src/shell.js: press('#pickFiles'), '#pickFolder', '#pickScan'): Home's
+// Bring in papers picker of that kind, with no assignment. Pressed in the same turn as Find's press when Home is open; else once Home
+// has drawn it, while the browser still counts the press (a picker needs one).
+const homePick = k => {
+  const sel = '[data-hbring-in="' + k + '"]', at = Date.now(), now = () => { const i = document.querySelector(sel); if (i) { i.value = ''; i.click(); } return !!i; };
+  if (current().chunk === 'home' && now()) return;
+  go('home');
+  const again = () => { if (!now() && Date.now() - at < 4000) setTimeout(again, 50); };
+  again();
+};
 // each class's pages, and the ones inside them (the current app's class tools: attendance, seating, charts, goals, report comments, missing work)
 const PAGES = [['work', 'help.cmd_p_work'], ['people', 'help.cmd_p_people'], ['grades', 'help.cmd_p_grades'], ['todo', 'help.cmd_p_todo'],
   ['people/attendance', 'help.cmd_p_att'], ['people/seating', 'help.cmd_p_seat'], ['grades/charts', 'help.cmd_p_charts'], ['grades/goals', 'help.cmd_p_goals'],
@@ -66,7 +76,7 @@ async function findRows() {
   }
   for (const c of allCls) add({ id: 'class-' + (c.id || '-'), label: c.loose ? t('nav.no_class') : c.name, also: t('nav.classes'), group: t('nav.classes'), icon: 'people', run: () => go('class', c.id || '-') });
   for (const c of firstCls) for (const [k, line] of PAGES) add({ id: 'cp-' + c.id + '-' + k.replace('/', '-'), label: t(line, { name: c.name }), group: t('help.cmd_pages'), icon: 'people', run: () => go('class', c.id, ...k.split('/')) });
-  for (const [k, icon, to] of JOBS) add({ id: 'job-' + k, label: t(k), group: t('cmd.group_do'), icon, run: () => (to === 'new' ? go('class', 'new') : go('class', to === 'asg' && /^class\//.test(current().pattern || '') && current().params.id !== 'new' ? current().params.id : firstCls[0] ? firstCls[0].id : '-', 'work', to === 'asg' ? 'new' : to === 'match' ? 'match' : null)) });
+  for (const [k, icon, to] of JOBS) add({ id: 'job-' + k, label: t(k), group: t('cmd.group_do'), icon, run: () => (to === 'new' ? go('class', 'new') : ['files', 'folder', 'scan'].includes(to) ? homePick(to) : go('class', to === 'asg' && /^class\//.test(current().pattern || '') && current().params.id !== 'new' ? current().params.id : firstCls[0] ? firstCls[0].id : '-', 'work', to === 'asg' ? 'new' : to === 'match' ? 'match' : null)) });
   add(S.sampleOn() ? { id: 'job-sample', label: t('help.cmd_leave_sample'), group: t('cmd.group_do'), icon: 'x', run: S.leaveSample } : { id: 'job-sample', label: t('help.cmd_sample'), group: t('cmd.group_do'), icon: 'spark', run: () => S.enterSample() });
   // Go to: To do by week and the strong examples; a dark or a light look in one press; a screenshot from any screen; her assistant beside the app
   add({ id: 'go-todo-week', label: t('help.cmd_todo_week'), also: t('nav.todo'), group: t('cmd.group_go'), icon: 'week', run: () => go('todo', 'week') });

@@ -146,5 +146,9 @@
  "home.dr_folder": "Un dossier…",
  "home.dr_scan": "Un scan à découper…",
  "home.dr_match": "Des fichiers à associer à une liste…",
- "home.dr_failed": "Ces copies n’ont pas pu être importées."
+ "home.dr_failed": "Ces copies n’ont pas pu être importées.",
+ "home.dr_dfolder": "Un dossier de Google Drive…",
+ "home.dr_dfolder_sub": "Les dossiers qu’il contient ne sont pas lus. Un ZIP du dossier apporte tout d’un coup.",
+ "home.dr_dfolder_pick": "Choisissez le dossier, ou ouvrez-le et sélectionnez ses copies",
+ "home.dr_dscan": "Un scan de Google Drive…"
 }

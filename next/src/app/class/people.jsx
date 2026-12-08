@@ -277,13 +277,16 @@ function PasteIds({ c, onClose }) {
 // column; each box saves when she leaves it, one undo step, and Tab goes on to the next.
 function FillIds({ c, onClose }) {
   const b = useBook(), k = (b && !b.error && classIn(b.lib, c.id)) || c;
+  // an email that isn't one stays in its box as typed, marked, and isn't saved
+  const [bad, setBad] = useState({});
   const save = (n, f, el) => {
     const raw = el.value.trim(), v = f === 'id' ? raw.replace(/\s+/g, '') : raw;
-    if (f === 'email' && v && !B.EMAIL_RX.test(v)) { toast(t('class.fill_bad_email')); return; }
+    if (f === 'email') { const no = !!v && !B.EMAIL_RX.test(v); setBad(o => { const x = { ...o }; if (no) x[n] = el.value; else delete x[n]; return x; }); if (no) { toast(t('class.fill_bad_email')); return; } }
     if ((B.infoOf(k, n)[f] || '') === v) return;
     change(t('class.u_details', { name: n }), l => { const x = classIn(l, c.id); if (x && x.names.includes(n)) B.setInfo(x, n, { [f]: v }); }, true).catch(e => console.error(e));
   };
-  const box = (n, f, lab, type) => <HeldInput class="input" type={type || 'text'} value={B.infoOf(k, n)[f] || ''} maxLength={120} aria-label={lab + ', ' + n} onChange={e => save(n, f, e.currentTarget)} data-fill={f} data-fill-who={n} />;
+  const no = (n, f) => f === 'email' && bad[n] != null;
+  const box = (n, f, lab, type) => <HeldInput class="input" type={type || 'text'} value={no(n, f) ? bad[n] : B.infoOf(k, n)[f] || ''} aria-invalid={no(n, f) ? 'true' : undefined} maxLength={120} aria-label={lab + ', ' + n} onChange={e => save(n, f, e.currentTarget)} data-fill={f} data-fill-who={n} />;
   return <Sheet open wide title={t('class.fill_ids_t', { name: c.name })} onClose={onClose} footer={<><span class="grow mute small">{t('class.fill_n', { n: k.names.filter(n => B.infoOf(k, n).id).length, of: k.names.length })}</span><Button variant="primary" onClick={onClose} data-fill-done>{t('class.done')}</Button></>}>
     <p class="mute small">{t('class.fill_say')}</p>
     <table class="filltab" data-filltab><thead><tr><th>#</th><th>{t('class.student')}</th><th>{t('class.student_id')}</th><th>{t('class.email')}</th><th>{t('class.last_year')}</th></tr></thead>

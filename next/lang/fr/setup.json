@@ -1278,5 +1278,9 @@
  "setup.gw_f_pct": "Pourcentage",
  "setup.gw_f_xc": "Points bonus",
  "setup.gw_f_status": "Statut",
- "setup.gw_adj_list": "Modifié pour ce partenaire"
+ "setup.gw_adj_list": "Modifié pour ce partenaire",
+ "setup.w_dfolder": "Un dossier de Google Drive…",
+ "setup.w_dfolder_sub": "Les dossiers qu’il contient ne sont pas lus. Un ZIP du dossier apporte tout d’un coup.",
+ "setup.w_dfolder_pick": "Choisissez le dossier, ou ouvrez-le et sélectionnez ses copies",
+ "setup.w_dscan": "Un scan de Google Drive…"
 }

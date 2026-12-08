@@ -325,5 +325,7 @@
  "saving.mv_s3": "在新网址上，到设置的 保存和同步，点 带入工作成果 并选择该文件。",
  "saving.mv_soon": "请尽快完成：这个网址将停止使用。已关联的文件夹也可以在新网址重新关联。",
  "saving.mv_later": "较晚",
- "saving.mv_open": "打开新网址"
+ "saving.mv_open": "打开新网址",
+ "saving.drv_in": "选中 {name} 中的所有作业（Ctrl+A 或 ⌘A），然后按“选择”",
+ "saving.drv_one_dir": "只打开了 {name}。请一次带入一个文件夹。"
 }

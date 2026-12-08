@@ -1296,5 +1296,9 @@
  "setup.gw_f_pct": "Porcentaje",
  "setup.gw_f_xc": "Crédito extra",
  "setup.gw_f_status": "Estado",
- "setup.gw_adj_list": "Cambiado para este compañero"
+ "setup.gw_adj_list": "Cambiado para este compañero",
+ "setup.w_dfolder": "Una carpeta de Google Drive…",
+ "setup.w_dfolder_sub": "No se leen las carpetas que contiene. Un ZIP de la carpeta lo trae todo de una vez.",
+ "setup.w_dfolder_pick": "Elige la carpeta, o ábrela y selecciona sus trabajos",
+ "setup.w_dscan": "Un escaneo de Google Drive…"
 }

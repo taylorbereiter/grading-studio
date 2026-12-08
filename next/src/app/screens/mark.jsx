@@ -11,6 +11,7 @@ import { t } from '../../i18n/t.js';
 import { go, href, PARTS } from '../router.js';
 import { register, pieces } from '../../services/shortcuts.js';
 import { addCommand } from '../../services/commands.js';
+import { forget } from '../../services/undo.js';
 import { assistant } from '../../services/assistant.js';
 import { openPages, peekPages, renderPage, fitScale } from '../mark/paper.js';
 import { installTouch } from '../mark/touch.js';
@@ -351,7 +352,7 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
         <div class="cn"><button type="button" class="nm" tabindex="-1" onClick={() => M && M.pickRow(i)} data-raw>{c}</button>{v != null && M && <IconButton icon="stamp" size="sm" label={t('mark.stamp_row', { c })} tabindex="-1" onClick={() => stamp(i)} data-critstamp={i} />}<em>{v == null ? <small>{'– / ' + top}</small> : <>{fmtNum(v)}<small>{' / ' + top}</small></>}</em></div>
         <div class="strack"><input type="range" class={'srange' + (v == null ? ' unset' : '')} min="0" max={steps.length - 1} step="1" value={Math.max(0, k)} disabled={off}
           aria-label={t('mark.row_score', { c })} aria-valuetext={v == null ? t('mark.not_scored') : t('mark.v_of', { v: fmtNum(v), of: top }) + (say ? ', ' + say : '')}
-          onInput={e => M.setRow(i, steps[+e.currentTarget.value], { toggle: false })}
+          onInput={e => M.setRow(i, steps[+e.currentTarget.value], { toggle: false, slide: true })} onPointerDown={M && M.leftPoints} onFocus={M && M.leftPoints}
           onKeyDown={e => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); if (v != null) M.setRow(i, v); }
             if (e.key === 'Enter' && prefs.get('gs.enterNext', null) !== false) { e.preventDefault(); e.currentTarget.blur(); next(); } }} />
         <div class="sticks" role="group" aria-label={t('mark.row_score', { c })}>{steps.map((w, j) => <button type="button" class={w % 1 ? 'half' : ''} style={{ '--at': steps.length > 1 ? j / (steps.length - 1) : 0 }} data-v={w} tabindex="-1" aria-pressed={v === w ? 'true' : 'false'} disabled={off} onClick={() => M.setRow(i, w)} onMouseEnter={() => setPeek({ i, v: w })} onMouseLeave={() => setPeek(null)}>{fmtNum(w)}</button>)}</div></div>
@@ -470,7 +471,9 @@ export default function MarkScreen({ route, classes }) {
     PARTS.marking().then(m => { if (!live) return; MK = m; off = m.start({ toast: text => toast(text), openStudent: i => pickRef.current(i), changed: () => tick(n => n + 1), zoom: { get: () => zr.current, set: zoomTo, anchor: zoomAnchor } }); tick(n => n + 1);
       PARTS.pdflinks().then(x => { PL = x; if (live) tick(n => n + 1); }, e => console.error(e));
       PARTS.pmore().then(x => { PM = x; if (live) tick(n => n + 1); return x.topbar(); }).then(x => { TB = x; if (live) tick(n => n + 1); }, e => console.error(e)); });
-    return () => { live = false; if (off) off(); }; }, [w]);
+    // leaving: the steps go with the screen, so Ctrl Z elsewhere never changes a download that is closed (a step the lifted code
+    // makes after that goes nowhere)
+    return () => { live = false; if (off) off(); forget(); use({ undoStack: [], redoStack: [] }); }; }, [w]);
   // again: the download opened once more from storage (another window saved it), on the student she was on (wantKey)
   const [again, setAgain] = useState(0), wantKey = useRef(null), [dl, setDl] = useState(null);
   useEffect(() => {
@@ -520,7 +523,7 @@ export default function MarkScreen({ route, classes }) {
       // the papers are read in the background as they open, as the current app reads them (src/app/open.js scanAll): a grade written on
       // a paper, notes made in other apps, and marks from other apps that could be hers
       // (a download opened again partway through, another window's work coming in, leaves the first read without its papers: not an error)
-      PARTS.outEngine().then(E => { E.withMarking(MK.M); OE = E.X; return E.readPapers(); }).then(() => { seam.read = true; if (live) tick(n => n + 1); }, e => { if (live) console.error(e); }); }, e => console.error(e));
+      PARTS.outEngine().then(E => { E.withMarking(MK.M); OE = E.X; return E.readPapers(); }).then(() => { seam.read = true; if (live) { m.impAutoNow().catch(e => console.error(e)); tick(n => n + 1); } }, e => { if (live) console.error(e); }); }, e => console.error(e));
     return () => { live = false; }; }, [w, !!MK]);
   // What opened: a line after the papers open when there's something new to say, and the whole report from the student list.
   const [rep, setRep] = useState(null), [repList, setRepList] = useState(false);
@@ -528,31 +531,35 @@ export default function MarkScreen({ route, classes }) {
   useEffect(() => { if (!w) return; let live = true; setRep(null); PARTS.report().then(m => { if (live) setRep(m); }, e => console.error(e)); return () => { live = false; }; }, [w]);
   useEffect(() => {
     if (!w) return;
+    // on Grades, Insights, Examples and Return the paper is out of sight: no key changes it or moves to another student (Only this student shows the paper)
+    const onMark = tab === 'mark' || !!solo;
     const offs = [
-      register({ id: 'mark-next', keys: ['arrowdown', 'arrowright'], label: 'mark.next', when: () => !solo && !(MK && MK.M.pickedNow()), run: () => step(1) }),
-      register({ id: 'mark-prev', keys: ['arrowup', 'arrowleft'], label: 'mark.prev', when: () => !solo && !(MK && MK.M.pickedNow()), run: () => step(-1) }),
-      register({ id: 'mark-side', keys: 'b', label: 'mark.sp_key', group: 'mark.score', when: () => !solo && !!spCtl.current, run: () => spCtl.current.toggle() }),
-      register({ id: 'mark-calc', keys: '=', label: 'mark.calc', when: () => !!MK && !Calc && !MK.M.resizable(), run: openCalc }),
-      register({ id: 'mark-unscored', keys: 'n', label: 'mark.next_score', when: () => !!MK && !solo, run: () => { if (!MK.M.nextUnscored()) toast(t('mark.everyone_scored')); } }),
-      register({ id: 'mark-list', keys: '[', label: 'mark.list_keep', when: () => !solo, run: () => (TB && TB.pin()) || setFold(!foldR.current) }),
-      register({ id: 'mark-panel', keys: ']', label: 'mark.panel_fold', run: () => setPanel(!noRR.current) }),
-      register({ id: 'mark-solo', keys: 'i', label: 'mark.solo_start', when: () => !solo && tab === 'mark', run: soloStart }),
+      register({ id: 'mark-next', keys: ['arrowdown', 'arrowright'], label: 'mark.next', when: () => onMark && !solo && !(MK && MK.M.pickedNow()), run: () => step(1) }),
+      register({ id: 'mark-prev', keys: ['arrowup', 'arrowleft'], label: 'mark.prev', when: () => onMark && !solo && !(MK && MK.M.pickedNow()), run: () => step(-1) }),
+      register({ id: 'mark-side', keys: 'b', label: 'mark.sp_key', group: 'mark.score', when: () => onMark && !solo && !!spCtl.current, run: () => spCtl.current.toggle() }),
+      register({ id: 'mark-calc', keys: '=', label: 'mark.calc', when: () => onMark && !!MK && !Calc && !MK.M.resizable(), run: openCalc }),
+      register({ id: 'mark-unscored', keys: 'n', label: 'mark.next_score', when: () => onMark && !!MK && !solo, run: () => { if (!MK.M.nextUnscored()) toast(t('mark.everyone_scored')); } }),
+      register({ id: 'mark-list', keys: '[', label: 'mark.list_keep', when: () => onMark && !solo, run: () => (TB && TB.pin()) || setFold(!foldR.current) }),
+      register({ id: 'mark-panel', keys: ']', label: 'mark.panel_fold', when: () => onMark, run: () => setPanel(!noRR.current) }),
+      register({ id: 'mark-solo', keys: 'i', label: 'mark.solo_start', when: () => onMark && !solo, run: soloStart }),
       // F turns Feedback complete on or off; Shift F sets it on and goes to the next student
-      register({ id: 'mark-fb', keys: 'f', label: 'mark.fb_key', group: 'mark.score', when: () => !!MK && MK.M.fmNow() && !noScore(w.batch.students[cur]), run: e => { if (!e.shiftKey) return MK.M.setFb(!w.batch.students[cur].grade.fb); MK.M.setFb(true); if (!solo) step(1); } }),
+      register({ id: 'mark-fb', keys: 'f', label: 'mark.fb_key', group: 'mark.score', when: () => onMark && !!MK && MK.M.fmNow() && !noScore(w.batch.students[cur]), run: e => { if (!e.shiftKey) return MK.M.setFb(!w.batch.students[cur].grade.fb); MK.M.setFb(true); if (!solo) step(1); } }),
       // on a score slider too, as the current app's scoreKey(e, onRange): the number scores that row, and the next row's slider takes the keyboard
-      register({ id: 'mark-score', keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '.'], label: 'mark.key_score', group: 'mark.score', inInputs: true, when: () => !!MK && state().setup.mode === 'rubric' && keyable(), run: e => {
+      register({ id: 'mark-score', keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '.'], label: 'mark.key_score', group: 'mark.score', inInputs: true, when: () => onMark && !!MK && state().setup.mode === 'rubric' && keyable(), run: e => {
         const sl = e.target.closest && e.target.closest('.srange') && e.target.closest('[data-row]'); if (sl && e.key !== '.') MK.M.pickRow(+sl.dataset.row);
         const r = MK.M.scoreKey(e.key);
         if (sl) setTimeout(() => { const n = document.querySelector('.mk-crit[data-row="' + MK.M.rowInHand() + '"] .srange'); if (n) n.focus({ preventScroll: true }); });
         if (r === 'none') toast(t('mark.every_row')); else if (r === 'over') toast(t('mark.row_top', { n: rowTop(state().setup, MK.M.rowInHand()) })); else if (r === 'nohalf') toast(t('mark.no_half'));
       } }),
-      register({ id: 'mark-enter', keys: 'enter', label: 'mark.next_score', group: 'mark.score', when: () => !!MK && free() && prefs.get('gs.enterNext', null) !== false, run: () => { if (!MK.M.nextUnscored()) toast(t('mark.everyone_scored')); } }),
+      register({ id: 'mark-enter', keys: 'enter', label: 'mark.next_score', group: 'mark.score', when: () => onMark && !!MK && free() && prefs.get('gs.enterNext', null) !== false, run: () => { if (!MK.M.nextUnscored()) toast(t('mark.everyone_scored')); } }),
     ];
     // with Only this student on, nothing that could show someone else answers: finding, the list, the command bar
     const shut = e => { if (solo && (e.key === '/' || e.key === '[' || e.key === '?' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k'))) e.preventDefault(); };
     addEventListener('keydown', shut, true);
     return () => { removeEventListener('keydown', shut, true); offs.forEach(f => f()); };
   }, [w, cur, lf, fold, noR, solo, fm, tab, Calc]);
+  // leaving the Mark tab lets go of a picked mark (and closes a box being typed in), so nothing out of sight stays in hand
+  useEffect(() => { if (tab !== 'mark' && !solo && MK) { MK.M.commit(); MK.M.letGo(); } }, [tab, !!MK]);
   const cls = w && w.batch.classId != null ? (w.lib.classes || []).find(c => c.id === w.batch.classId) : null;
   const marked = w ? w.batch.students.filter(isMarked).length : 0, n = w ? w.batch.students.filter(st => !st.gap || st.files.length).length : 0;
   const close = () => (cls ? go('class', cls.id) : go('home'));

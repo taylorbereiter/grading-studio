@@ -8,6 +8,7 @@ import { t } from '../../i18n/t.js';
 import { engine as B, change } from '../../students/book.js';
 import { fmtNum } from '../../engines/gcore.js';
 import { copyText } from '../../services/clipboard.js';
+import { ME_OLD } from '../screens/settings-me.js';   // a library from before she was asked keeps the first teacher's words
 import './lines.js';
 
 const ORDERS = [['', 'class.mb_roster'], ['last', 'class.mb_last'], ['first', 'class.mb_first']];
@@ -52,7 +53,7 @@ function EntryList({ x, lib, term, first, onClose, win }) {
     else if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
     else if (e.key === 'Escape' && !win) onClose();
   };
-  const order = v => { setHow(v); setCur(0); change(t('class.u_mb_order'), l => { if (v) l.me = { ...(l.me || {}), mbOrder: v }; else if (l.me) delete l.me.mbOrder; }, true); };
+  const order = v => { setHow(v); setCur(0); change(t('class.u_mb_order'), l => { if (v) l.me = { ...(l.me || ME_OLD), mbOrder: v }; else if (l.me) delete l.me.mbOrder; }, true); };
   const copy = () => copyText(rows.map(r => (r.st ? '' : r.vals.map(v => (v[1] == null ? '' : String(v[1]).replace('%', ''))).join('\t'))).join('\n')).then(ok => setCopied(ok ? 1 : -1));
   const [copied, setCopied] = useState(0);
   return <div class="mbx" data-mb tabIndex={-1} onKeyDown={onKey}>

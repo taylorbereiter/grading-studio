@@ -6,6 +6,7 @@ import { gToken, gfetch, gcid, G, whoAmI } from './google.js';
 import { drivePaperDir } from '../planning/index.js';
 import { savePref } from '../planning/write.js';
 import { t } from '../i18n/t.js';
+import { toast } from '../ui/overlay.jsx';
 import '../app/saving/lines.js';
 
 const FOLDER = 'application/vnd.google-apps.folder';
@@ -40,7 +41,7 @@ function loadPicker() {
     const s = document.createElement('script'); s.src = 'https://apis.google.com/js/api.js'; s.async = true; s.onload = go; s.onerror = fail; document.head.appendChild(s);
   }));
 }
-// o: { mimes (null: any file), folder, parent + parentName, multi, title, labels: { mine, shared, drives } }. Gives
+// o: { mimes (null: any file), folder, both (files or folders, each as picked), parent + parentName, multi, title, labels: { mine, shared, drives } }. Gives
 // [{ id, name, size, mime, parent }], or [] when it is closed.
 export async function pick(o = {}) {
   if (!gcid()) throw Object.assign(new Error('setup'), { why: 'setup' });
@@ -53,7 +54,7 @@ export async function pick(o = {}) {
   return new Promise(res => {
     const mk = (label, set) => {
       const v = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setMode(P.DocsViewMode.LIST);
-      if (o.folder) v.setSelectFolderEnabled(true);
+      if (o.folder || o.both) v.setSelectFolderEnabled(true);
       if (o.mimes) v.setMimeTypes(o.mimes.concat(FOLDER).join(','));
       if (v.setLabel && label) v.setLabel(label);
       set(v); return v;
@@ -66,7 +67,7 @@ export async function pick(o = {}) {
     const b = new P.PickerBuilder().setOAuthToken(token).setAppId(gcid().split('-')[0]).setOrigin(location.origin);
     views.forEach(v => b.addView(v));
     b.enableFeature(P.Feature.SUPPORT_DRIVES).setCallback(d => {
-      if (d[P.Response.ACTION] === P.Action.PICKED) res((d[P.Response.DOCUMENTS] || []).map(x => o.folder && x.mimeType !== FOLDER ? (x.parentId ? { id: x.parentId, name: x.name, mimeType: FOLDER } : null) : x).filter(x => x && (o.folder || x.mimeType !== FOLDER)).map(x => ({ id: x.id, name: x.name, size: +x.sizeBytes || 0, mime: x.mimeType || '', ...(x.parentId ? { parent: x.parentId } : {}) })));
+      if (d[P.Response.ACTION] === P.Action.PICKED) res((d[P.Response.DOCUMENTS] || []).map(x => o.folder && x.mimeType !== FOLDER ? (x.parentId ? { id: x.parentId, name: x.name, mimeType: FOLDER } : null) : x).filter(x => x && (o.folder || o.both || x.mimeType !== FOLDER)).map(x => ({ id: x.id, name: x.name, size: +x.sizeBytes || 0, mime: x.mimeType || '', ...(x.parentId ? { parent: x.parentId } : {}) })));
       else if (d[P.Response.ACTION] === P.Action.CANCEL) res([]);
     });
     if (o.title) b.setTitle(o.title);
@@ -86,16 +87,34 @@ export async function filesOf(picked, want, onStep) {
   for (const d of picked) { const u = urlOf(d, want), r = await gfetch(u.url, {}, true, 'pick'); out.push(new File([await r.blob()], u.name.replace(/[\\/]+/g, '-'), { type: u.type || r.headers.get('content-type') || '' })); onStep && onStep(++n, picked.length); }
   return out;
 }
-// Fills a file input with files picked in Drive, then tells it they changed. o: { office, title, labels, say(n, of), picked(list), papers }. False when nothing was picked.
+// A folder from Google Drive. With drive.file the app gets only what is picked in the chooser: picking a folder hands over the folder,
+// never what is in it, and the app may not list it (developers.google.com/workspace/drive/api/guides/api-specific-auth: per-file
+// access). So the chooser shows folders to open and takes many papers at once; a folder picked as it is opens in a second chooser,
+// inside it, where she selects all its papers. Folders inside it are not read (a ZIP of the folder brings everything in one go).
+// Gives { list, dir }: the papers picked, and the folder picked, if one was.
+async function pickFolder(o) {
+  const got = await pick({ ...o, multi: true, both: true });
+  const dirs = got.filter(x => x.mime === FOLDER), list = got.filter(x => x.mime !== FOLDER), dir = dirs[0] || null;
+  if (dir) {
+    const more = await pick({ mimes: o.mimes, labels: o.labels, multi: true, parent: dir.id, parentName: dir.name, title: t('saving.drv_in', { name: dir.name }) });
+    for (const x of more) if (!list.some(y => y.id === x.id)) list.push(x);
+  }
+  if (dirs.length > 1) toast(t('saving.drv_one_dir', { name: dir.name }), { ms: 8000 });
+  return { list, dir };
+}
+// Fills a file input with files picked in Drive, then tells it they changed. o: { office, title, labels, say(n, of), picked(list, folder),
+// papers, inFolder (the papers of a folder: pickFolder above) }. False when nothing was picked.
 export async function fill(inp, o = {}) {
   const k = kinds(inp.accept, o.office || !!inp.dataset.office);
   // papers open first in the folder she last took papers from (src/app/drive.js gs.gPaperDir: only where the chooser opens)
   const dir = o.papers ? drivePaperDir.json(null) : null;
-  const picked = await pick({ multi: inp.multiple, mimes: k.mimes, title: o.title, labels: o.labels, ...(typeof dir === 'string' && dir ? { parent: dir } : {}) });
+  const where = { mimes: k.mimes, title: o.title, labels: o.labels, ...(typeof dir === 'string' && dir ? { parent: dir } : {}) };
+  const { list: picked, dir: folder } = o.inFolder ? await pickFolder(where) : { list: await pick({ multi: inp.multiple, ...where }), dir: null };
   if (!picked.length) return false;
-  if (o.papers && picked[0].parent) try { savePref('gs.gPaperDir', picked[0].parent); } catch (e) { console.error(e); }
+  const from = folder ? folder.id : picked[0].parent;
+  if (o.papers && from) try { savePref('gs.gPaperDir', from); } catch (e) { console.error(e); }
   const files = await filesOf(picked, k.want, o.say);
-  if (o.picked) o.picked(picked);
+  if (o.picked) o.picked(picked, folder);
   const dt = new DataTransfer(); files.forEach(f => dt.items.add(f));
   inp.files = dt.files;
   inp.dispatchEvent(new Event('change', { bubbles: true }));

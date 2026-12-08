@@ -7,11 +7,13 @@ import { json } from '../shared/ls.js';
 import * as K from '../engines/gkept.js';
 
 // The library as saved (gs.lib), with the shape the current app gives it on load: classes with units with items, and the loose holder.
+// With the gradebook's settings (book: the teacher's own assignment types, terms and weights) as saved, for reading only: changes go
+// through students/undo.js libraryChange, which reads the library afresh.
 export function readLibrary() {
   const l = library.json(null) || {};
   const cls = (Array.isArray(l.classes) ? l.classes : []).filter(c => c && c.id != null).map(c => ({ ...c, names: Array.isArray(c.names) ? c.names : [], units: (Array.isArray(c.units) ? c.units : []).map(u => ({ ...u, items: Array.isArray(u && u.items) ? u.items : [] })) }));
   const loose = l.loose && typeof l.loose === 'object' ? l.loose : { id: '', units: [] };
-  return { classes: cls, loose: { ...loose, id: loose.id || '', units: (Array.isArray(loose.units) ? loose.units : []).map(u => ({ ...u, items: Array.isArray(u && u.items) ? u.items : [] })) }, todo: l.todo || {}, me: l.me && typeof l.me === 'object' ? l.me : {} };
+  return { classes: cls, loose: { ...loose, id: loose.id || '', units: (Array.isArray(loose.units) ? loose.units : []).map(u => ({ ...u, items: Array.isArray(u && u.items) ? u.items : [] })) }, todo: l.todo || {}, me: l.me && typeof l.me === 'object' ? l.me : {}, ...(l.book && typeof l.book === 'object' ? { book: l.book } : {}) };
 }
 let keptReq = null;
 export function readKept() {

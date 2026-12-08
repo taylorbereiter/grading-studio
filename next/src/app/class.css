@@ -103,7 +103,9 @@
 .cp-setup h3{font-size:var(--t3);margin:0 0 10px}
 .cp-setup h4{font-size:var(--t2);margin:18px 0 8px;color:var(--ink2)}
 .cp-setup .seg{margin-bottom:8px}
-.cp-trow{display:grid;grid-template-columns:1fr 150px 150px 32px;gap:8px;align-items:center;margin-bottom:8px}
+.cp-trow{display:grid;grid-template-columns:1fr 1fr 32px;gap:8px;align-items:center;margin-bottom:8px}
+/* the term's name on a line of its own above its dates: beside them it was squeezed to a few letters (the sheet has two columns) */
+.cp-trow>:first-child{grid-column:1/-1}
 .cp-crow{display:grid;grid-template-columns:auto 1fr 96px 32px;gap:8px;align-items:center;margin-bottom:8px}
 .cp-crow .mv{display:flex}
 .cp-crow .nm small{display:block;margin-top:2px}
@@ -122,7 +124,7 @@
 .cp-ent th{font-weight:500;color:var(--mute);font-size:var(--t1)}
 .cp-ent .r{text-align:right}
 .cp-ent .seg button[aria-pressed="true"]{background:var(--acc-soft);color:var(--acc-ink)}
-@media (max-width:720px){.cp-setup{grid-template-columns:1fr}.cp-trow{grid-template-columns:1fr 1fr 32px}.cp-trow [data-tf="name"]{grid-column:1/-1}}
+@media (max-width:720px){.cp-setup{grid-template-columns:1fr}}
 /* under the gradebook, and the charts */
 .gfoot{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:16px}
 .gl2{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r3,12px);background:var(--s);color:var(--ink);cursor:pointer;font:inherit}

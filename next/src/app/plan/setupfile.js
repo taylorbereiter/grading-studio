@@ -74,9 +74,9 @@ export async function setupFrom(file) {
   let j; try { j = JSON.parse(await file.text()); } catch { toast(t('cal.setup_bad')); return false; }
   return applySetup(j);
 }
-export function loadSetupFile() {
+export function loadSetupFile(done) {
   const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
-  i.onchange = () => setupFrom(i.files[0]);
+  i.onchange = async () => { if (await setupFrom(i.files[0]) && done) done(); };
   i.click();
 }
 

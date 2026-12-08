@@ -267,6 +267,8 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
     let html = ''; try { html = engine(p).slideHtml(shown, l, false); } catch (e) { console.error(e); }
     const k = Math.min(w.innerWidth / 1280, w.innerHeight / 720);
     fitEl.innerHTML = '<div style="width:' + Math.floor(1280 * k) + 'px;height:' + Math.floor(720 * k) + 'px;overflow:hidden;position:relative"><div class="ls-slide" style="transform:scale(' + k + ');transform-origin:0 0">' + html + '</div></div>'; // not-words
+    // long text made smaller to fit, as on her own screen (plan/slide.jsx; src/planner/present.js copies the fitted slide)
+    try { engine(p).slideFit(fitEl.querySelector('.ls-slide'), 'show'); } catch (e) { console.error(e); }
   }
   useEffect(() => { paint(); }, [i, blank, out]);
   // Ending Present leaves a running timer in the corner of the app (plan/ptimer-float.jsx).

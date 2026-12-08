@@ -325,5 +325,7 @@
  "saving.mv_s3": "Lá, em Configurações, Salvamento e sincronização, clique em Trazer trabalho e escolha o arquivo.",
  "saving.mv_soon": "Faça isso logo: este endereço vai deixar de funcionar. Uma pasta vinculada também pode ser vinculada de novo no endereço novo.",
  "saving.mv_later": "Depois",
- "saving.mv_open": "Abrir o endereço novo"
+ "saving.mv_open": "Abrir o endereço novo",
+ "saving.drv_in": "Selecione todos os trabalhos em {name} (Ctrl+A ou ⌘A) e pressione Selecionar",
+ "saving.drv_one_dir": "Só {name} foi aberta. Traga uma pasta de cada vez."
 }

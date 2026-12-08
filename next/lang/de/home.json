@@ -146,5 +146,9 @@
  "home.dr_folder": "Einen Ordner…",
  "home.dr_scan": "Einen Scan zum Aufteilen…",
  "home.dr_match": "Dateien einer Klassenliste zuordnen…",
- "home.dr_failed": "Diese Arbeiten konnten nicht übernommen werden."
+ "home.dr_failed": "Diese Arbeiten konnten nicht übernommen werden.",
+ "home.dr_dfolder": "Einen Ordner aus Google Drive…",
+ "home.dr_dfolder_sub": "Ordner darin werden nicht gelesen. Eine ZIP-Datei des Ordners bringt alles auf einmal.",
+ "home.dr_dfolder_pick": "Wählen Sie den Ordner, oder öffnen Sie ihn und markieren Sie die Arbeiten darin",
+ "home.dr_dscan": "Einen Scan aus Google Drive…"
 }

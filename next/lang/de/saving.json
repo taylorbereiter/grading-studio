@@ -325,5 +325,7 @@
  "saving.mv_s3": "Klicken Sie dort unter Einstellungen, Speichern und Synchronisieren auf Arbeit übernehmen und wählen Sie die Datei.",
  "saving.mv_soon": "Bitte bald erledigen: Diese Adresse wird abgeschaltet. Ein verknüpfter Ordner lässt sich an der neuen Adresse wieder verknüpfen.",
  "saving.mv_later": "Später",
- "saving.mv_open": "Neue Adresse öffnen"
+ "saving.mv_open": "Neue Adresse öffnen",
+ "saving.drv_in": "Markieren Sie alle Arbeiten in {name} (Strg+A oder ⌘A) und drücken Sie dann Auswählen",
+ "saving.drv_one_dir": "Nur {name} wurde geöffnet. Bringen Sie einen Ordner nach dem anderen ein."
 }

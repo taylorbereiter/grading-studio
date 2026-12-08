@@ -83,7 +83,7 @@ export function AiSettings() {
         <span data-stai><Select label={t('prefs.ai_which')} value={other ? 'other' : a} onChange={pick}
           options={[{ value: '', label: t('prefs.ai_none') }, ...KNOWN.map(([n]) => ({ value: n, label: n })), { value: 'other', label: t('prefs.ai_other') }]} data-raw /></span>
         {other && <Box label={t('prefs.ai_its_name')} value={a} maxLength={30} save={use} data-raw data-staiother />}
-        {a && <Box label={t('prefs.ai_url')} hint={t('prefs.ai_url_about')} type="url" spellcheck="false" placeholder={usual(a) || 'https://'} value={urlClean(m.aiUrl)} maxLength={400} save={saveUrl} data-raw data-staiurl />}
+        {a && <Box label={t('prefs.ai_url')} hint={t('prefs.ai_url_about')} type="url" spellcheck={false} placeholder={usual(a) || 'https://'} value={urlClean(m.aiUrl)} maxLength={400} save={saveUrl} data-raw data-staiurl />}
         {a && <div class="st-line"><span>{t('prefs.ai_opens')}</span><Segmented label={t('prefs.ai_opens')} value={m.aiOpen === 'tab' ? 'tab' : 'side'} onChange={v => meDrop(t('prefs.ai_step_open'), 'aiOpen', v === 'tab' ? 'tab' : '')}
           options={[{ value: 'side', label: t('prefs.ai_side') }, { value: 'tab', label: t('prefs.ai_tab') }]} /></div>}
         {link && <div><Button size="sm" onClick={() => openBeside(link, m.aiOpen === 'tab')} data-staiopen>{t('prefs.ai_open_now', { name: a })}</Button></div>}

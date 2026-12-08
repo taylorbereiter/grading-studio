@@ -66,6 +66,8 @@ function steps() {
   return a;
 }
 export const undo = () => undoList.undo();
+// This screen's entries in the app's list, in the order they were made (mark/change.js impForget takes some out with their steps).
+export const ownSteps = () => entries;
 export const redo = () => undoList.redo();
 export const deleteSelected = () => { K.deleteSelected(); tell(); };
 
@@ -97,17 +99,21 @@ export function menuDo(act, k) {
 }
 // Scoring, as the current app's score panel does it (src/app/panels.js): each change is one undo step (gradeSnap), stamped with when
 // it changed (scoreTouched / touchGrade), and saved. The row the number keys score next starts on the first row with no score.
-let rowOn = -1, rowOf = null, rowKeyed = -1, ptsVisit = null;
+let rowOn = -1, rowOf = null, rowKeyed = -1, ptsVisit = null, slideFor = null;
 const open = () => { const s = state(); return s.batch && s.batch.students[s.cur]; };
 export function rowInHand() {
   const st = open(), s = state(); if (!st) return -1;
-  if (rowOf !== st) { rowOf = st; rowKeyed = -1; rowOn = s.setup.mode === 'rubric' ? s.setup.criteria.findIndex((_, i) => st.grade.rubric[i] == null) : -1; }
+  if (rowOf !== st) { rowOf = st; rowKeyed = slideFor = -1; rowOn = s.setup.mode === 'rubric' ? s.setup.criteria.findIndex((_, i) => st.grade.rubric[i] == null) : -1; }
   return rowOn;
 }
 export function pickRow(i) { rowInHand(); rowOn = i; rowKeyed = -1; tell(); }
-export function setRow(i, v, { toggle = true } = {}) {
+export function setRow(i, v, { toggle = true, slide } = {}) {
   const st = open(); if (!st) return;
-  rowInHand(); K.gradeSnap(st);
+  rowInHand(); const u = state().undoStack;
+  // a slider dragged (or moved by its arrow keys in one visit) is one step, however many scores it passes over (src/app/panels.js slideTo);
+  // any other step in between, or another student, starts a new one
+  if (!slide || slideFor !== u[u.length - 1]) K.gradeSnap(st);
+  slideFor = slide && u[u.length - 1];
   st.grade.rubric[i] = toggle && st.grade.rubric[i] === v ? null : v;
   K.scoreTouched(st, i); rowOn = i; rowKeyed = -1;
   saveSoon(); tell();
@@ -119,7 +125,8 @@ export function setPoints(raw, box) {
   if (m) { st.grade.pk = roundPct(+m[1]); const pp = pointsFor(st.grade.pk); st.grade.points = pp == null ? '' : String(pp); } else { delete st.grade.pk; st.grade.points = v; }
   K.scoreTouched(st); saveSoon(); tell();
 }
-export const leftPoints = () => { ptsVisit = null; };
+// the points box left, or a score slider taken up again (pressed, or reached with the keyboard): the next change is a step of its own
+export const leftPoints = () => { ptsVisit = slideFor = null; };
 export function setStatus(k) { const st = open(); if (!st) return; K.gradeSnap(st); K.setStatus(st, k); tell(); }
 export function setComment(text, { quiet } = {}) {
   const st = open(); if (!st) return;
@@ -187,10 +194,13 @@ function stampWork(b, data) {
   for (const st of b.students) for (const f of st.files) if (f.edited) ((data.s[st.key] ||= { f: {}, g: st.grade, h: {} }).e ||= {})[f.path] = f.edited;
   if (b.goneNow) data.gone = b.goneNow;
 }
+// The record saveNow builds holds her live scores and marks (g is st.grade, f a file's marks). The save stamps what it holds, then writes
+// it after a wait (the full copy) and hands it on (the folder and Drive queues, which write it later still): a copy, taken here, keeps
+// what is written the same as what was stamped, whatever she changes meanwhile (each change saves again).
 async function writeWork(b, data) {
   // 'saving' from the moment a write starts until the last one ends with no other due: an earlier write that ends while a change
   // waits its half second, or while a later write is under way, doesn't say saved (saveNowDone waits on it)
-  const seq = ++saveSeq; saveState = 'saving';
+  const seq = ++saveSeq; saveState = 'saving'; data = JSON.parse(JSON.stringify(data));
   if (leaving && W0) { try { W0.saveWorkLeaving(b.id, d => Object.assign(d, data), { hold: b }); } catch (e) { console.error(e); } return; }
   try {
     // the save layer (students/write.js) loads with the first save, so it isn't part of the tools' first load

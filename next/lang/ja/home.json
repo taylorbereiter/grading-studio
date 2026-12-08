@@ -146,5 +146,9 @@
  "home.dr_folder": "フォルダ…",
  "home.dr_scan": "分割するスキャン…",
  "home.dr_match": "名簿と照合するファイル…",
- "home.dr_failed": "これらの提出物は取り込めませんでした。"
+ "home.dr_failed": "これらの提出物は取り込めませんでした。",
+ "home.dr_dfolder": "Google Drive のフォルダ…",
+ "home.dr_dfolder_sub": "中のフォルダは読み込まれません。フォルダの ZIP なら一度にすべて取り込めます。",
+ "home.dr_dfolder_pick": "フォルダを選ぶか、開いて中の提出物を選択します",
+ "home.dr_dscan": "Google Drive のスキャン…"
 }

@@ -146,7 +146,8 @@ export function openNote(pg, m, isNew) {
       K.redrawAll(); ta.focus({ preventScroll: true }); return;
     }
     const x = e.target.closest('[data-x]');
-    if (x) { const gone = bank()[+x.dataset.x]; keepBank(t('mark.bank_remove'), l => l.filter(c => c !== gone), drawChips); return; }
+    // the × goes with its chip: the box keeps the keyboard, so Esc and Enter still close it
+    if (x) { const gone = bank()[+x.dataset.x]; ta.focus({ preventScroll: true }); keepBank(t('mark.bank_remove'), l => l.filter(c => c !== gone), drawChips); return; }
     const ch = e.target.closest('.chip');
     if (ch) { const txt = bank()[+ch.dataset.i]; ta.value = ta.value.trim() ? ta.value.trim() + ' ' + txt : txt; ta.focus(); return; }
     const b = e.target.closest('[data-a]'); if (!b) return;

@@ -1297,5 +1297,9 @@
  "setup.gw_f_pct": "パーセント",
  "setup.gw_f_xc": "加点",
  "setup.gw_f_status": "状態",
- "setup.gw_adj_list": "このメンバーだけ変えた点数"
+ "setup.gw_adj_list": "このメンバーだけ変えた点数",
+ "setup.w_dfolder": "Google Drive のフォルダ…",
+ "setup.w_dfolder_sub": "中のフォルダは読み込まれません。フォルダの ZIP なら一度にすべて取り込めます。",
+ "setup.w_dfolder_pick": "フォルダを選ぶか、開いて中の提出物を選択します",
+ "setup.w_dscan": "Google Drive のスキャン…"
 }

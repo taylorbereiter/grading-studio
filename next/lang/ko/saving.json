@@ -325,5 +325,7 @@
  "saving.mv_s3": "새 주소에서 설정의 저장과 동기화로 가서 작업 가져오기를 누르고 그 파일을 고르세요.",
  "saving.mv_soon": "곧 해 주세요. 이 주소는 더 이상 작동하지 않게 됩니다. 연결한 폴더는 새 주소에서 다시 연결할 수 있어요.",
  "saving.mv_later": "다음",
- "saving.mv_open": "새 주소 열기"
+ "saving.mv_open": "새 주소 열기",
+ "saving.drv_in": "{name}의 과제를 모두 선택한 다음(Ctrl+A 또는 ⌘A) 선택을 누르세요",
+ "saving.drv_one_dir": "{name}만 열었습니다. 폴더는 한 번에 하나씩 가져오세요."
 }

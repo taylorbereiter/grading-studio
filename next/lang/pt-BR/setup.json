@@ -1293,5 +1293,9 @@
  "setup.gw_f_pct": "Porcentagem",
  "setup.gw_f_xc": "Crédito extra",
  "setup.gw_f_status": "Situação",
- "setup.gw_adj_list": "Alterado para este colega"
+ "setup.gw_adj_list": "Alterado para este colega",
+ "setup.w_dfolder": "Uma pasta do Google Drive…",
+ "setup.w_dfolder_sub": "As pastas dentro dela não são lidas. Um ZIP da pasta traz tudo de uma vez.",
+ "setup.w_dfolder_pick": "Escolha a pasta, ou abra-a e selecione os trabalhos",
+ "setup.w_dscan": "Um escaneamento do Google Drive…"
 }

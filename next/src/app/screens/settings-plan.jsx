@@ -3,7 +3,7 @@
 // "setup", src/planner/lessons.js setup dialog and deck rules), changed here and saved as one with Save, as the Planner saves it;
 // a linked Planner folder gets timetable.json too. The slide template, its name and the teacher profile are kept as they are.
 import { h, Fragment } from 'preact';
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { Card, Button, IconButton, TextInput, Select, Switch, toast, EmptyState } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { href, PARTS } from '../router.js';
@@ -89,10 +89,32 @@ function ClassCard({ c, onChange, onRemove }) {
   </Card>;
 }
 
+// What she changed and didn't save is saved when she leaves the page (another screen, or the window closing), as Save would.
+async function keep(base, d) {
+  const next = mergeSetup(base, d, await plannerKv('setup'));
+  next.classes = next.classes.map(c => ({ ...c, name: c.name.trim(), course: (c.course || '').trim(), meets: c.meets.filter(m => /^\d\d:\d\d$/.test(m.start)).map(m => ({ dow: +m.dow, start: m.start, end: m.end || '', label: (m.label || '').trim() })) }));
+  for (const k of ['daysOff', 'events']) { const v = (next[k] || []).filter(x => isDate(x.date)).map(x => ({ date: x.date, ...(k === 'events' && isDate(x.to) && x.to > x.date ? { to: x.to } : {}), label: (x.label || '').trim() })); if (v.length) next[k] = v; else delete next[k]; }
+  for (const k of ['semStart', 'semEnd']) if (!isDate(next[k])) delete next[k];
+  await saveKv('setup', next);
+  return next;
+}
 export function TimetableSettings() {
   const p = usePlan();
   const [d, setD] = useState(null), [base, setBase] = useState(null), [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false);
+  const now = useRef({}); now.current = { d, base, dirty };
   useEffect(() => { if (p && !dirty) { const s = copy(p.setup || { classes: [] }); setD(s); setBase(copy(s)); } }, [p]);
+  useEffect(() => {
+    // a class left with no name keeps the name it had, and a new one with none is left out
+    const leave = () => {
+      const { d, base, dirty } = now.current; if (!dirty || !d || !base) return;
+      now.current = { ...now.current, dirty: false };
+      const had = new Map((base.classes || []).map(c => [c.id, c]));
+      const mine = { ...d, classes: (d.classes || []).map(c => (c.name.trim() ? c : had.has(c.id) ? { ...c, name: had.get(c.id).name } : null)).filter(Boolean) };
+      keep(base, mine).then(() => toast(t('plan.timetable_saved')), saveFailed);
+    };
+    window.addEventListener('pagehide', leave);
+    return () => { window.removeEventListener('pagehide', leave); leave(); };
+  }, []);
   if (!p || !d) return <div class="loading" aria-busy="true" />;
   const put = next => { setD(next); setDirty(true); };
   const deck = d.deck || {};
@@ -102,14 +124,13 @@ export function TimetableSettings() {
     if (bad) return toast(bad);
     setBusy(true);
     try {
-      const next = mergeSetup(base, d, await plannerKv('setup'));
-      next.classes = next.classes.map(c => ({ ...c, name: c.name.trim(), course: (c.course || '').trim(), meets: c.meets.filter(m => /^\d\d:\d\d$/.test(m.start)).map(m => ({ dow: +m.dow, start: m.start, end: m.end || '', label: (m.label || '').trim() })) }));
-      for (const k of ['daysOff', 'events']) { const v = (next[k] || []).filter(x => isDate(x.date)).map(x => ({ date: x.date, ...(k === 'events' && isDate(x.to) && x.to > x.date ? { to: x.to } : {}), label: (x.label || '').trim() })); if (v.length) next[k] = v; else delete next[k]; }
-      for (const k of ['semStart', 'semEnd']) if (!isDate(next[k])) delete next[k];
-      await saveKv('setup', next); setD(copy(next)); setBase(copy(next)); setDirty(false); toast(t('plan.timetable_saved'));
+      const next = await keep(base, d);
+      now.current.dirty = false; setD(copy(next)); setBase(copy(next)); setDirty(false); toast(t('plan.timetable_saved'));
     } catch (e) { saveFailed(e); } finally { setBusy(false); }
   };
-  const file = async how => { const S = await PARTS.setupFile(); if (how === 'save') S.saveSetupFile(d, p); else { setDirty(false); S.loadSetupFile(); } };
+  // a setup file put in place of the timetable: what she had changed here goes only once one is read
+  const loaded = async () => { const s = copy((await plannerKv('setup')) || { classes: [] }); setD(s); setBase(copy(s)); setDirty(false); };
+  const file = async how => { const S = await PARTS.setupFile(); if (how === 'save') S.saveSetupFile(d, p); else S.loadSetupFile(loaded); };
   return <div class="ttset">
     <div class="row gap"><Button size="sm" variant="quiet" icon="download" onClick={() => file('save')} data-setup-save>{t('cal.setup_save')}</Button>
       <Button size="sm" variant="quiet" icon="upload" onClick={() => file('load')} data-setup-load>{t('cal.setup_load')}</Button></div>
@@ -132,7 +153,7 @@ export function TimetableSettings() {
       <Select label={t('plan.rule_add')} value={deck.add || 'content'} options={ADD.map(k => ({ value: k, label: t(ADD_LINE[k]) }))} onChange={v => setDeck({ add: v === 'content' ? null : v })} />
     </Card>
     <div class="savebar"><span class="mute" role="status">{dirty ? t('plan.unsaved') : ''}</span><span class="grow" />
-      <Button variant="quiet" disabled={!dirty || busy} onClick={() => { setD(copy(p.setup || { classes: [] })); setDirty(false); }}>{t('common.cancel')}</Button>
+      <Button variant="quiet" disabled={!dirty || busy} onClick={() => { setD(copy(p.setup || { classes: [] })); setDirty(false); now.current.dirty = false; }}>{t('common.cancel')}</Button>
       <Button variant="primary" disabled={!dirty || busy} onClick={save} data-focus="save-timetable">{t('common.save')}</Button></div>
   </div>;
 }

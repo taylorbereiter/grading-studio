@@ -56,7 +56,7 @@ export function MySetup() {
         <Button size="sm" variant="quiet" onClick={() => setupPrompt(ai).then(setSee, e => console.error(e))} data-susee>{t('prefs.su_see')}</Button></li>
       <li><span>{t('prefs.su_step2')}</span></li>
     </ol>
-    <TextBox label={t('prefs.su_paste')} value={text} onInput={v => { setText(v); if (got) setGot(null); }} rows={5} spellcheck="false" data-raw data-supaste />
+    <TextBox label={t('prefs.su_paste')} value={text} onInput={v => { setText(v); if (got) setGot(null); }} rows={5} spellcheck={false} data-raw data-supaste />
     <div class="row gap"><Button variant="primary" disabled={busy || !text.trim()} onClick={() => check()} data-sucheck>{t('prefs.su_check')}</Button>
       <Button variant="quiet" icon="upload" disabled={busy} onClick={() => file.current.click()} data-sufile>{t('prefs.su_file')}</Button>
       <input type="file" accept=".json,.txt,application/json,text/plain" hidden ref={file} onChange={chosen} data-sufilein />

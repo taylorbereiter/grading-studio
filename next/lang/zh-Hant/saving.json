@@ -325,5 +325,7 @@
  "saving.mv_s3": "在那裡，到設定的 儲存和同步，按 帶入工作成果 並選擇該檔案。",
  "saving.mv_soon": "請盡快完成：這個網址將停止使用。已連結的資料夾也可以在新網址重新連結。",
  "saving.mv_later": "較晚",
- "saving.mv_open": "開啟新網址"
+ "saving.mv_open": "開啟新網址",
+ "saving.drv_in": "選取 {name} 中的所有作業（Ctrl+A 或 ⌘A），然後按「選取」",
+ "saving.drv_one_dir": "只打開了 {name}。請一次帶入一個資料夾。"
 }
