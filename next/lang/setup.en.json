@@ -1297,5 +1297,9 @@
  "setup.gw_f_pct": "Percent",
  "setup.gw_f_xc": "Extra credit",
  "setup.gw_f_status": "Status",
- "setup.gw_adj_list": "Changed for this partner"
+ "setup.gw_adj_list": "Changed for this partner",
+ "setup.w_dfolder": "A folder from Google Drive…",
+ "setup.w_dfolder_sub": "Folders inside it aren’t read. A ZIP of the folder brings everything at once.",
+ "setup.w_dfolder_pick": "Pick the folder, or open it and select its papers",
+ "setup.w_dscan": "A scan from Google Drive…"
 }

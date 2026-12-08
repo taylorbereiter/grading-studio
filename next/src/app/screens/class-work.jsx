@@ -148,7 +148,14 @@ export default function ClassWork({ classId, sub }) {
   };
   const pick = (it, el) => { want.current = it; fromDrive.current = null; el.current.value = ''; el.current.click(); };
   // From Google Drive (src/app/drive.js openFromDrive): the papers picked in Google's chooser come in as files from the computer do
-  const S = useSaving(), driveItem = it => (S && S.google().pickNow ? [{ label: t('file.from_drive_pick'), icon: 'drive', onSelect: () => { want.current = it; S.driveFill(files.current, { title: t('drive.pick_many'), papers: true, picked: p => { fromDrive.current = p[0] && { id: p[0].id, name: p[0].name, kind: p.length === 1 && /\.zip$/i.test(p[0].name) ? 'zip' : 'files' }; } }).catch(e => { console.error(e); toast(t('drive.failed')); }); } }] : []);
+  // A folder from Google Drive: the papers she selects in it, many at once (whole/pick.js fill, inFolder); A scan from Google Drive:
+  // one PDF, split onto names as a scan from the computer is
+  const S = useSaving(), canDrive = !!(S && S.google().pickNow);
+  const dFill = (it, el, o) => { want.current = it; fromDrive.current = null; S.driveFill(el.current, { papers: true, ...o }).catch(e => { console.error(e); toast(t('drive.failed')); }); };
+  const dKept = (p, dir) => { fromDrive.current = dir ? { id: dir.id, name: dir.name, kind: 'folder' } : p[0] && { id: p[0].id, name: p[0].name, kind: p.length === 1 && /\.zip$/i.test(p[0].name) ? 'zip' : 'files' }; };
+  const driveItem = it => (canDrive ? [{ label: t('file.from_drive_pick'), icon: 'drive', onSelect: () => dFill(it, files, { title: t('drive.pick_many'), picked: dKept }) },
+    { label: t('setup.w_dfolder'), sub: t('setup.w_dfolder_sub'), icon: 'drive', onSelect: () => dFill(it, files, { title: t('setup.w_dfolder_pick'), inFolder: true, picked: dKept }) }] : []);
+  const driveScan = it => (canDrive ? [{ label: t('setup.w_dscan'), icon: 'drive', onSelect: () => dFill(it, scan, { title: t('drive.pick_one') }) }] : []);
   // Files to match to a roster (mark/bringin.jsx MatchRoster): picked, matched to a class's names, then opened as above
   const [match, setMatch] = useState(null);
   // first: files or a whole folder (folder names often carry the student's name); it null: no assignment, a new download "Matched files"
@@ -256,9 +263,9 @@ export default function ClassWork({ classId, sub }) {
             {open ? <span class="wopen"><a class="btn sm" href={href('mark', st.m.id)}>{t('setup.w_open')}</a>
               {/* a newer copy of the papers: her work comes over (mark/carry.js) */}
               <Menu label={t('setup.w_again')} trigger={b => <IconButton {...b} icon="dots" size="sm" label={t('setup.w_again')} disabled={busy === it.id} data-again-for={it.id} />}
-                items={[{ label: t('setup.w_again_files'), icon: 'file', onSelect: () => pick(it, files) }, { label: t('setup.w_again_folder'), icon: 'folder', onSelect: () => pick(it, folder) }, ...driveItem(it), { label: t('setup.w_scan'), icon: 'image', onSelect: () => pick(it, scan) }, { label: t('setup.mr_menu'), icon: 'people', onSelect: () => matchFor(it) }, ...noPapers(it), edit(it), quiz(it), more(it), ...itemSteps(it, u), ...links(it), forget(it, st.m)]} /></span>
+                items={[{ label: t('setup.w_again_files'), icon: 'file', onSelect: () => pick(it, files) }, { label: t('setup.w_again_folder'), icon: 'folder', onSelect: () => pick(it, folder) }, ...driveItem(it), { label: t('setup.w_scan'), icon: 'image', onSelect: () => pick(it, scan) }, ...driveScan(it), { label: t('setup.mr_menu'), icon: 'people', onSelect: () => matchFor(it) }, ...noPapers(it), edit(it), quiz(it), more(it), ...itemSteps(it, u), ...links(it), forget(it, st.m)]} /></span>
               : <span class="wopen"><Menu label={t('setup.w_bring')} trigger={b => <Button {...b} size="sm" icon="upload" disabled={busy === it.id} data-bring-for={it.id}>{t('setup.w_bring')}</Button>}
-                items={[{ label: t('setup.w_files'), icon: 'file', onSelect: () => pick(it, files) }, { label: t('setup.w_folder'), icon: 'folder', onSelect: () => pick(it, folder) }, ...driveItem(it), { label: t('setup.w_scan'), icon: 'image', onSelect: () => pick(it, scan) }, { label: t('setup.mr_menu'), icon: 'people', onSelect: () => matchFor(it) }, rubricIn(it), ...noPapers(it)]} />
+                items={[{ label: t('setup.w_files'), icon: 'file', onSelect: () => pick(it, files) }, { label: t('setup.w_folder'), icon: 'folder', onSelect: () => pick(it, folder) }, ...driveItem(it), { label: t('setup.w_scan'), icon: 'image', onSelect: () => pick(it, scan) }, ...driveScan(it), { label: t('setup.mr_menu'), icon: 'people', onSelect: () => matchFor(it) }, rubricIn(it), ...noPapers(it)]} />
               <Menu label={t('setup.u_item_more', { name: it.name })} trigger={b => <IconButton {...b} icon="dots" size="sm" label={t('setup.u_item_more', { name: it.name })} data-more-for={it.id} />} items={[edit(it), quiz(it), ...quizScan(it), more(it), ...itemSteps(it, u), ...links(it)]} /></span>}
             {shown.has(it.id) && <Details it={it} st={st} />}
           </li>; })}</ul>}

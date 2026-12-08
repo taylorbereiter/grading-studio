@@ -325,5 +325,7 @@
  "saving.mv_s3": "There, in Settings, Saving and sync, press Bring work in and choose the file.",
  "saving.mv_soon": "Please do this soon: this address will stop working. A linked folder can be linked again at the new address too.",
  "saving.mv_later": "Later",
- "saving.mv_open": "Open the new address"
+ "saving.mv_open": "Open the new address",
+ "saving.drv_in": "Select all the papers in {name} (Ctrl+A or ⌘A), then press Select",
+ "saving.drv_one_dir": "Only {name} was opened. Bring in one folder at a time."
 }

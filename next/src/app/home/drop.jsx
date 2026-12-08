@@ -2,8 +2,9 @@
 // - dropped anywhere on Home: files, a folder or a ZIP, read as they come (a single folder is the download itself, its name the
 //   download's); while files are dragged over, Home says where they go. A lesson pack, a lesson file or a .lesson.json dropped here
 //   still goes to the Planner (plan/packs.js dropped), as it does anywhere else;
-// - Bring in papers, a menu on Home: Files or a ZIP…, A folder…, From Google Drive…, A scan to split… (split onto a class's names,
-//   mark/split.jsx) and Files to match to a roster… (mark/bringin.jsx), the same as on an assignment, with none yet.
+// - Bring in papers, a menu on Home: Files or a ZIP…, A folder…, From Google Drive…, A folder from Google Drive…, A scan to split…
+//   (split onto a class's names, mark/split.jsx), A scan from Google Drive… and Files to match to a roster… (mark/bringin.jsx), the
+//   same as on an assignment, with none yet. The Drive items only once Google is connected.
 // This part is light and carries no lines of its own: Home's words come as L, and the bringing in itself (with the marking
 // screen's lines) is a part loaded once something is dropped or picked (home/bring.jsx, PARTS.homebring).
 import { h, Fragment } from 'preact';
@@ -84,13 +85,20 @@ export function HomeBring({ L }) {
   const S = useSaving(), [bring, box, busy] = useBring(L), [part, setPart] = useState(null), drive = useRef(null);
   const fl = useRef(null), fd = useRef(null), sc = useRef(null);
   const pick = r => { drive.current = null; r.current.value = ''; r.current.click(); };
-  const took = l => { const d = drive.current; drive.current = null; bring(picked(l), { drive: d }); };
+  // papers from a folder in Drive: the download takes the folder's name, as a folder from the computer does
+  const took = l => { const d = drive.current, got = picked(l); drive.current = null; if (d && d.kind === 'folder' && !got.label) got.label = d.name; bring(got, { drive: d }); };
   const scan = f => f && Promise.all([PARTS.split(), readLib()]).then(([M, lib]) => setPart({ split: M, f, lib }), e => console.error(e));
   const match = () => Promise.all([PARTS.bringin(), readLib()]).then(([B, lib]) => setPart({ B, lib, ask: true }), e => console.error(e));
   const g = S ? S.google() : {};
+  // Google's chooser: papers (many at once), the papers of a folder (whole/pick.js fill, inFolder), or one scan to split
+  const dFill = (r, o) => S.driveFill(r.current, { papers: true, ...o }).catch(e => { console.error(e); toast(t('drive.failed')); });
+  const dKept = (p, dir) => { drive.current = dir ? { id: dir.id, name: dir.name, kind: 'folder' } : p[0] && { id: p[0].id, name: p[0].name, kind: p.length === 1 && /\.zip$/i.test(p[0].name) ? 'zip' : 'files' }; };
   const items = [{ label: L.files, icon: 'file', onSelect: () => pick(fl) }, { label: L.folder, icon: 'folder', onSelect: () => pick(fd) },
-    ...(g.pickNow ? [{ label: t('file.from_drive_pick'), icon: 'drive', onSelect: () => S.driveFill(fl.current, { title: t('drive.pick_many'), papers: true, picked: p => { drive.current = p[0] && { id: p[0].id, name: p[0].name, kind: p.length === 1 && /\.zip$/i.test(p[0].name) ? 'zip' : 'files' }; } }).catch(e => { console.error(e); toast(t('drive.failed')); }) }] : []),
-    { label: L.scan, icon: 'image', onSelect: () => pick(sc) }, { label: L.match, icon: 'people', onSelect: match }];
+    ...(g.pickNow ? [{ label: t('file.from_drive_pick'), icon: 'drive', onSelect: () => dFill(fl, { title: t('drive.pick_many'), picked: dKept }) },
+      { label: L.dfolder, sub: L.dfolder_sub, icon: 'drive', onSelect: () => dFill(fl, { title: L.dfolder_pick, inFolder: true, picked: dKept }) }] : []),
+    { label: L.scan, icon: 'image', onSelect: () => pick(sc) },
+    ...(g.pickNow ? [{ label: L.dscan, icon: 'drive', onSelect: () => dFill(sc, { title: t('drive.pick_one') }) }] : []),
+    { label: L.match, icon: 'people', onSelect: match }];
   return <>
     <Menu label={L.bring} items={items} trigger={b => <Button {...b} icon="upload" disabled={busy} data-hbring>{L.bring}</Button>} />
     <input ref={fl} type="file" multiple hidden accept=".zip,.pdf,.docx,.docm,.doc,.png,.jpg,.jpeg,.heic,.heif,.gif,.webp,.mp4,.mov,.m4v,.webm,.mp3,.m4a,.wav,.txt,.md" onChange={e => took(e.currentTarget.files)} data-hbring-in="files" />

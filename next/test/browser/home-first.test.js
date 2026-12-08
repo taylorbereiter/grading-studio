@@ -179,8 +179,8 @@ test('A-052 to A-057, A-063, A-064: Bring in papers on Home: Choose files…, A 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-home-')), zip = path.join(dir, 'Book review.zip'); fs.writeFileSync(zip, zipOf(await standardFiles()));
   const p = await home(ctx, errors, seed(), D);
   await p.waitForSelector('[data-hbring]', { timeout: 15000 });
-  const items = async () => { await p.click('[data-hbring]'); await p.waitForSelector('[role="menuitem"]', { visible: true }); return p.$$eval('[role="menuitem"]', l => l.map(e => e.textContent)); };
-  assert.deepEqual(await items(), ['Files or a ZIP…', 'A folder…', 'From Google Drive', 'A scan to split…', 'Files to match to a roster…']);
+  const items = async () => { await p.click('[data-hbring]'); await p.waitForSelector('[role="menuitem"]', { visible: true }); return p.$$eval('[role="menuitem"] b', l => l.map(e => e.textContent)); };
+  assert.deepEqual(await items(), ['Files or a ZIP…', 'A folder…', 'From Google Drive', 'A folder from Google Drive…', 'A scan to split…', 'A scan from Google Drive…', 'Files to match to a roster…']);
   await p.keyboard.press('Escape');
   // Files to match to a roster…: files or a whole folder first
   await p.click('[data-hbring]'); await p.waitForSelector('[role="menuitem"]', { visible: true });

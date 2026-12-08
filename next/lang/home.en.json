@@ -146,5 +146,9 @@
  "home.dr_folder": "A folder…",
  "home.dr_scan": "A scan to split…",
  "home.dr_match": "Files to match to a roster…",
- "home.dr_failed": "These papers couldn’t be brought in."
+ "home.dr_failed": "These papers couldn’t be brought in.",
+ "home.dr_dfolder": "A folder from Google Drive…",
+ "home.dr_dfolder_sub": "Folders inside it aren’t read. A ZIP of the folder brings everything at once.",
+ "home.dr_dfolder_pick": "Pick the folder, or open it and select its papers",
+ "home.dr_dscan": "A scan from Google Drive…"
 }

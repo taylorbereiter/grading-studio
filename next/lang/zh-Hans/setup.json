@@ -1297,5 +1297,9 @@
  "setup.gw_f_pct": "百分比",
  "setup.gw_f_xc": "额外加分",
  "setup.gw_f_status": "状态",
- "setup.gw_adj_list": "为这位组员改过的分数"
+ "setup.gw_adj_list": "为这位组员改过的分数",
+ "setup.w_dfolder": "Google Drive 中的文件夹…",
+ "setup.w_dfolder_sub": "不会读取其中的子文件夹。文件夹的 ZIP 可一次带入全部。",
+ "setup.w_dfolder_pick": "选择文件夹，或打开它并选中其中的作业",
+ "setup.w_dscan": "Google Drive 中的扫描件…"
 }

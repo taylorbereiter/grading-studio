@@ -146,5 +146,9 @@
  "home.dr_folder": "文件夹…",
  "home.dr_scan": "要拆分的扫描件…",
  "home.dr_match": "要与名单配对的文件…",
- "home.dr_failed": "这些作业无法导入。"
+ "home.dr_failed": "这些作业无法导入。",
+ "home.dr_dfolder": "Google Drive 中的文件夹…",
+ "home.dr_dfolder_sub": "不会读取其中的子文件夹。文件夹的 ZIP 可一次带入全部。",
+ "home.dr_dfolder_pick": "选择文件夹，或打开它并选中其中的作业",
+ "home.dr_dscan": "Google Drive 中的扫描件…"
 }

@@ -325,5 +325,7 @@
  "saving.mv_s3": "Allí, en Ajustes, Guardado y sincronización, pulsa Traer trabajo y elige el archivo.",
  "saving.mv_soon": "Hazlo pronto: esta dirección dejará de funcionar. Una carpeta vinculada también se puede volver a vincular en la nueva dirección.",
  "saving.mv_later": "Después",
- "saving.mv_open": "Abrir la dirección nueva"
+ "saving.mv_open": "Abrir la dirección nueva",
+ "saving.drv_in": "Selecciona todos los trabajos de {name} (Ctrl+A o ⌘A) y pulsa Seleccionar",
+ "saving.drv_one_dir": "Solo se abrió {name}. Trae una carpeta cada vez."
 }
