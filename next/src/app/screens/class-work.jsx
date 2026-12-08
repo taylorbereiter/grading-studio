@@ -209,7 +209,7 @@ export default function ClassWork({ classId, sub }) {
       <p>{t('setup.c_ask_q')}</p></Dialog>}
     <input ref={files} type="file" multiple hidden accept=".zip,.pdf,.docx,.docm,.doc,.png,.jpg,.jpeg,.heic,.heif,.gif,.webp,.mp4,.mov,.m4v,.webm,.mp3,.m4a,.wav,.txt,.md"
       onChange={e => bring(want.current, e.currentTarget.files)} data-bring="files" />
-    <input ref={folder} type="file" multiple hidden webkitdirectory="" onChange={e => bring(want.current, e.currentTarget.files)} data-bring="folder" />
+    <input ref={folder} type="file" multiple hidden webkitdirectory onChange={e => bring(want.current, e.currentTarget.files)} data-bring="folder" />
     {/* a scan of everyone's papers, split page by page onto names (mark/split.jsx) */}
     <input ref={scan} type="file" hidden accept=".pdf,application/pdf" data-bring="scan"
       onChange={e => { const f = e.currentTarget.files[0], it = want.current; if (f) PARTS.split().then(S => setSplit({ S, f, it }), er => console.error(er)); }} />
