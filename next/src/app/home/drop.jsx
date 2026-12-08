@@ -94,7 +94,7 @@ export function HomeBring({ L }) {
   return <>
     <Menu label={L.bring} items={items} trigger={b => <Button {...b} icon="upload" disabled={busy} data-hbring>{L.bring}</Button>} />
     <input ref={fl} type="file" multiple hidden accept=".zip,.pdf,.docx,.docm,.doc,.png,.jpg,.jpeg,.heic,.heif,.gif,.webp,.mp4,.mov,.m4v,.webm,.mp3,.m4a,.wav,.txt,.md" onChange={e => took(e.currentTarget.files)} data-hbring-in="files" />
-    <input ref={fd} type="file" multiple hidden webkitdirectory="" onChange={e => took(e.currentTarget.files)} data-hbring-in="folder" />
+    <input ref={fd} type="file" multiple hidden webkitdirectory onChange={e => took(e.currentTarget.files)} data-hbring-in="folder" />
     <input ref={sc} type="file" hidden accept=".pdf,application/pdf" onChange={e => scan(e.currentTarget.files[0])} data-hbring-in="scan" />
     {part && part.split && <part.split.Split file={part.f} asg={null} lib={part.lib} onClose={() => setPart(null)} />}
     {part && part.B && part.ask && <part.B.FilesOrFolder kind="match" onClose={() => setPart(null)} onPick={list => setPart({ ...part, ask: false, list })} />}
