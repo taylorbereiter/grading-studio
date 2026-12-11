@@ -1,0 +1,36 @@
+# Pictures of the app at the iPhone Duo's two screen sizes, folded and open, upright and on its side. Runs only on the duo-screens
+# branch (or by hand), so it never touches main or the live site. Every paper, name and score is made up.
+name: Duo screens
+on:
+  push:
+    branches: [duo-screens]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  duo:
+    name: Duo screens
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Common free fonts
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update -qq && sudo apt-get install -y -qq fonts-liberation fonts-dejavu fonts-noto-color-emoji || echo "fonts not installed"
+          mkdir -p ~/.config/fontconfig && cp test/tools/ci-fonts.conf ~/.config/fontconfig/fonts.conf || true
+          fc-cache -f >/dev/null || true
+      - name: Pictures at the Duo's sizes
+        run: node next/tools/duo-shots.js --out out/duo
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: duo-screens
+          path: out/duo
+          if-no-files-found: ignore
+          retention-days: 14
