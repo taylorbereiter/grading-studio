@@ -1,0 +1,23 @@
+# Runs the Only this student and Drive sync check on its own branch (or by hand), so it never touches main or the live site.
+# Every paper, name and score is made up, and the test browser can reach nothing but this computer.
+name: Only this student sync check
+on:
+  push:
+    branches: [solo-sync-test]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  solo:
+    name: Only this student sync check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: The check, three times
+        run: for i in 1 2 3; do node --test next/test/browser/solo-sync.test.js || exit 1; done
