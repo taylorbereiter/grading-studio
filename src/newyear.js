@@ -334,9 +334,9 @@ async function nyReplace(B, rd, was, stamp) {
   await tabsFinish(); tabsOver('go');
   const schWas = localStorage.getItem('gs.school');   // the school resources belong to the school, not to one year: what is here stays
   await gsData.snapshot('Before opening ' + (B.info.year || 'an archived year'), gsData.version());
-  checkArchive(stamp, await localState(), carryLs());
+  const verify = async () => checkArchive(stamp, await localState(), carryLs());
+  if (fld.state !== 'none') await folderUnlink(verify); else await verify();
   batch = null; clearTimeout(saveT); saveBad.clear();
-  if (fld.state !== 'none') await folderUnlink();
   const years = Array.isArray(lib.years) ? lib.years : [];
   for (const n of ['papers', 'work', 'meta', 'edits']) await kdo(n, 'readwrite', o => o.clear());
   await idbDo('readwrite', o => o.clear());

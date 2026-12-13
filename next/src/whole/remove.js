@@ -13,8 +13,10 @@ export async function removeInfo() {
   return { ...state, folder: F.state !== 'none' ? F.name : '' };
 }
 export async function removeHere(stamp) {
-  if (!stamp || stamp !== (await removeInfo()).stamp) throw Object.assign(new Error('Work changed during confirmation'), { changed: true });
-  if (F.mod && F.state !== 'none') await F.mod.unlink();
+  const verify = async () => {
+    if (!stamp || stamp !== (await removeInfo()).stamp) throw Object.assign(new Error('Work changed during confirmation'), { changed: true });
+  };
+  if (F.mod && F.state !== 'none') await F.mod.unlink(verify); else await verify();
   await removeAllWork();
   await dropSchoolFilesAndFocus();
 }

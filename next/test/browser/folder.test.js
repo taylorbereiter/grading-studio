@@ -17,7 +17,8 @@ function serveSite() {
     let p = decodeURIComponent(req.url.split('?')[0]);
     if (p === '/blank') { res.writeHead(200, { 'Content-Type': TYPES.html }); return res.end('<!doctype html><title>blank</title>'); }
     if (p === '/next/') p = '/next/index.html';
-    const ok = /^\/next\/(index\.html|sw\.js|version\.json|dist\/[\w-]+\.(js|css|woff2|webp))$/.test(p) || onDisk.extra(p);
+    if (p === '/') p = '/index.html';
+    const ok = p === '/index.html' || p === '/next/proof.html' || /^\/next\/(index\.html|sw\.js|version\.json|dist\/[\w-]+\.(js|css|woff2|webp))$/.test(p) || onDisk.extra(p);
     const f = onDisk(p);
     if (!ok || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store' }); res.end(fs.readFileSync(f));
@@ -46,6 +47,52 @@ const inFolder = (p, sub) => p.evaluate(async sub => {
 }, sub);
 const workOf = (p, id) => p.evaluate(id => new Promise(res => { const r = indexedDB.open('grading-studio-keep'); r.onupgradeneeded = () => r.transaction.abort(); r.onsuccess = () => { const db = r.result; if (!db.objectStoreNames.contains('work')) return res(null); const q = db.transaction('work').objectStore('work').get(id); q.onsuccess = () => { db.close(); res(q.result || null); }; }; r.onerror = () => res(null); }), id);
 const toasts = p => p.$$eval('.toast', l => l.map(e => e.textContent).join(' | ')).catch(() => '');
+
+test('stopping the folder during a read cannot reattach it or write after it stops', async () => {
+  for (const classic of [false, true]) {
+    const p = await open();
+    try {
+      await p.goto(srv.url + (classic ? '' : 'next/proof.html'));
+      await p.waitForFunction(old => old ? window.__gs?.folderUse : window.__next?.write, {}, classic);
+      const result = await p.evaluate(async old => {
+        if (!old) await __next.start();
+        const s = old ? __gs : __next.saving();
+        const state = () => old ? s.folderState().state : s.folder().state;
+        await s.folderUse(await window.showDirectoryPicker());
+        await s.folderWait();
+        // If deleting the saved handle fails, the next launch can still reconnect.
+        const store = IDBObjectStore.prototype, del = store.delete;
+        let failed = false;
+        store.delete = function (k) {
+          if (this.transaction.db.name === 'grading-studio-folder' && k === 'dir') throw new Error('Link still present');
+          return del.apply(this, arguments);
+        };
+        try { await (old ? s.folderUnlink() : s.folderStop()); }
+        catch (e) { failed = e.message === 'Link still present'; }
+        finally { store.delete = del; }
+        const before = state(), proto = FileSystemFileHandle.prototype, read = proto.getFile;
+        let pause, unblock, stopped = false;
+        const hit = new Promise(r => { pause = r; }), gate = new Promise(r => { unblock = r; });
+        proto.getFile = async function () {
+          if (this.name === 'gs-folder.json') { pause(); await gate; }
+          return read.call(this);
+        };
+        try {
+          const reading = old ? s.folderReconcile() : s.folderResume();
+          await Promise.race([hit, reading.then(() => { throw new Error('Folder read was not exercised'); })]);
+          const stop = (old ? s.folderUnlink() : s.folderStop()).then(() => { stopped = true; });
+          await Promise.race([stop, new Promise(r => setTimeout(r, 100))]);
+          const early = stopped;
+          unblock();
+          await Promise.all([reading, stop]);
+          return { failed, before, early, after: state() };
+        } finally { unblock(); proto.getFile = read; }
+      }, classic);
+      assert.deepEqual(result, { failed: true, before: 'ok', early: false, after: 'none' }, classic ? 'Classic' : 'current');
+      assert.ok((await inFolder(p)).includes('gs-folder.json'));
+    } finally { await p.close(); }
+  }
+});
 
 test('the linked folder: chosen in Settings, saved to, kept after a reload, and everything comes back to a cleared browser', async () => {
   const p = await open();

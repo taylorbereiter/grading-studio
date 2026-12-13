@@ -402,6 +402,7 @@ async function vkSync(full) {
 
 /* the write queue */
 function kick() {
+  if (fld.stopping) return;
   if (F.state === 'none' || F.state === 'ask' || F.state === 'lost' || fld.run || fld.sync) return;
   if (!fld.work.size && !fld.lib && !fld.gone.size) return;
   fld.run = runQueue().finally(() => { fld.run = null; kick(); });
@@ -442,12 +443,18 @@ async function trouble(e) {
 // Back to working: no folder change is taken on trust, so everything is compared again.
 export async function resume(ask) {
   clearTimeout(fld.timer);
-  if (!fld.picked) return false;
+  const picked = fld.picked;
+  if (!picked || fld.stopping) return false;
   let p = 'lost';
   try { p = await fld.picked.queryPermission({ mode: 'readwrite' }); if (p !== 'granted' && ask) p = await fld.picked.requestPermission({ mode: 'readwrite' }); } catch (e) { console.error(e); }
+  if (picked !== fld.picked || fld.stopping) return false;
   if (p !== 'granted') { set(p === 'lost' ? 'lost' : 'ask'); return false; }
   fld.day = '';
-  try { fld.root = await rootOf(fld.picked); await reconcile(); return true; } catch (e) { await trouble(e); return false; }
+  try {
+    const root = await rootOf(picked);
+    if (picked !== fld.picked || fld.stopping) return false;
+    fld.root = root; await reconcile(); return true;
+  } catch (e) { if (picked === fld.picked && !fld.stopping) await trouble(e); return false; }
 }
 async function rootOf(picked) {
   const has = async d => { try { await d.getFileHandle('gs-folder.json'); return true; } catch (e) { if (e.name === 'NotFoundError' || e.name === 'TypeMismatchError') return false; throw e; } };
@@ -464,6 +471,7 @@ If this browser is ever cleared, open Grading Studio, link this folder again, an
 `;
 // The browser and the folder compared, per student, and each brought up to date with the other.
 export function reconcile() {
+  if (fld.stopping) return;
   if (fld.sync) { fld.again = true; return fld.sync; }
   fld.sync = reconcileNow().catch(trouble).finally(() => {
     fld.sync = null; fld.have = null;
@@ -540,17 +548,26 @@ async function reconcileNow() {
 /* linking, and after each save */
 export async function boot(h) { fld.picked = h; F.name = h.name; await resume(false); }
 export async function use(h) {
+  if (fld.stopping) throw new Error('Folder busy');
   fld.picked = h; F.name = h.name; F.booted = true; set('saving'); fld.info.clear(); fld.seen.clear();
   await folderHandle.put(h, 'dir');
   return resume(false);
 }
 export async function pick() { await use(await window.showDirectoryPicker({ id: 'gs-folder', mode: 'readwrite' })); return F.state; }
 export const snaps = async () => fld.root ? snapList() : [];
-export async function unlink() {
-  await folderHandle.del('dir').catch(() => {});
-  clearTimeout(fld.timer);
-  Object.assign(fld, { picked: null, root: null, hold: {}, holdSet: {}, holdLib: {}, asks: [], lib: false }); fld.work.clear(); fld.gone.clear(); fld.info.clear(); fld.seen.clear();
-  F.name = ''; set('none');
+export async function unlink(verify) {
+  // A merge in flight can still bring in grades and set the state back to
+  // saved. Let it finish before unlinking or confirming a destructive change.
+  if (fld.stopping) throw new Error('Folder busy');
+  fld.stopping = true;
+  try {
+    await Promise.all([fld.run, fld.sync]);
+    if (verify) await verify();
+    await folderHandle.del('dir');
+    clearTimeout(fld.timer);
+    Object.assign(fld, { picked: null, root: null, hold: {}, holdSet: {}, holdLib: {}, asks: [], lib: false }); fld.work.clear(); fld.gone.clear(); fld.info.clear(); fld.seen.clear();
+    F.name = ''; set('none');
+  } finally { fld.stopping = false; kick(); }
 }
 // A save through the layer, or a write taken in from the Drive sync.
 export function saved(e) {

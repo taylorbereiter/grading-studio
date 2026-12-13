@@ -103,7 +103,11 @@ export function FolderCard() {
     catch (e) { if (!e || e.name !== 'AbortError') { console.error(e); toast(t('saving.f_bad')); } }
     finally { setBusy(false); }
   };
-  const stop = async () => { setAsk(null); await S.folderStop(); toast(t('saving.f_stopped')); };
+  const stop = async () => {
+    setAsk(null);
+    try { await S.folderStop(); toast(t('saving.f_stopped')); }
+    catch (e) { console.error(e); toast(t('saving.f_bad')); }
+  };
   const decided = ans => { setAsk(null); if (ans) S.folderDecide(ans); };
   return <Card title={t('saving.where_h')} data-svwhere>
     <p class={w.warn ? 'sv-warn' : ''} data-svsay={f.state}>{w.tip ? t('saving.w_line2', { text: w.text, tip: w.tip }) : t('saving.w_line', { text: w.text })}</p>

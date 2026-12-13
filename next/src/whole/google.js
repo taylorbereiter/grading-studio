@@ -29,6 +29,10 @@ if (typeof location !== 'undefined') {
   } else try { const k = JSON.parse(sessionStorage.getItem('gs.gTok')); if (k && k.exp > Date.now()) { G.token = k.t; G.exp = k.exp; G.scope = k.scope || ''; } } catch {}
 }
 export function gRedirect(scope, quiet) {
+  // The reconnect timer can fire while the browser is still leaving for
+  // a requested sign-in. It must not replace that request or its state.
+  if (quiet && G.redirecting) return;
+  G.redirecting = true;
   const st = crypto.getRandomValues(new Uint32Array(2)).join('');
   try { sessionStorage.setItem('gs.gState', st); } catch {}
   location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: gcid(), redirect_uri: back(), response_type: 'token', scope, include_granted_scopes: 'true', state: st, ...(G.email ? { login_hint: G.email } : {}), ...(quiet ? { prompt: 'none' } : {}) });

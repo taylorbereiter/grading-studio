@@ -57,6 +57,47 @@ async function syncNew(p, D) {
   await p.waitForFunction(() => localStorage.getItem('gs.syncAt') && document.querySelector('[data-svstate]')?.textContent === 'synced');
 }
 
+test('the startup reconnect cannot replace a sign-in already requested in a phone tab', async () => {
+  for (const classic of [false, true]) {
+    const ctx = await browser.createBrowserContext(), p = await page(ctx, []);
+    try {
+      const attempts = [];
+      await p.setRequestInterception(true);
+      p.on('request', r => {
+        if (r.url().startsWith(srv.url) || /^(data|blob):/.test(r.url())) return r.continue();
+        if (r.url().startsWith('https://accounts.google.com/o/oauth2/v2/auth?')) {
+          // A synthetic 204 leaves the requesting page in place. No request
+          // leaves the test, and the delayed reconnect can now run.
+          attempts.push(new URL(r.url()).searchParams.get('prompt'));
+          return r.respond({ status: 204 });
+        }
+        return r.abort();
+      });
+      await p.evaluateOnNewDocument(() => {
+        Object.defineProperty(navigator, 'standalone', { get: () => true });
+        // Hold the two apps' 400 ms reconnect timer until the user has acted.
+        const later = window.setTimeout.bind(window), gate = new Promise(r => { window.releaseStartup = r; });
+        window.setTimeout = (fn, ms, ...args) => ms === 400 && typeof fn === 'function'
+          ? later(() => gate.then(() => fn(...args)), ms) : later(fn, ms, ...args);
+      });
+      await p.goto(srv.url + 'blank'); await plant(p, { ls: { ...signedIn, 'gs.gcid': JSON.stringify('1234-test.apps.googleusercontent.com') } });
+      if (classic) {
+        await p.goto(srv.url); await p.waitForFunction(() => !!window.__gs?.gIn);
+        await p.evaluate(() => { __gs.gIn('pick').catch(() => {}); });
+      } else {
+        await p.goto(srv.url + 'next/#/settings/saving'); const button = '[data-svagain]:not([disabled]), [data-svsync]:not([disabled])';
+        await p.waitForSelector(button, { timeout: 5000 }); await p.click(button);
+      }
+      assert.ok(await until(() => attempts.length));
+      const request = await p.evaluate(() => { window.releaseStartup(); return sessionStorage.getItem('gs.gState'); });
+      assert.ok(request);
+      await p.waitForFunction(() => sessionStorage.getItem('gs.gQuiet'), { polling: 50, timeout: 5000 });
+      assert.equal(await p.evaluate(() => sessionStorage.getItem('gs.gState')), request);
+      assert.deepEqual(attempts, [null]);
+    } finally { await ctx.close(); }
+  }
+});
+
 async function populatedDrive(errors) {
   const D = fakeDrive(), ctx = await browser.createBrowserContext();
   try {

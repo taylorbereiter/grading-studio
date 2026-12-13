@@ -97,8 +97,8 @@ const YEAR_KEY = /^gs\.(b\..+|batches|tomb|dataV|wlCodes|rolls|setupUndo|refOpen
 export async function yearReplace(opened, was, stamp) {
   const { B, rd } = opened, src = takeSource(rd, B);
   await snapshot('Before opening ' + (B.info.year || 'an archived year'), version());
-  (await import('../engines/merge.js')).checkArchive(stamp, await localState(), carryLs());
-  if (F.mod && F.state !== 'none') await F.mod.unlink();
+  const verify = async () => (await import('../engines/merge.js')).checkArchive(stamp, await localState(), carryLs());
+  if (F.mod && F.state !== 'none') await F.mod.unlink(verify); else await verify();
   const years = Array.isArray(libNow().years) ? libNow().years : [], carried = carryLs(), ls = {};
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('gs.') && !(k in carried) && !YEAR_KEY.test(k)) ls[k] = localStorage.getItem(k); }
   for (const [k, v] of Object.entries(B.ls || {})) if (k !== 'gs.dataV') ls[k] = v;

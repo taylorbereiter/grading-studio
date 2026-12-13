@@ -165,7 +165,10 @@ async function signInFromClassic(p, url) {
   await p.goto(url + 'classic/?sw=1'); await appReady(p);
   await p.evaluate(() => { window.__gs.gIn('pick').catch(() => {}); });
   await p.waitForFunction(() => /^#?$/.test(location.hash) && document.readyState === 'complete' && !!window.__gs, { timeout: 30000 }).catch(() => {});
-  await p.waitForFunction(() => { try { return !!JSON.parse(sessionStorage.getItem('gs.gTok')); } catch { return false; } }, { timeout: 30000 }).catch(() => {});
+  await p.waitForFunction(() => {
+    const key = JSON.parse(sessionStorage.getItem('gs.gTok') || 'null');
+    return !!key?.t && key.scope?.split(' ').includes('https://www.googleapis.com/auth/drive.file');
+  }, { timeout: 30000 });
   return p.evaluate(() => ({ at: location.pathname + location.hash, tok: (JSON.parse(sessionStorage.getItem('gs.gTok') || 'null') || {}).t || null, note: sessionStorage.getItem('gs.gBack'), newApp: !![...document.scripts].find(s => /dist\//.test(s.src)) }));
 }
 // The previous version's page opens the download by its address; tried again from Today if the first try is still settling.
@@ -227,6 +230,11 @@ async function main() {
     const L = await makeLesson(plan); await sleep(400); await plan.close();
     // On an iPhone, or an app installed on one, the sign-in goes to Google's page and back, and the key is kept in the tab (gs.gTok).
     const phone = await redirectTab(newPage);
+    // The unmodified pre-switch release can start two simultaneous redirects
+    // on a slow device. Model a recent automatic reconnect for this old tab.
+    // The two sign-ins from the current Classic below still start from scratch.
+    await phone.goto(srv.url + 'blank');
+    await phone.evaluate(() => sessionStorage.setItem('gs.gQuiet', String(Date.now())));
     await phone.goto(srv.url + '?sw=1'); await appReady(phone);
     await phone.evaluate(() => { window.__gs.gIn('pick').catch(() => {}); });
     // A quiet reconnect can put an app-data-only key in the tab while the

@@ -468,6 +468,7 @@ async function papersForget(id) {
 
 /* the write queue */
 function folderKick() {
+  if (fld.stopping) return;
   if (!tabLive()) return;
   if (fld.state === 'none' || fld.state === 'ask' || fld.state === 'lost' || fld.run || fld.sync) return;
   if (!fld.work.size && !fld.lib && !fld.gone.size) return;
@@ -509,14 +510,19 @@ async function folderTrouble(e) {
 // Back to working: no folder change is taken on trust, so everything is compared again.
 async function folderResume(ask) {
   clearTimeout(fld.timer);
-  if (!fld.picked) return;
+  const picked = fld.picked;
+  if (!picked || fld.stopping) return;
   let p = 'lost';
   try { p = await fld.picked.queryPermission({ mode: 'readwrite' }); if (p !== 'granted' && ask) p = await fld.picked.requestPermission({ mode: 'readwrite' }); }
   catch (e) { console.error(e); }
+  if (picked !== fld.picked || fld.stopping) return false;
   if (p !== 'granted') { setWhere(p === 'lost' ? 'lost' : 'ask'); return false; }
   fld.day = '';   // the folder may be a new one by now, with no snapshot from today
-  try { fld.root = await folderRoot(fld.picked); await folderReconcile(); return true; }
-  catch (e) { await folderTrouble(e); return false; }
+  try {
+    const root = await folderRoot(picked);
+    if (picked !== fld.picked || fld.stopping) return false;
+    fld.root = root; await folderReconcile(); return true;
+  } catch (e) { if (picked === fld.picked && !fld.stopping) await folderTrouble(e); return false; }
 }
 async function folderRoot(picked) {
   const has = async d => { try { await d.getFileHandle('gs-folder.json'); return true; } catch (e) { if (e.name === 'NotFoundError' || e.name === 'TypeMismatchError') return false; throw e; } };
@@ -533,6 +539,7 @@ If this browser is ever cleared, open Grading Studio, link this folder again, an
 `;
 // The browser and the folder compared, per student, and each brought up to date with the other.
 function folderReconcile() {
+  if (fld.stopping) return;
   if (fld.sync) { fld.again = true; return fld.sync; }
   fld.sync = reconcileNow().catch(folderTrouble).finally(() => {
     fld.sync = null; fld.have = null;
@@ -623,6 +630,7 @@ function openFolderAsks() {
 const folderKv = () => new Promise((res, rej) => { const r = indexedDB.open('grading-studio-folder', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 async function kvDo(mode, fn) { const db = await folderKv(); try { return await new Promise((res, rej) => { const tx = db.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => res(q.result); tx.onerror = () => rej(tx.error); }); } finally { db.close(); } }
 async function folderUse(h) {
+  if (fld.stopping) throw new Error('Folder busy');
   fld.booted = true; fld.picked = h; fld.name = h.name; fld.state = 'saving'; fld.info.clear(); fld.seen.clear();
   await kvDo('readwrite', o => o.put(h, 'dir'));
   return folderResume(false);
@@ -636,11 +644,19 @@ async function folderPick() {
   await folderUse(h);
   if (fld.state === 'ok' || fld.state === 'decide') toast('Done. Your work now saves to “' + fld.name + '” as well.', 6000);
 }
-async function folderUnlink() {
-  await kvDo('readwrite', o => o.delete('dir')).catch(() => {});
-  clearTimeout(fld.timer);
-  Object.assign(fld, { picked: null, root: null, name: '', state: 'none', hold: {}, holdSet: {}, holdLib: {}, asks: [], lib: false }); fld.work.clear(); fld.gone.clear(); fld.info.clear(); fld.seen.clear();
-  renderWhere();
+async function folderUnlink(verify) {
+  // A merge in flight can still bring in grades and set the state back to
+  // saved. Let it finish before unlinking or confirming a destructive change.
+  if (fld.stopping) throw new Error('Folder busy');
+  fld.stopping = true;
+  try {
+    await Promise.all([fld.run, fld.sync]);
+    if (verify) await verify();
+    await kvDo('readwrite', o => o.delete('dir'));
+    clearTimeout(fld.timer);
+    Object.assign(fld, { picked: null, root: null, name: '', state: 'none', hold: {}, holdSet: {}, holdLib: {}, asks: [], lib: false }); fld.work.clear(); fld.gone.clear(); fld.info.clear(); fld.seen.clear();
+    renderWhere();
+  } finally { fld.stopping = false; folderKick(); }
 }
 async function folderBoot() {
   let h = null;
@@ -709,7 +725,10 @@ async function openWhere() {
     if (e.target.closest('[data-close]')) return closeDlg();
     if (e.target.closest('[data-wlink]')) { closeDlg(); return; }
     if (e.target.closest('[data-wstop]')) {
-      if (await askDlg('Stop saving to “' + fld.name + '”?\n\nWhat’s already in the folder stays there. Nothing in it is deleted. Your work carries on in this browser, with no second copy.', { ok: 'Stop using it', danger: true })) { await folderUnlink(); closeDlg(); toast('Not saving to a folder any more. The folder’s files are still there.'); }
+      if (await askDlg('Stop saving to “' + fld.name + '”?\n\nWhat’s already in the folder stays there. Nothing in it is deleted. Your work carries on in this browser, with no second copy.', { ok: 'Stop using it', danger: true })) {
+        try { await folderUnlink(); closeDlg(); toast('Not saving to a folder any more. The folder’s files are still there.'); }
+        catch (e) { console.error(e); toast('That folder couldn’t be used. Try another one.'); }
+      }
     }
   };
 }

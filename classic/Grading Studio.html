@@ -10672,6 +10672,8 @@ try { sessionStorage.removeItem('gs.gState'); history.replaceState(null, '', loc
 } else try { const k = JSON.parse(sessionStorage.getItem('gs.gTok')); if (k && k.exp > Date.now()) { G.token = k.t; G.exp = k.exp; G.scope = k.scope || ''; } } catch {}
 }
 function gRedirect(scope, quiet) {
+if (quiet && G.redirecting) return;
+G.redirecting = true;
 const st = crypto.getRandomValues(new Uint32Array(2)).join('');
 try { sessionStorage.setItem('gs.gState', st); } catch {}
 location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: gcid(), redirect_uri: gBack(st), response_type: 'token', scope, include_granted_scopes: 'true', state: st, ...(G.email ? { login_hint: G.email } : {}), ...(quiet ? { prompt: 'none' } : {}) });
@@ -22197,6 +22199,7 @@ async function papersForget(id) {
 
 /* the write queue */
 function folderKick() {
+  if (fld.stopping) return;
   if (!tabLive()) return;
   if (fld.state === 'none' || fld.state === 'ask' || fld.state === 'lost' || fld.run || fld.sync) return;
   if (!fld.work.size && !fld.lib && !fld.gone.size) return;
@@ -22237,14 +22240,19 @@ async function folderTrouble(e) {
 }
 async function folderResume(ask) {
   clearTimeout(fld.timer);
-  if (!fld.picked) return;
+  const picked = fld.picked;
+  if (!picked || fld.stopping) return;
   let p = 'lost';
   try { p = await fld.picked.queryPermission({ mode: 'readwrite' }); if (p !== 'granted' && ask) p = await fld.picked.requestPermission({ mode: 'readwrite' }); }
   catch (e) { console.error(e); }
+  if (picked !== fld.picked || fld.stopping) return false;
   if (p !== 'granted') { setWhere(p === 'lost' ? 'lost' : 'ask'); return false; }
   fld.day = '';
-  try { fld.root = await folderRoot(fld.picked); await folderReconcile(); return true; }
-  catch (e) { await folderTrouble(e); return false; }
+  try {
+    const root = await folderRoot(picked);
+    if (picked !== fld.picked || fld.stopping) return false;
+    fld.root = root; await folderReconcile(); return true;
+  } catch (e) { if (picked === fld.picked && !fld.stopping) await folderTrouble(e); return false; }
 }
 async function folderRoot(picked) {
   const has = async d => { try { await d.getFileHandle('gs-folder.json'); return true; } catch (e) { if (e.name === 'NotFoundError' || e.name === 'TypeMismatchError') return false; throw e; } };
@@ -22260,6 +22268,7 @@ Papers/ has plain copies of the papers, by class and assignment, to open from he
 If this browser is ever cleared, open Grading Studio, link this folder again, and everything comes back.
 `;
 function folderReconcile() {
+  if (fld.stopping) return;
   if (fld.sync) { fld.again = true; return fld.sync; }
   fld.sync = reconcileNow().catch(folderTrouble).finally(() => {
     fld.sync = null; fld.have = null;
@@ -22349,6 +22358,7 @@ function openFolderAsks() {
 const folderKv = () => new Promise((res, rej) => { const r = indexedDB.open('grading-studio-folder', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 async function kvDo(mode, fn) { const db = await folderKv(); try { return await new Promise((res, rej) => { const tx = db.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => res(q.result); tx.onerror = () => rej(tx.error); }); } finally { db.close(); } }
 async function folderUse(h) {
+  if (fld.stopping) throw new Error('Folder busy');
   fld.booted = true; fld.picked = h; fld.name = h.name; fld.state = 'saving'; fld.info.clear(); fld.seen.clear();
   await kvDo('readwrite', o => o.put(h, 'dir'));
   return folderResume(false);
@@ -22362,11 +22372,17 @@ async function folderPick() {
   await folderUse(h);
   if (fld.state === 'ok' || fld.state === 'decide') toast('Done. Your work now saves to “' + fld.name + '” as well.', 6000);
 }
-async function folderUnlink() {
-  await kvDo('readwrite', o => o.delete('dir')).catch(() => {});
-  clearTimeout(fld.timer);
-  Object.assign(fld, { picked: null, root: null, name: '', state: 'none', hold: {}, holdSet: {}, holdLib: {}, asks: [], lib: false }); fld.work.clear(); fld.gone.clear(); fld.info.clear(); fld.seen.clear();
-  renderWhere();
+async function folderUnlink(verify) {
+  if (fld.stopping) throw new Error('Folder busy');
+  fld.stopping = true;
+  try {
+    await Promise.all([fld.run, fld.sync]);
+    if (verify) await verify();
+    await kvDo('readwrite', o => o.delete('dir'));
+    clearTimeout(fld.timer);
+    Object.assign(fld, { picked: null, root: null, name: '', state: 'none', hold: {}, holdSet: {}, holdLib: {}, asks: [], lib: false }); fld.work.clear(); fld.gone.clear(); fld.info.clear(); fld.seen.clear();
+    renderWhere();
+  } finally { fld.stopping = false; folderKick(); }
 }
 async function folderBoot() {
   let h = null;
@@ -22432,7 +22448,10 @@ async function openWhere() {
     if (e.target.closest('[data-close]')) return closeDlg();
     if (e.target.closest('[data-wlink]')) { closeDlg(); return; }
     if (e.target.closest('[data-wstop]')) {
-      if (await askDlg('Stop saving to “' + fld.name + '”?\n\nWhat’s already in the folder stays there. Nothing in it is deleted. Your work carries on in this browser, with no second copy.', { ok: 'Stop using it', danger: true })) { await folderUnlink(); closeDlg(); toast('Not saving to a folder any more. The folder’s files are still there.'); }
+      if (await askDlg('Stop saving to “' + fld.name + '”?\n\nWhat’s already in the folder stays there. Nothing in it is deleted. Your work carries on in this browser, with no second copy.', { ok: 'Stop using it', danger: true })) {
+        try { await folderUnlink(); closeDlg(); toast('Not saving to a folder any more. The folder’s files are still there.'); }
+        catch (e) { console.error(e); toast('That folder couldn’t be used. Try another one.'); }
+      }
     }
   };
 }
@@ -23000,17 +23019,22 @@ await keepWait;
 await tabsFinish();
 if ((await inspect()).stamp !== stamp) return sayDlg(tr('Your work changed. Nothing was removed.'));
 tabsOver('go');
-if (linked) await folderUnlink();
+try {
+if (fld.state !== 'none') await folderUnlink(async () => {
+if ((await inspect()).stamp !== stamp) throw Object.assign(new Error('Work changed'), { changed: true });
+});
 batch = null;
 clearTimeout(saveT); saveBad.clear();
-try {
 for (const n of ['papers', 'work', 'meta', 'edits']) await kdo(n, 'readwrite', o => o.clear());
 await idbDo('readwrite', o => o.clear());
 await new Promise(res => { const r = indexedDB.deleteDatabase('grading-studio-safety'); r.onsuccess = r.onerror = r.onblocked = () => res(); });
 await schRemoveAll();
 await exRemoveAll();
 await vkClear();
-} catch (e) { console.error(e); tabsOver('done'); return sayDlg('Not everything could be removed. Close any other Grading Studio tabs and try again.'); }
+} catch (e) {
+console.error(e); tabsOver('done');
+return sayDlg(e?.changed ? tr('Your work changed. Nothing was removed.') : 'Not everything could be removed. Close any other Grading Studio tabs and try again.');
+}
 for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('gsc.saved.') || k.startsWith('gsc.forgot.') || k.startsWith('gs.') && !LS_LOOKS.test(k))) localStorage.removeItem(k); }
 try { for (const k of ['gsc.win', 'gsp.focusRun', 'gsp.focusQ', 'gsp.focusGo']) localStorage.removeItem(k); } catch {}
 tabsOver('done');
@@ -34713,9 +34737,9 @@ await keepWait;
 await tabsFinish(); tabsOver('go');
 const schWas = localStorage.getItem('gs.school');
 await gsData.snapshot('Before opening ' + (B.info.year || 'an archived year'), gsData.version());
-checkArchive(stamp, await localState(), carryLs());
+const verify = async () => checkArchive(stamp, await localState(), carryLs());
+if (fld.state !== 'none') await folderUnlink(verify); else await verify();
 batch = null; clearTimeout(saveT); saveBad.clear();
-if (fld.state !== 'none') await folderUnlink();
 const years = Array.isArray(lib.years) ? lib.years : [];
 for (const n of ['papers', 'work', 'meta', 'edits']) await kdo(n, 'readwrite', o => o.clear());
 await idbDo('readwrite', o => o.clear());

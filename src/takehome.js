@@ -587,17 +587,22 @@ async function removeHere() {
   await tabsFinish();
   if ((await inspect()).stamp !== stamp) return sayDlg(tr('Your work changed. Nothing was removed.'));
   tabsOver('go');   // no other tab writes from here on
-  if (linked) await folderUnlink();
-  batch = null;
-  clearTimeout(saveT); saveBad.clear();
   try {
+    if (fld.state !== 'none') await folderUnlink(async () => {
+      if ((await inspect()).stamp !== stamp) throw Object.assign(new Error('Work changed'), { changed: true });
+    });
+    batch = null;
+    clearTimeout(saveT); saveBad.clear();
     for (const n of ['papers', 'work', 'meta', 'edits']) await kdo(n, 'readwrite', o => o.clear());
     await idbDo('readwrite', o => o.clear());
     await new Promise(res => { const r = indexedDB.deleteDatabase('grading-studio-safety'); r.onsuccess = r.onerror = r.onblocked = () => res(); });
     await schRemoveAll();
     await exRemoveAll();
     await vkClear();   // video files kept in this browser
-  } catch (e) { console.error(e); tabsOver('done'); return sayDlg('Not everything could be removed. Close any other Grading Studio tabs and try again.'); }
+  } catch (e) {
+    console.error(e); tabsOver('done');
+    return sayDlg(e?.changed ? tr('Your work changed. Nothing was removed.') : 'Not everything could be removed. Close any other Grading Studio tabs and try again.');
+  }
   for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('gsc.saved.') || k.startsWith('gsc.forgot.') || k.startsWith('gs.') && !LS_LOOKS.test(k))) localStorage.removeItem(k); }
   try { for (const k of ['gsc.win', 'gsp.focusRun', 'gsp.focusQ', 'gsp.focusGo']) localStorage.removeItem(k); } catch {}   // the focus session going on names the work
   tabsOver('done');
