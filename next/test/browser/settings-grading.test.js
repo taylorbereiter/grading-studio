@@ -66,7 +66,9 @@ test('how she usually grades: letters with where each letter starts, Undo, the u
   assert.equal(L.me.unit, 'Atlas', 'what she had stays');
   assert.equal((await ls(p, 'gs.setup')).outOf, 100);
   await p.waitForSelector('[data-sgbp="1"]');
-  await p.$eval('[data-sgbp="1"]', e => { e.focus(); e.value = ''; }); await p.type('[data-sgbp="1"]', '82'); await p.keyboard.press('Tab');
+  // A direct value assignment never reaches HeldInput and a pending render
+  // can put 80 back before typing starts. Replace the selection by keyboard.
+  await p.$eval('[data-sgbp="1"]', e => { e.focus(); e.select(); }); await p.keyboard.type('82'); await p.keyboard.press('Tab');
   await until(async () => (await lib(p)).me.grade.bands[1][0] === 82);
   assert.deepEqual((await lib(p)).me.grade.bands[1], [82, 'B']);
   await p.evaluate(() => document.activeElement && document.activeElement.blur());

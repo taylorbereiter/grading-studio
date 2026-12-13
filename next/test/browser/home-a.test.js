@@ -100,6 +100,7 @@ test('A-058 A-059 A-067 A-074: Earlier work shows the newest three, Show all and
 test('A-071 A-072: each of today’s classes presents its lesson, opens it, or plans it, and says where the class got to', async () => {
   const errors = [], ctx = await browser.createBrowserContext(), p = await ctx.newPage();
   p.on('pageerror', e => errors.push(e.message));
+  await p.emulateTimezone('UTC');   // the timetable and STEADY's fixed instant share a time zone
   await p.evaluateOnNewDocument(STEADY); await p.setViewport({ width: 1440, height: 900 });
   const s = seed(), slides = [1, 2, 3].map(i => ({ layout: 'content', title: 'Part ' + i, body: '' }));
   s.idb['gs-lessons'].stores.lessons = [['LB', { id: 'LB', title: 'Unreliable narrators', slots: [{ classId: 'B1', date: '2026-10-27' }], slides, taught: [{ classId: 'B1', date: '2026-10-27', slide: 2, of: 3 }], updated: NOW }]];
@@ -175,7 +176,8 @@ test('B-064: each of today’s classes with a roster says whether attendance was
   const att = await p.$$eval('[data-home="teach"] [data-tatt]', l => l.map(a => [a.dataset.tatt, a.textContent, a.hash]));
   assert.deepEqual(att, [['c2', 'Take attendance', '#/class/c2/people/attendance'], ['c1', 'Attendance taken · 1 late', '#/class/c1/people/attendance']]);
   await p.click('[data-tatt="c2"]');
-  await p.waitForFunction(() => location.hash === '#/class/c2/people/attendance', { timeout: 10000 });
+  // The route is consumed as soon as the attendance sheet opens.
+  await p.waitForFunction(() => location.hash === '#/class/c2/people' && [...document.querySelectorAll('[role=dialog],dialog[open]')].some(d => d.innerText.includes('Attendance · Grade 10 Literature')), { timeout: 10000 });
   assert.deepEqual(errors, []); await ctx.close();
 });
 

@@ -458,7 +458,7 @@ test('E1-064 E1-068 E1-069 E1-070 E1-071 E1-072 E1-078 E1-081 E1-084 E1-085: the
   // E1-072: one copy of it all, self-contained
   await p.click('aside.beside [data-focus="box-copy"]');
   await p.waitForFunction(async () => (await navigator.clipboard.readText()).includes('[My notebook'), { timeout: 5000, polling: 200 });
-  const text = await p.evaluate(() => navigator.clipboard.readText());
+  const text = (await p.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n');
   assert.match(text, /^Make a warm-up from these\n\n\[Video\] https:\/\/www\.youtube\.com\/watch\?v=abcdefghijk\n\n\[My notebook: Reading a poem aloud\]\nBring the poem cards/);
   assert.doesNotMatch(text, /\/Users\/|~\/|[A-Z]:\\|Lessons\//, 'names no folder or file on her computer');
   // E1-071: Clear, and Undo brings it back
@@ -568,7 +568,7 @@ test('E1-078 E1-079: a reopened book page goes in the box by its button or by dr
   assert.deepEqual(await p.$$eval('aside.beside .bchip span[data-raw]', spans => spans.map(x => x.textContent)), [name + ', page 2', name + ', page 2']);
   await p.click('aside.beside [data-focus="box-copy"]');
   await p.waitForFunction(async () => (await navigator.clipboard.readText()).includes('Stanza two'), { timeout: 8000, polling: 200 });
-  const clipboard = await p.evaluate(() => navigator.clipboard.readText());
+  const clipboard = (await p.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n');
   const pages = clipboard.split('[' + name + ', page 2]\n');
   assert.equal(pages.length, 3);
   for (const page of pages.slice(1)) assert.match(page, /Poetry, page 2[\s\S]*Stanza two is read slowly/);
@@ -604,7 +604,7 @@ test('E1-002 E1-046 E1-056 E1-067: a slide, a file and a document go in the box;
   assert.deepEqual(await p.$$eval('aside.beside .bchip span[data-raw]', s => s.map(x => x.textContent)), ['Reading a poem aloud, slide 3: Warm-up', 'Poem cards.pdf', 'Reading guide']);
   await p.click('aside.beside [data-focus="box-copy"]');
   await p.waitForFunction(async () => (await navigator.clipboard.readText()).includes('[Document'), { timeout: 5000, polling: 200 });
-  const text = await p.evaluate(() => navigator.clipboard.readText());
+  const text = (await p.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n');
   assert.match(text, /\[Slide 3 of "Reading a poem aloud" \(.+\)\]\nTitle: Warm-up/);
   assert.match(text, /\[File: Poem cards\.pdf\]/); assert.match(text, /\[Document: Reading guide\]\nReading guide\s+Read each stanza twice\./);
   assert.deepEqual(p.errors, []);

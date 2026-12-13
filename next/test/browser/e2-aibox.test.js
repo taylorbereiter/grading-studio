@@ -58,7 +58,7 @@ test('E2-058: a unit\'s document goes in the assistant\'s box from the unit page
   assert.deepEqual(await p.$$eval('aside.beside .bchip span[data-raw]', s => s.map(x => x.textContent)), ['Poetry task sheet', 'Poetry task sheet']);
   await p.click('aside.beside [data-focus="box-copy"]');
   await p.waitForFunction(async () => (await navigator.clipboard.readText()).includes('[Document: Poetry task sheet]'), { timeout: 5000, polling: 200 });
-  const text = await p.evaluate(() => navigator.clipboard.readText());
+  const text = (await p.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n');
   assert.match(text, /^\[Document: Poetry task sheet\]\nPoetry task sheet\nWrite a poem of eight lines about a place you know\./);
   assert.doesNotMatch(text, /\/Users\/|~\/|[A-Z]:\\|Lessons\/|Units\//, 'names no folder or file on her computer');
   // saved work: the current Planner opens the same box

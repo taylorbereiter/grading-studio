@@ -1,8 +1,7 @@
 // Undo and redo as edits on what is stored now (audit H-012): shared/rebase.js. Made-up wording only.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const path = require('path');
-const load = () => import(path.join(__dirname, '..', 'src', 'shared', 'rebase.js'));
+const load = () => import('../src/shared/rebase.js');
 
 test('H-012 a comment list: undo of a removal puts it back and keeps what arrived since; a later edit or removal elsewhere stays', async () => {
   const { rebaseList } = await load();

@@ -273,6 +273,7 @@ test('a lesson just made from a class page or the calendar opens in the editor, 
 
 test('Home offers Edit on the lesson card and on today’s classes, and a calendar card’s menu has Edit lesson', async () => {
   const p = await fresh(1366);
+  await p.emulateTimezone('UTC');   // this fixture asks which class meets at STEADY's fixed instant
   await K.open(p, 'home');
   await p.waitForSelector('[data-home="teach"] [data-tedit]', { timeout: 20000 });
   const rows = await p.$$eval('[data-home="teach"] [data-tedit]', a => a.map(x => [x.dataset.tedit, x.hash, x.textContent, x.getAttribute('aria-label')]));
