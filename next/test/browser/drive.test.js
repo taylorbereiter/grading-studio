@@ -239,6 +239,54 @@ test('a disputed grade stays on each laptop until chosen, even when Drive change
   assert.deepEqual(errors, []);
 });
 
+test('a term level and a predicted grade each need a choice in both apps before either copy changes', async () => {
+  const errors = [], baseline = await populatedDrive(errors);
+  for (const classic of [false, true]) {
+    const D = Object.assign(fakeDrive(), baseline), ctx = await browser.createBrowserContext();
+    try {
+      const p = await page(ctx, errors, D), seed = gradingSeed(), local = JSON.parse(seed.ls['gs.lib']), remote = D.file();
+      const [first, second] = local.classes.map(c => c.names[0]);
+      const set = (lib, level, grade, t) => {
+        lib.classes[0].lv = { t1: { [first]: { A: level, t } } };
+        lib.classes[1].pred = { t1: { [second]: { g: grade, t } } };
+      };
+      const read = lib => [lib.classes[0].lv.t1[first].A, lib.classes[1].pred.t1[second].g];
+      set(local, 0, 7, 100); set(remote.lib, 6, 4, 9000);
+      D.body = JSON.stringify(remote); D.etag++;
+      seed.ls['gs.lib'] = JSON.stringify(local);
+      if (classic) Object.assign(seed.ls, signedIn);
+      await p.goto(srv.url + 'blank'); await plant(p, seed);
+      if (classic) {
+        await p.goto(srv.url); await p.waitForFunction(() => window.__gs?.syncNow);
+        await p.evaluate(async () => { await window.__gs.gIn(); await window.__gs.syncNow(); });
+      } else {
+        await p.goto(srv.url + 'next/#/settings/saving');
+        await p.waitForSelector('[data-svin]'); await p.click('[data-svin]');
+      }
+      const choose = classic ? '[data-drive-decide]' : '[data-svdrivedecide]';
+      await p.waitForSelector(choose); await p.evaluate(sel => document.querySelector(sel).click(), choose);
+      await p.waitForSelector('[data-cfok]');
+      assert.equal(D.writes, 0);
+      assert.deepEqual(read(await ls(p, 'gs.lib')), [0, 7]);
+      assert.deepEqual(read(D.file().lib), [6, 4]);
+      const rows = await p.$$eval('[data-cf]', all => all.map(e => e.innerText));
+      assert.equal(rows.length, 2);
+      const level = rows.findIndex(s => s.includes(first) && s.includes('Term 1 · A'));
+      const pred = rows.findIndex(s => s.includes(second) && s.includes('Term 1 · Predicted grades'));
+      assert.ok(level >= 0 && pred >= 0, JSON.stringify(rows));
+      assert.match(rows[level], /Points: 0/);
+      assert.equal(await p.$('[data-cfnew], [data-cf] input:checked'), null);
+      await p.click('[data-cf="' + level + '"] input[value=a]');
+      await p.click('[data-cf="' + pred + '"] input[value=b]');
+      await p.click('[data-cfok]');
+      await p.waitForFunction(() => !!localStorage.getItem('gs.syncAt'));
+      assert.deepEqual(read(await ls(p, 'gs.lib')), [0, 4]);
+      assert.deepEqual(read(D.file().lib), [0, 4]);
+    } finally { await ctx.close(); }
+  }
+  assert.deepEqual(errors, []);
+});
+
 test('signing in from Settings, the sync file sent with the library, the work and the Planner, and signing out', async () => {
   const errors = [], D = fakeDrive(), ctx = await browser.createBrowserContext(), p = await page(ctx, errors, D);
   await p.goto(srv.url + 'blank'); await plant(p, gradingSeed()); await plantPlan(p);

@@ -8,3 +8,6 @@ localStorage:gsp.timeCount
 # map when a score changes. Old data uses a synthetic base derived from its
 # value until then. An older app can ignore the new keys. If it changes the
 # value under an old history, the next merge detects the mismatch and asks.
+# The same lazy migration applies to class-level MYP criteria and DP
+# predictions, keyed by a hash of term, student and criterion. The lv and
+# pred records stay in their original format. No earlier grade is rewritten.

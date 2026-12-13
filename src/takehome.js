@@ -327,10 +327,15 @@ function partSide(part, v, other, t, anon) {
   return out.join('');
 }
 // The questions, as a block of radio buttons. Nothing's chosen until she chooses it.
+function conflictTitle(a) {
+  if (a.term == null) return a.name;
+  const period = a.term === '*' ? tr('Whole year') : a.period || (a.outside ? tr('Outside the terms') : tr('This year'));
+  return [a.name, period, a.predicted ? tr('Predicted grades') : a.criterion].filter(Boolean).join(' · ');
+}
 function conflictsHtml(asks, other) {
   return asks.map((a, i) => {
     if (a.gone) return '<div class="cfrow" data-cf="' + i + '"><h3>' + esc(a.name) + '</h3><p>This download was forgotten, but one copy has work on it from after that.</p><label class="chk"><input type="radio" name="cf' + i + '" value="gone"> Leave it forgotten</label><label class="chk"><input type="radio" name="cf' + i + '" value="back"> Bring it back</label></div>';
-    return '<div class="cfrow" data-cf="' + i + '"><h3>' + esc(a.part ? PART_SAY[a.part] : a.anon ? 'A student (anonymous grading is on)' : a.student || a.key) + ' <span class="muted">· ' + esc(a.name) + '</span></h3>' + (a.part === 'setup' ? '<p class="muted" style="font-size:14px;margin:0 0 6px">Scores stay saved either way. Totals and percents follow the one you pick.</p>' : a.ca ? '<p class="muted cfrows" style="font-size:14px;margin:0 0 6px">These two copies don’t have the same rubric rows, so each shows its own. ' + (a.off ? 'A score on a row with no match by name in the rows you keep comes in blank, for you to score again.' : 'The one you pick goes onto the rows you keep, row by row.') + '</p>' : '') + '<div class="cfcols">' +
+    return '<div class="cfrow" data-cf="' + i + '"><h3>' + esc(a.part ? PART_SAY[a.part] : a.anon ? 'A student (anonymous grading is on)' : a.student || a.key) + ' <span class="muted">· ' + esc(conflictTitle(a)) + '</span></h3>' + (a.part === 'setup' ? '<p class="muted" style="font-size:14px;margin:0 0 6px">Scores stay saved either way. Totals and percents follow the one you pick.</p>' : a.ca ? '<p class="muted cfrows" style="font-size:14px;margin:0 0 6px">These two copies don’t have the same rubric rows, so each shows its own. ' + (a.off ? 'A score on a row with no match by name in the rows you keep comes in blank, for you to score again.' : 'The one you pick goes onto the rows you keep, row by row.') + '</p>' : '') + '<div class="cfcols">' +
       '<label class="cfside"><span><input type="radio" name="cf' + i + '" value="a"> <b>' + esc(a.la || 'On this computer') + '</b></span>' + (a.part ? partSide(a.part, a.a, a.b, a.ta, a.anon) : sideHtml(a.a, a.ta, a.anon, a.ca)) + '</label>' +
       '<label class="cfside"><span><input type="radio" name="cf' + i + '" value="b"> <b>' + esc(a.lb || other) + '</b></span>' + (a.part ? partSide(a.part, a.b, a.a, a.tb, a.anon) : sideHtml(a.b, a.tb, a.anon, a.cb)) + '</label></div></div>';
   }).join('');

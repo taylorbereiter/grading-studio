@@ -620,7 +620,37 @@ const nodeV = e => e.node.v || (h => h ? { ['~' + h]: 1 } : {})(nodeHash(e));
 // The existing field history can also track a single student's typed grade.
 // Older copies ignore these entries and may carry them through an edit.
 // Only trust a clock if its content tag still matches the actual value.
-const typedKey = n => 'score:' + mHash(n);
+// Class grades are stored by term, then student. Two devices' edits to
+// different criteria in the same row must travel together. Project each
+// criterion or prediction onto the same per-cell merge as typed scores.
+// The tuple is only used in memory. Stored history keys contain a hash.
+const gradeField = (k, type) => type === 'i' ? k === 'typed' : type === 'c' && (k === 'lv' || k === 'pred');
+const scorePrefix = k => k === 'typed' ? 'score:' : 'score:' + k + ':';
+const typedKey = (n, k) => scorePrefix(k) + mHash(n);
+function scoreRows(k, value) {
+  if (k === 'typed') return value || {};
+  const s = Object.create(null), gone = Object.create(null);
+  for (const [term, rows] of Object.entries(value || {})) for (const [student, row] of Object.entries(rows)) {
+    for (const part of k === 'pred' ? ['g'] : Object.keys(row)) {
+      if (part === 't') continue;
+      const key = JSON.stringify([term, student, part]);
+      if (row[part] == null) gone[key] = row.t;
+      else s[key] = { v: row[part], t: row.t };
+    }
+  }
+  return { s, gone };
+}
+function termRows(k, s, gone) {
+  const out = Object.create(null);
+  for (const n of k === 'pred' ? [...Object.keys(s), ...Object.keys(gone)] : Object.keys(s)) {
+    const [term, student, part] = JSON.parse(n), rows = out[term] ||= Object.create(null);
+    const r = rows[student] ||= Object.create(null);
+    if (s[n]) r[part] = s[n].v;
+    const t = s[n]?.t || gone[n];
+    if (t && !(r.t >= t)) r.t = t;
+  }
+  return out;
+}
 const typedNames = a => [...Object.keys(a.s || {}), ...Object.keys(a.gone || {})];
 const typedRow = (a, n) => {
   const r = a.s && Object.hasOwn(a.s, n) && a.s[n];
@@ -633,9 +663,14 @@ function typedClock(clock, h) {
 }
 const typedStampV = (clock, h) => ({ ...clock, ['=' + (h || '-')]: 1 });
 function fieldHashes(e) {
-  const o = {}, a = e.fields.typed;
-  for (const [k, x] of Object.entries(nodeParts(e))) { const h = hashOf(x); if (h) o[k] = h; }
-  if (a) for (const n of typedNames(a)) o[typedKey(n)] = typedHash(typedRow(a, n));
+  const o = {};
+  for (const [k, x] of Object.entries(nodeParts(e))) {
+    const h = hashOf(x); if (h) o[k] = h;
+    if (x && gradeField(k, e.type)) {
+      const rows = scoreRows(k, x);
+      for (const n of typedNames(rows)) o[typedKey(n, k)] = typedHash(typedRow(rows, n));
+    }
+  }
   return o;
 }
 const fieldV = (e, k) => (e.node.fv && e.node.fv[k]) || (h => h ? { ['~' + h]: 1 } : {})(hashOf(nodeParts(e)[k]));
@@ -732,6 +767,12 @@ function mergeLib(a0, b0, o = {}) {
     else if (m.chose) cards[id] = said;
     for (const score of m.scores) {
       const anon = [o.a, o.b].some(w => w && [x, y].some(z => w[z.fields.batchId]?.anon?.on));
+      if (score.term != null) {
+        const terms = [...(a.book?.terms || []), ...(b.book?.terms || [])];
+        const term = terms.find(t => t.id === score.term);
+        score.period = term?.name || score.term;
+        score.outside = !score.period && !!terms.length;
+      }
       asks.push({ ...score, typed: true, id, name: e.fields.name, there: y.node, anon });
     }
     if (x.type === 'c' && m.both.includes('names')) {
@@ -751,13 +792,7 @@ function mergeLib(a0, b0, o = {}) {
       for (const k of new Set([...Object.keys(xa), ...Object.keys(ya)])) out[k] = !xa[k] ? ya[k] : !ya[k] ? xa[k] : (ya[k].t || 0) > (xa[k].t || 0) ? ya[k] : xa[k];
       e.fields.att = e.node.att = out;
     }
-    // an MYP class's term levels and a DP class's predicted grades: student by student within each term, the one saved later
-    for (const f of ['lv', 'pred']) if (x.type === 'c' && m.both.includes(f)) {
-      const xl = x.fields[f] || {}, yl = y.fields[f] || {}, out = {};
-      for (const t of new Set([...Object.keys(xl), ...Object.keys(yl)])) { const a = xl[t] || {}, b = yl[t] || {}; out[t] = {}; for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) out[t][n] = !a[n] ? b[n] : !b[n] ? a[n] : (b[n].t || 0) > (a[n].t || 0) ? b[n] : a[n]; }
-      e.fields[f] = e.node[f] = out;
-    }
-    const other = m.both.filter(k => k !== 'names' && k !== 'info' && k !== 'att' && k !== 'lv' && k !== 'pred');
+    const other = m.both.filter(k => k !== 'names' && k !== 'info' && k !== 'att');
     if (other.length) notes.push({ kind: 'both', type: x.type, name: e.fields.name, rubric: other.includes('setup') });
     else if (m.fromY.some(k => k !== 'names')) notes.push({ kind: 'changed', type: x.type, name: e.fields.name });
     kept.set(id, e);
@@ -832,33 +867,46 @@ function typedSide(r) {
   const points = [...(r.tries || []), v].filter(x => x != null).join(' → ') + (r.xc ? ' +' + r.xc : '');
   return { g: { points, status: r.st, rubric: Object.entries(r.l || {}).map(([k, x]) => k + ' ' + x), comment: typeof r.fb === 'string' ? r.fb : '' } };
 }
-function typedMerge(x, y, bLater, dev, now, answers, scores, fv) {
-  const a = x.fields.typed || {}, b = y.fields.typed || {}, s = Object.create(null), gone = Object.create(null);
+function typedMerge(field, x, y, bLater, dev, now, answers, scores, fv) {
+  const a = scoreRows(field, x.fields[field]), b = scoreRows(field, y.fields[field]), s = Object.create(null), gone = Object.create(null);
+  // Earlier clients removed a cleared criterion without a tombstone.
+  // An edited term missing a previously present cell is ambiguous. Ask
+  // instead of silently restoring it. A genuinely new cell still travels.
+  const cleared = (side, own, peer) => field === 'lv' && side.node.fv?.lv &&
+    (own || !peer || Object.keys(peer).some(k => k.startsWith('~'))) ? side.node.at || 0 : 0;
   for (const n of new Set([...typedNames(a), ...typedNames(b)])) {
-    const k = typedKey(n), rx = typedRow(a, n), ry = typedRow(b, n);
+    const k = typedKey(n, field), rx = typedRow(a, n), ry = typedRow(b, n);
     const cx = x.node.fv && x.node.fv[k], cy = y.node.fv && y.node.fv[k];
-    const ta = (rx && rx.t) || (a.gone && a.gone[n]) || 0, tb = (ry && ry.t) || (b.gone && b.gone[n]) || 0;
+    const ta = rx ? rx.t || 0 : a.gone?.[n] || cleared(x, cx, cy);
+    const tb = ry ? ry.t || 0 : b.gone?.[n] || cleared(y, cy, cx);
     const hx = rx || ta || cx ? typedHash(rx) : '', hy = ry || tb || cy ? typedHash(ry) : '';
     const vx = typedClock(cx, hx), vy = typedClock(cy, hy), ge = vGeq(vx, vy), le = vGeq(vy, vx);
     let fromB = le && !ge, v = fromB ? vy : vx, chosen = false;
     if (hx === hy) { fromB = tb > ta || (tb === ta && bLater); v = vJoin(vx, vy); }
     else if (ge === le) {
-      const key = k + ':' + hashOf([rx, ta, ry, tb]), said = answers[key];
+      // A criterion shares its row time with other criteria. An unrelated
+      // change can update that time while the question is open in a folder.
+      const key = k + ':' + hashOf(field === 'typed' ? [rx, ta, ry, tb] : [hx, vx, hy, vy]), said = answers[key];
       if (said === 'a' || said === 'b') { chosen = true; fromB = said === 'b'; v = vBump(vJoin(vx, vy), dev, now); }
-      else scores.push({ key, student: n, a: typedSide(rx), b: typedSide(ry), ta, tb });
+      else {
+        const [term, student, part] = field === 'typed' ? [null, n] : JSON.parse(n);
+        const about = term == null ? {} : { term, criterion: field === 'lv' ? part : '', predicted: field === 'pred' };
+        scores.push({ key, student, ...about, a: typedSide(rx), b: typedSide(ry), ta, tb });
+      }
     }
     const r = fromB ? ry : rx, h = fromB ? hy : hx;
     if (r) s[n] = r; else if (h) gone[n] = (fromB ? tb || y.node.at : ta || x.node.at) || now;
     if (h && (cx || cy || chosen)) fv[k] = typedStampV(v, h);
   }
+  if (field !== 'typed') return termRows(field, s, gone);
   const out = { ...(bLater ? { ...a, ...b } : { ...b, ...a }), s };
   if (Object.keys(gone).length) out.gone = gone; else delete out.gone;
   return out;
 }
 // Keep the individual histories even when a merge only changes another field.
 // This also remembers clearing the very last typed grade on a download.
-function typedHistory(fv, x, y) {
-  for (const e of [x, y]) for (const [k, v] of Object.entries(e?.node.fv || {})) if (k.startsWith('score:')) {
+function typedHistory(fv, x, y, field = 'typed') {
+  for (const e of [x, y]) for (const [k, v] of Object.entries(e?.node.fv || {})) if (k.startsWith(scorePrefix(field))) {
     const h = Object.keys(v).find(key => key.startsWith('='));
     fv[k] = fv[k] && h && fv[k][h] ? vJoin(fv[k], v) : v;
   }
@@ -921,17 +969,18 @@ function mergeFields(x, y, win, dev, now, answers) {
     const hx = hashOf(fx[k]), hy = hashOf(fy[k]), real = (x.node.fv && x.node.fv[k]) || (y.node.fv && y.node.fv[k]), vx = fieldV(x, k), vy = fieldV(y, k);
     if (hx === hy) { parts[k] = fx[k]; if (real) fv[k] = vJoin(vx, vy); continue; }
     const ge = vGeq(vx, vy), le = vGeq(vy, vx);
-    if (ge && !le) { if (k === 'typed') typedHistory(fv, x); parts[k] = fx[k]; if (real) fv[k] = vx; }
+    if (ge && !le) { if (gradeField(k, x.type)) typedHistory(fv, x, null, k); parts[k] = fx[k]; if (real) fv[k] = vx; }
     else if (le && !ge) { parts[k] = fy[k]; if (real) fv[k] = vy; fromY.push(k); }
     // a card's rubric decides its grades, so it's hers to choose, as it is for a download with no card
     else if (k === 'setup' && x.type === 'i' && partAsks(k, fx[k], fy[k])) {
       if (said) { parts[k] = (said === 'b' ? fy : fx)[k]; fv[k] = vBump(vJoin(vx, vy), dev, now); chose = true; if (said === 'b') fromY.push(k); }
       else { parts[k] = fx[k]; fv[k] = vx; ask = true; }
     }
-    // scores typed in on two devices (a phone and a computer): student by student, so both sets of scores stay
-    else if (k === 'typed') {
-      parts[k] = typedMerge(x, y, win === y, dev, now, answers, scores, fv);
-      fv[k] = scores.length ? vx : vBump(vJoin(vx, vy), dev, now);
+    // Gradebook columns, criterion levels and predictions merge cell by cell.
+    else if (gradeField(k, x.type)) {
+      const before = scores.length;
+      parts[k] = typedMerge(k, x, y, win === y, dev, now, answers, scores, fv);
+      fv[k] = scores.length > before ? vx : vBump(vJoin(vx, vy), dev, now);
       if (hashOf(parts[k]) !== hx) fromY.push(k);
     }
     else { parts[k] = (win === y ? fy : fx)[k]; fv[k] = vBump(vJoin(vx, vy), dev, now); both.push(k); if (win === y) fromY.push(k); }
@@ -993,7 +1042,13 @@ function driveMerge(A, B, lib, dev, now, choice) {
 // A card put back as the other copy has it, in a saved library: a question she hasn't answered leaves the other copy as it was.
 function libHold(text, held) {
   const l = JSON.parse(text);
-  for (const e of libWalk(l).values()) if (held[e.id]) { for (const k of Object.keys(e.node)) delete e.node[k]; Object.assign(e.node, held[e.id]); }
+  for (const e of libWalk(l).values()) if (held[e.id]) {
+    // A disputed class grade must not put the old assignments back.
+    const units = e.node.units;
+    for (const k of Object.keys(e.node)) delete e.node[k];
+    Object.assign(e.node, held[e.id]);
+    if (e.type === 'c') e.node.units = units;
+  }
   return JSON.stringify(l);
 }
 // Two copies of the school resources list (school.js) made one. Each item carries when it was last changed, a deleted one too,

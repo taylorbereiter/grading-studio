@@ -173,6 +173,71 @@ test('typed scores keep both students, ask about the same student and never sett
   assert.equal(merge(olderApp, other).asks.length, 1, 'ignored clocks from an older build are not evidence for the new value');
 });
 
+test('term grades merge by criterion and prediction, including a cleared level, zero and a later edit', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'merge.js'), 'utf8');
+  const M = vm.runInNewContext(src + ';({ libPrev, stampLib, mergeLib, libHold })', { structuredClone });
+  const base = { book: { terms: [{ id: 't', name: 'Term 1' }] }, classes: [{
+    id: 'c', name: 'Test', units: [{ id: 'u', items: [{ id: 'i', name: 'First' }] }],
+    lv: { t: { One: { A: 3, B: 4, t: 100 }, Two: { A: 7, t: 100 } } },
+    pred: { t: { One: { g: 5, t: 100 }, Two: { g: 3, t: 100 } } },
+  }] };
+  const change = (start, dev, t, edit) => {
+    const l = structuredClone(start), prev = M.libPrev(l);
+    edit(l.classes[0], t);
+    M.stampLib(l, prev, dev, t);
+    return l;
+  };
+  const left = change(base, 'left', 6000, (c, t) => {
+    c.lv.t.One = { A: 0, B: 4, t };
+    delete c.lv.t.Two;
+    c.pred.t.One = { g: 7, t };
+    c.units[0].items[0].name = 'Updated assignment';
+  });
+  const right = change(base, 'right', 8, (c, t) => {
+    c.lv.t.One = { A: 3, B: 6, t };
+    c.pred.t.Two = { t };
+  });
+  const merge = (a, b, answers) => M.mergeLib(a, b, { dev: 'merge', now: 200, answers });
+  const read = ({ classes: [c] }) => [c.lv.t.One.A, c.lv.t.One.B, c.lv.t.Two?.A, c.pred.t.One?.g, c.pred.t.Two?.g];
+  for (const [a, b] of [[left, right], [right, left]]) {
+    const m = merge(a, b);
+    assert.equal(m.asks.length, 0);
+    assert.deepEqual(read(m.lib), [0, 6, undefined, 7, undefined]);
+  }
+  const other = change(right, 'right', 10, (c, t) => {
+    c.lv.t.One = { A: 8, B: 6, t };
+    c.lv.t.Two = { A: 4, t };
+    c.pred.t.One = { t };
+  });
+  // An older client only stamps the whole term, leaving no trace on the
+  // individual criterion it cleared. Never assume that it was always blank.
+  const legacy = change(base, 'older', 500, c => { delete c.lv.t.One.A; });
+  for (const k of Object.keys(legacy.classes[0].fv)) if (k.startsWith('score:')) delete legacy.classes[0].fv[k];
+  for (const [a, b] of [[legacy, left], [left, legacy]]) {
+    assert.ok(merge(a, b).asks.some(q => q.criterion === 'A' && q.student === 'One'));
+  }
+  const open = merge(left, other);
+  assert.equal(open.asks.length, 3);
+  assert.ok(open.asks.every(q => q.typed && q.period === 'Term 1'));
+  assert.equal(open.asks.find(q => q.student === 'Two').a, null);
+  assert.equal(open.asks.find(q => q.predicted).b, null);
+  // Keep the folder's own answers until the user decides, without rolling back an assignment.
+  const held = JSON.parse(M.libHold(JSON.stringify(open.lib), { c: open.asks[0].there }));
+  assert.deepEqual(read(held), read(other));
+  assert.equal(held.classes[0].units[0].items[0].name, 'Updated assignment');
+  const answers = { c: Object.fromEntries(open.asks.map(q => [q.key, q.predicted || q.student === 'Two' ? 'b' : 'a'])) };
+  const stale = change(other, 'right', 11, (c, t) => { c.pred.t.One = { g: 2, t }; });
+  assert.equal(merge(left, stale, answers).asks.length, 1);
+  const chosen = merge(left, other, answers);
+  assert.equal(chosen.asks.length, 0);
+  assert.deepEqual(read(chosen.lib), [0, 6, 4, undefined, undefined]);
+  for (const side of [left, other]) {
+    const repeat = merge(side, chosen.lib);
+    assert.equal(repeat.asks.length, 0);
+    assert.deepEqual(read(repeat.lib), read(chosen.lib));
+  }
+});
+
 test('a score typed on the phone and another typed on the computer both reach both, through one hidden file in Drive', async () => {
   const D = fakeDrive(), srv = await serve(builtHtml());
   const mac = await openApp(browser, { server: srv, seed: seed(), beforeLoad: D.hook });
