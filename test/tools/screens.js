@@ -29,9 +29,11 @@ const { standardFiles, zipOf } = require('../helpers/fixtures');
 const { STEADY, serveBuild, gradingSeed, PLAN_SETUP, pagesAt, makeLesson, changedList, matches } = require('../helpers/steady');
 
 // Chrome draws with several threads at once, and the order they finish in can shade the soft edge of a thin icon a little
-// differently from one picture to the next (the Help and Settings icons in the dark folded sidebar, 12 pixels). One drawing
-// thread, drawn in full each time and without the graphics card, gives the same pixels every time.
-const STEADY_DRAWING = ['--num-raster-threads=1', '--disable-partial-raster', '--disable-gpu-rasterization'];
+// differently from one picture to the next (the Help and Settings icons in the dark folded sidebar, 12 pixels). Use one drawing
+// thread and draw in full each time. GPU rasterization and accelerated Canvas 2D
+// are independent. On Windows the latter also sometimes read back a transparent
+// first page after changing papers. Use software for both builds in this test.
+const STEADY_DRAWING = ['--num-raster-threads=1', '--disable-partial-raster', '--disable-gpu-rasterization', '--disable-accelerated-2d-canvas'];
 const SIZES = [['small', 1024, 768], ['laptop', 1366, 768], ['desktop', 1920, 1080]];
 const THEMES = ['light', 'dark'];
 const OUT = path.join(ROOT, 'out', 'screens');
