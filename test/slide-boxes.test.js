@@ -74,18 +74,26 @@ test('each text box has its own size, and moving or resizing a box with the mous
     await lesson(page, [{ layout: 'title', title: 'Poems' }, { layout: 'content', title: 'Read aloud', body: '• Listen for the turn\n• Mark one line', size: 28 }, { layout: 'discuss', title: 'Talk', body: 'Which line stays?', foot: 'Think · Pair · Share' }], 1);
     await page.waitForSelector('#lsStage .ls-body');
     assert.equal(await page.$eval('#lsSize select', s => s.dataset.k), 'body', 'the main text first');
-    // click the title: the size control is about the title now
-    await page.click('#lsStage .ls-t'); await page.waitForSelector('#lsSize select[data-k="title"]');
+    // The editor commits on blur and redraws the stage and the size menu.
+    // Wait for that replacement before Puppeteer selects an option.
+    const title = async () => {
+      await page.click('#lsStage .ls-ed[data-k="title"]');
+      await page.waitForSelector('#lsStage .ls-ta[data-k="title"], #lsStage .ls-rted[data-k="title"]');
+      await page.click('.ls-notes textarea');
+      await page.waitForSelector('#lsStage .ls-ed[data-k="title"]', { visible: true });
+      await page.waitForSelector('#lsSize select[data-k="title"]', { visible: true });
+    };
+    await title();
     assert.ok(await page.$('#lsStage .ls-frame[data-for="title"]'), 'the title gets a frame with handles');
-    await page.select('#lsSize select', '36');
+    await page.select('#lsSize select[data-k="title"]', '36');
     await until(page, () => (window.__planner.L.open.slides[1].fs || {}).title === 36);
     assert.equal(await page.$eval('#lsStage .ls-t', e => parseFloat(e.style.fontSize)), 48);
     assert.equal((await slide(page, 1)).size, 28, 'the main text kept its size');
     // back to the usual size takes the choice off
-    await page.click('#lsStage .ls-t'); await page.waitForSelector('#lsSize select[data-k="title"]');
-    await page.select('#lsSize select', '');
+    await title();
+    await page.select('#lsSize select[data-k="title"]', '');
     await until(page, () => !window.__planner.L.open.slides[1].fs);
-    await page.select('#lsSize select', '34');   // and on again, for the .pptx below
+    await page.select('#lsSize select[data-k="title"]', '34');   // and on again, for the .pptx below
     await until(page, () => (window.__planner.L.open.slides[1].fs || {}).title === 34);
     // drag the main text's bottom handle down 80 slide units, and its move bar left
     await page.click('#lsStage .ls-body'); await page.waitForSelector('#lsStage .ls-frame[data-for="body"]');

@@ -162,14 +162,27 @@ async function capture(pages, label, want, work, port) {
           await page.setViewport({ width: w, height: h });
           await page.goto(srv.url + (sc.where === 'p' ? 'planner.html' : '') + sc.hash.replace('{A}', A).replace('{L}', L));
           if (sc.where === 'p') await plannerReady(page); else await appReady(page);
+          // The first frame of the grade sheet can sit unchanged while the
+          // papers are being scanned. Wait for the fixture's actual PDFs on
+          // both builds, including the one with a score to confirm.
+          if (sc.hash.includes('{A}')) await page.waitForFunction(() => {
+            const b = window.__gs.state().batch;
+            const files = b && b.students.flatMap(st => st.files.filter(f => f.kind === 'pdf'));
+            return files && files.length >= 4 && files.every(f => f.scan && !f.scan.err);
+          }, { timeout: 30000 });
           if (sc.paper) {   // the app comes back to the student it was last on, so each picture says which one it means
-            await page.waitForFunction(() => !!window.__gs.state().batch, { timeout: 30000 });
             await quiet(page, 500);   // it first reopens where it was; asking for another student before that is done can be undone by it
             for (let go = 0; go < 3; go++) {
               await goToStudent(page, sc.student || 0); await quiet(page, 300);
               if (await page.evaluate(i => window.__gs.state().cur === i, sc.student || 0)) break;
             }
-            if (!sc.student) await page.waitForFunction(() => { const s = window.__gs.state(); return s.pages.length > 0 && s.pages[0].s > 0 && !!s.pages[0].bmp; }, { timeout: 30000 });
+            // The bitmap can belong to a canvas that the opening redraw
+            // already replaced. Both pages of the first essay must be painted.
+            if (!sc.student) await page.waitForFunction(() => {
+              const s = window.__gs.state();
+              return s.cur === 0 && s.pages.length === 2 && s.pages.every(pg =>
+                pg.s > 0 && pg.bmp && pg.canvas?.isConnected && pg.canvas.getContext('2d').getImageData(0, 0, 1, 1).data[3]);
+            }, { timeout: 30000 });
           }
           if (sc.ready) await page.waitForSelector(sc.ready, { timeout: 15000 });
           if (sc.then) await sc.then(page);
