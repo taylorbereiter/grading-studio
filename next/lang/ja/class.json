@@ -195,6 +195,8 @@
  "class.u_col": "課題を変更",
  "class.u_paste": "点数を貼り付け",
  "class.u_score": "点数を入力",
+ "class.score_stale": "別の場所で点数が変更されたため、この編集は保存されませんでした。最新の点数を確認してから、もう一度お試しください。",
+ "class.score_failed": "点数を保存できませんでした。編集内容はこの画面に残っています。",
  "class.u_setup": "学期の設定を変更",
  "class.u_typed": "入力した点数を変更",
  "class.unit": "単元",

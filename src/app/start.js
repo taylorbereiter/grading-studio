@@ -37,9 +37,20 @@ const workerReady = (async () => {
   pdfjsLib.GlobalWorkerOptions.workerSrc = url || 'about:blank';
 })();
 
-/* ---------------- small storage helpers (never throw) ---------------- */
+/* ---------------- small storage helpers ---------------- */
 const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  get(k, d) {
+    // Only the absence of a record can start new work. Never let a failed
+    // read of saved grades turn into a blank library or a stale full copy.
+    if (k === 'gs.lib' || k === 'gs.tomb' || k.startsWith('gs.b.')) {
+      const raw = localStorage.getItem(k);
+      if (raw == null) return d;
+      const v = JSON.parse(raw);
+      if (!v || typeof v !== 'object' || Array.isArray(v) || (k === 'gs.lib' && !Array.isArray(v.classes))) throw new Error('Unreadable ' + k);
+      return v;
+    }
+    try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; }
+  },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };

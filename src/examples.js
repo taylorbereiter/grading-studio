@@ -926,7 +926,7 @@ async function exTakeFrames(frame) {
   for (const r of await exAll()) {
     const w = r.watch ? 'exw' : 'ex';   // watch-list records go in frames an older copy skips, so it never shows a concern as a strong example
     if (r.gone) { await frame({ k: w, rec: r }); continue; }
-    const blobs = await exPics(r); if (!blobs) continue;
+    const blobs = await exPics(r); if (!blobs) throw new TakeError('damaged');
     await frame({ k: w, rec: r });
     for (let i = 0; i < blobs.length; i++) await frame({ k: w + 'pix', id: r.id, i }, new Uint8Array(await blobs[i].arrayBuffer()));
   }

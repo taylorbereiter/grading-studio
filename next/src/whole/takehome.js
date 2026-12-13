@@ -16,7 +16,7 @@ import { snapshot, version } from './safety.js';
 import { devId } from '../shared/tabs.js';
 import { papers, meta, edits, added, library, exampleRecords, examplePictures } from '../students/index.js';
 import { takePapers, takeAdded, takeEdit, takeLibrary, takeTombs, takeExample, noteBackup, migrateLib, DATA_V } from '../students/write.js';
-import { school, schoolFiles, lessons, kv } from '../planning/index.js';
+import { schoolFiles, lessons, kv } from '../planning/index.js';
 import { saveSchoolFile, takePlan } from '../planning/write.js';
 
 export const TAKE_EXT = '.gswork';
@@ -38,7 +38,7 @@ const engine = () => import('../engines/merge.js');
 const PLAN_LS_SKIP = /^gsp\.(presentTimer|focusRun|focusQ|focusGo|taughtIn)$/;
 export function planLs() {
   const o = {};
-  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('gsp.') && !PLAN_LS_SKIP.test(k)) o[k] = localStorage.getItem(k); } } catch {}
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('gsp.') && !PLAN_LS_SKIP.test(k)) o[k] = localStorage.getItem(k); }
   return o;
 }
 // The Planner's records, one at a time (a Planner can hold big PDFs). Its folder's link belongs to this computer and stays.
@@ -49,14 +49,14 @@ export async function planFrames(frame) {
       const v = await store.get(k);
       if (typeof FileSystemHandle !== 'undefined' && v instanceof FileSystemHandle) continue;
       if (v instanceof Blob) { await frame({ k: 'plan', s: name, key: k, blob: v.type || '', fname: v.name || '' }, new Uint8Array(await v.arrayBuffer())); n++; continue; }
-      let j; try { j = JSON.parse(JSON.stringify(v === undefined ? null : v)); } catch { continue; }
+      const j = JSON.parse(JSON.stringify(v));
       await frame({ k: 'plan', s: name, key: k, v: j }); n++;
     }
   }
   return n;
 }
-const schoolRefs = () => {
-  let s = null; try { s = school.json(null); } catch {}
+const schoolRefs = raw => {
+  const s = raw == null ? null : JSON.parse(raw);
   const seen = new Set(), out = [];
   for (const i of (s && Array.isArray(s.items) ? s.items : [])) if (i && !i.gone && i.file && i.file.hash && !seen.has(i.file.hash)) { seen.add(i.file.hash); out.push(i.file); }
   return out;
@@ -94,32 +94,37 @@ export async function takeWrite(sink, pass, onp, stop, more) {
     await push(len); await push(j); if (bytes) await push(bytes);
   };
   const A = await localState(), ids = [...new Set([...Object.keys(A.meta), ...Object.keys(A.work)])];
+  const ls = carryLs(), paperIds = (await papers.keys()).filter(k => !String(k).includes('|'));
+  (await engine()).checkDownloads(A, ls, new Set(paperIds));
   await frame({ k: 'info', app: 'Grading Studio', kind: 'take-home', t: Date.now(), from: location.host || 'an offline copy', ver: __GS_APP_VERSION__, dataV: version(), downloads: ids.length, ...((more && more.info) || {}) });
-  await frame({ k: 'ls', ls: carryLs() });
+  await frame({ k: 'ls', ls });
   await frame({ k: 'tomb', tomb: A.tomb });
   for (const id of ids) await frame({ k: 'dl', id, work: A.work[id] || null, meta: A.meta[id] || null });
-  for (const id of (await papers.keys()).filter(k => !String(k).includes('|'))) {   // one file's bytes at a time, however big the download
-    const rec = await papers.get(id), es = (rec && rec.entries) || [];
+  for (const id of paperIds) {   // one file's bytes at a time, however big the download
+    const rec = await papers.get(id), es = rec?.entries;
+    if (!es?.length) throw new TakeError('damaged');
     for (let i = 0; i < es.length; i++) { const data = await keptBytes(id, i, es[i]); await frame({ k: 'paper', id, label: rec.label || '', path: es[i].path, ...(data ? {} : { none: true }) }, data || undefined); }
   }
-  for (const k of await added.keys()) { const rec = await added.get(k); if (!rec) continue; const { data, ...r } = rec, i = k.indexOf('|'); await frame({ k: 'added', id: k.slice(0, i), lk: k.slice(i + 1), rec: r }, data); }
+  for (const k of await added.keys()) { const rec = await added.get(k); if (!rec?.data) throw new TakeError('damaged'); const { data, ...r } = rec, i = k.indexOf('|'); await frame({ k: 'added', id: k.slice(0, i), lk: k.slice(i + 1), rec: r }, data); }
   for (const k of await edits.keys()) {
-    const rec = await edits.get(k); if (!rec || !rec.data) continue;
+    const rec = await edits.get(k); if (!rec?.data) throw new TakeError('damaged');
     const i = k.indexOf('|'), orig = rec.orig || new Uint8Array(0), both = new Uint8Array(rec.data.length + orig.length);
     both.set(rec.data); both.set(orig, rec.data.length);
     await frame({ k: 'edit', id: k.slice(0, i), path: k.slice(i + 1), t: rec.t || 1, nd: rec.data.length, hasOrig: !!rec.orig }, both);
   }
-  for (const f of schoolRefs()) { const r = await schoolFiles.get(f.hash).catch(() => null); if (r && r.data) await frame({ k: 'school', hash: f.hash }, r.data); }
+  for (const f of schoolRefs(ls['gs.school'])) { const r = await schoolFiles.get(f.hash); if (r?.data) await frame({ k: 'school', hash: f.hash }, r.data); }
   for (const r of await exampleRecords()) {
     const w = r.watch ? 'exw' : 'ex';   // watch-list records go in frames an older copy skips, so it never shows a concern as a strong example
     if (r.gone) { await frame({ k: w, rec: r }); continue; }
-    const blobs = await exPics(r); if (!blobs) continue;
+    const blobs = await exPics(r); if (!blobs) throw new TakeError('damaged');
     await frame({ k: w, rec: r });
     for (let i = 0; i < blobs.length; i++) await frame({ k: w + 'pix', id: r.id, i }, new Uint8Array(await blobs[i].arrayBuffer()));
   }
   const planN = await planFrames(frame);
   await frame({ k: 'planls', ls: planLs() });
   if (more && more.onPlan) more.onPlan(planN);
+  if (more?.verify && more.info?.kind === 'year') more.verify.stamp = (await engine()).removalStatus(A, ls, 0).stamp;
+  if (more?.verify) Object.assign(more.verify, { work: A.work, meta: A.meta, tomb: A.tomb, ls, papers: paperIds, plan: planN });
   await frame({ k: 'end' });
   await seal(true);
   await sink.close();
@@ -140,9 +145,15 @@ export async function takeSink(name, kind) {
 }
 // A take-home file: written, and kept as the last backup.
 export async function makeTakeHome(sink, pass, onp, stop) {
-  const size = await takeWrite(sink, pass, onp, stop);
+  const began = Date.now(), verify = {};
+  const size = await takeWrite(sink, pass, onp, stop, { verify });
+  // Production sinks expose the file, including the fallback Blob. Only a
+  // complete, authenticated read-back can advance the last-backup time.
+  if (!sink.file) return size;
+  const got = await takeScan(await takeOpen(await sink.file(), pass));
+  if (!(await engine()).checkBackup(verify, got)) throw new TakeError('damaged');
   if (sink.plain) await sink.save();
-  noteBackup();
+  noteBackup(began);
   return size;
 }
 // Downloads this browser has work for, but not the papers: the file can't carry what isn't here.
@@ -200,7 +211,8 @@ export async function takeScan(rd, onp) {
       const f = JSON.parse(td.decode(await rd.read(pos + 4, len)));
       pos += 4 + len;
       seen = Math.max(seen, Math.floor((pos - 1) / rd.chunk));
-      const n = f.n || 0;
+      const n = f.n ?? 0;
+      if (!Number.isSafeInteger(n) || n < 0 || pos + n > rd.plainLen) throw new TakeError('damaged');
       if (f.k === 'info') B.info = f;
       else if (f.k === 'ls') { B.ls = f.ls || {}; try { B.lib = JSON.parse(B.ls['gs.lib']); } catch {} }
       else if (f.k === 'tomb') B.tomb = f.tomb || {};
@@ -220,6 +232,8 @@ export async function takeScan(rd, onp) {
   } catch (e) { if (e instanceof TakeError) throw e; console.error(e); throw new TakeError('damaged'); }
   if (pos !== rd.plainLen || !B.info || B.info.app !== 'Grading Studio') throw new TakeError('damaged');
   if ((B.info.dataV || 0) > DATA_V) throw new TakeError('newer');
+  try { (await engine()).checkDownloads(B, B.ls, new Set(Object.keys(B.papers))); }
+  catch { throw new TakeError('damaged'); }
   return B;
 }
 export const takeSource = (rd, B) => ({
@@ -273,7 +287,7 @@ const libHere = () => { const l = library.json(null); return l ? migrateLib(l) :
 async function mergePlan(B) {
   const M = await engine(), A = await localState(), dev = devId(), now = Date.now(), work = {};
   await addedDates(A, B);
-  const libm = M.mergeLib(libHere(), B.lib, { dev, now });
+  const libm = M.mergeLib(libHere(), B.lib, { a: A.work, b: B.work, dev, now });
   for (const w of Object.values(A.work)) if (libm.mapA[w.cls]) w.cls = libm.mapA[w.cls];
   for (const [id, w] of Object.entries(B.work)) work[id] = libm.mapB[w.cls] ? { ...w, cls: libm.mapB[w.cls] } : w;
   const Bm = { ...B, work }, plan = M.mergeStates(A, Bm, { dev, now, linked: M.libLinked(libm.lib, libm.cards) });
@@ -310,8 +324,9 @@ export async function bringIn(B0, src, shown, picked, onStep) {
   if ([...openPlan.asks, ...open.asks].some(a => !seen.has(askSig(M, a)))) return false;
   const answers = {};
   for (const a of [...openPlan.asks, ...open.asks]) { if (a.gone) answers['!' + a.id] = picked['!' + a.id]; else (answers[a.id] ||= {})[a.key] = picked[a.id + '|' + a.key]; }
-  const libm = open.asks.length ? M.mergeLib(libHere(), B.lib, { dev, now, answers }) : open;
+  const libm = open.asks.length ? M.mergeLib(libHere(), B.lib, { a: A.work, b: B.work, dev, now, answers }) : open;
   const plan = M.mergeStates(A, B, { answers, dev, now, linked: M.libLinked(libm.lib, libm.cards) });
+  if (libm.asks.length || plan.asks.length) return false;
   M.libFollow(libm, plan.rows, dev, now);
   await snapshot('Before bringing work in', version());
   if (F.mod && (F.state === 'ok' || F.state === 'decide')) { try { await F.mod.folderSnapshot('Before bringing work in'); } catch (e) { console.error(e); } }

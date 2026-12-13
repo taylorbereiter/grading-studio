@@ -9,6 +9,7 @@ import { engine as B, change, classIn } from '../../students/book.js';
 import { fmtNum, roundPct } from '../../engines/gcore.js';
 import { typeName } from './grades.jsx';
 import './lines.js';
+import { useScoreSave } from './score-save.js';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const hp = x => Math.round(+x * 2) / 2;
@@ -130,6 +131,7 @@ export function SetupSheet({ conf, book, onClose }) {
 // Add scores without papers (bkAddView): a new column, or a typed-in one changed; extra credit; a pasted column of scores.
 export function AddSheet({ c, cols, conf, labelOf, itId, xc: wantXc, onClose }) {
   const it = itId ? cols.find(k => k.it && k.it.id === itId)?.it : null;
+  const saveScores = useScoreSave(c);
   const ty0 = it && it.typed;
   const [a, setA] = useState(() => ({ name: it ? it.name : '', due: (it && it.due) || B.isoDay(Date.now()), unit: c.units[0] ? c.units[0].id : '',
     type: B.bkType(it && it.type) || (wantXc ? 'xc' : B.bkIsType('ic') ? 'ic' : (B.bkCats().filter(k => k[0] !== 'fm')[0] || B.BK_TYPES[0])[0]),
@@ -153,7 +155,7 @@ export function AddSheet({ c, cols, conf, labelOf, itId, xc: wantXc, onClose }) 
     setS(out);
     setNote(left.length ? t('class.paste_left', { names: left.join(', ') }) : lines.length > c.names.length && !named.every(Boolean) ? t('class.paste_over') : t('class.pasted_check'));
   };
-  const save = () => {
+  const save = async () => {
     const name = a.name.trim(); if (!name) { setErr(t('class.name_needed_asg')); return; }
     const out = {}, keepP = !!(ty0 && max && ty0.max === max);
     if (xc) for (const [n, r] of Object.entries(s)) { const v = r.v === '' || r.v == null || isNaN(+r.v) ? 0 : hp(r.v); if (v > 0) out[n] = { v }; }
@@ -166,7 +168,7 @@ export function AddSheet({ c, cols, conf, labelOf, itId, xc: wantXc, onClose }) 
       if (out[n] && !fm && v != null && r.p != null && keepP && o && o.v === +r.v) { out[n].v = o.v; out[n].p = r.p; }
     }
     const unitTyped = t('class.unit_typed'), unit1 = t('class.unit_1');
-    change(t(it ? 'class.u_typed' : 'class.u_add'), l => {
+    const ok = await saveScores(itId ? [itId] : [], t(it ? 'class.u_typed' : 'class.u_add'), l => {
       const k = classIn(l, c.id); if (!k) return;
       const was = it && itemIn(l, it.id), typed = B.typedStamp(was && was.typed, { max: xc ? null : max, s: out });
       const card = !was && k.units.flatMap(u => u.items).find(x => !x.typed && !x.batchId && x.type !== 'xc' && x.name && x.name.trim().toLowerCase() === name.toLowerCase() && empty.some(e => e.id === x.id));
@@ -178,8 +180,8 @@ export function AddSheet({ c, cols, conf, labelOf, itId, xc: wantXc, onClose }) 
         if (!u) k.units.push(u = { id: uid(), name: k.units.length ? unitTyped : unit1, items: [] });
         u.items.push({ id: uid(), name, classId: k.id, type: a.type, due: a.due, typed, ...(xc ? { xcTo: a.xcTo } : {}) });
       }
-    }, true);
-    onClose(true);
+    });
+    if (ok) onClose(true);
   };
   const entered = xc ? c.names.filter(n => +((s[n] || {}).v) > 0).length : fm ? c.names.filter(n => (s[n] || {}).fb).length : c.names.filter(n => { const r = s[n]; return r && ((r.v != null && r.v !== '') || r.st === 'missing' || r.st === 'excused'); }).length;
   const st3 = n => <div class="seg sm" role="group" aria-label={t('class.mark_as')}>{[['missing', t('class.missing')], ['excused', t('class.excused')], ['late', t('class.late')]].map(([k, l]) => <button type="button" aria-pressed={String((s[n] || {}).st === k)} onClick={() => stBtn(n, k)} data-ast={k}>{l}</button>)}</div>;

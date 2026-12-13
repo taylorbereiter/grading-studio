@@ -18,7 +18,7 @@ export const quick = localFamily(S, 'gs.b.');
 export const quickList = localKey(S, 'gs.batches');
 // The newest of the two copies of a download's work, as the current app picks it (src/saving.js newestWork).
 export async function newestWork(id) {
-  const a = quick.json(id.replace(/^gs\.b\./, '')), b = await work.get(id);
+  const b = await work.get(id), a = quick.json(id.replace(/^gs\.b\./, ''));
   return !a ? b || null : !b ? a : (b.t || 0) > (a.t || 0) ? b : a;
 }
 

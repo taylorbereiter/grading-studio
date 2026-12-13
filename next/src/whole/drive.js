@@ -1,10 +1,12 @@
 // The Drive sync (src/app/drive.js syncOnce and planSync, the same steps in the same order): the same work on every device she signs
 // in on, through one hidden file in her own Drive (grading-studio-sync.json) and one for the Planner (grading-studio-plan.json).
-// Each side is merged with the current app's own merge (engines/merge.js), student by student and field by field; where a folder
-// would ask, the copy changed later is kept, the same choice on both devices. Nothing goes anywhere but this browser and her Drive.
+// Both sides use the same merge (engines/merge.js), student by student and field by field. When two copies disagree and neither
+// has seen the other, sync pauses for a choice. Nothing goes anywhere but this browser and her Drive.
 // What comes in is written through the two sides' own writes (students/write.js take*, planning/write.js takePlan, whole/carry.js),
 // each marked from: 'sync' so it isn't taken for news.
-import { G, GOK, gcid, gsync, gToken, gRenew, gAuto, gLive, G_REDIRECT, gRedirect, SYNC_SCOPE, whoAmI, onGoogle, changed } from './google.js';
+import { G, GOK, gcid, gAuto, gLive, G_REDIRECT, gRedirect, SYNC_SCOPE, onGoogle, changed } from './google.js';
+import { gsync, gToken, gRenew, whoAmI } from './google-request.js';
+import { syncListing, syncRevision, syncGrading, syncPlanner } from '../engines/merge.js';
 import { localState, addedDates, applyRow } from './apply.js';
 import { takeLs } from './carry.js';
 import { carryLs } from './folder.js';
@@ -12,7 +14,7 @@ import { library, deleted } from '../students/index.js';
 import { takeLibrary, takeTombs } from '../students/write.js';
 import { lessons, kv, setupRecord, planTime, taughtIn, planCopy, planSeen, planBig } from '../planning/index.js';
 import { takePlan, savePref } from '../planning/write.js';
-import { setText as lsSet, json as lsJson } from '../shared/ls.js';
+import { setText as lsSet, json as lsJson, textStrict } from '../shared/ls.js';
 import { devId } from '../shared/tabs.js';
 import { onSaved } from '../shared/saved.js';
 import { openHold, flushOpen } from '../app/openwork.js';
@@ -26,20 +28,20 @@ export const S = { state: '', t: null, busy: null, again: false, file: null, lib
 const coord = (k, v) => { try { lsSet(k, JSON.stringify(v)); } catch (e) { if (e && e.name === 'ReadOnly') throw e; } };
 export const paused = () => /^signin/.test(S.state || '');
 // The papers going up after the marks: sending, full (her Drive is full, so papers stay here), notsent, or '' when done.
-export function setPapersState(s) { setState(s ? 'papers_' + s : 'synced'); }
+export function setPapersState(s) { if (!S.questions && S.state !== 'not') setState(s ? 'papers_' + s : 'synced'); }
 function setState(s) { S.state = s; changed(); }
 export const syncState = () => S.state;
 export const syncAt = () => +lsJson('gs.syncAt', 0) || 0;
 // a library save made here, not a merge's (so a save during a sync is merged in again rather than written over)
 onSaved(e => { if (e.kind === 'library' && !e.from) S.libVer++; });
 
-const ver = async () => String((await (await gsync('files/' + S.file.id + '?fields=id,version')).json()).version || '');
+const ver = async () => syncRevision((await (await gsync('files/' + S.file.id + '?fields=id,version')).json()).version);
 async function read() {
-  if (!S.file) { const f = (await (await gsync('files?spaces=appDataFolder&fields=files(id)&q=' + encodeURIComponent("name='" + SYNC_NAME + "' and trashed=false"))).json()).files[0]; S.file = f ? { id: f.id } : null; }
+  if (!S.file) S.file = syncListing(await (await gsync('files?spaces=appDataFolder&fields=nextPageToken,incompleteSearch,files(id)&q=' + encodeURIComponent("name='" + SYNC_NAME + "' and trashed=false"))).json());
   if (!S.file) return null;
   S.file.ver = await ver();
   const r = await gsync('files/' + S.file.id + '?alt=media');
-  try { return await r.json(); } catch { return null; }
+  return syncGrading(await r.json());
 }
 async function write(body) {
   if (S.file) {
@@ -54,17 +56,6 @@ async function write(body) {
   fd.append('file', new Blob([body], { type: 'application/json' }));
   S.file = { id: (await (await gsync('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: fd })).json()).id };
 }
-// Where a folder would ask her, the copy changed later is kept (the same choice on both devices); a download forgotten on one
-// device and worked on since on another comes back.
-function decide(asks, M) {
-  const out = {};
-  for (const q of asks) {
-    if (q.gone) { out['!' + q.id] = 'back'; continue; }
-    const ta = q.ta || 0, tb = q.tb || 0, side = ta !== tb ? (tb > ta ? 'b' : 'a') : M.hashOf(q.b) > M.hashOf(q.a) ? 'b' : 'a';
-    (out[q.id] ||= {})[q.key] = side;
-  }
-  return out;
-}
 const libNow = () => { const l = library.json(null); if (!l) return { classes: [], loose: { id: '', units: [] } }; l.classes ||= []; for (const c of l.classes) { c.units ||= []; c.names ||= []; } l.loose ||= { id: '', units: [] }; return l; };
 const dvAdded = files => Object.fromEntries(Object.entries(files || {}).map(([id, f]) => [id, Object.fromEntries(Object.entries(f.added || {}).map(([k, r]) => [k, r.added || 0]))]));
 // The papers part (late files come with the marks; papers wait until she opens them) is whole/papers.js's, once it is loaded.
@@ -73,37 +64,42 @@ function cloud(files) { P.files = Object.fromEntries(Object.entries(files || {})
 function filesOut(was, tomb) { const o = { ...(was || {}), ...(P.sent || {}) }; for (const id of Object.keys(o)) if (tomb[id]) delete o[id]; return o; }
 // The timetable for Today on a device that has no Planner of its own. Lessons stay put.
 async function planOf() {
-  const su = await setupRecord.get().catch(() => null);
+  const su = await setupRecord.get();
   if (!su || !Array.isArray(su.classes) || !su.classes.length) return null;
   return { classes: su.classes.map(c => ({ id: c.id, name: c.name, color: c.color, meets: c.meets })), semStart: su.semStart || '', semEnd: su.semEnd || '', daysOff: su.daysOff || [] };
 }
 
-async function once() {
+async function once(choice) {
   setState('syncing');
   await import('./papers.js');
   await flushOpen();
   const M = await engine();
   const got = await read(), B = got && got.app === 'Grading Studio sync' ? { work: got.work || {}, meta: got.meta || {}, tomb: got.tomb || {}, added: dvAdded(got.files), edits: {}, lib: got.lib, ls: got.ls || {} } : null;
+  // An unreadable Planner file must stop the sync before grading changes
+  // this browser, too. Re-read the local lessons when we apply the result.
+  const planner = await planBeforeMerge(got && got.planT);
   const A = await localState(), dev = devId(), now = Date.now();
   let rows = [], tomb = A.tomb;
   if (B) {
     B.edits = A.edits;   // Word edits stay on the computer they were made on
     await addedDates(A, B);
-    const v0 = S.libVer;
-    let libm = M.mergeLib(libNow(), B.lib, { dev, now });
-    if (libm.asks.length) libm = M.mergeLib(libNow(), B.lib, { dev, now, answers: decide(libm.asks, M) });
-    for (const w of Object.values(A.work)) if (libm.mapA[w.cls]) w.cls = libm.mapA[w.cls];
-    for (const w of Object.values(B.work)) if (libm.mapB[w.cls]) w.cls = libm.mapB[w.cls];
-    let plan = M.mergeStates(A, B, { dev, now, linked: M.libLinked(libm.lib, libm.cards) });
-    if (plan.asks.length) plan = M.mergeStates(A, B, { dev, now, linked: M.libLinked(libm.lib, libm.cards), answers: decide(plan.asks, M) });
-    M.libFollow(libm, plan.rows, dev, now);
+    const v0 = S.libVer, original = textStrict('gs.lib');
+    const { libm, plan, asks } = M.driveMerge(A, B, libNow(), dev, now, choice && choice.email === G.email ? choice : null);
+    if (asks) {
+      S.questions = { email: G.email, asks }; setState('not');
+      return;
+    }
     rows = plan.rows; tomb = plan.tomb;
     // The download open on screen keeps what's there; it takes what came in the next time round, once it's closed.
     const hold = openHold(), open = hold && hold.id;
     const came = rows.filter(r => r.kind === 'new' || r.kind === 'gone' && r.onA || r.toA || (r.meta && JSON.stringify(r.meta) !== JSON.stringify(r.ma)));
     for (const row of came) if (row.id !== open && row.kind !== 'askGone') await applyRow(row, P.source(got.files || {}), 'sync', hold);
     // a library saved while the rows above were written: merged in again, so the copy taken before doesn't write over it
-    if (S.libVer !== v0) { libm.lib = M.mergeLib(libNow(), libm.lib, { dev, now }).lib; libm.toA = true; }
+    if (S.libVer !== v0 || original !== textStrict('gs.lib')) {
+      const again = M.mergeLib(libNow(), libm.lib, { a: A.work, b: B.work, dev, now });
+      if (again.asks.length) { const e = new Error('Library changed'); e.status = 412; throw e; }
+      libm.lib = again.lib; libm.toA = true;
+    }
     if (libm.toA) takeLibrary(libm.lib);
     if (JSON.stringify(deleted.json({}) || {}) !== JSON.stringify(tomb)) takeTombs(tomb);
     if (got.plan && JSON.stringify(got.plan) !== JSON.stringify(planCopy.json(null))) savePref('gs.planCopy', got.plan);
@@ -122,32 +118,37 @@ async function once() {
     if (m) { const { papers, size, ...rest } = m; out.meta[id] = rest; }
   }
   delete out.ls['gs.lib'];
+  // The other device may have repaired a missing local copy. Check the
+  // merged result before either file can be uploaded.
+  syncGrading(out);
   if (out.ls['gs.focus']) try { out.ls['gs.focus'] = JSON.stringify(M.focusShared(JSON.parse(out.ls['gs.focus']))); } catch {}
   out.plan = (await planOf()) || (got && got.plan) || null;
-  out.planT = await planSync(got && got.planT, M);
+  out.planT = await planSync(got && got.planT, M, planner);
   out.files = filesOut(got && got.files, tomb);
   const pt = planTime.json(null); if (pt && typeof pt === 'object') out.pt = pt;
   const tn = M.taughtInMerge(taughtIn.json(null), null).out; if (Object.keys(tn.items).length) out.tn = tn;
   const body = JSON.stringify(out);
   if (!got || body !== JSON.stringify({ ...got, t: now })) await write(body);
-  coord('gs.syncAt', now);
   cloud(out.files);
   // the pictures of big lessons go up after the marks (a few seconds' worth each sync), and the copies made go in now
   if (P.liteMake && await P.liteMake()) {
     const t = await planSync(out.planT, M);
     if (t !== out.planT) { out.planT = t; await write(JSON.stringify(out)); }
   }
+  S.questions = null;
+  coord('gs.syncAt', now);
   setState('synced');
   S.onDone.forEach(f => f());
   P.upSoon();
 }
-export function syncNow() {
+export function syncNow(choice) {
   if (!G.email || sampleOn()) return Promise.resolve();
+  if (S.busy && choice) return S.busy.then(() => syncNow(choice));
   if (S.busy) { S.again = true; return S.busy; }
   clearTimeout(S.t); S.t = null;
   S.busy = (async () => {
     for (let tries = 1; ; tries++) {
-      try { await once(); return; } catch (e) {
+      try { await once(choice); return; } catch (e) {
         // the other device saved first: merge again with what it saved, a little later each time, and stop after a few tries
         if (e && e.status === 412 && tries < 5) { await new Promise(r => setTimeout(r, 500 * 2 ** tries + Math.random() * 500)); continue; }
         console.warn(e); setState(e && (e.why === 'signin' || e.why === 'closed') ? 'signin' : e && e.why === 'away' ? 'away' : 'not'); return;
@@ -172,12 +173,16 @@ export async function signIn() {
    Drive, made by whole/papers.js (planLite) once that part is loaded. */
 const PLAN_NAME = 'grading-studio-plan.json', PLAN_KEYS = ['setup', 'units', 'bank', 'activities', 'words', 'deflook'], PLAN_BIG = 2e6;
 const PF = { file: null };
-const planVer = async () => String((await (await gsync('files/' + PF.file.id + '?fields=id,version')).json()).version || '');
+export function resetSync() {
+  S.questions = S.file = PF.file = null;
+  S.state = '';
+}
+const planVer = async () => syncRevision((await (await gsync('files/' + PF.file.id + '?fields=id,version')).json()).version);
 async function planRead() {
-  if (!PF.file) { const f = (await (await gsync('files?spaces=appDataFolder&orderBy=createdTime&fields=files(id)&q=' + encodeURIComponent("name='" + PLAN_NAME + "' and trashed=false"))).json()).files[0]; PF.file = f ? { id: f.id } : null; }
+  if (!PF.file) PF.file = syncListing(await (await gsync('files?spaces=appDataFolder&orderBy=createdTime&fields=nextPageToken,incompleteSearch,files(id)&q=' + encodeURIComponent("name='" + PLAN_NAME + "' and trashed=false"))).json());
   if (!PF.file) return null;
   PF.file.ver = await planVer();
-  try { return await (await gsync('files/' + PF.file.id + '?alt=media')).json(); } catch { return null; }
+  return syncPlanner(await (await gsync('files/' + PF.file.id + '?alt=media')).json());
 }
 async function planWrite(body) {
   if (PF.file) {
@@ -195,15 +200,12 @@ const planOutV = (k, v) => k === 'units' && Array.isArray(v) ? v.map(u => { if (
 export const shaLite = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + s.length.toString(36); };
 async function planHere() {
   let seen = planSeen.json(null) || { keys: {}, ids: [], gone: {}, t: {} };
-  let all = [], kvs = {};
-  try {
-    all = (await lessons.entries()).map(([, v]) => v);
-    for (const k of PLAN_KEYS) { const v = await kv.get(k); if (v !== undefined) kvs[k] = planOutV(k, v); }
-  } catch { return null; }
+  const all = (await lessons.entries()).map(([, v]) => v), kvs = {};
+  for (const k of PLAN_KEYS) { const v = await kv.get(k); if (v !== undefined) kvs[k] = planOutV(k, v); }
   if (!all.length && !Object.keys(kvs).length && (seen.ids || []).length) seen = { keys: {}, ids: [], gone: { ...(seen.gone || {}) }, t: {} };
   const A = { lessons: {}, kv: {}, gone: { ...(seen.gone || {}) } }, ids = new Set(), big = new Set(), bigInfo = {}, bigL = {}, liteL = {};
   for (const l of all) {
-    if (!l || !l.id) continue;
+    if (!l || !l.id) throw new Error('Unreadable lesson');
     const { _file, _mod, _sync, ...x } = l, j = JSON.stringify(x); ids.add(x.id);
     if (x._lite || j.includes('"src":"gsblob:')) { liteL[x.id] = x; continue; }
     if (j.length > PLAN_BIG) { big.add(x.id); bigL[x.id] = x; bigInfo[x.id] = { title: String(x.title || '').slice(0, 200), slots: Array.isArray(x.slots) ? x.slots.map(s => ({ classId: s && s.classId, date: s && s.date })) : [], updated: x.updated || 0 }; continue; }
@@ -218,13 +220,18 @@ async function planHere() {
 }
 // The copies of big lessons for a phone (whole/papers.js): { made: id -> { updated, lite }, due: [] }.
 export const LITE = { made: new Map(), due: [] };
-async function planSync(remoteT, M) {
+async function planBeforeMerge(remoteT) {
+  const { mine, seen } = await planHere();
+  if (!mine && remoteT && remoteT === seen.planT) return;
+  return (await planRead()) ?? { lessons: {}, kv: {}, gone: {} };
+}
+async function planSync(remoteT, M, checked) {
   LITE.due = [];
   if (sampleOn()) return remoteT;
   const here = await planHere(); if (!here) return remoteT;
   const { A, seen, big, bigInfo, bigL, liteL, lost, mine } = here;
   if (!mine && remoteT && remoteT === seen.planT) return remoteT;
-  const now = Date.now(), B = (await planRead()) || { lessons: {}, kv: {}, gone: {} };
+  const now = Date.now(), B = checked ?? (await planRead()) ?? { lessons: {}, kv: {}, gone: {} };
   for (const id of lost) A.gone['l:' + id] = now;
   for (const [k, x] of Object.entries(A.kv)) if (x.t === -1) x.t = now; else if (x.t === null) x.t = B.kv && B.kv[k] ? 0 : now;
   for (const id of big) { delete A.gone['l:' + id]; if (B.lessons && B.lessons[id]) A.lessons[id] = B.lessons[id]; }

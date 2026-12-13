@@ -32,9 +32,9 @@ export function startWhole() {
   if (typeof navigator !== 'undefined' && navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'gs-drive-token') import('./stream.js').then(m => m.answer(e)); });
   const V = () => import('./stream.js');
   provideSaving({
-    google: () => ({ can: googleCan(), pickNow: googleCan() && (!G_REDIRECT || (gLive() && gHas(PICK_SCOPE))), email: G.email, state: D ? D.syncState() : '', at: +lsJson('gs.syncAt', 0) || 0, auto: gAuto(), paused: D ? D.paused() : false, redirect: G_REDIRECT }),
-    signIn: async () => (await drive()).signIn(), signOut, setAuto,
-    syncNow: async () => (await drive()).syncNow(),
+    google: () => ({ can: googleCan(), pickNow: googleCan() && (!G_REDIRECT || (gLive() && gHas(PICK_SCOPE))), email: G.email, state: D ? D.syncState() : '', asks: D && D.S.questions?.email === G.email ? D.S.questions.asks : null, at: +lsJson('gs.syncAt', 0) || 0, auto: gAuto(), paused: D ? D.paused() : false, redirect: G_REDIRECT }),
+    signIn: async () => (await drive()).signIn(), signOut: () => { if (D) D.resetSync(); signOut(); }, setAuto,
+    syncNow: async choice => (await drive()).syncNow(choice),
     // papers waiting in Drive (whole/papers.js): fetched the first time a download is opened here
     inDrive: id => !!(G.email && (lsJson('gs.cloudP', null) || {})[id]),
     pull: async (id, onStep) => { await drive(); return (await import('./papers.js')).pull(id, onStep); },
@@ -50,7 +50,7 @@ export function startWhole() {
     vidBytes: async (id, onStep, interactive) => (await V()).bytes(id, onStep, interactive),
     vidCheck: async id => (await V()).check(id),
     vidPick: async o => (await V()).videos(o),
-    vidSignIn: async () => { const { gToken } = await import('./google.js'); return gToken(true, 'pick'); },
+    vidSignIn: async () => { const { gToken } = await import('./google-request.js'); return gToken(true, 'pick'); },
     pullOne: async (id, key) => { await drive(); return (await import('./papers.js')).pullOne(id, key); },
     // the linked folder (whole/folder.js, folder-run.js), going back to its dated copies, and this browser's safety copies (whole/safety.js)
     folder: () => ({ state: F.state, booted: F.booted, name: F.name, canPick: 'showDirectoryPicker' in window, ...(F.mod ? F.mod.info() : {}) }),

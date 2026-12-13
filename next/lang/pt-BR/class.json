@@ -195,6 +195,8 @@
  "class.u_col": "Atividade alterada",
  "class.u_paste": "Notas coladas",
  "class.u_score": "Nota digitada",
+ "class.score_stale": "Estas notas foram alteradas em outro lugar. Esta edição não foi salva. Confira as notas atuais antes de tentar novamente.",
+ "class.score_failed": "Não foi possível salvar estas notas. Suas alterações continuam aqui.",
  "class.u_setup": "Configuração de períodos alterada",
  "class.u_typed": "Notas digitadas alteradas",
  "class.unit": "Unidade",

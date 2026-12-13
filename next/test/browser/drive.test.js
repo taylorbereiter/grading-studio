@@ -54,8 +54,149 @@ async function syncNew(p, D) {
   await p.click('[data-svsync]');
   assert.ok(await until(() => (D.reads || 0) > n), 'the sync read the file');
   // the line reads "synced" from the sync before, so the round is over once gs.syncAt is back and the line says synced again
-  await p.waitForFunction(() => localStorage.getItem('gs.syncAt') && /synced/.test((document.querySelector('[data-svstate]') || {}).textContent || ''));
+  await p.waitForFunction(() => localStorage.getItem('gs.syncAt') && document.querySelector('[data-svstate]')?.textContent === 'synced');
 }
+
+async function populatedDrive(errors) {
+  const D = fakeDrive(), ctx = await browser.createBrowserContext();
+  try {
+    const p = await page(ctx, errors, D);
+    await p.goto(srv.url + 'blank'); await plant(p, gradingSeed()); await plantPlan(p);
+    await p.goto(srv.url + 'next/#/settings/saving');
+    await p.waitForSelector('[data-svin]'); await p.click('[data-svin]');
+    await p.waitForFunction(() => !!localStorage.getItem('gs.syncAt'));
+    assert.equal(Object.keys(D.file().work).length, 2);
+    assert.equal(Object.keys(D.planFile().lessons).length, 6);
+    return { body: D.body, etag: D.etag, plan: D.plan, planV: D.planV };
+  } finally { await ctx.close(); }
+}
+
+test('a failed or unrecognized Drive read leaves both files and the local grades alone', async () => {
+  const errors = [], baseline = await populatedDrive(errors);
+  for (const failure of ['f1-http', 'f1-json', 'f1-format', 'f1-version', 'listing', 'f2-http', 'f2-network', 'f2-json', 'f2-format']) {
+    const ctx = await browser.createBrowserContext(), D = Object.assign(fakeDrive(), baseline);
+    try {
+      const p = await page(ctx, errors, D);
+      await p.evaluateOnNewDocument(failure => {
+        const fetch = window.fetch.bind(window);
+        window.injected = 0;
+        window.fetch = async (u, opts) => {
+          const [id, kind] = failure.split('-');
+          const hit = id === 'listing' ? String(u).includes('files?spaces=appDataFolder') :
+            String(u).includes('files/' + id + (kind === 'version' ? '?fields=id,version' : '?alt=media'));
+          if (!hit) return fetch(u, opts);
+          window.injected++;
+          if (kind === 'http') return new Response('{}', { status: 503 });
+          if (kind === 'network') throw TypeError('simulated network failure');
+          if (kind === 'json') return new Response('{"bad":');
+          return new Response(JSON.stringify({ app: 'Unexpected format' }));
+        };
+      }, failure);
+      await p.goto(srv.url + 'next/#/settings/saving');
+      await p.waitForSelector('[data-svin]'); await p.click('[data-svin]');
+      await p.waitForFunction(() => window.injected && document.querySelector('[data-svstate]')?.textContent === 'not synced');
+      assert.equal(await ls(p, 'gs.syncAt'), null, failure);
+      assert.equal((await ls(p, 'gs.lib'))?.classes?.length || 0, 0, failure);
+      assert.match(await p.$eval('[data-saved]', e => e.textContent), /Not backed up/, failure);
+      assert.equal(D.writes, 0, failure);
+      assert.equal(D.planV, baseline.planV, failure);
+      assert.equal(D.body, baseline.body, failure);
+      assert.equal(D.plan, baseline.plan, failure);
+    } finally { await ctx.close(); }
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('neither app publishes an incomplete local gradebook as a successful first sync', async () => {
+  const errors = [];
+  for (const classic of [false, true]) for (const missing of [true, false]) {
+    const D = fakeDrive(), ctx = await browser.createBrowserContext();
+    try {
+      const p = await page(ctx, errors, D), seed = gradingSeed();
+      const id = 'gs.b.n1', original = seed.ls[id];
+      if (missing) delete seed.ls[id]; else seed.ls[id] = '{}';
+      if (classic) Object.assign(seed.ls, signedIn);
+      await p.goto(srv.url + 'blank'); await plant(p, seed); await plantPlan(p);
+      if (classic) {
+        await p.goto(srv.url); await p.waitForFunction(() => window.__gs?.syncNow);
+        await p.evaluate(async () => { await __gs.gIn(); await __gs.syncNow(); });
+      } else {
+        await p.goto(srv.url + 'next/#/settings/saving');
+        await p.waitForSelector('[data-svin]'); await p.click('[data-svin]');
+        await p.waitForFunction(() => document.querySelector('[data-svstate]')?.textContent === 'not synced');
+      }
+      assert.equal(await ls(p, 'gs.syncAt'), null);
+      assert.deepEqual([D.writes, D.planV, D.body, D.plan], [0, 0, null, null]);
+      // A valid retry must work without deleting or reinitializing anything.
+      await p.evaluate((k, raw) => localStorage.setItem(k, raw), id, original);
+      if (classic) await p.evaluate(() => __gs.syncNow());
+      else await p.click('[data-svsync]');
+      await p.waitForFunction(() => !!localStorage.getItem('gs.syncAt'));
+      assert.deepEqual(D.file().work[id].s, JSON.parse(original).s);
+      assert.equal(Object.keys(D.file().work).length, 2);
+      assert.equal(Object.keys(D.planFile().lessons).length, 6);
+    } finally { await ctx.close(); }
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('a disputed grade stays on each laptop until chosen, even when Drive changes under an open choice', async () => {
+  const errors = [], baseline = await populatedDrive(errors);
+  for (const classic of [false, true]) {
+    const D = Object.assign(fakeDrive(), baseline), ctx = await browser.createBrowserContext();
+    try {
+      const p = await page(ctx, errors, D), seed = gradingSeed(), local = JSON.parse(seed.ls['gs.lib']);
+      const who = local.classes[0].names[0], value = lib => typedOf(lib, 'i4').s[who];
+      const remote = v => {
+        const f = D.file(); Object.assign(value(f.lib), { v, t: 9000 + v });
+        D.body = JSON.stringify(f); D.etag++;
+      };
+      remote(16);
+      Object.assign(value(local), { v: 19, t: 300 });
+      seed.ls['gs.lib'] = JSON.stringify(local);
+      if (classic) Object.assign(seed.ls, signedIn);
+      await p.goto(srv.url + 'blank'); await plant(p, seed);
+      if (classic) {
+        await p.goto(srv.url); await p.waitForFunction(() => window.__gs?.syncNow);
+        await p.evaluate(async () => { await window.__gs.gIn(); await window.__gs.syncNow(); });
+      } else {
+        await p.goto(srv.url + 'next/#/settings/saving');
+        await p.waitForSelector('[data-svin]'); await p.click('[data-svin]');
+      }
+      const choose = classic ? '[data-drive-decide]' : '[data-svdrivedecide]';
+      const open = async v => {
+        await p.waitForSelector(choose);
+        await p.evaluate(sel => document.querySelector(sel).click(), choose);
+        await p.waitForSelector('[data-cfok]');
+        const text = await p.$eval('[data-cf]', e => e.innerText);
+        assert.match(text, /19/); assert.match(text, new RegExp(String(v)));
+        assert.equal(await p.$('[data-cfnew]'), null);
+        assert.equal(await p.$('[data-cf] input:checked'), null);
+      };
+      await open(16);
+      await p.click('[data-cflater]');
+      assert.equal(D.writes, 0);
+      assert.equal(value(D.file().lib).v, 16);
+      assert.equal(value(await ls(p, 'gs.lib')).v, 19);
+      await open(16);
+      remote(15);
+      const reads = D.reads;
+      await p.click('[data-cf] input[value=b]'); await p.click('[data-cfok]');
+      assert.ok(await until(() => D.reads > reads));
+      await p.waitForFunction(() => !document.querySelector('[data-cfok]'));
+      await p.waitForFunction(() => [...document.querySelectorAll('[data-svstate],#syncState')].some(e => e.textContent === 'not synced'));
+      assert.equal(D.writes, 0);
+      assert.equal(value(await ls(p, 'gs.lib')).v, 19);
+      assert.equal(await ls(p, 'gs.syncAt'), null);
+      await open(15);
+      await p.click('[data-cf] input[value=b]'); await p.click('[data-cfok]');
+      await p.waitForFunction(() => !!localStorage.getItem('gs.syncAt'));
+      assert.equal(value(D.file().lib).v, 15);
+      assert.equal(value(await ls(p, 'gs.lib')).v, 15);
+    } finally { await ctx.close(); }
+  }
+  assert.deepEqual(errors, []);
+});
 
 test('signing in from Settings, the sync file sent with the library, the work and the Planner, and signing out', async () => {
   const errors = [], D = fakeDrive(), ctx = await browser.createBrowserContext(), p = await page(ctx, errors, D);

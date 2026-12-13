@@ -372,7 +372,7 @@ function phMoreRender() {
   const box = $('#phMore'); if (!box || routeNow().v !== 'more') return;
   const next = updNext(), stale = updStale();
   const g = !GOK || !gcid() ? '' : '<h2 class="tcap">Google</h2><div class="tcard phlist">' + (G.email
-    ? phRow('<span data-raw>' + esc(G.email) + '</span>', esc(syncState || 'synced'), syncPaused() ? '<button class="btn sm primary" data-gin>Sign in again</button>' : '<button class="btn sm" data-phsync>Sync now</button>') +
+    ? phRow('<span data-raw>' + esc(G.email) + '</span>', esc(syncState || (store.get('gs.syncAt') ? 'synced' : 'not synced')), syncPaused() ? '<button class="btn sm primary" data-gin>Sign in again</button>' : syncAsks ? '<button class="btn sm" data-drive-decide>Decide</button>' : '<button class="btn sm" data-phsync>Sync now</button>') +
       phRow('Use a different account', '', '<button class="btn sm" data-gout>Sign out</button>')
     : phRow('Sign in with Google', 'Use the same Google account as on your computer, and your work comes here.', '<button class="btn sm primary" data-gin>Sign in</button>')) + '</div>';
   const say = next || stale ? 'A new version is ready.' : !upd.on ? '' : upd.checking ? 'Checking…' : upd.err || upd.said || 'You have the newest version.';

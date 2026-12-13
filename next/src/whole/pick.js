@@ -2,7 +2,8 @@
 // never a look at the rest of the Drive. fill(input) puts the picked files into a file input and tells it they changed, so what
 // happens next is what happens with a file from the computer. Google's own Docs, Slides, Sheets and Drawings come down as Office files
 // where the input takes them (a lesson's materials), else as a PDF.
-import { gToken, gfetch, gcid, G, whoAmI } from './google.js';
+import { gcid, G } from './google.js';
+import { gToken, gfetch, whoAmI } from './google-request.js';
 import { drivePaperDir } from '../planning/index.js';
 import { savePref } from '../planning/write.js';
 import { t } from '../i18n/t.js';

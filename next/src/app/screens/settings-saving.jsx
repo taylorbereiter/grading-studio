@@ -28,16 +28,21 @@ export function PhoneHow({ onClose }) {
   </Dialog>;
 }
 const FAIL = { closed: 'prefs.sv_closed', offline: 'prefs.sv_offline', setup: 'prefs.sv_none' };
+export function DriveChoice({ ask, close }) {
+  const S = useSaving();
+  return <Conflicts noNewest asks={ask.asks} other={t('prefs.sv_google_h')} intro={t('saving.drive_intro')}
+    onDone={picked => { close(); if (picked && S.google().email === ask.email) S.syncNow({ ...ask, picked }).catch(e => { console.error(e); toast(t('prefs.sv_failed')); }); }} />;
+}
 export function GoogleCard() {
-  const S = useSaving(), [busy, setBusy] = useState(false), [how, setHow] = useState(false);
+  const S = useSaving(), [busy, setBusy] = useState(false), [how, setHow] = useState(false), [choice, setChoice] = useState(null);
   if (!S) return null;
   const g = S.google();
   // Sync now stays pressable while a sync runs by itself (as in the current app): pressed then, one more round follows (whole/drive.js
   // syncNow). Turned off for that sync, a press in the moment it began was lost.
   const go = async f => { setBusy(true); try { await f(); } catch (e) { console.error(e); toast(t(FAIL[e && e.why] || 'prefs.sv_failed')); } finally { setBusy(false); } };
   const inn = () => go(async () => { const r = await S.signIn(); if (r === 'sample') toast(t('prefs.sv_sample')); else if (r && r !== 'setup') toast(t('prefs.sv_signed_toast', { email: r })); });
-  const state = g.state ? t(STATE[g.state] || 'prefs.sv_st_synced') : g.at ? t('prefs.sv_st_synced') : '';
-  return <Card title={t('prefs.sv_google_h')} data-svgoogle>{how && <PhoneHow onClose={() => setHow(false)} />}
+  const state = g.state ? t(STATE[g.state] || 'prefs.sv_st_not') : g.at ? t('prefs.sv_st_synced') : '';
+  return <Card title={t('prefs.sv_google_h')} data-svgoogle>{choice && <DriveChoice ask={choice} close={() => setChoice(null)} />}{how && <PhoneHow onClose={() => setHow(false)} />}
     <p class="mute">{t('prefs.sv_google_about')}</p>
     {!g.can ? <p class="hint" data-svnog>{t('prefs.sv_none')}</p> : !g.email
       ? <Button variant="primary" disabled={busy} onClick={inn} data-svin>{t('prefs.sv_sign_in')}</Button>
@@ -46,6 +51,7 @@ export function GoogleCard() {
         {g.at > 0 && <p class="hint" data-svat>{t('prefs.sv_last', { when: date(new Date(g.at), { dateStyle: 'medium', timeStyle: 'short' }) })}</p>}
         <div class="row gap">
           {g.paused ? <Button variant="primary" disabled={busy} onClick={inn} data-svagain>{t('prefs.sv_again')}</Button>
+            : g.asks ? <Button disabled={busy} onClick={() => setChoice({ asks: g.asks, email: g.email })} data-svdrivedecide>{t('saving.decide')}</Button>
             : <Button disabled={busy} onClick={() => go(() => S.syncNow())} data-svsync>{t('prefs.sv_sync_now')}</Button>}
           <Button variant="quiet" disabled={busy} onClick={() => { S.signOut(); toast(t('prefs.sv_out_toast')); }} data-svout>{t('prefs.sv_sign_out')}</Button>
           {!narrow() && <Button icon="phone" onClick={() => setHow(true)} data-gphone>{t('prefs.ph_use')}</Button>}
@@ -77,7 +83,7 @@ export function whereSay(S) {
     case 'lost': return { warn: true, text: t(f.why === 'full' ? 'saving.w_full' : f.why === 'room' ? 'saving.w_room' : 'saving.w_lost', { name }), tip: t('saving.w_lost_tip') };
     case 'decide': return { safe: true, warn: true, text: t('saving.w_decide', { n: (f.asks || []).length }), tip: t('saving.w_decide_tip'), act: 'decide' };
     default: return !f.booted ? { safe: true, text: t('saving.w_checking'), tip: '' }
-      : g.email ? { safe: true, text: t('saving.w_drive'), tip: t('saving.w_drive_tip') }
+      : g.email && g.state === 'synced' ? { safe: true, text: t('saving.w_drive'), tip: t('saving.w_drive_tip') }
       : { warn: true, text: t('saving.w_none'), tip: t(f.canPick ? 'saving.w_none_tip' : 'saving.w_none_nopick') };
   }
 }

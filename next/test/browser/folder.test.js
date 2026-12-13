@@ -125,6 +125,62 @@ test('going back in time to the folder’s copy leaves a safety copy, which puts
   await p.close();
 });
 
+test('a grade changed by a different computer in an open folder survives a local edit until a choice is made', async t => {
+  const p = await open();
+  t.after(() => p.close());
+  await p.goto(srv.url + 'next/#/settings/saving');
+  await p.waitForSelector('[data-svpick]'); await p.click('[data-svpick]');
+  assert.ok(await until(async () => (await say(p)) === 'ok'));
+  await p.goto(srv.url + 'next/#/class/c1/grades');
+  await p.waitForSelector('td[data-bked="i4"]');
+  const grade = value => p.evaluate(async value => {
+    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Mine')).getDirectoryHandle('Grading Studio');
+    const h = await dir.getFileHandle('library.json'), file = JSON.parse(await (await h.getFile()).text());
+    const lib = JSON.parse(file.ls['gs.lib']), who = lib.classes[0].names[0];
+    const row = l => l.classes[0].units.flatMap(u => u.items).find(i => i.id === 'i4').typed.s[who];
+    if (value != null) {
+      Object.assign(row(lib), { v: value, t: Date.now() + 90000 });
+      file.ls['gs.lib'] = JSON.stringify(lib);
+      const w = await h.createWritable(); await w.write(JSON.stringify(file)); await w.close();
+    }
+    return { who, remote: row(lib).v, local: row(JSON.parse(localStorage.getItem('gs.lib'))).v };
+  }, value);
+  const { who } = await grade(16);
+  await p.evaluate(n => [...document.querySelectorAll('td[data-bked="i4"]')].find(e => e.dataset.bkn === n).focus(), who);
+  await p.keyboard.type('19'); await p.keyboard.press('Enter');
+  await p.waitForFunction(() => document.querySelector('[data-savewarn]')?.textContent === 'Things to decide');
+  assert.deepEqual(await grade(), { who, local: 19, remote: 16 });
+  await p.goto(srv.url + 'next/#/settings/saving');
+  await p.waitForSelector('[data-svdecide]'); await p.click('[data-svdecide]');
+  await p.waitForSelector('[data-cfok]');
+  assert.equal(await p.$('[data-cf] input:checked'), null);
+  await p.click('[data-cf] input[value=a]'); await p.click('[data-cfok]');
+  assert.ok(await until(async () => (await say(p)) === 'ok'));
+  assert.deepEqual(await grade(), { who, local: 19, remote: 19 });
+});
+
+test('a damaged library in a linked folder is never treated as an empty one', async t => {
+  const p = await open();
+  t.after(() => p.close());
+  await p.goto(srv.url + 'next/#/settings/saving');
+  await p.waitForSelector('[data-svpick]'); await p.click('[data-svpick]');
+  assert.ok(await until(async () => (await say(p)) === 'ok'));
+  await p.goto(srv.url + 'blank');
+  const saved = await p.evaluate(async () => {
+    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Mine')).getDirectoryHandle('Grading Studio');
+    const h = await dir.getFileHandle('library.json'), w = await h.createWritable();
+    await w.write(JSON.stringify({ ls: { 'gs.lib': '{"classes":[' } })); await w.close();
+    return localStorage.getItem('gs.lib');
+  });
+  await p.goto(srv.url + 'next/#/settings/saving');
+  assert.ok(await until(async () => (await say(p)) === 'lost'));
+  assert.equal(await p.evaluate(() => localStorage.getItem('gs.lib')), saved);
+  assert.equal(await p.evaluate(async () => {
+    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Mine')).getDirectoryHandle('Grading Studio');
+    return JSON.parse(await (await (await dir.getFileHandle('library.json')).getFile()).text()).ls['gs.lib'];
+  }), '{"classes":[');
+});
+
 test('changed in both places: both are shown, nothing is chosen without her, and her pick is kept', async () => {
   const p = await open();
   await p.goto(srv.url + 'next/#/settings/saving');

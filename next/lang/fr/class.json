@@ -190,6 +190,8 @@
  "class.u_col": "Devoir modifié",
  "class.u_paste": "Notes collées",
  "class.u_score": "Note saisie",
+ "class.score_stale": "Ces notes ont changé ailleurs. Cette modification n’a pas été enregistrée. Vérifiez les notes actuelles avant de réessayer.",
+ "class.score_failed": "Impossible d’enregistrer ces notes. Vos modifications sont toujours ici.",
  "class.u_setup": "Configuration des périodes modifiée",
  "class.u_typed": "Notes saisies modifiées",
  "class.unit": "Séquence",

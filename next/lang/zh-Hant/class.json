@@ -195,6 +195,8 @@
  "class.u_col": "已更改作業",
  "class.u_paste": "已貼上分數",
  "class.u_score": "已輸入分數",
+ "class.score_stale": "其他地方已更改這些分數。這次編輯未儲存。請先查看最新分數再試一次。",
+ "class.score_failed": "無法儲存這些分數。你的編輯仍在此處。",
  "class.u_setup": "已更改學期設定",
  "class.u_typed": "已更改手動輸入的分數",
  "class.unit": "單元",

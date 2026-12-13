@@ -7,6 +7,15 @@ import { mayWrite } from './lock.js';
 export const textStrict = k => localStorage.getItem(k);
 export const text = k => { try { return textStrict(k); } catch { return null; } };
 export function json(k, fallback = null) {
+  // These reads feed later writes. An inaccessible or damaged record is never
+  // a new class library, an empty assignment, or permission to revive a deletion.
+  if (k === 'gs.lib' || k === 'gs.batches' || k === 'gs.tomb' || k.startsWith('gs.b.')) {
+    const raw = textStrict(k);
+    if (raw == null) return fallback;
+    const v = JSON.parse(raw);
+    if (!v || typeof v !== 'object' || Array.isArray(v) || (k === 'gs.lib' && !Array.isArray(v.classes))) throw new Error('Unreadable ' + k);
+    return v;
+  }
   const t = text(k); if (t == null) return fallback;
   try { return JSON.parse(t); } catch { return fallback; }
 }
@@ -16,5 +25,5 @@ export function setText(k, v) {
 }
 export const setJson = (k, v) => setText(k, JSON.stringify(v));
 export function remove(k) { mayWrite('localStorage:' + k); localStorage.removeItem(k); }
-export function allKeys() { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k != null) out.push(k); } } catch {} return out.sort(); }
+export function allKeys() { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k != null) out.push(k); } return out.sort(); }
 export const keysStarting = pre => allKeys().filter(k => k.startsWith(pre));

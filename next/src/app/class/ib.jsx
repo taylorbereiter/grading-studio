@@ -14,6 +14,7 @@ import { undo as undoLast } from '../../services/undo.js';
 import { roundPct } from '../../engines/gcore.js';
 import { initials, pct } from './grades.jsx';
 import './lines.js';
+import { useScoreSave } from './score-save.js';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const lvAt = (c, term, n) => ((c.lv || {})[term] || {})[n] || {};
@@ -97,12 +98,13 @@ function FitSheet({ c, i, onStep, onClose, ...rest }) {
 
 // Levels typed in for a task (ibAddView, ibAddSave): its name, date, the criteria it assessed, a level per student for each.
 function AddLevels({ c, itId, onClose }) {
+  const saveScores = useScoreSave(c);
   const crit = B.ibCrit(c), it0 = itId ? c.units.flatMap(u => u.items).find(k => k.id === itId) : null;
   const [a, setA] = useState(() => ({ name: it0 ? it0.name : '', due: it0 ? it0.due || '' : B.isoDay(Date.now()), fm: !!it0 && it0.type === 'fm', crit: it0 && it0.crit ? it0.crit.slice() : crit.slice(0, 2).map(k => k.k), s: it0 ? JSON.parse(JSON.stringify((it0.typed && it0.typed.s) || {})) : {} }));
   const [err, setErr] = useState('');
   const on = crit.filter(k => a.crit.includes(k.k));
   const put = (n, k, v) => setA(a => { const s = { ...a.s }, r = { ...(s[n] || {}) }; r.l = { ...(r.l || {}) }; if (v === '') delete r.l[k]; else r.l[k] = v; s[n] = r; return { ...a, s }; });
-  const save = () => {
+  const save = async () => {
     if (!a.name.trim()) { setErr(t('class.name_needed_task')); return; }
     if (!a.crit.length) return toast(t('class.tick_crit'));
     const s = {};
@@ -111,15 +113,20 @@ function AddLevels({ c, itId, onClose }) {
       for (const k of a.crit) { const raw = r.l && r.l[k]; if (raw == null || raw === '') continue; const v = B.ibLevel(raw); if (v == null) return toast(t('class.level_whole', { n: B.IB_TOP })); l[k] = v; }
       if (Object.keys(l).length || r.st) s[n] = { l, ...(r.st ? { st: r.st } : {}) };
     }
-    change(t('class.u_levels'), l => {
+    const ok = await saveScores(itId ? [itId] : [], t('class.u_levels'), l => {
       const k0 = classIn(l, c.id); if (!k0) return;
       const was = it0 && itemIn(l, it0.id), typed = B.typedStamp(was && was.typed, { lv: true, s }), type = a.fm ? 'fm' : was && was.type && was.type !== 'fm' ? was.type : 'sum', due = a.due || B.isoDay(Date.now());
       if (was) Object.assign(was, { name: a.name.trim(), type, due, crit: a.crit.slice(), typed });
       else { let u = k0.units[k0.units.length - 1]; if (!u) k0.units.push(u = { id: uid(), name: t('class.unit_1'), items: [] }); u.items.push({ id: uid(), name: a.name.trim(), classId: k0.id, type, due, crit: a.crit.slice(), typed }); }
-    }, true);
-    onClose();
+    });
+    if (ok) onClose();
   };
-  const del = () => { change(t('class.u_levels_del'), l => { const k0 = classIn(l, c.id); if (k0) for (const u of k0.units) u.items = u.items.filter(k => k.id !== it0.id); }, true); toast(t('class.levels_deleted'), { undo: undoLast }); onClose(); };
+  const del = async () => {
+    if (!await saveScores([itId], t('class.u_levels_del'), l => {
+      for (const u of classIn(l, c.id).units) u.items = u.items.filter(k => k.id !== itId);
+    })) return;
+    toast(t('class.levels_deleted'), { undo: undoLast }); onClose();
+  };
   return <Sheet open wide title={t(it0 && it0.typed ? 'class.change_levels' : 'class.add_levels')} onClose={onClose}
     footer={<>{it0 && it0.typed && <Button onClick={del} data-ib-del>{t('class.delete_levels')}</Button>}<span class="grow" /><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-ib-save>{t('common.save')}</Button></>}>
     <div class="cp-add" data-ib-addbox>

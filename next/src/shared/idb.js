@@ -24,7 +24,9 @@ export function openExistingStrict(name) {
     r.onblocked = () => { blocked = true; rej(new Error('Database blocked: ' + name)); };
   });
 }
-export const openExisting = name => openExistingStrict(name).catch(() => null);
+// Only the deliberately aborted creation above means "not here". A failed read
+// must reach the caller before it can base a write, restore or sync on it.
+export const openExisting = openExistingStrict;
 // The current app's databases as it makes them (src/app/kept.js keepDb and addDb, src/examples.js, src/video.js vkDb, src/migrate.js,
 // src/school.js schDb, src/planner/lessons.js, src/folder.js folderKv, src/app/readings.js): version, and each store with its keyPath
 // (null: keys given with each record). next/test/keys.test.js checks this against shared/keys.js DATABASES and the current app's source.
@@ -101,7 +103,10 @@ export async function writeMany(dbName, stores, fn) {
   try {
     for (const st of stores) if (!db.objectStoreNames.contains(st)) throw new NotThere(dbName + '/' + st);
     const tx = db.transaction(stores, 'readwrite'), o = Object.fromEntries(stores.map(st => [st, tx.objectStore(st)]));
-    fn(o); await done(tx);
+    // A synchronous error (for example a bad key on the second put) must
+    // roll back requests already queued in this transaction, too.
+    try { fn(o); } catch (e) { tx.abort(); throw e; }
+    await done(tx);
   } finally { db.close(); }
 }
 // One read-only transaction on a store, for engines lifted from the current app that read a store their own way (kept.js kdo):

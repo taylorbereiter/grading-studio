@@ -1,7 +1,8 @@
 // A Drive video on the marking screen (src/app/drive.js driveBytes, driveStreamOk, driveVideos, pickVidDir; src/video.js drvGet): played
 // straight from Drive, a little at a time, through the new app's service worker (next/sw.js gs-drive/<id>), or brought down whole to be
 // kept in this browser for offline. The worker asks the page for her key when it has none (gs-drive-token); this never opens a sign-in.
-import { G, gToken, gfetch, gcid, gHas, gLive, PICK_SCOPE } from './google.js';
+import { G, gcid, gHas, gLive, PICK_SCOPE } from './google.js';
+import { gToken, gfetch } from './google-request.js';
 import { driveVideoDir } from '../planning/index.js';
 import { savePref } from '../planning/write.js';
 import { pick, VIDEO } from './pick.js';

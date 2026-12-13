@@ -1,23 +1,23 @@
 {
  "version": "2.0.0",
- "build": "ef56aaf13e3d",
+ "build": "4a19816bf21b",
  "notes": [
   "The new Grading Studio now opens at this address. Your classes, papers, marks, lessons and settings are the same: nothing is moved or copied.",
   "You choose which version opens on each device, in Settings, About and updates: On this device, Grading Studio opens in New version or Previous version. Both use the same saved work, and the same choice in the previous version brings you back any time.",
   "Bookmarks to the old screens and to the Planner open the matching screen in the version you chose. The installed app and the phone’s home screen icon follow your choice too, with no reinstall."
  ],
  "files": {
-  "index.html": "87e486ab2ea2177929e55b400a6318eaf9972fdb8cf7354a0d10932b5f8d2808",
-  "planner.html": "2f2c34028f6bfe3613b4f90e33cc4629ed63c508ceb6796958f2629563ed39ec"
+  "index.html": "5bab2defd7f6638b974bd899e4901954019ac41fc7ca0008e67f99f39cac6fe2",
+  "planner.html": "09d3c1c121834fce56c9a2f8379370286e199c9b8eb2bb4afb7b2260f1a200a5"
  },
  "langs": {
-  "lang/zh-Hant.js": "5412587f48a5bf2b711443698964b6d0bdfa3b9e898f7753babd9affcc1b7e3a",
-  "lang/zh-Hans.js": "740ac3d2b08d8212661b526344118f9d288f3872860619a2285c9dbb2025e637",
-  "lang/es.js": "8bc22e202c7c161d13fa60a1cf23783bfb86b62f5aea47b8d052b99333294ee8",
-  "lang/fr.js": "975510fb134abc7daa26da4ac642d2be9aebb43cc3d2b6900721814463e60da7",
-  "lang/de.js": "1a5780e669b77e8a8038a29414c58fee386a3a69f464bce0cc4c0e67b2b72352",
-  "lang/pt-BR.js": "669b77d471f0ddfc228158b3f7a3120677b9fad89b095c52a9410c1f68411133",
-  "lang/ja.js": "80d58ea96716ab7387cefac33604b20418a6e9ed12254e0a9f1eb39f71fd803a",
-  "lang/ko.js": "d4db62028981e180566b85544550f4a131d4d3c246af0deaa6050739a8686bb2"
+  "lang/zh-Hant.js": "9900d0e627f0a8a388fc6b3875476f05b856ee029a989b14cd53cbe87d9d39e6",
+  "lang/zh-Hans.js": "bba72c819204619d197ffc51f3de7538775640d9f133c716113a9acba8f9577f",
+  "lang/es.js": "945b35f3f1bde928346e8d6dfde34af7fe76f09aff0881dbc2496bb5af86d3ac",
+  "lang/fr.js": "5b181ab3775370b86785d5e5e69afb31f01551bd05b0c99097fbd9d2deb3e2c7",
+  "lang/de.js": "23fc769e2f6069a3365da87f75bc39c85ea038eeb5002fefdfdf74036d5ebd1e",
+  "lang/pt-BR.js": "b0a85735dffdc52d6b9c8d52d4e03eb45b1446b0890dee50263fe19704193291",
+  "lang/ja.js": "0892a9987dc57b761ae715f66b20230a52d8f03057ebaf451df2349d719e4d75",
+  "lang/ko.js": "8e70534e9c211ca9890674dc89331574c07212d7f052c1e705d3f3916911082c"
  }
 }

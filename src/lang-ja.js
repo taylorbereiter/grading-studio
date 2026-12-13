@@ -27,6 +27,12 @@ function jaHomeSay(k) {
 const LANG_JA = {
   name: '日本語', locale: 'ja',
   words: {
+    "These scores changed elsewhere. This edit wasn’t saved. Check the latest scores before trying again.": "別の場所で点数が変更されたため、この編集は保存されませんでした。最新の点数を確認してから、もう一度お試しください。",
+    "Couldn’t save these scores. Your edits are still here.": "点数を保存できませんでした。編集内容はこの画面に残っています。",
+    "Sync paused. These grades differ on this device and in Google Drive. Both copies will stay as they are until you choose.": "同期を一時停止しました。この端末と Google ドライブで成績が異なります。選択するまで両方の記録をそのまま残します。",
+    "The take-home file from {when} may be missing recent changes. Check it before removing this work.": "{when}の持ち出しファイルに最近の変更が含まれていない可能性があります。削除前に確認してください。",
+    "Grades or class details have changed since the take-home file from {when}. Make a new file before removing this work.": "{when}の持ち出しファイル作成後に成績やクラス情報が変わりました。削除前に新しいファイルを作成してください。",
+    "Your work changed. Nothing was removed.": "内容が変わりました。何も削除されていません。",
     // group work, in the band above the paper (src/groups.js)
     "Group work": "グループ課題", "What the group shares": "グループで共有するもの", "Share everything, give the group one score you can change for one partner, or give each partner their own score": "すべて共有するか、グループに1つの点数をつけて1人だけ変えられるようにするか、各メンバーに個別の点数をつけるか", "Marks and grade shared": "マークと成績を共有", "Grade shared": "成績を共有", "Shared notes, own scores": "メモは共有、点数は個別", "Own scores and comments": "点数と所見は個別", "Write for": "書き込み先", "Group score, adjust a partner": "グループの点数、1人だけ調整", "What you do now goes to": "今の操作の反映先", "New typed notes go to every partner": "新しい入力メモは全メンバーに反映されます", "New marks and typed notes go to every partner": "新しいマークと入力メモは全メンバーに反映されます", "New scores and typed notes go to every partner": "新しい点数と入力メモは全メンバーに反映されます", "New marks, scores and typed notes go to every partner": "新しいマーク、点数、入力メモは全メンバーに反映されます", "Both": "全員", "Grade on their own…": "個別に採点…", "Give this student their own grade and their own copy of the marks so far. The rest stay together.": "この生徒に個別の成績と、これまでのマークのコピーを渡します。ほかのメンバーはグループのままです。", "One set of marks and one grade for all of them": "全員で1組のマークと1つの成績", "Mark and grade once for the group": "グループで1回だけ採点する",
     "No marks, left out": "マークなし・対象外", "Left out": "対象外", "Bring back": "元に戻す",

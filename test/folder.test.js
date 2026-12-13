@@ -260,9 +260,10 @@ test('a merge from the folder can be undone: a snapshot from before it goes back
   await appReady(page);
   await page.waitForFunction(() => window.__gs.folderState().state === 'ok', { timeout: 30000 });
   await folderWait(page);
+  // Read the restored folder before reopening can start another save.
+  assert.equal((await folderRead(page, 'downloads', id, 'work.json')).s['Aria Testwell'].g.comment, 'Keep this', 'and the folder went back with it');
   await openKept(page, 'River essay');
   assert.equal(await commentOf(page, 'Aria Testwell'), 'Keep this');
-  assert.equal((await folderRead(page, 'downloads', id, 'work.json')).s['Aria Testwell'].g.comment, 'Keep this', 'and the folder went back with it');
   assert.deepEqual(page.errors, []);
   await close();
 });
@@ -646,8 +647,17 @@ test('a file missing from the folder doesn’t stop an empty browser getting the
   await close();
 });
 
-test('opening a download doesn’t take off a late file another browser has just put in the folder', async () => {
+for (const onlyInfo of [false, true]) test(onlyInfo
+  ? 'a late file changed in info.json alone survives opening the download even at the same timestamp'
+  : 'opening a download doesn’t take off a late file another browser has just put in the folder', async t => {
   const { page, close } = await openApp(browser);
+  t.after(close);
+  if (onlyInfo) await page.evaluate(() => {
+    const { get } = Object.getOwnPropertyDescriptor(File.prototype, 'lastModified');
+    Object.defineProperty(File.prototype, 'lastModified', { get() {
+      return ['work.json', 'info.json'].includes(this.name) ? 123456789 : get.call(this);
+    } });
+  });
   await openZip(page, zip, 'River essay.zip');
   await linkFolder(page, 'Opening');
   const id = await idOf(page);
@@ -655,18 +665,24 @@ test('opening a download doesn’t take off a late file another browser has just
   await settle(page); await folderWait(page);
   await closeUp(page);
   const key = id + '|Aria Testwell|Aria Testwell/Late.txt';
-  // This browser hasn't got it, and the folder's work was written by someone else since this tab looked.
+  // This browser hasn't got it. Another browser has written to the folder since this tab looked.
   await page.evaluate(async k => {
     const d = await new Promise(res => { const r = indexedDB.open('grading-studio-added'); r.onsuccess = () => res(r.result); });
     await new Promise(res => { const tx = d.transaction('files', 'readwrite'); tx.objectStore('files').delete(k); tx.oncomplete = res; }); d.close();
   }, key);
-  await folderWrite(page, ['downloads', id, 'work.json'], await folderRead(page, 'downloads', id, 'work.json'));
+  if (onlyInfo) {
+    const info = await folderRead(page, 'downloads', id, 'info.json');
+    const item = info.added['Aria Testwell|Aria Testwell/Late.txt'];
+    item.added = (item.added || 0) + 100;
+    await folderWrite(page, ['downloads', id, 'info.json'], info);
+  } else {
+    await folderWrite(page, ['downloads', id, 'work.json'], await folderRead(page, 'downloads', id, 'work.json'));
+  }
   await openKept(page, 'River essay');
   await settled(page);
   assert.ok((await folderRead(page, 'downloads', id, 'info.json')).added['Aria Testwell|Aria Testwell/Late.txt'], 'still in the folder');
   assert.deepEqual(await addedKeys(page), [key], 'and now here too');
   assert.deepEqual(page.errors, []);
-  await close();
 });
 
 // Two browsers on one folder, both changing Dov, with a Word edit on either side or both. The other browser's edit is really made in this one, which then goes back to how it was.

@@ -17,6 +17,18 @@ function plan() { clearTimeout(timer); timer = bad.size ? setTimeout(retryAll, R
 export async function retryAll() { for (const [, v] of [...bad]) { try { await v.retry(); } catch (e) { console.error(e); } } if (bad.size) plan(); }
 // A screen's "save what is waiting now": run before this window reloads.
 export const addFlush = f => { flushes.add(f); return () => flushes.delete(f); };
+// A last edit cannot wait for an asynchronous flush. Try to keep it before
+// the browser asks about leaving, with pagehide as the mobile fallback.
+export function guardExit(save, flush) {
+  if (flushes.has(flush)) return;
+  addFlush(flush);
+  const leave = e => {
+    try { if (save() !== false) return; } catch (err) { console.error(err); }
+    e.preventDefault(); e.returnValue = '';
+  };
+  addEventListener('beforeunload', leave);
+  addEventListener('pagehide', leave);
+}
 // Saves everything waiting; true when nothing is left unsaved, so the window may reload.
 export async function saveBeforeReload() { for (const f of [...flushes]) { try { await f(); } catch (e) { console.error(e); } } return !bad.size; }
 // The leave question is only listened for while work isn't saved, so at rest the page leaves (and is kept for Back) as usual.

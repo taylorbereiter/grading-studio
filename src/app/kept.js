@@ -14,9 +14,18 @@ const keepDb = () => keepDbP ||= new Promise((res, rej) => {
 });
 async function kdo(name, mode, fn) {
   const db = await keepDb();
-  return new Promise((res, rej) => { const tx = db.transaction(name, mode), req = fn(tx.objectStore(name)); tx.oncomplete = () => res(req && req.result); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
+  return new Promise((res, rej) => {
+    const tx = db.transaction(name, mode);
+    let req;
+    tx.oncomplete = () => res(req && req.result);
+    tx.onabort = () => rej(tx.error || new Error('Save aborted'));
+    try { req = fn(tx.objectStore(name)); } catch (e) { tx.abort(); rej(e); }
+  });
 }
-const kget = (name, k) => kdo(name, 'readonly', o => o.get(k)).catch(() => null);
+const kget = (name, k) => kdo(name, 'readonly', o => o.get(k)).catch(e => {
+  if (name === 'work') throw e;   // callers use this record to open or replace grades
+  return null;
+});
 // keptRead: the list has been read from the browser, so a download missing from it is really gone
 let keptMeta = new Map(), keptRead = false;
 // The last save of work and its row (keepWork). Reading the list waits for it: a row read while its save is still going is the one
@@ -27,6 +36,7 @@ async function loadKept() {
   try { const all = await kdo('meta', 'readonly', o => o.getAll()); keepOk = true; keptMeta = new Map((all || []).map(m => [m.id, m])); keptRead = true; } catch { keptMeta = new Map(); }
   await keptFbCounts();
   await keptMarkCounts();
+  await confirmQuickCopies();
   if (typeof fcRender === 'function') fcRender();
   if (!batch) renderLib();
   renderBackup();
@@ -71,31 +81,48 @@ const PAPER_ONE = 100e6, PAPER_PIECE = 64e6;
 const underId = id => IDBKeyRange.bound(id + '|', id + '|\uffff');
 const paperHeads = async () => ((await kdo('papers', 'readonly', o => o.getAllKeys())) || []).filter(k => !String(k).includes('|'));
 const paperDrop = id => kdo('papers', 'readwrite', o => { o.delete(id); o.delete(underId(id)); });
-async function paperPut(id, rec) {
-  // a view is stored with its whole buffer
+// Replace the index and ALL its pieces in one transaction. Queue one piece
+// per successful request so large downloads don't need a second full set of
+// bytes in memory. Any failure, including a synchronous put, must roll back
+// the deletion of the previous download's pieces.
+function queuePapers(store, under, id, rec) {
   const held = e => e.data ? e.data.buffer.byteLength : 0;
-  if (rec.entries.reduce((a, e) => a + held(e), 0) <= PAPER_ONE) return kdo('papers', 'readwrite', o => { o.delete(underId(id)); o.put(rec, id); });
-  try {
-    const entries = [];
-    for (let i = 0; i < rec.entries.length; i++) {
-      const e = rec.entries[i], d = e.data;
-      if (!d) { entries.push(e); continue; }
-      let n = 0;
-      for (let at = 0; at < d.length; at += PAPER_PIECE, n++) { const part = d.slice(at, at + PAPER_PIECE); await kdo('papers', 'readwrite', o => o.put(part, id + '|' + i + '|' + n)); }
-      entries.push({ path: e.path, data: null, parts: n, size: d.length });
-    }
-    await kdo('papers', 'readwrite', o => o.put({ ...rec, entries }, id));
-  } catch (e) { await paperDrop(id).catch(() => {}); throw e; }
+  const large = rec.entries.reduce((a, e) => a + held(e), 0) > PAPER_ONE;
+  store.delete(under);
+  if (!large) { store.put(rec, id); return; }
+  const entries = [];
+  let i = 0, at = 0, n = 0;
+  const next = () => {
+    try {
+      while (i < rec.entries.length) {
+        const e = rec.entries[i], d = e.data;
+        if (d && at < d.length) {
+          const part = d.slice(at, at + PAPER_PIECE);
+          at += part.length;
+          store.put(part, id + '|' + i + '|' + n++).onsuccess = next;
+          return;
+        }
+        entries.push(d ? { path: e.path, data: null, parts: n, size: d.length } : e);
+        i++; at = n = 0;
+      }
+      store.put({ ...rec, entries }, id);
+    } catch { store.transaction.abort(); }
+  };
+  next();
 }
-// One file's bytes, one file at a time. A piece gone missing throws, so nothing goes on as if the file were whole.
+async function paperPut(id, rec) {
+  return kdo('papers', 'readwrite', o => queuePapers(o, underId(id), id, rec));
+}
 async function keptBytes(id, i, e) {
   if (e.parts == null) return e.data || null;
   const out = new Uint8Array(e.size);
-  for (let n = 0, at = 0; n < e.parts; n++) {
+  let at = 0;
+  for (let n = 0; n < e.parts; n++) {
     const part = await kdo('papers', 'readonly', o => o.get(id + '|' + i + '|' + n));
     if (!part) throw new Error('A piece of a kept file is missing: ' + e.path);
     out.set(part, at); at += part.length;
   }
+  if (at !== out.length) throw new Error('Incomplete paper');
   return out;
 }
 async function paperGet(id) {

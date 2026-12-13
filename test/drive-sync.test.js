@@ -111,17 +111,66 @@ test('with Renew it by itself turned off, Google’s window never opens by itsel
   } finally { await pc.close(); await srv.close(); }
 });
 
-test('typed-in scores merge student by student: the later change for each student stays, a score taken out stays out', () => {
+test('typed scores keep both students, ask about the same student and never settle a disputed grade by the clock', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'merge.js'), 'utf8');
-  const M = vm.runInNewContext(src + ';({ typedMerge, mergeLib })', { console, crypto: require('crypto').webcrypto, structuredClone });
-  const a = { max: 10, s: { 'Aria Testwell': { v: 8, t: 100 }, 'Bram Sample': { v: 5, t: 300 } } };
-  const b = { max: 10, s: { 'Aria Testwell': { v: 9, t: 200 }, 'Cleo Fixture': { v: 7, t: 250 } }, gone: { 'Bram Sample': 400 } };
-  const m = JSON.parse(JSON.stringify(M.typedMerge(a, b, false)));
-  assert.deepEqual(m.s, { 'Aria Testwell': { v: 9, t: 200 }, 'Cleo Fixture': { v: 7, t: 250 } });
-  assert.deepEqual(m.gone, { 'Bram Sample': 400 });
-  // scores from before scores had times: the copy changed later decides
-  const old = JSON.parse(JSON.stringify(M.typedMerge({ max: 10, s: { 'Aria Testwell': { v: 4 } } }, { max: 20, s: { 'Aria Testwell': { v: 6 } } }, true)));
-  assert.deepEqual(old, { max: 20, s: { 'Aria Testwell': { v: 6 } } });
+  const M = vm.runInNewContext(src + ';({ libPrev, stampLib, mergeLib })', { console, crypto: require('crypto').webcrypto, structuredClone });
+  const library = typed => ({ classes: [{ id: 'c', units: [{ id: 'u', items: [{ id: 'i', batchId: 'gs.b.test', typed }] }] }] });
+  const item = l => l.classes[0].units[0].items[0];
+  const set = (l, n, v, dev, t) => {
+    l = structuredClone(l);
+    const prev = M.libPrev(l), a = item(l).typed;
+    if (v == null) { delete a.s[n]; (a.gone ||= {})[n] = t; }
+    else { a.s[n] = { v, t }; if (a.gone) delete a.gone[n]; }
+    M.stampLib(l, prev, dev, t);
+    return l;
+  };
+  const merge = (l, r, ans) => M.mergeLib(l, r, { dev: 'here', now: 500, answers: ans, a: { 'gs.b.test': { anon: { on: true } } } });
+  const pick = (m, side) => ({ i: Object.fromEntries(m.asks.map(q => [q.key, side])) });
+  const a = library({ max: 10, s: { A: { v: 8, t: 100 }, B: { v: 5, t: 300 } } });
+  const b = library({ max: 10, s: { A: { v: 9, t: 200 }, C: { v: 7, t: 250 } }, gone: { B: 400 } });
+  const open = merge(a, b);
+  assert.equal(open.asks.length, 2);
+  assert.ok(open.asks.every(q => q.typed && q.anon));
+  assert.equal(item(open.lib).typed.s.A.v, 8);
+  assert.equal(item(open.lib).typed.s.B.v, 5);
+  assert.equal(item(open.lib).typed.s.C.v, 7);
+  const m = merge(a, b, pick(open, 'b'));
+  assert.equal(m.asks.length, 0);
+  const result = JSON.parse(JSON.stringify(item(m.lib).typed));
+  assert.deepEqual(result.s, { A: { v: 9, t: 200 }, C: { v: 7, t: 250 } });
+  assert.deepEqual(result.gone, { B: 400 });
+  for (const side of [a, b]) assert.equal(merge(m.lib, side).asks.length, 0);
+  assert.equal(merge(library({ s: { A: { v: 4 } } }), library({ s: { A: { v: 6 } } })).asks.length, 1);
+
+  // A legacy file is the common ancestor. Each computer changes just one
+  // existing score, with its clock behind or ahead of the other computer.
+  const left = set(a, 'A', 0, 'left', 2000), right = set(a, 'B', 7, 'right', 80);
+  const both = merge(left, right);
+  assert.equal(both.asks.length, 0);
+  assert.equal(item(both.lib).typed.s.A.v, 0);
+  assert.equal(item(both.lib).typed.s.B.v, 7);
+  assert.equal(merge(right, left).asks.length, 0);
+  const other = set(a, 'A', 9, 'right', 80), first = merge(left, other);
+  assert.equal(first.asks.length, 1);
+  assert.equal(first.asks[0].a.g.points, '0');
+  assert.equal(first.asks[0].b.g.points, '9');
+  const changed = set(other, 'A', 7, 'right', 81);
+  assert.equal(merge(left, changed, pick(first, 'b')).asks.length, 1, 'a stale answer cannot choose a new value');
+  const chosen = merge(left, other, pick(first, 'b'));
+  assert.equal(item(chosen.lib).typed.s.A.v, 9);
+  assert.equal(item(merge(left, chosen.lib).lib).typed.s.A.v, 9, 'an intentional choice survives the next sync');
+  const again = merge(set(chosen.lib, 'B', 1, 'left', 85), set(chosen.lib, 'A', 5, 'right', 90));
+  assert.equal(again.asks.length, 0);
+  assert.equal(item(again.lib).typed.s.A.v, 5);
+  assert.equal(item(again.lib).typed.s.B.v, 1);
+  assert.equal(merge(set(a, 'A', null, 'left', 2000), other).asks.length, 1);
+  const cleared = structuredClone(a), prev = M.libPrev(cleared);
+  delete item(cleared).typed;
+  M.stampLib(cleared, prev, 'left', 3);
+  assert.equal(merge(cleared, other).asks.length, 1, 'clearing the last typed grade also competes with a concurrent edit');
+  const olderApp = structuredClone(left);
+  item(olderApp).typed.s.A = { v: 6, t: 8888 };
+  assert.equal(merge(olderApp, other).asks.length, 1, 'ignored clocks from an older build are not evidence for the new value');
 });
 
 test('a score typed on the phone and another typed on the computer both reach both, through one hidden file in Drive', async () => {
@@ -325,13 +374,16 @@ test('the Planner on a second computer: Drive’s settings come first, a store e
   const D = fakeDrive(), srv = await serve(builtHtml());
   const setup = n => ({ classes: [{ id: 'k1', name: n, color: '#1F6FB2', meets: [] }], daysOff: [] });
   const a = await openApp(browser, { server: srv, seed: seed(), beforeLoad: D.hook });
-  const b = await openApp(browser, { server: srv, seed: seed(), beforeLoad: D.hook });
+  // This computer already has a Planner before its FIRST sync. Don't let the
+  // startup timer fetch Drive's setup before we've planted the older one.
+  const b = await openApp(browser, { server: srv, seed: seed({ 'gs.gAuto': 'false' }), beforeLoad: D.hook });
   try {
     const now = Date.now();
     await planPut(a.page, [{ id: 'L1', title: 'Small', slots: [], slides: [], created: 1, updated: now - 5000 }, { id: 'P1', title: 'Pictures', slots: [], slides: [{ id: 's', title: 'x', body: '' }], created: 1, updated: now - 5000 }], { setup: setup('From the first computer'), bank: { items: ['a'] } });
     await sync(a.page);
     // the second computer already had its own Planner: Drive's timetable comes in, its own lessons go up, and both settle
     await planPut(b.page, [{ id: 'L9', title: 'Only on the second', slots: [], slides: [], created: 1, updated: now - 4000 }], { setup: setup('Old on the second') });
+    assert.equal(await b.page.evaluate(() => localStorage.getItem('gs.planSeen')), null);
     await sync(b.page); await sync(a.page); await sync(b.page);
     for (const p of [a.page, b.page]) {
       const g = await planGet(p);

@@ -69,15 +69,15 @@ The current app's own legs (web address and double-clicked copy, main against th
 
 | Key | Side | Kind | Format | What it holds | Named in (src/) |
 |---|---|---|---|---|---|
-| `gs.b.<id>` | students | work | json | quick copy of one download’s marks and scores (the full copy is grading-studio-keep/work) | app/open.js, app/screens.js, carryover.js, folder.js, migrate.js, safe.js, saving.js, takehome.js |
-| `gs.batches` | students | work | json | which downloads have a quick copy here, with the time of each | app/kept.js, folder.js, migrate.js, safe.js, saving.js |
-| `gs.lib` | students | work | json | classes, rosters, units, assignments, scores, to-dos: the library | app/drive.js, app/library.js, folder.js, merge.js, newyear.js, saving.js, takehome.js |
+| `gs.b.<id>` | students | work | json | quick copy of one download’s marks and scores (the full copy is grading-studio-keep/work) | app/open.js, app/screens.js, app/start.js, carryover.js, folder.js, migrate.js, safe.js, safety-copy.js, saving.js, takehome.js |
+| `gs.batches` | students | work | json | which downloads have a quick copy here, with the time of each | app/kept.js, folder.js, safe.js, safety-copy.js, saving.js |
+| `gs.lib` | students | work | json | classes, rosters, units, assignments, scores, to-dos: the library | app/drive.js, app/library.js, app/start.js, folder.js, merge.js, newyear.js, safety-copy.js, saving.js, takehome.js |
 | `gs.setup` | students | work | json | the grading setup: rubric rows, scale, criteria | app/dialogs.js, app/drive.js, app/gradesheet.js, app/library.js, app/open.js, app/start.js, app/wordrubric.js, folder.js, ib.js, quiz.js, rubricup.js, setupin.js, sidepane.js, welcome.js |
 | `gs.setupUndo` | students | work | json | the settings as they were before the last setup import | setupin.js |
 | `gs.bank` | students | work | json | the comment bank | app/drive.js, app/paper.js, app/start.js, folder.js, markscreen.js, merge.js, saving.js, setupin.js, takehome.js, wordnotes.js |
 | `gs.rubrics` | students | work | json | saved rubrics | merge.js, rubrics.js, setupin.js |
 | `gs.rubricsGone` | students | work | json | rubrics deleted, so a merge does not bring them back | merge.js, rubrics.js, setupin.js, takehome.js |
-| `gs.tomb` | students | work | json | things deleted, so a merge or sync does not bring them back | app/drive.js, folder.js, newyear.js, takehome.js |
+| `gs.tomb` | students | work | json | things deleted, so a merge or sync does not bring them back | app/drive.js, app/start.js, folder.js, newyear.js, safety-copy.js, takehome.js |
 | `gs.rd.<id>` | students | work | json | readings (grades read off papers) for one download | app/kept.js, app/media.js, carryover.js, merge.js |
 | `gs.rp.<id>` | students | work | text | a rubric page picture, base64 | app/dialogs.js, rubricup.js |
 | `gs.dataV` | students | work | json | the saved-data format version (src/migrate.js) | migrate.js, newyear.js, takehome.js |
@@ -191,7 +191,7 @@ The current app's own legs (web address and double-clicked copy, main against th
 | Key | Side | Kind | Format | What it holds | Named in (src/) |
 |---|---|---|---|---|---|
 | `gs.cloudP` | shared | coord | json | Drive sync: what is waiting to go up | app/drive.js |
-| `gs.syncAt` | shared | coord | json | Drive sync: when it last ran | app/drive.js |
+| `gs.syncAt` | shared | coord | json | Drive sync: when it last ran | app/drive.js, phone.js |
 | `gs.phone` | shared | pref | json | phone layout chosen | mail.js, phone.js |
 | `gs.phCls` | shared | pref | json | phone: last class | phone.js |
 | `gs.sampleOn` | shared | coord | text | the sample is open (src/samplemode.js) | samplemode.js, visits.js |

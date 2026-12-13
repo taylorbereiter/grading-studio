@@ -8,9 +8,10 @@
 // - another window is about to replace everything: what is half typed or waiting is saved now, so it is counted in.
 import * as tabs from '../../shared/tabs.js';
 import { newestWork } from '../../students/index.js';
+import { PARTS } from '../router.js';
 
-let M = null;
-const merge = () => (M ? Promise.resolve(M) : import('../../engines/merge.js').then(m => (M = m)));
+// Reuse the merge engine the writer already prepares for a tab closing.
+const merge = async () => (await PARTS.write()).leavingReady();
 
 // hooks: { batch() the open download, save() resolves when everything waiting is saved, reopen(key) open it again on that student,
 // forgotten() close it }. Returns the function that stops listening.
