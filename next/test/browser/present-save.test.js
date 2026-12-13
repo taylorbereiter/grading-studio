@@ -168,6 +168,7 @@ async function openLinkedSheet(t, folderName, seed = plan) {
     window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle(folder, { create: true });
   }, folderName);
   await h.open(p, 'settings/ai');
+  await p.waitForSelector('[data-pflink]', { visible: true });
   await p.click('[data-pflink]');
   await p.waitForSelector('[data-pfstate="ok"]');
   const original = await h.lessonInDb(p, 'L2');

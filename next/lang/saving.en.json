@@ -233,6 +233,8 @@
  "saving.rm_keep": "Keep it",
  "saving.rm_done": "Removed from this computer. Reloading…",
  "saving.rm_fail": "Not everything could be removed. Close any other Grading Studio windows and try again.",
+ "saving.download_pick": "Select the .gswork file you just downloaded to check it before continuing.",
+ "saving.download_mismatch": "That file doesn’t match the download. Your work here is unchanged.",
  "saving.changed": "Your work changed. Nothing was removed.",
  "saving.y_h": "School year",
  "saving.y_now": "This year: {year}",

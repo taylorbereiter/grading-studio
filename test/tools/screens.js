@@ -39,7 +39,14 @@ const OUT = path.join(ROOT, 'out', 'screens');
 /* ---------------- the screens ---------------- */
 // where: 'g' the grading page, 'p' the Planner. hash: the address. then: anything to open on top. ready: what to wait for.
 // {A} in an address is the open assignment made below.
-const tabNamed = t => async page => { await page.waitForFunction(t => [...document.querySelectorAll('#rail [data-v]')].some(b => b.textContent.trim() === t), {}, t); await page.evaluate(t => [...document.querySelectorAll('#rail [data-v]')].find(b => b.textContent.trim() === t).click(), t); };
+const tabNamed = t => async page => {
+  // Wait for the opening week to finish drawing before navigating. The
+  // sidebar exists while the Planner is still reading its first screen.
+  await page.waitForSelector('#lessons .ls-top.head h1');
+  await page.waitForFunction(t => [...document.querySelectorAll('#rail [data-v]')].some(b => b.textContent.trim() === t), {}, t);
+  await page.evaluate(t => [...document.querySelectorAll('#rail [data-v]')].find(b => b.textContent.trim() === t).click(), t);
+  await page.waitForFunction(t => document.querySelector('#lessons .ls-top.head h1')?.textContent.trim() === t, {}, t);
+};
 const SCREENS = [
   { name: 'home', where: 'g', hash: '#/', ready: '#railClasses a' },
   { name: 'home-find', where: 'g', hash: '#/', ready: '#railClasses a', then: page => page.evaluate(() => window.__gs.openFind()) },
@@ -60,8 +67,12 @@ const SCREENS = [
   { name: 'mark-setup-menu', where: 'g', hash: '#/a/{A}', paper: true, then: page => page.evaluate(() => document.querySelector('#moreBtn').click()) },
   { name: 'mark-keys', where: 'g', hash: '#/a/{A}', paper: true, then: async page => { await page.keyboard.press('?'); await page.waitForSelector('.keys'); } },
   { name: 'mark-word-paper', where: 'g', hash: '#/a/{A}', paper: true, student: 3 },
-  { name: 'grades', where: 'g', hash: '#/a/{A}/grades', ready: '#dlg.aspage' },
-  { name: 'grades-sheet', where: 'g', hash: '#/a/{A}/grades/sheet', ready: '#dlg.aspage' },
+  // The PDF results arrive before the table has replaced its placeholders.
+  { name: 'grades', where: 'g', hash: '#/a/{A}/grades', ready: '#dlg.aspage #glTable', then: page => page.waitForFunction(() => {
+    const cells = [...document.querySelectorAll('#glTable [data-op]')];
+    return cells.length && cells.every(el => el.textContent.trim() !== '…');
+  }) },
+  { name: 'grades-sheet', where: 'g', hash: '#/a/{A}/grades/sheet', ready: '#dlg.aspage #shBody table.gl' },
   { name: 'insights', where: 'g', hash: '#/a/{A}/insights', ready: '#dlg.aspage' },
   { name: 'insights-consistency', where: 'g', hash: '#/a/{A}/insights/consistency', ready: '#dlg.aspage' },
   { name: 'return', where: 'g', hash: '#/a/{A}/return', ready: '#dlg.aspage' },
@@ -256,6 +267,7 @@ const allowed = ref => ref === 'itself' ? [] : changedList('test/screens-changed
     if (old && same) report += 'The pages are the same as ' + ref + '’s, byte for byte, so nothing can look different.\n';
     else if (old) {
       const was = await capture(old, ref, want, work, port);
+      for (const [key, why] of Object.entries(was.missed)) console.log('  Earlier build ' + key + ': ' + why);
       browser = await launch();
       for (const [k, b] of Object.entries(was.shots)) fs.writeFileSync(path.join(OUT, 'old', k + '.png'), b);
       const page = await browser.newPage(), changed = {}, added = [];

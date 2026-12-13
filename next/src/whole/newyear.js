@@ -2,7 +2,7 @@
 // format, info.kind 'year'), the file is read back and checked, and only then are this year's downloads cleared and the library
 // carried on (engines/gyear.js nyLib). Opening an archived year saves the year here to its own checked file first, then puts the
 // file's grading work in place of this browser's. The caller has every other window stop first (shared/tabs.js finish, over).
-import { takeWrite, takeSink, takeOpen, takeScan, takeSource } from './takehome.js';
+import { takeWrite, takeSink, saveDownload, takeOpen, takeScan, takeSource } from './takehome.js';
 import { localState } from './apply.js';
 import { carryLs, F } from './folder.js';
 import { takeLs } from './carry.js';
@@ -37,7 +37,7 @@ async function check(file, pass, want, onp) {
 }
 // Makes the year's file and checks it. kind: what the save box calls it. onp(stage 'save' | 'check', bytes, of). Returns { name, size } or throws: AbortError
 // (she closed the save box), or one with check: true (it didn't read back the same). Nothing here is changed either way.
-export async function yearArchive(year, pass, kind, onp) {
+export async function yearArchive(year, pass, kind, onp, select) {
   const G = await Y(), sink = await takeSink(G.nyFileName(year), kind);
   try {
     const want = await expect(), began = Date.now();
@@ -46,7 +46,7 @@ export async function yearArchive(year, pass, kind, onp) {
     const file = await sink.file();
     if (onp) onp('check', 0, file.size);
     if (!await check(file, pass, want, n => onp && onp('check', Math.min(n, file.size), file.size))) throw Object.assign(new Error('The file did not match'), { check: true });
-    await sink.save();
+    await saveDownload(sink, select);
     noteBackup(began);
     return { name: sink.name, size, stamp: want.stamp };
   } catch (e) { try { await sink.abort(); } catch {} throw e; }

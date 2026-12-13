@@ -233,6 +233,8 @@
  "saving.rm_keep": "Manter",
  "saving.rm_done": "Removido deste computador. Recarregando…",
  "saving.rm_fail": "Nem tudo pôde ser removido. Feche as outras janelas do Grading Studio e tente de novo.",
+ "saving.download_pick": "Selecione o arquivo .gswork que acabou de baixar para conferir antes de continuar.",
+ "saving.download_mismatch": "Esse arquivo é diferente do que você baixou. Seu trabalho aqui continua intacto.",
  "saving.changed": "Seu trabalho foi alterado. Nada foi removido.",
  "saving.y_h": "Ano letivo",
  "saving.y_now": "Este ano: {year}",

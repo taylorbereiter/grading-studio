@@ -233,6 +233,8 @@
  "saving.rm_keep": "유지하기",
  "saving.rm_done": "이 컴퓨터에서 삭제했어요. 다시 불러오는 중…",
  "saving.rm_fail": "일부를 삭제하지 못했어요. 다른 Grading Studio 창을 닫고 다시 시도하세요.",
+ "saving.download_pick": "계속하기 전에 방금 다운로드한 .gswork 파일을 선택하여 확인하세요.",
+ "saving.download_mismatch": "선택한 파일이 다운로드한 파일과 다릅니다. 여기에 있는 작업은 그대로입니다.",
  "saving.changed": "작업 내용이 변경되었습니다. 아무것도 삭제되지 않았습니다.",
  "saving.y_h": "학년도",
  "saving.y_now": "올해: {year}",

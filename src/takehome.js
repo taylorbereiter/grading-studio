@@ -99,7 +99,28 @@ async function takeSink(name) {
     if (fh) { const w = await fh.createWritable(); return { name: fh.name, write: b => w.write(b), close: () => w.close(), abort: () => w.abort(), file: () => fh.getFile(), save: async () => {} }; }
   } catch (e) { if (e && e.name === 'AbortError') throw e; console.error(e); }
   const parts = []; let blob;
-  return { name, write: async b => { parts.push(new Blob([b])); }, close: async () => { blob = new Blob(parts, { type: 'application/octet-stream' }); }, abort: async () => {}, file: async () => blob, save: () => saveBlob(name, blob) };
+  return { name, write: async b => { parts.push(new Blob([b])); }, close: async () => { blob = new Blob(parts, { type: 'application/octet-stream' }); }, abort: async () => {}, file: async () => blob, plain: true, save: () => saveBlob(name, blob) };
+}
+
+// The save picker reads its file back directly. A download only starts a
+// request to the browser, so check the copy on disk before continuing.
+async function takeConfirmDownload(sink) {
+  if (!sink.plain) return;
+  await sink.save();
+  openDlg('<div class="bh"><h2>' + esc(tr('Check the download')) + '</h2></div>' +
+    '<div class="bb"><label>' + esc(tr('Select the .gswork file you just downloaded to check it before continuing.')) + ' <b>' + esc(sink.name) + '</b>' +
+    '<input id="takeDownloaded" type="file" accept=".gswork"></label></div>' +
+    '<div class="bf"><button class="btn" data-close>' + esc(tr('Cancel')) + '</button></div>', true);
+  const signal = dlgOff.signal;
+  const file = await new Promise(resolve => {
+    dlgGone = () => resolve(null);
+    $('#dlgBox').onclick = e => { if (e.target.closest('[data-close]')) closeDlg(); };
+    $('#takeDownloaded').onchange = e => resolve(e.target.files[0]);
+    $('#takeDownloaded').focus();
+  });
+  if (file) nyProgress($('#dlgBox'))(tr('Check the download'));
+  sink.name = await checkedDownload(await sink.file(), file);
+  if (signal.aborted) throw new DOMException('Canceled', 'AbortError');
 }
 
 /* reading */
@@ -242,7 +263,8 @@ function openTake() {
       const size = await takeWrite(sink, p1, n => { const b = $('#takeBar'), m = $('#takeMsg'); if (b && total) { b.max = total; b.value = Math.min(n, total); } if (m) m.textContent = 'Packing your work… ' + fmtSize(n) + (total ? ' of about ' + fmtSize(total) : ''); }, () => stopped, { verify });
       const got = await takeScan(await takeOpen(await sink.file(), p1));
       if (!checkBackup(verify, got)) throw new TakeError('damaged');
-      await sink.save();
+      if (stopped) throw new DOMException('Stopped', 'AbortError');
+      await takeConfirmDownload(sink);
       store.set('gs.lastBackup', began); renderBackup();
       const lacking = papersLacking();
       end('Done: <b>' + esc(sink.name) + '</b> (' + fmtSize(size) + '). ' + (movingTo() ? 'Now open the new address, <b>' + esc(movingTo()) + '</b>, and use <b>Bring work in</b> in Settings.' : 'Open Grading Studio on the other computer and use <b>Bring work in</b>. The same goes for the trip back.') + (lacking.length ? '<br><br><b>Its papers aren’t in the file for: ' + esc(lacking.join(', ')) + '.</b> Only the marks and scores went. You’ll need those downloads on the other computer.' : ''), 'Done');
@@ -250,6 +272,7 @@ function openTake() {
       try { await sink.abort(); } catch {}
       if (er && er.name === 'AbortError') return closeDlg();
       console.error(er);
+      if (er?.download) return end(esc(tr('That file doesn’t match the download. Your work here is unchanged.')), 'Close');
       end('The file didn’t finish, so it isn’t usable. ' + (er && er.name === 'QuotaExceededError' ? 'There isn’t enough room on that disk. ' : '') + 'Your work here is fine. Please try again, somewhere with more room.', 'Close');
     }
   };

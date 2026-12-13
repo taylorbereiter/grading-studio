@@ -138,7 +138,7 @@ async function nySink(name) {
     if (fh) { const w = await fh.createWritable(); return { name: fh.name, write: b => w.write(b), close: () => w.close(), abort: () => w.abort(), file: () => fh.getFile(), save: async () => {} }; }
   } catch (e) { if (e && e.name === 'AbortError') throw e; console.error(e); }
   const parts = []; let blob = null;
-  return { name, write: async b => { parts.push(new Blob([b])); }, close: async () => { blob = new Blob(parts, { type: 'application/octet-stream' }); }, abort: async () => {}, file: async () => blob, save: () => saveBlob(name, blob) };
+  return { name, write: async b => { parts.push(new Blob([b])); }, close: async () => { blob = new Blob(parts, { type: 'application/octet-stream' }); }, abort: async () => {}, file: async () => blob, plain: true, save: () => saveBlob(name, blob) };
 }
 // What has to be in the file: every download, the papers this browser keeps, the library, and as many Planner records as went in.
 async function nyExpect() {
@@ -166,7 +166,7 @@ async function nyArchive(year, pass, say) {
     say('Checking the file…', 0, file.size);
     const got = await nyCheck(file, pass, want, n => say('Checking the file… ' + fmtSize(Math.min(n, file.size)) + ' of ' + fmtSize(file.size), n, file.size));
     if (!got || !checkBackup(want, got.B)) throw Object.assign(new Error('The file did not match'), { check: true });
-    await sink.save();
+    await takeConfirmDownload(sink);
     store.set('gs.lastBackup', began);
     return { name: sink.name, size, stamp: want.stamp };
   } catch (e) { try { await sink.abort(); } catch {} throw e; }
@@ -242,7 +242,7 @@ function nyEnd(title, html, btn) {
   openDlg('<div class="bh"><h2>' + title + '</h2></div><div class="bb"><div id="nyDone">' + html + '</div></div><div class="bf"><button class="btn primary" data-close>' + (btn || 'Done') + '</button></div>', true);
   $('#dlgBox').onclick = e => { if (e.target.closest('[data-close]')) closeDlg(); };
 }
-const nyFailSay = er => er && er.check ? 'The file didn’t read back the same as your work here, so it can’t be trusted. Nothing here was cleared. Please try again, somewhere with more room.'
+const nyFailSay = er => er?.download ? esc(tr('That file doesn’t match the download. Your work here is unchanged.')) : er && er.check ? 'The file didn’t read back the same as your work here, so it can’t be trusted. Nothing here was cleared. Please try again, somewhere with more room.'
   : 'The file didn’t finish, so nothing here was cleared. ' + (er && er.name === 'QuotaExceededError' ? 'There isn’t enough room on that disk. ' : '') + 'Please try again, somewhere with more room.';
 async function nyRun(o, pass) {
   const say = nyProgress($('#dlgBox'));

@@ -235,6 +235,10 @@ test('term grades merge by criterion and prediction, including a cleared level, 
     const repeat = merge(side, chosen.lib);
     assert.equal(repeat.asks.length, 0);
     assert.deepEqual(read(repeat.lib), read(chosen.lib));
+    // Both take-home previews use these notes. A grade-only change with
+    // no roster or assignment edits must still offer to bring work in.
+    assert.ok(repeat.notes.some(n => n.type === 'c' && n.kind === 'changed'));
+    assert.equal(merge(repeat.lib, chosen.lib).notes.length, 0);
   }
 });
 

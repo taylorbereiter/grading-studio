@@ -134,6 +134,8 @@ test('group work in a download: Group work… gives another student their own co
   await page.waitForSelector('#dlgBox [data-shto]');
   await page.click('#dlgBox [data-shto]');
   await page.waitForFunction(() => window.__gs.state().batch.students[1].files.length === 2);
+  // The copy enters the list before the asynchronous file save and group redraw finish.
+  await page.waitForFunction(() => document.querySelector('#dlgBox [data-shto]')?.textContent.includes('In the group'));
   assert.match(await page.$eval('#dlgBox [data-shto]', e => e.textContent), /In the group/);
   await page.click('#dlgBox .bf [data-cancel]');
   const bram = await studentNamed(page, 'Bram Sample');

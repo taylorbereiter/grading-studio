@@ -5,7 +5,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');
-const { plant } = require('../../../test/helpers/app.js');
+const { plant, catchDownloads, pickFile, idbRead } = require('../../../test/helpers/app.js');
 const { gradingSeed } = require('../../../test/helpers/steady.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -115,6 +115,144 @@ test('take my work with me: a protected file, the wrong passphrase turned away, 
   await p.waitForSelector('dialog[open] [data-svp1]'); await typeIn(p, 'dialog[open] [data-svp1]', PASS); await p.click('dialog[open] [data-ok]');
   await p.waitForSelector('[data-svnothing]', { timeout: 60000 });
   await p.close();
+});
+
+test('a take-home file with only a new term grade still offers the transfer and keeps a zero on reload', async t => {
+  const p = await open();
+  t.after(() => p.close());
+  await p.evaluate(() => {
+    const l = JSON.parse(localStorage.getItem('gs.lib')), c = l.classes[0];
+    c.way = 'myp'; c.ib = { group: 'sci' }; c.lv = { t1: { [c.names[0]]: { A: 3, B: 4, t: 1 } } };
+    localStorage.setItem('gs.lib', JSON.stringify(l));
+  });
+  await p.goto(srv.url + 'next/#/class/c1/grades');
+  await p.waitForSelector('table.book[data-myp][data-term="t1"] [data-fit="0:A"]');
+  const before = await libOf(p), who = before.classes[0].names[0];
+  const grades = async () => (await libOf(p)).classes[0].lv.t1[who];
+  await p.click('[data-fit="0:A"]');
+  await p.waitForSelector('dialog[open] [data-lv="A:0"]'); await p.click('dialog[open] [data-lv="A:0"]');
+  assert.ok(await until(async () => (await grades()).A === 0));
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+  await settings(p); await p.click('[data-svtake]');
+  await p.waitForSelector('dialog[open] [data-svp1]');
+  await typeIn(p, 'dialog[open] [data-svp1]', PASS); await typeIn(p, 'dialog[open] [data-svp2]', PASS);
+  await p.click('dialog[open] [data-ok]'); await p.waitForSelector('[data-svsaid]', { timeout: 60000 });
+  const file = await fileOut(p, (await files(p)).find(n => n.endsWith('.gswork')));
+  // The receiving computer has the same classes, downloads and settings, with the old grade.
+  await p.goto(srv.url + 'blank');
+  await p.evaluate(lib => localStorage.setItem('gs.lib', JSON.stringify(lib)), before);
+  await settings(p);
+  assert.equal((await grades()).A, 3);
+  const preview = async () => {
+    await (await p.$('[data-svbringin]')).uploadFile(file);
+    await p.waitForSelector('dialog[open] [data-svp1]'); await typeIn(p, 'dialog[open] [data-svp1]', PASS);
+    await p.click('dialog[open] [data-ok]'); await p.waitForSelector('[data-svpreview]', { timeout: 60000 });
+  };
+  await preview();
+  assert.ok(await p.$('[data-svbringgo]'));
+  await Promise.all([p.waitForNavigation({ timeout: 60000 }), p.click('[data-svbringgo]')]);
+  await p.waitForSelector('[data-svcarry]');
+  const r = await grades();
+  assert.deepEqual([r.A, r.B], [0, 4]);
+  await preview();
+  assert.ok(await p.$('[data-svnothing]'));
+});
+
+test('a plain take-home download counts as a backup only after the file is checked', async t => {
+  const p = await open(); t.after(() => p.close());
+  await settings(p);
+  await p.evaluate(() => { window.showSaveFilePicker = undefined; localStorage.setItem('gs.lastBackup', '123'); });
+  const dl = await catchDownloads(p); t.after(() => dl.close());
+  const download = async () => {
+    await p.click('[data-svtake]');
+    await p.waitForSelector('dialog[open] [data-svp1]');
+    await typeIn(p, 'dialog[open] [data-svp1]', PASS); await typeIn(p, 'dialog[open] [data-svp2]', PASS);
+    const copy = await dl.next(() => p.click('dialog[open] [data-ok]'));
+    await p.waitForSelector('[data-svdownload]');
+    assert.equal(await p.evaluate(() => localStorage.getItem('gs.lastBackup')), '123');
+    return copy.bytes;
+  };
+  await download(); await p.click('[data-svdownloadcancel]');
+  await p.waitForSelector('dialog[open]', { hidden: true });
+  const bytes = await download();
+  t.after(await pickFile(p, '[data-svdownload]', bytes, 'checked.gswork'));
+  await p.waitForSelector('[data-svsaid]');
+  assert.match(await p.$eval('[data-svsaid]', e => e.textContent), /checked\.gswork/);
+  assert.ok(await p.evaluate(() => +localStorage.getItem('gs.lastBackup') > 123));
+});
+
+test('a canceled year download keeps the original grades and backup date', async t => {
+  const p = await open(); t.after(() => p.close());
+  await settings(p); await p.waitForSelector('[data-svyearnew]');
+  const read = async () => await p.evaluate(() => JSON.parse(localStorage.getItem('gs.b.n1'))) || await workOf(p, 'gs.b.n1');
+  const work = await read(), lib = await libOf(p);
+  assert.ok(work && Object.keys(work.s).length);
+  // Simulate a browser without a save box, and a blocked download.
+  await p.evaluate(() => {
+    localStorage.setItem('gs.lastBackup', '123');
+    window.showSaveFilePicker = undefined;
+    window.addEventListener('click', e => {
+      if (e.target.matches('a[download]')) { e.preventDefault(); window.blockedYear = true; }
+    }, true);
+  });
+  await p.click('[data-svyearnew]'); await p.waitForSelector('[data-svnewyear]');
+  await typeIn(p, '[data-svyfrom]', '2026–27'); await typeIn(p, '[data-svyto]', '2027–28');
+  await typeIn(p, 'dialog[open] [data-svp1]', PASS); await typeIn(p, 'dialog[open] [data-svp2]', PASS);
+  await p.click('[data-svyeargo]');
+  await p.waitForSelector('[data-svdownload], [data-svsaid]', { timeout: 60000 });
+  assert.equal(await p.evaluate(() => window.blockedYear), true);
+  assert.ok(await read(), 'never clear the old year just because the browser was handed a download');
+  await p.click('[data-svdownloadcancel]'); await p.waitForSelector('[data-svnewyear]');
+  assert.equal(await p.evaluate(() => localStorage.getItem('gs.lastBackup')), '123');
+  assert.deepEqual(await libOf(p), lib);
+  assert.deepEqual(await read(), work);
+});
+
+test('the downloaded year must match before a switch in either direction', async t => {
+  const p = await open(); t.after(() => p.close());
+  await settings(p); await p.waitForSelector('[data-svyearnew]');
+  await p.evaluate(() => { window.showSaveFilePicker = undefined; localStorage.setItem('gs.lastBackup', '123'); });
+  const dl = await catchDownloads(p); t.after(() => dl.close());
+  // The automatic count update of legacy rows is itself a real edit and
+  // would correctly block a year change if it happened during the check.
+  assert.ok(await until(async () => (await idbRead(p, 'grading-studio-keep', 'meta')).v.every(m => m.marked != null)));
+  const before = await libOf(p);
+  const save = async () => {
+    await p.click('[data-svyearnew]'); await p.waitForSelector('[data-svnewyear]');
+    await typeIn(p, '[data-svyfrom]', '2026–27'); await typeIn(p, '[data-svyto]', '2027–28');
+    await typeIn(p, 'dialog[open] [data-svp1]', PASS); await typeIn(p, 'dialog[open] [data-svp2]', PASS);
+    const copy = await dl.next(() => p.click('[data-svyeargo]'));
+    await p.waitForSelector('[data-svdownload]'); return copy;
+  };
+  // Same name and length, different bytes. A file name cannot prove this download finished.
+  const wrong = await save();
+  wrong.bytes[wrong.bytes.length - 1] ^= 1;
+  t.after(await pickFile(p, '[data-svdownload]', wrong.bytes, 'year.gswork'));
+  await p.waitForSelector('[data-svsaid]');
+  assert.match(await p.$eval('[data-svsaid]', e => e.textContent), /doesn’t match/);
+  assert.deepEqual(await libOf(p), before);
+  assert.equal(await p.evaluate(() => localStorage.getItem('gs.lastBackup')), '123');
+  await p.click('dialog[open] [data-ok]'); await p.waitForSelector('[data-svsaid]', { hidden: true });
+  // Matching bytes under a renamed file are fine. Record the actual name.
+  const ok = await save();
+  t.after(await pickFile(p, '[data-svdownload]', ok.bytes, 'restorable.gswork'));
+  await p.waitForSelector('[data-svsaid]');
+  assert.match(await p.$eval('[data-svsaid]', e => e.textContent), /restorable\.gswork/);
+  const current = await libOf(p);
+  assert.equal(current.year, '2027–28');
+  assert.equal(current.years[0].file, 'restorable.gswork');
+  await Promise.all([p.waitForNavigation(), p.click('dialog[open] [data-ok]')]);
+  await p.waitForSelector('[data-svyear]');
+  await p.evaluate(() => { window.showSaveFilePicker = undefined; });
+  const last = await p.evaluate(() => localStorage.getItem('gs.lastBackup'));
+  assert.ok(+last > 123);
+  t.after(await pickFile(p, '[data-svyearin]', ok.bytes, 'restorable.gswork'));
+  await p.waitForSelector('dialog[open] [data-svp1]'); await typeIn(p, 'dialog[open] [data-svp1]', PASS);
+  await p.click('dialog[open] [data-ok]'); await p.waitForSelector('[data-svyopengo]');
+  await dl.next(() => p.click('[data-svyopengo]')); await p.waitForSelector('[data-svdownload]');
+  await p.click('[data-svdownloadcancel]'); await p.waitForSelector('[data-svyopengo]');
+  assert.equal((await libOf(p)).year, '2027–28');
+  assert.equal(await p.evaluate(() => localStorage.getItem('gs.lastBackup')), last);
 });
 
 test('a new school year: the year goes into a checked file, the classes carry on empty, and the archived year opens again', async () => {

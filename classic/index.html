@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="../icons/icon-192.png"><link rel="apple-touch-icon" href="../icons/icon-192.png"><meta name="theme-color" content="#FFFFFF"><script>try{var gsLangV={"zh-Hant":"9900d0e6","zh-Hans":"bba72c81","es":"945b35f3","fr":"5b181ab3","de":"23fc769e","pt-BR":"b0a85735","ja":"0892a998","ko":"8e70534e"},gsL=JSON.parse(localStorage.getItem("gs.lang"));if(typeof gsL==="string"&&Object.prototype.hasOwnProperty.call(gsLangV,gsL))document.write('<script src="lang/'+gsL+'.js?'+gsLangV[gsL]+'"><\/script>')}catch(e){}</script><script>(function () {
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="../icons/icon-192.png"><link rel="apple-touch-icon" href="../icons/icon-192.png"><meta name="theme-color" content="#FFFFFF"><script>try{var gsLangV={"zh-Hant":"8840f061","zh-Hans":"21d1d1c8","es":"f7ac4b15","fr":"d38a40a6","de":"8ae1764f","pt-BR":"6313791a","ja":"ac707ee0","ko":"361bca95"},gsL=JSON.parse(localStorage.getItem("gs.lang"));if(typeof gsL==="string"&&Object.prototype.hasOwnProperty.call(gsLangV,gsL))document.write('<script src="lang/'+gsL+'.js?'+gsLangV[gsL]+'"><\/script>')}catch(e){}</script><script>(function () {
   try {
     var HOME = ["https://taylorbereiter.github.io/grading-studio/"], NS = 'gradingstudio-app-v1', AT = 'https://abacus.jasoncameron.dev/hit/' + NS + '/';
     if (navigator.webdriver || !HOME.some(function (a) { return a && location.href.indexOf(a) === 0; })) return;
@@ -20818,6 +20818,19 @@ return records(want.work, got.work) && records(want.meta, got.meta) && same(want
 same(want.ls, got.ls) && want.plan === (got.plan || []).length &&
 want.papers.every(id => got.papers[id]?.entries.length);
 }
+async function checkedDownload(blob, file) {
+if (!file) throw new DOMException('Canceled', 'AbortError');
+const mismatch = () => { throw Object.assign(new Error('Different download'), { download: true }); };
+if (!blob.size || file.size !== blob.size) mismatch();
+const step = 4 * 1024 * 1024;
+for (let i = 0; i < blob.size; i += step) {
+const read = async b => new Uint8Array(await b.slice(i, i + step).arrayBuffer());
+const [a, b] = await Promise.all([read(blob), read(file)]);
+if (a.length !== Math.min(step, blob.size - i) || b.length !== a.length) mismatch();
+for (let j = 0; j < a.length; j++) if (a[j] !== b[j]) mismatch();
+}
+return file.name;
+}
 function removalStatus(A, ls, last) {
 const ids = [...new Set([...Object.keys(A.meta), ...Object.keys(A.work)])];
 const newer = ids.filter(id => Math.max(A.meta[id]?.t || 0, A.work[id]?.t || 0) > last).length;
@@ -21454,7 +21467,14 @@ if (x.type === 'c' && blankClass(x.node)) { kept.set(id, y); rosterNote(notes, x
 if (y.type === 'c' && blankClass(y.node)) { kept.set(id, x); continue; }
 const vx = nodeV(x), vy = nodeV(y), ge = vGeq(vx, vy), le = vGeq(vy, vx);
 if (ge && !le) { kept.set(id, x); continue; }
-if (le && !ge) { kept.set(id, y); if (x.type === 'c') rosterNote(notes, x, y); else notes.push({ kind: 'changed', type: x.type, name: y.fields.name }); continue; }
+if (le && !ge) {
+kept.set(id, y);
+if (x.type === 'c') rosterNote(notes, x, y);
+if (x.type !== 'c' || ['lv', 'pred'].some(k => hashOf(x.fields[k]) !== hashOf(y.fields[k]))) {
+notes.push({ kind: 'changed', type: x.type, name: y.fields.name });
+}
+continue;
+}
 const answers = (o.answers && o.answers[id]) || {}, said = answers[SET_ASK + 'setup'], win = (y.node.at || 0) > (x.node.at || 0) ? y : x, m = mergeFields(x, y, win, dev, now, answers);
 const pending = m.ask || m.scores.length;
 const e = { ...win, parent: m.parts.p, fields: {}, node: { ...win.node, v: pending ? x.node.v : vBump(vJoin(vx, vy), dev, now), at: pending ? x.node.at : now, fv: m.fv } };
@@ -22612,7 +22632,26 @@ const fh = takeSinkFor || (window.showSaveFilePicker ? await window.showSaveFile
 if (fh) { const w = await fh.createWritable(); return { name: fh.name, write: b => w.write(b), close: () => w.close(), abort: () => w.abort(), file: () => fh.getFile(), save: async () => {} }; }
 } catch (e) { if (e && e.name === 'AbortError') throw e; console.error(e); }
 const parts = []; let blob;
-return { name, write: async b => { parts.push(new Blob([b])); }, close: async () => { blob = new Blob(parts, { type: 'application/octet-stream' }); }, abort: async () => {}, file: async () => blob, save: () => saveBlob(name, blob) };
+return { name, write: async b => { parts.push(new Blob([b])); }, close: async () => { blob = new Blob(parts, { type: 'application/octet-stream' }); }, abort: async () => {}, file: async () => blob, plain: true, save: () => saveBlob(name, blob) };
+}
+
+async function takeConfirmDownload(sink) {
+if (!sink.plain) return;
+await sink.save();
+openDlg('<div class="bh"><h2>' + esc(tr('Check the download')) + '</h2></div>' +
+'<div class="bb"><label>' + esc(tr('Select the .gswork file you just downloaded to check it before continuing.')) + ' <b>' + esc(sink.name) + '</b>' +
+'<input id="takeDownloaded" type="file" accept=".gswork"></label></div>' +
+'<div class="bf"><button class="btn" data-close>' + esc(tr('Cancel')) + '</button></div>', true);
+const signal = dlgOff.signal;
+const file = await new Promise(resolve => {
+dlgGone = () => resolve(null);
+$('#dlgBox').onclick = e => { if (e.target.closest('[data-close]')) closeDlg(); };
+$('#takeDownloaded').onchange = e => resolve(e.target.files[0]);
+$('#takeDownloaded').focus();
+});
+if (file) nyProgress($('#dlgBox'))(tr('Check the download'));
+sink.name = await checkedDownload(await sink.file(), file);
+if (signal.aborted) throw new DOMException('Canceled', 'AbortError');
 }
 
 /* reading */
@@ -22752,7 +22791,8 @@ const began = Date.now(), verify = {};
 const size = await takeWrite(sink, p1, n => { const b = $('#takeBar'), m = $('#takeMsg'); if (b && total) { b.max = total; b.value = Math.min(n, total); } if (m) m.textContent = 'Packing your work… ' + fmtSize(n) + (total ? ' of about ' + fmtSize(total) : ''); }, () => stopped, { verify });
 const got = await takeScan(await takeOpen(await sink.file(), p1));
 if (!checkBackup(verify, got)) throw new TakeError('damaged');
-await sink.save();
+if (stopped) throw new DOMException('Stopped', 'AbortError');
+await takeConfirmDownload(sink);
 store.set('gs.lastBackup', began); renderBackup();
 const lacking = papersLacking();
 end('Done: <b>' + esc(sink.name) + '</b> (' + fmtSize(size) + '). ' + (movingTo() ? 'Now open the new address, <b>' + esc(movingTo()) + '</b>, and use <b>Bring work in</b> in Settings.' : 'Open Grading Studio on the other computer and use <b>Bring work in</b>. The same goes for the trip back.') + (lacking.length ? '<br><br><b>Its papers aren’t in the file for: ' + esc(lacking.join(', ')) + '.</b> Only the marks and scores went. You’ll need those downloads on the other computer.' : ''), 'Done');
@@ -22760,6 +22800,7 @@ end('Done: <b>' + esc(sink.name) + '</b> (' + fmtSize(size) + '). ' + (movingTo(
 try { await sink.abort(); } catch {}
 if (er && er.name === 'AbortError') return closeDlg();
 console.error(er);
+if (er?.download) return end(esc(tr('That file doesn’t match the download. Your work here is unchanged.')), 'Close');
 end('The file didn’t finish, so it isn’t usable. ' + (er && er.name === 'QuotaExceededError' ? 'There isn’t enough room on that disk. ' : '') + 'Your work here is fine. Please try again, somewhere with more room.', 'Close');
 }
 };
@@ -34612,7 +34653,7 @@ const fh = takeSinkFor || (window.showSaveFilePicker ? await window.showSaveFile
 if (fh) { const w = await fh.createWritable(); return { name: fh.name, write: b => w.write(b), close: () => w.close(), abort: () => w.abort(), file: () => fh.getFile(), save: async () => {} }; }
 } catch (e) { if (e && e.name === 'AbortError') throw e; console.error(e); }
 const parts = []; let blob = null;
-return { name, write: async b => { parts.push(new Blob([b])); }, close: async () => { blob = new Blob(parts, { type: 'application/octet-stream' }); }, abort: async () => {}, file: async () => blob, save: () => saveBlob(name, blob) };
+return { name, write: async b => { parts.push(new Blob([b])); }, close: async () => { blob = new Blob(parts, { type: 'application/octet-stream' }); }, abort: async () => {}, file: async () => blob, plain: true, save: () => saveBlob(name, blob) };
 }
 async function nyExpect() {
 const A = await localState();
@@ -34638,7 +34679,7 @@ const file = await sink.file();
 say('Checking the file…', 0, file.size);
 const got = await nyCheck(file, pass, want, n => say('Checking the file… ' + fmtSize(Math.min(n, file.size)) + ' of ' + fmtSize(file.size), n, file.size));
 if (!got || !checkBackup(want, got.B)) throw Object.assign(new Error('The file did not match'), { check: true });
-await sink.save();
+await takeConfirmDownload(sink);
 store.set('gs.lastBackup', began);
 return { name: sink.name, size, stamp: want.stamp };
 } catch (e) { try { await sink.abort(); } catch {} throw e; }
@@ -34713,7 +34754,7 @@ function nyEnd(title, html, btn) {
 openDlg('<div class="bh"><h2>' + title + '</h2></div><div class="bb"><div id="nyDone">' + html + '</div></div><div class="bf"><button class="btn primary" data-close>' + (btn || 'Done') + '</button></div>', true);
 $('#dlgBox').onclick = e => { if (e.target.closest('[data-close]')) closeDlg(); };
 }
-const nyFailSay = er => er && er.check ? 'The file didn’t read back the same as your work here, so it can’t be trusted. Nothing here was cleared. Please try again, somewhere with more room.'
+const nyFailSay = er => er?.download ? esc(tr('That file doesn’t match the download. Your work here is unchanged.')) : er && er.check ? 'The file didn’t read back the same as your work here, so it can’t be trusted. Nothing here was cleared. Please try again, somewhere with more room.'
 : 'The file didn’t finish, so nothing here was cleared. ' + (er && er.name === 'QuotaExceededError' ? 'There isn’t enough room on that disk. ' : '') + 'Please try again, somewhere with more room.';
 async function nyRun(o, pass) {
 const say = nyProgress($('#dlgBox'));

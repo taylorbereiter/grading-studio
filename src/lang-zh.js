@@ -32,6 +32,9 @@ const LANG_ZH = {
     "Sync paused. These grades differ on this device and in Google Drive. Both copies will stay as they are until you choose.": "同步已暫停。這部裝置和 Google 雲端硬碟中的成績不同。在你選擇前，兩邊都會保持原樣。",
     "The take-home file from {when} may be missing recent changes. Check it before removing this work.": "{when} 建立的隨身檔案可能不含最近的更改。移除前請先檢查檔案。",
     "Grades or class details have changed since the take-home file from {when}. Make a new file before removing this work.": "自 {when} 建立隨身檔案後，成績或班級資料已有更改。移除前請先建立新的隨身檔案。",
+    "Select the .gswork file you just downloaded to check it before continuing.": "請選取剛下載的 .gswork 檔案，核對後再繼續。",
+    "That file doesn’t match the download. Your work here is unchanged.": "選取的檔案與下載的檔案不符。這裡的資料沒有變更。",
+    "Check the download": "核對下載的檔案",
     "Your work changed. Nothing was removed.": "資料已有更改。未移除任何內容。",
     // group work, in the band above the paper (src/groups.js)
     "Group work": "小組作業", "What the group shares": "小組共享的內容", "Share everything, give the group one score you can change for one partner, or give each partner their own score": "全部共享、給小組一個分數並可為某位組員調整，或給每位組員各自的分數", "Marks and grade shared": "批註和成績共享", "Grade shared": "成績共享", "Shared notes, own scores": "共享筆記，各自評分", "Own scores and comments": "各自的分數和評語", "Write for": "寫給", "Group score, adjust a partner": "小組分數，調整某位組員", "What you do now goes to": "現在的操作套用到", "New typed notes go to every partner": "新輸入的筆記會套用到每位組員", "New marks and typed notes go to every partner": "新的批註和輸入的筆記會套用到每位組員", "New scores and typed notes go to every partner": "新的分數和輸入的筆記會套用到每位組員", "New marks, scores and typed notes go to every partner": "新的批註、分數和輸入的筆記會套用到每位組員", "Both": "全部", "Grade on their own…": "單獨評分…", "Give this student their own grade and their own copy of the marks so far. The rest stay together.": "給這位學生自己的成績和到目前為止的批註副本，其他人仍在同一組。", "One set of marks and one grade for all of them": "所有人共用一套批註和一個成績", "Mark and grade once for the group": "為整組批改和評分一次",

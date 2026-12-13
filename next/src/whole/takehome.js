@@ -143,8 +143,16 @@ export async function takeSink(name, kind) {
   const give = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
   return { name, write: async b => { parts.push(new Blob([b])); }, close: async () => { blob = new Blob(parts, { type: 'application/octet-stream' }); }, abort: async () => {}, file: async () => blob, save: async () => give(), plain: true };
 }
+// No save picker means we cannot tell if the download reached the disk.
+// A canceled check leaves the last backup date and the current year alone.
+export async function saveDownload(sink, select) {
+  if (!sink.plain) return;
+  await sink.save();
+  const file = await select?.(sink.name);
+  sink.name = await (await engine()).checkedDownload(await sink.file(), file);
+}
 // A take-home file: written, and kept as the last backup.
-export async function makeTakeHome(sink, pass, onp, stop) {
+export async function makeTakeHome(sink, pass, onp, stop, select) {
   const began = Date.now(), verify = {};
   const size = await takeWrite(sink, pass, onp, stop, { verify });
   // Production sinks expose the file, including the fallback Blob. Only a
@@ -152,7 +160,9 @@ export async function makeTakeHome(sink, pass, onp, stop) {
   if (!sink.file) return size;
   const got = await takeScan(await takeOpen(await sink.file(), pass));
   if (!(await engine()).checkBackup(verify, got)) throw new TakeError('damaged');
-  if (sink.plain) await sink.save();
+  if (stop?.()) throw new DOMException('Stopped', 'AbortError');
+  await saveDownload(sink, select);
+  if (stop?.()) throw new DOMException('Stopped', 'AbortError');
   noteBackup(began);
   return size;
 }

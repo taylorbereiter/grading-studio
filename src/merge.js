@@ -22,6 +22,21 @@ function checkBackup(want, got) {
     same(want.ls, got.ls) && want.plan === (got.plan || []).length &&
     want.papers.every(id => got.papers[id]?.entries.length);
 }
+// A browser download can be canceled or renamed after we hand it off.
+// Compare the actual file with the authenticated copy in bounded pieces.
+async function checkedDownload(blob, file) {
+  if (!file) throw new DOMException('Canceled', 'AbortError');
+  const mismatch = () => { throw Object.assign(new Error('Different download'), { download: true }); };
+  if (!blob.size || file.size !== blob.size) mismatch();
+  const step = 4 * 1024 * 1024;
+  for (let i = 0; i < blob.size; i += step) {
+    const read = async b => new Uint8Array(await b.slice(i, i + step).arrayBuffer());
+    const [a, b] = await Promise.all([read(blob), read(file)]);
+    if (a.length !== Math.min(step, blob.size - i) || b.length !== a.length) mismatch();
+    for (let j = 0; j < a.length; j++) if (a[j] !== b[j]) mismatch();
+  }
+  return file.name;
+}
 // Download rows do not change when someone edits a typed grade. Count the
 // newer quick/full copies as well, and warn separately about library edits.
 // A timestamp alone can never prove that every kind of work was backed up.
@@ -753,7 +768,16 @@ function mergeLib(a0, b0, o = {}) {
     if (y.type === 'c' && blankClass(y.node)) { kept.set(id, x); continue; }
     const vx = nodeV(x), vy = nodeV(y), ge = vGeq(vx, vy), le = vGeq(vy, vx);
     if (ge && !le) { kept.set(id, x); continue; }
-    if (le && !ge) { kept.set(id, y); if (x.type === 'c') rosterNote(notes, x, y); else notes.push({ kind: 'changed', type: x.type, name: y.fields.name }); continue; }
+    if (le && !ge) {
+      kept.set(id, y);
+      if (x.type === 'c') rosterNote(notes, x, y);
+      // The preview uses these notes to decide whether to offer a transfer.
+      // A resolved grade can be the only change coming back to this device.
+      if (x.type !== 'c' || ['lv', 'pred'].some(k => hashOf(x.fields[k]) !== hashOf(y.fields[k]))) {
+        notes.push({ kind: 'changed', type: x.type, name: y.fields.name });
+      }
+      continue;
+    }
     // Both changed, or there's no history to tell by. Field by field: the one that changed it, and if both did, the later time. A roster takes everyone from both, so no name is ever lost by merging.
     const answers = (o.answers && o.answers[id]) || {}, said = answers[SET_ASK + 'setup'], win = (y.node.at || 0) > (x.node.at || 0) ? y : x, m = mergeFields(x, y, win, dev, now, answers);
     // Leave the question open until the teacher has chosen a rubric or grade.

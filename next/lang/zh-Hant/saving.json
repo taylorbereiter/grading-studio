@@ -233,6 +233,8 @@
  "saving.rm_keep": "保留",
  "saving.rm_done": "已從這台電腦移除。正在重新載入…",
  "saving.rm_fail": "無法全部移除。請關閉其他 Grading Studio 視窗後再試一次。",
+ "saving.download_pick": "請選取剛下載的 .gswork 檔案，核對後再繼續。",
+ "saving.download_mismatch": "選取的檔案與下載的檔案不符。這裡的資料沒有變更。",
  "saving.changed": "你的工作已變更。沒有移除任何內容。",
  "saving.y_h": "學年",
  "saving.y_now": "本學年：{year}",
