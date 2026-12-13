@@ -14,7 +14,6 @@ import { appLinesForTodo } from '../../crossings.js';
 import { toneOf } from '../tone.js';
 import { takeAdd, onAdd, takePerson } from '../todo-add.js';
 import { startFocus } from '../focus/bus.js';
-import { FocusAside } from '../focus/aside.jsx';
 import LINES from '../../../lang/todo.en.json';
 import { addLines } from '../../i18n/t.js';
 addLines(LINES, 'todo');
@@ -53,6 +52,8 @@ function useTodo() {
 
 export default function Todo({ route, classes }) {
   const v = useTodo(), week = route.params && route.params.view === 'week';
+  const [focus, setFocus] = useState(null);
+  useEffect(() => { if (!week) PARTS.focusAside().then(setFocus, e => console.error(e)); }, [week]);
   const [sel, setSel] = useState(''), [filter, setFilter] = useState(() => { const p = takePerson(); return p ? 'p:' + p : 'all'; }), [showDone, setShowDone] = useState(false), [by, setBy] = useState(() => pref('gs.tdBy') === 'cat' ? 'cat' : 'day');
   if (!v) return <div class="loading" aria-busy="true" />;
   if (v.error) return <p class="mute">{t('home.read_failed')}</p>;
@@ -99,7 +100,7 @@ export default function Todo({ route, classes }) {
         </>}
       </div>
       <aside class="tdaside" aria-label={t('todo.title')}>
-        {picked ? <Pane key={picked.id} ctx={ctx} r={picked} close={() => setSel('')} /> : !week && <><FocusAside tone={tone} /><Kinds lib={lib} /><Cats /></>}
+        {picked ? <Pane key={picked.id} ctx={ctx} r={picked} close={() => setSel('')} /> : !week && <>{focus && <focus.FocusAside tone={tone} />}<Kinds lib={lib} /><Cats /></>}
       </aside>
     </div>
   </div>;

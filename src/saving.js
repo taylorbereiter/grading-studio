@@ -16,20 +16,30 @@ async function writeWork(b, data) {
   if (!tabLive()) return;
   const seq = ++saveSeq;
   saveLabel(b, 'Saving…', '');
+  // Freeze the same changes for both stores. A grade object can change
+  // while the full copy is waiting for its transaction.
+  if (typeof structuredClone === 'function') data = structuredClone(data);
+  const raw = JSON.stringify(data), previous = lsRaw(b.id);
+  confirmedQuick.delete(b.id);
   const kept = keepWork(b, data);
   const idx = store.get('gs.batches', {}); idx[b.id] = data.t;
   let ok = store.set(b.id, data);
-  b.seen = tabStamp(b.id, data.t);   // after the quick copy, so whoever hears this finds it there
+  const stamp = b.seen = tabStamp(b.id, data.t);   // after the quick copy, so whoever hears this finds it there
   // Older quick copies are let go only when the full copy of that download is there too, so nothing is ever only in one place that gets cleared.
   if (keepOk) {
-    const inKeep = k => keptMeta.has(k), order = Object.entries(idx).sort((p, q) => q[1] - p[1]).map(([k]) => k);
+    const inKeep = k => k !== b.id && mayDropQuick(k), order = Object.entries(idx).sort((p, q) => q[1] - p[1]).map(([k]) => k);
     for (const k of order.slice(12)) if (inKeep(k)) { store.del(k); delete idx[k]; }
     while (!ok && order.length > 1) { const k = order.pop(); if (k === b.id || !inKeep(k)) continue; store.del(k); delete idx[k]; ok = store.set(b.id, data); }
   }
   store.set('gs.batches', idx);
+  b.quickFailed = !ok;
   let t; const full = await Promise.race([kept, new Promise(r => { t = setTimeout(() => r(false), SAVE_WAIT); })]); clearTimeout(t);
-  if (full && !ok) store.del(b.id);   // the quick copy is out of date now, and mustn't be read back as her work
-  if ((lsRaw(savedKey(b.id)) || '').startsWith(TAB + ':')) b.seen = tabStamp(b.id, data.t + ':full');   // and once more now the full copy is there too. If another tab has saved since, its stamp stays.
+  if (full && lsRaw(savedKey(b.id)) === stamp && lsRaw(b.id) === (ok ? raw : previous)) {
+    if (ok) confirmedQuick.set(b.id, raw);
+    else store.del(b.id);
+    b.seen = tabStamp(b.id, data.t + ':full');
+    b.quickFailed = false;
+  }
   folderSaved(b, data);
   if (seq === saveSeq || b !== batch) saveResult(b, data, ok, full);   // a newer save of this one will report for itself
 }
@@ -72,14 +82,31 @@ function saveTrouble() { return [...saveBad.keys()]; }
 window.addEventListener('beforeunload', e => { if (saveBad.size) { e.preventDefault(); e.returnValue = ''; } });
 
 /* room in the small store */
+// A row in keptMeta can be newer than the durable work or older than the
+// last keystroke in another window. Remember only exact matches, checking
+// the bytes once more at the point of eviction, including quota retries.
+const confirmedQuick = new Map();
+async function confirmQuickCopies() {
+  confirmedQuick.clear();
+  for (const id of Object.keys(store.get('gs.batches', {}))) {
+    if (!id.startsWith('gs.b.') || !keptMeta.has(id)) continue;
+    const raw = lsRaw(id); if (!raw) continue;
+    try {
+      const full = await kget('work', id);
+      if (full && raw === JSON.stringify(full) && raw === lsRaw(id)) confirmedQuick.set(id, raw);
+    } catch {}   // leave an unverified copy in place
+  }
+}
+function mayDropQuick(k) { return !saveBad.has(k) && confirmedQuick.has(k) && lsRaw(k) === confirmedQuick.get(k); }
 // Quick copies fill it, and one whose full copy is safely kept can always go, oldest first, so anything else that needs room gets it from them.
 function freeQuick() {
   if (!keepOk) return false;
   const idx = store.get('gs.batches', {}), safe = [];
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), m = k && k.startsWith('gs.b.') && keptMeta.get(k); if (m && !saveBad.has(k) && (m.t || 0) >= (idx[k] || 0)) safe.push(k); }
+  for (const k of confirmedQuick.keys()) if (mayDropQuick(k)) safe.push(k);
   if (!safe.length) return false;
   const k = safe.sort((a, b) => (idx[a] || 0) - (idx[b] || 0))[0];
   localStorage.removeItem(k);
+  confirmedQuick.delete(k);
   if (k in idx) { delete idx[k]; try { localStorage.setItem('gs.batches', JSON.stringify(idx)); } catch {} }
   return true;
 }
@@ -137,7 +164,10 @@ const tabsBehind = b => b.behind || (s => !!s && s !== b.seen)(lsRaw(savedKey(b.
 async function saveBehind(b, data, was, leaving) {
   const stamp = lsRaw(savedKey(b.id));
   let other = newestWork(store.get(b.id, null), b.other);
-  if (!leaving) other = newestWork(other, await kget('work', b.id));
+  if (!leaving) {
+    try { other = newestWork(other, await kget('work', b.id)); }
+    catch (e) { console.error(e); saveResult(b, data, false, false); return; }
+  } else if (!other || (stamp && +stamp.split(':')[1] > (+other.t || 0))) { b.quickFailed = true; return; }
   if (!tabLive()) return;
   if (!other) { if (leaving) return; return writeWork(b, data); }
   if (!b.behind && !tabDiffers(was, other)) { b.seen = stamp; return writeWork(b, data); }   // it saved nothing new

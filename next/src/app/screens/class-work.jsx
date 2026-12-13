@@ -15,7 +15,6 @@ import { t, date } from '../../i18n/t.js';
 import { href, go, PARTS } from '../router.js';
 import { usePart } from '../parts.js';
 import { readLibrary, readKept, stateOf, backOf, canOpen } from '../../students/counts.js';
-import { libraryChange } from '../../students/undo.js';
 import * as undoList from '../../services/undo.js';
 import { onSaved } from '../../shared/saved.js';
 import '../mark/lines.js';
@@ -24,7 +23,7 @@ import { useSaving } from '../../services/saving.js';
 import { dropOf } from '../dropped.js';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
-const lc = (label, fn) => libraryChange(t(label), fn, true).catch(e => { console.error(e); toast(t('mark.cannot')); });
+const lc = (label, fn) => PARTS.gradeUndo().then(U => U.libraryChange(t(label), fn, true)).catch(e => { console.error(e); toast(t('mark.cannot')); });
 const holderOf = (l, id) => (id === '-' || id === '' ? l.loose : l.classes.find(x => String(x.id) === String(id)));
 // The same change on the library as saved (it's read fresh there): a unit or a card found by its id.
 const unitIn = (l, id) => { for (const c of [...l.classes, l.loose]) { const u = c.units.find(x => x.id === id); if (u) return { c, u }; } return null; };

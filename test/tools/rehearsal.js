@@ -40,7 +40,23 @@ const { fakeDrive } = require('../../next/test/browser/fakedrive');
 const args = process.argv.slice(2), fi = args.indexOf('--from'), FROM = fi >= 0 ? args[fi + 1] : 'origin/main';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', woff2: 'font/woff2', webp: 'image/webp', png: 'image/png', webmanifest: 'application/manifest+json' };
-const gitShow = p => { try { return execFileSync('git', ['show', FROM + ':' + p], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
+// A pre-switch worker can request over 600 chunks before activation. Starting
+// a separate synchronous Git process for each can block the test server past
+// the worker's deadline on Windows. Fetch that revision's chunks in one call.
+const gitOptions = { cwd: ROOT, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] };
+let beforeChunks;
+function gitShow(p) {
+  if (p.startsWith('next/dist/')) {
+    if (!beforeChunks) {
+      try {
+        const zip = execFileSync('git', ['archive', '--format=zip', FROM, '--', 'next/dist'], gitOptions);
+        beforeChunks = require('fflate').unzipSync(zip);
+      } catch { beforeChunks = {}; }
+    }
+    if (beforeChunks[p]) return beforeChunks[p];
+  }
+  try { return execFileSync('git', ['show', FROM + ':' + p], gitOptions); } catch { return null; }
+}
 
 // The site: <commit>'s files until the switch goes up, this working tree's after. Only built files, never the repository's insides.
 const site = { switched: false };
@@ -149,7 +165,10 @@ async function signInFromClassic(p, url) {
   await p.goto(url + 'classic/?sw=1'); await appReady(p);
   await p.evaluate(() => { window.__gs.gIn('pick').catch(() => {}); });
   await p.waitForFunction(() => /^#?$/.test(location.hash) && document.readyState === 'complete' && !!window.__gs, { timeout: 30000 }).catch(() => {});
-  await p.waitForFunction(() => { try { return !!JSON.parse(sessionStorage.getItem('gs.gTok')); } catch { return false; } }, { timeout: 30000 }).catch(() => {});
+  await p.waitForFunction(() => {
+    const key = JSON.parse(sessionStorage.getItem('gs.gTok') || 'null');
+    return !!key?.t && key.scope?.split(' ').includes('https://www.googleapis.com/auth/drive.file');
+  }, { timeout: 30000 });
   return p.evaluate(() => ({ at: location.pathname + location.hash, tok: (JSON.parse(sessionStorage.getItem('gs.gTok') || 'null') || {}).t || null, note: sessionStorage.getItem('gs.gBack'), newApp: !![...document.scripts].find(s => /dist\//.test(s.src)) }));
 }
 // The previous version's page opens the download by its address; tried again from Today if the first try is still settling.
@@ -211,9 +230,20 @@ async function main() {
     const L = await makeLesson(plan); await sleep(400); await plan.close();
     // On an iPhone, or an app installed on one, the sign-in goes to Google's page and back, and the key is kept in the tab (gs.gTok).
     const phone = await redirectTab(newPage);
+    // The unmodified pre-switch release can start two simultaneous redirects
+    // on a slow device. Model a recent automatic reconnect for this old tab.
+    // The two sign-ins from the current Classic below still start from scratch.
+    await phone.goto(srv.url + 'blank');
+    await phone.evaluate(() => sessionStorage.setItem('gs.gQuiet', String(Date.now())));
     await phone.goto(srv.url + '?sw=1'); await appReady(phone);
     await phone.evaluate(() => { window.__gs.gIn('pick').catch(() => {}); });
-    const phoneTok = await until(phone, () => { try { return !!JSON.parse(sessionStorage.getItem('gs.gTok')); } catch { return false; } }, null, 30000) && await phone.evaluate(() => JSON.parse(sessionStorage.getItem('gs.gTok')).t);
+    // A quiet reconnect can put an app-data-only key in the tab while the
+    // interactive sign-in is still returning. Wait for the picker scope we
+    // actually asked for before leaving the page and testing video playback.
+    const phoneTok = await until(phone, () => {
+      const k = JSON.parse(sessionStorage.getItem('gs.gTok') || 'null');
+      return !!k?.t && k.scope?.split(' ').includes('https://www.googleapis.com/auth/drive.file');
+    }, null, 30000) && await phone.evaluate(() => JSON.parse(sessionStorage.getItem('gs.gTok')).t);
     step(!!phoneTok && phoneTok === phone.lastToken, 'before: in a tab signing in through Google’s page (as on an iPhone), the key comes back to the root and is kept in the tab');
     await phone.goto(srv.url + 'blank');   // the tab stays (and its key with it), out of the way of the page she marks in
     const nx = await newPage();
@@ -297,7 +327,8 @@ async function main() {
     step(v[0] === 206 && v[1], 'after Update now the Drive video streams through the new app (206, the right bytes)', JSON.stringify(v));
     // and in the tab that signed in through Google's page: the same key, used by the new app with no new sign-in
     await page.goto(srv.url + 'blank');   // so the worker can only ask that tab for the key
-    await phone.goto(srv.url); await phone.waitForSelector('[data-shell-nav], nav.tabbar', { timeout: 60000 }).catch(() => {});
+    await phone.bringToFront();
+    await phone.goto(srv.url); await phone.waitForSelector('[data-shell-nav], nav.tabbar', { timeout: 60000 });
     await restWorkers();
     const asked0 = drive.asked.length;
     const pv = await videoPart(phone, 7000, 7999), phoneNow = await phone.evaluate(() => (JSON.parse(sessionStorage.getItem('gs.gTok') || 'null') || {}).t);

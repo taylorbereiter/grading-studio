@@ -3,7 +3,7 @@
 // how to show a change (the toolbar, the list), how to say something (a toast), how to type a text box or a comment
 // (mark/editors.js), and where a save goes. The lifted saveNow builds the same record the current app builds and hands it to
 // writeWork, which saves it through students/write.js saveWork: the only way the new app writes a download's work.
-import { saveFailed, saveWorked, addFlush } from '../saving/trouble.js';
+import { saveFailed, saveWorked, guardExit } from '../saving/trouble.js';
 import * as K from '../../engines/gmark.js';
 import { use, state, COLORS, setCheckInk, rowSteps, rowTop, roundPct, pointsFor, gradeOf, totalInk } from '../../engines/gcore.js';
 import { bboxOf, stampBox, drawStamp } from '../../engines/gdraw.js';
@@ -201,11 +201,16 @@ async function writeWork(b, data) {
   // 'saving' from the moment a write starts until the last one ends with no other due: an earlier write that ends while a change
   // waits its half second, or while a later write is under way, doesn't say saved (saveNowDone waits on it)
   const seq = ++saveSeq; saveState = 'saving'; data = JSON.parse(JSON.stringify(data));
-  if (leaving && W0) { try { W0.saveWorkLeaving(b.id, d => Object.assign(d, data), { hold: b }); } catch (e) { console.error(e); } return; }
   try {
+    if (leaving) {
+      if (!W0?.saveWorkLeaving(b.id, d => Object.assign(d, data), { hold: b })) throw new Error('save');
+      saveState = 'partly';
+      return;
+    }
     // the save layer (students/write.js) loads with the first save, so it isn't part of the tools' first load
     const W = W0 = await PARTS.write();
     const r = await W.saveWork(b.id, d => Object.assign(d, data), { fresh: !!b.fresh, hold: b });
+    if (r.superseded && seq !== saveSeq) return;
     if (r.full || r.quick) delete b.fresh;
     if (seq === saveSeq && !saveT) saveState = r.full ? 'saved' : r.quick ? 'partly' : 'not';
     if (r.full) saveWorked(b.id); else if (seq === saveSeq || b !== state().batch) saveFailed(b.id, again(b, data), r.quick);   // the red bar (saving/trouble.js)
@@ -263,15 +268,21 @@ function reach(pg) {
 
 // The hooks: called by the lifted code when it would, in the current app, redraw a panel, open an editor or say something.
 // The page closing or reloading with a save still waiting (or a box still being typed in): saved at once, as the current app does.
-function onLeave() { if (!saveT && saveState !== 'saving' && !state().activeEditor) return;   // a change waiting, or a write under way: written as she leaves
-  leaving = true; try { K.commitEditors(); clearTimeout(saveT); saveT = null; K.saveNow(true); } finally { leaving = false; } }
-let leaveOn = false;
+function onLeave() {
+  if (!saveT && saveState !== 'saving' && !state().activeEditor) return;
+  leaving = true;
+  try { K.commitEditors(); clearTimeout(saveT); saveT = null; K.saveNow(true); }
+  finally { leaving = false; }
+  return saveState === 'partly';
+}
 // The engines' own notes, said in the language (they write English): only the ones the screen has a line for. The rest stay quiet,
 // since the screen says those things itself. gopen loadEdits: highlights kept on a rubric replaced under a new name (audit H-036).
-const ENGINE_SAY = [[/^A highlighted copy of an older rubric is kept for (\d+) student/, m => t('mark.hl_lost', { n: +m[1] })]];
-const engineSay = (s, ms) => { for (const [rx, say] of ENGINE_SAY) { const m = rx.exec(String(s)); if (m) { uiToast(say(m), { ms }); return; } } };
+const engineSay = (s, ms) => {
+  const m = /^A highlighted copy of an older rubric is kept for (\d+) student/.exec(s);
+  if (m) uiToast(t('mark.hl_lost', { n: +m[1] }), { ms });
+};
 export function startMarking({ toast, openStudent }) {
-  if (!leaveOn) { leaveOn = true; addEventListener('pagehide', onLeave); addFlush(saveNowDone); }   // and saved before an update reloads the window
+  guardExit(onLeave, saveNowDone);
   // the save layer and its merge engine, ready before anything needs saving on the way out
   PARTS.write().then(w => { W0 = w; return w.leavingReady(); }).catch(e => console.error(e));
   loadTools();

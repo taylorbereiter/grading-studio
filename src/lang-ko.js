@@ -27,6 +27,15 @@ function koHomeSay(k) {
 const LANG_KO = {
   name: '한국어', locale: 'ko',
   words: {
+    "These scores changed elsewhere. This edit wasn’t saved. Check the latest scores before trying again.": "다른 곳에서 점수가 변경되어 이번 수정 내용은 저장되지 않았습니다. 최신 점수를 확인한 후 다시 시도하세요.",
+    "Couldn’t save these scores. Your edits are still here.": "점수를 저장할 수 없습니다. 수정 내용은 이 화면에 남아 있습니다.",
+    "Sync paused. These grades differ on this device and in Google Drive. Both copies will stay as they are until you choose.": "동기화가 일시 중지되었습니다. 이 기기와 Google Drive의 성적이 다릅니다. 선택할 때까지 두 사본 모두 그대로 유지됩니다.",
+    "The take-home file from {when} may be missing recent changes. Check it before removing this work.": "{when}에 만든 이동용 파일에 최근 변경 사항이 빠져 있을 수 있습니다. 삭제하기 전에 파일을 확인하세요.",
+    "Grades or class details have changed since the take-home file from {when}. Make a new file before removing this work.": "{when}에 이동용 파일을 만든 후 성적 또는 학급 정보가 변경되었습니다. 삭제하기 전에 새 파일을 만드세요.",
+    "Select the .gswork file you just downloaded to check it before continuing.": "계속하기 전에 방금 다운로드한 .gswork 파일을 선택하여 확인하세요.",
+    "That file doesn’t match the download. Your work here is unchanged.": "선택한 파일이 다운로드한 파일과 다릅니다. 여기에 있는 작업은 그대로입니다.",
+    "Check the download": "다운로드한 파일 확인",
+    "Your work changed. Nothing was removed.": "내용이 변경되어 아무것도 삭제하지 않았습니다.",
     // group work, in the band above the paper (src/groups.js)
     "Group work": "모둠 과제", "What the group shares": "모둠이 공유하는 것", "Share everything, give the group one score you can change for one partner, or give each partner their own score": "모두 공유하거나, 모둠에 점수 하나를 주고 한 모둠원만 바꾸거나, 모둠원마다 따로 점수 주기", "Marks and grade shared": "표시와 성적 공유", "Grade shared": "성적 공유", "Shared notes, own scores": "메모 공유, 점수는 따로", "Own scores and comments": "점수와 의견은 따로", "Write for": "쓸 대상", "Group score, adjust a partner": "모둠 점수, 한 명만 조정", "What you do now goes to": "지금 하는 작업의 대상", "New typed notes go to every partner": "새로 입력한 메모는 모든 모둠원에게 갑니다", "New marks and typed notes go to every partner": "새 표시와 입력한 메모는 모든 모둠원에게 갑니다", "New scores and typed notes go to every partner": "새 점수와 입력한 메모는 모든 모둠원에게 갑니다", "New marks, scores and typed notes go to every partner": "새 표시, 점수, 입력한 메모는 모든 모둠원에게 갑니다", "Both": "모두", "Grade on their own…": "따로 채점…", "Give this student their own grade and their own copy of the marks so far. The rest stay together.": "이 학생에게 따로 성적을 주고 지금까지의 표시를 복사해 줍니다. 나머지는 모둠으로 남습니다.", "One set of marks and one grade for all of them": "모두에게 표시 한 벌과 성적 하나", "Mark and grade once for the group": "모둠 전체를 한 번에 채점",
     "No marks, left out": "표시 없음, 제외됨", "Left out": "제외됨", "Bring back": "다시 포함",

@@ -103,11 +103,11 @@ function nyLib(old, works, o) {
 
 /* the Planner's records, for the file */
 async function nyPlanFrames(frame) {
-  const db = await planDb(false); if (!db) return 0;
+  const db = await openSavedDatabase('gs-lessons'); if (!db) return 0;
   let n = 0;
   try {
     for (const name of ['lessons', 'kv']) {
-      if (!db.objectStoreNames.contains(name)) continue;
+      if (!db.objectStoreNames.contains(name)) throw new Error('Incomplete Planner store');
       let last, first = true;
       for (;;) {   // one record at a time: a Planner can hold big PDFs
         const got = await new Promise((res, rej) => {
@@ -119,7 +119,7 @@ async function nyPlanFrames(frame) {
         const v = got.v;
         if (typeof FileSystemHandle !== 'undefined' && v instanceof FileSystemHandle) continue;   // the Planner folder's link belongs to this computer
         if (v instanceof Blob) { await frame({ k: 'plan', s: name, key: got.k, blob: v.type || '', fname: v.name || '' }, new Uint8Array(await v.arrayBuffer())); n++; continue; }
-        let j; try { j = JSON.parse(JSON.stringify(v === undefined ? null : v)); } catch { continue; }
+        const j = JSON.parse(JSON.stringify(v));
         await frame({ k: 'plan', s: name, key: got.k, v: j }); n++;
       }
     }
@@ -138,7 +138,7 @@ async function nySink(name) {
     if (fh) { const w = await fh.createWritable(); return { name: fh.name, write: b => w.write(b), close: () => w.close(), abort: () => w.abort(), file: () => fh.getFile(), save: async () => {} }; }
   } catch (e) { if (e && e.name === 'AbortError') throw e; console.error(e); }
   const parts = []; let blob = null;
-  return { name, write: async b => { parts.push(new Blob([b])); }, close: async () => { blob = new Blob(parts, { type: 'application/octet-stream' }); }, abort: async () => {}, file: async () => blob, save: () => saveBlob(name, blob) };
+  return { name, write: async b => { parts.push(new Blob([b])); }, close: async () => { blob = new Blob(parts, { type: 'application/octet-stream' }); }, abort: async () => {}, file: async () => blob, plain: true, save: () => saveBlob(name, blob) };
 }
 // What has to be in the file: every download, the papers this browser keeps, the library, and as many Planner records as went in.
 async function nyExpect() {
@@ -156,29 +156,30 @@ async function nyArchive(year, pass, say) {
   await keepWait;
   if (batch) { commitEditors(); await saveNow(); }
   const sink = await nySink(nyFileName(year));
-  const want = await nyExpect();
-  let total = 0; for (const m of keptMeta.values()) total += m.size || 0;
-  say('Saving ' + year + ' to a file…', 0, total);
   try {
+    const want = await nyExpect(), began = Date.now();
+    let total = 0; for (const m of keptMeta.values()) total += m.size || 0;
+    say('Saving ' + year + ' to a file…', 0, total);
     const size = await takeWrite(sink, pass, n => say('Saving ' + year + ' to a file… ' + fmtSize(n) + (total ? ' of about ' + fmtSize(total) : ''), n, total), null,
-      { info: { kind: 'year', year }, onPlan: n => { want.plan = n; } });
+      { info: { kind: 'year', year }, verify: want });
     const file = await sink.file();
     say('Checking the file…', 0, file.size);
     const got = await nyCheck(file, pass, want, n => say('Checking the file… ' + fmtSize(Math.min(n, file.size)) + ' of ' + fmtSize(file.size), n, file.size));
-    if (!got) throw Object.assign(new Error('The file did not match'), { check: true });
-    await sink.save();
-    store.set('gs.lastBackup', Date.now());
-    return { name: sink.name, size };
+    if (!got || !checkBackup(want, got.B)) throw Object.assign(new Error('The file did not match'), { check: true });
+    await takeConfirmDownload(sink);
+    store.set('gs.lastBackup', began);
+    return { name: sink.name, size, stamp: want.stamp };
   } catch (e) { try { await sink.abort(); } catch {} throw e; }
 }
 
 /* the new year */
-async function nyStart(o) {
+async function nyStart(o, stamp) {
   const A = await localState(), ids = [...new Set([...Object.keys(A.meta), ...Object.keys(A.work), ...keptMeta.keys()])];
   const next = nyLib(lib, A.work, o), names = nyNames(lib);
+  await gsData.snapshot('Before starting ' + o.to, gsData.version());
+  if (fld.state === 'ok' || fld.state === 'decide') { await folderSnapshot('Before starting ' + o.to); }
+  checkArchive(stamp, await localState(), carryLs());
   batch = null;
-  try { await gsData.snapshot('Before starting ' + o.to, gsData.version()); } catch (e) { console.error(e); }
-  if (fld.state === 'ok' || fld.state === 'decide') { try { await folderSnapshot('Before starting ' + o.to); } catch (e) { console.error(e); } }
   for (const id of ids) await forgetKept(id);
   const left = [...keptMeta.keys()];
   if (left.length) throw new Error(left.length + ' downloads could not be cleared');
@@ -241,7 +242,7 @@ function nyEnd(title, html, btn) {
   openDlg('<div class="bh"><h2>' + title + '</h2></div><div class="bb"><div id="nyDone">' + html + '</div></div><div class="bf"><button class="btn primary" data-close>' + (btn || 'Done') + '</button></div>', true);
   $('#dlgBox').onclick = e => { if (e.target.closest('[data-close]')) closeDlg(); };
 }
-const nyFailSay = er => er && er.check ? 'The file didn’t read back the same as your work here, so it can’t be trusted. Nothing here was cleared. Please try again, somewhere with more room.'
+const nyFailSay = er => er?.download ? esc(tr('That file doesn’t match the download. Your work here is unchanged.')) : er && er.check ? 'The file didn’t read back the same as your work here, so it can’t be trusted. Nothing here was cleared. Please try again, somewhere with more room.'
   : 'The file didn’t finish, so nothing here was cleared. ' + (er && er.name === 'QuotaExceededError' ? 'There isn’t enough room on that disk. ' : '') + 'Please try again, somewhere with more room.';
 async function nyRun(o, pass) {
   const say = nyProgress($('#dlgBox'));
@@ -254,10 +255,11 @@ async function nyRun(o, pass) {
     return nyEnd('Start a new school year', '<p style="margin-top:0">' + nyFailSay(er) + '</p>', 'Close');
   }
   say('Starting ' + o.to + '…');
-  try { await tabsFinish(); tabsOver('go'); await nyStart(o); }
+  try { await tabsFinish(); tabsOver('go'); await nyStart(o, made.stamp); }
   catch (er) {
     console.error(er);
     tabsOver('done');
+    if (er?.changed) return nyEnd('Start a new school year', esc(tr('Your work changed. Nothing was removed.')), 'Close');
     return nyEnd('Start a new school year', '<p style="margin-top:0">The new year didn’t finish setting up. Everything from ' + esc(o.from) + ' is safe in <b>' + esc(made.name) + '</b>, and a safety copy was made first: Put back is under Go back in time if anything looks wrong.</p>', 'Close');
   }
   tabsOver('done');
@@ -314,10 +316,11 @@ function nyConfirm(B, rd, pass, fname) {
       return nyEnd('Open ' + esc(old), '<p style="margin-top:0">' + nyFailSay(er).replace('cleared', 'changed') + '</p>', 'Close');
     }
     say('Opening ' + old + '…');
-    try { await nyReplace(B, rd, { name: now, at: Date.now(), file: made.name }); }
+    try { await nyReplace(B, rd, { name: now, at: Date.now(), file: made.name }, made.stamp); }
     catch (er) {
       console.error(er);
       tabsOver('done');
+      if (er?.changed) return nyEnd('Open ' + esc(old), esc(tr('Your work changed. Nothing was removed.')), 'Close');
       return nyEnd('Open ' + esc(old), '<p style="margin-top:0">That didn’t finish. ' + esc(now) + ' is safe in <b>' + esc(made.name) + '</b>, and a safety copy was made first: Put back is under Go back in time. Reload before doing anything else.</p>', 'Close');
     }
     tabsOver('done');
@@ -326,13 +329,14 @@ function nyConfirm(B, rd, pass, fname) {
   };
 }
 // Puts the file's grading work in place of this browser's. The year that was here is already in its own checked file.
-async function nyReplace(B, rd, was) {
+async function nyReplace(B, rd, was, stamp) {
   await keepWait;
   await tabsFinish(); tabsOver('go');
-  batch = null; clearTimeout(saveT); saveBad.clear();
   const schWas = localStorage.getItem('gs.school');   // the school resources belong to the school, not to one year: what is here stays
-  try { await gsData.snapshot('Before opening ' + (B.info.year || 'an archived year'), gsData.version()); } catch (e) { console.error(e); }
-  if (fld.state !== 'none') await folderUnlink();
+  await gsData.snapshot('Before opening ' + (B.info.year || 'an archived year'), gsData.version());
+  const verify = async () => checkArchive(stamp, await localState(), carryLs());
+  if (fld.state !== 'none') await folderUnlink(verify); else await verify();
+  batch = null; clearTimeout(saveT); saveBad.clear();
   const years = Array.isArray(lib.years) ? lib.years : [];
   for (const n of ['papers', 'work', 'meta', 'edits']) await kdo(n, 'readwrite', o => o.clear());
   await idbDo('readwrite', o => o.clear());

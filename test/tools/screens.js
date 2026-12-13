@@ -29,9 +29,11 @@ const { standardFiles, zipOf } = require('../helpers/fixtures');
 const { STEADY, serveBuild, gradingSeed, PLAN_SETUP, pagesAt, makeLesson, changedList, matches } = require('../helpers/steady');
 
 // Chrome draws with several threads at once, and the order they finish in can shade the soft edge of a thin icon a little
-// differently from one picture to the next (the Help and Settings icons in the dark folded sidebar, 12 pixels). One drawing
-// thread, drawn in full each time and without the graphics card, gives the same pixels every time.
-const STEADY_DRAWING = ['--num-raster-threads=1', '--disable-partial-raster', '--disable-gpu-rasterization'];
+// differently from one picture to the next (the Help and Settings icons in the dark folded sidebar, 12 pixels). Use one drawing
+// thread and draw in full each time. GPU rasterization and accelerated Canvas 2D
+// are independent. On Windows the latter also sometimes read back a transparent
+// first page after changing papers. Use software for both builds in this test.
+const STEADY_DRAWING = ['--num-raster-threads=1', '--disable-partial-raster', '--disable-gpu-rasterization', '--disable-accelerated-2d-canvas'];
 const SIZES = [['small', 1024, 768], ['laptop', 1366, 768], ['desktop', 1920, 1080]];
 const THEMES = ['light', 'dark'];
 const OUT = path.join(ROOT, 'out', 'screens');
@@ -39,7 +41,14 @@ const OUT = path.join(ROOT, 'out', 'screens');
 /* ---------------- the screens ---------------- */
 // where: 'g' the grading page, 'p' the Planner. hash: the address. then: anything to open on top. ready: what to wait for.
 // {A} in an address is the open assignment made below.
-const tabNamed = t => async page => { await page.waitForFunction(t => [...document.querySelectorAll('#rail [data-v]')].some(b => b.textContent.trim() === t), {}, t); await page.evaluate(t => [...document.querySelectorAll('#rail [data-v]')].find(b => b.textContent.trim() === t).click(), t); };
+const tabNamed = t => async page => {
+  // Wait for the opening week to finish drawing before navigating. The
+  // sidebar exists while the Planner is still reading its first screen.
+  await page.waitForSelector('#lessons .ls-top.head h1');
+  await page.waitForFunction(t => [...document.querySelectorAll('#rail [data-v]')].some(b => b.textContent.trim() === t), {}, t);
+  await page.evaluate(t => [...document.querySelectorAll('#rail [data-v]')].find(b => b.textContent.trim() === t).click(), t);
+  await page.waitForFunction(t => document.querySelector('#lessons .ls-top.head h1')?.textContent.trim() === t, {}, t);
+};
 const SCREENS = [
   { name: 'home', where: 'g', hash: '#/', ready: '#railClasses a' },
   { name: 'home-find', where: 'g', hash: '#/', ready: '#railClasses a', then: page => page.evaluate(() => window.__gs.openFind()) },
@@ -60,8 +69,12 @@ const SCREENS = [
   { name: 'mark-setup-menu', where: 'g', hash: '#/a/{A}', paper: true, then: page => page.evaluate(() => document.querySelector('#moreBtn').click()) },
   { name: 'mark-keys', where: 'g', hash: '#/a/{A}', paper: true, then: async page => { await page.keyboard.press('?'); await page.waitForSelector('.keys'); } },
   { name: 'mark-word-paper', where: 'g', hash: '#/a/{A}', paper: true, student: 3 },
-  { name: 'grades', where: 'g', hash: '#/a/{A}/grades', ready: '#dlg.aspage' },
-  { name: 'grades-sheet', where: 'g', hash: '#/a/{A}/grades/sheet', ready: '#dlg.aspage' },
+  // The PDF results arrive before the table has replaced its placeholders.
+  { name: 'grades', where: 'g', hash: '#/a/{A}/grades', ready: '#dlg.aspage #glTable', then: page => page.waitForFunction(() => {
+    const cells = [...document.querySelectorAll('#glTable [data-op]')];
+    return cells.length && cells.every(el => el.textContent.trim() !== '…');
+  }) },
+  { name: 'grades-sheet', where: 'g', hash: '#/a/{A}/grades/sheet', ready: '#dlg.aspage #shBody table.gl' },
   { name: 'insights', where: 'g', hash: '#/a/{A}/insights', ready: '#dlg.aspage' },
   { name: 'insights-consistency', where: 'g', hash: '#/a/{A}/insights/consistency', ready: '#dlg.aspage' },
   { name: 'return', where: 'g', hash: '#/a/{A}/return', ready: '#dlg.aspage' },
@@ -162,14 +175,27 @@ async function capture(pages, label, want, work, port) {
           await page.setViewport({ width: w, height: h });
           await page.goto(srv.url + (sc.where === 'p' ? 'planner.html' : '') + sc.hash.replace('{A}', A).replace('{L}', L));
           if (sc.where === 'p') await plannerReady(page); else await appReady(page);
+          // The first frame of the grade sheet can sit unchanged while the
+          // papers are being scanned. Wait for the fixture's actual PDFs on
+          // both builds, including the one with a score to confirm.
+          if (sc.hash.includes('{A}')) await page.waitForFunction(() => {
+            const b = window.__gs.state().batch;
+            const files = b && b.students.flatMap(st => st.files.filter(f => f.kind === 'pdf'));
+            return files && files.length >= 4 && files.every(f => f.scan && !f.scan.err);
+          }, { timeout: 30000 });
           if (sc.paper) {   // the app comes back to the student it was last on, so each picture says which one it means
-            await page.waitForFunction(() => !!window.__gs.state().batch, { timeout: 30000 });
             await quiet(page, 500);   // it first reopens where it was; asking for another student before that is done can be undone by it
             for (let go = 0; go < 3; go++) {
               await goToStudent(page, sc.student || 0); await quiet(page, 300);
               if (await page.evaluate(i => window.__gs.state().cur === i, sc.student || 0)) break;
             }
-            if (!sc.student) await page.waitForFunction(() => { const s = window.__gs.state(); return s.pages.length > 0 && s.pages[0].s > 0 && !!s.pages[0].bmp; }, { timeout: 30000 });
+            // The bitmap can belong to a canvas that the opening redraw
+            // already replaced. Both pages of the first essay must be painted.
+            if (!sc.student) await page.waitForFunction(() => {
+              const s = window.__gs.state();
+              return s.cur === 0 && s.pages.length === 2 && s.pages.every(pg =>
+                pg.s > 0 && pg.bmp && pg.canvas?.isConnected && pg.canvas.getContext('2d').getImageData(0, 0, 1, 1).data[3]);
+            }, { timeout: 30000 });
           }
           if (sc.ready) await page.waitForSelector(sc.ready, { timeout: 15000 });
           if (sc.then) await sc.then(page);
@@ -243,6 +269,7 @@ const allowed = ref => ref === 'itself' ? [] : changedList('test/screens-changed
     if (old && same) report += 'The pages are the same as ' + ref + '’s, byte for byte, so nothing can look different.\n';
     else if (old) {
       const was = await capture(old, ref, want, work, port);
+      for (const [key, why] of Object.entries(was.missed)) console.log('  Earlier build ' + key + ': ' + why);
       browser = await launch();
       for (const [k, b] of Object.entries(was.shots)) fs.writeFileSync(path.join(OUT, 'old', k + '.png'), b);
       const page = await browser.newPage(), changed = {}, added = [];

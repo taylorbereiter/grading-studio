@@ -63,6 +63,9 @@ test('the Add menu and Readings take files from Drive: a PDF as it is, a Google 
     assert.ok(D.asked.some(u => /files\/1DocDocDocDocDocDocDocDocDoc0002\/export\?mimeType=application%2Fpdf/.test(u)), 'the Google Doc is saved out as a PDF');
     assert.ok(!D.asked.some(u => /drive\/v3\/files\?q=/.test(u)), 'the app never lists the Drive');
 
+    // addFiles pushes to the array before its last database write, then
+    // redraws the paper and its Readings button. Click the redrawn one.
+    await page.waitForFunction(() => [...document.querySelectorAll('#paper .fhead')].some(el => el.textContent.includes('Second draft.pdf')));
     await page.click('#readBtn');
     await page.waitForSelector('#dlgBox [data-refadd="d"]');
     await page.click('#dlgBox [data-refadd="d"]');

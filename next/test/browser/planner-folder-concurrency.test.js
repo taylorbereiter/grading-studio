@@ -313,7 +313,13 @@ test('consecutive edits and undo in the lesson editor keep the linked folder fil
     const deadline = Date.now() + 8000;
     while (Date.now() < deadline) {
       const saved = await h.lessonInDb(other, kept.id);
-      const disk = (await files(other)).find(f => f.data.id === kept.id);
+      // A File can go stale between getFile() and text() when the editor
+      // replaces it. Poll a fresh handle, keeping the final read strict.
+      let disk;
+      try { disk = (await files(other)).find(f => f.data.id === kept.id); }
+      catch (e) {
+        if (e.name !== 'NotReadableError' && !/^NotReadableError:/.test(e.message)) throw e;
+      }
       if (saved.slides[2].title === expected && disk?.data?.slides?.[2]?.title === expected && saved._mod === disk.mod) {
         assert.equal(saved._file, disk.name);
         return;

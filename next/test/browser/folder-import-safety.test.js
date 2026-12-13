@@ -96,7 +96,8 @@ test('H-020: folder scan preserves stored records and disk bytes on failed reads
       kv.put(words, 'words'); kv.put('sage', 'deflook'); kv.put(new Blob([Uint8Array.from(bytes)]), 'file:prism');
       await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onabort = () => reject(tx.error); }); db.close();
     }, words, bytes);
-    await h.open(p, 'settings/ai'); await p.click('[data-pflink]');
+    await h.open(p, 'settings/ai');
+    await p.waitForSelector('[data-pflink]', { visible: true }); await p.click('[data-pflink]');
     await p.waitForSelector('[data-pflook]:not(:disabled)', { timeout: 15000 });
     const profile = { ...setup, classes: setup.classes.map(({ mb, ...c }) => c), profile: 'Prism plan', plain: true, look: 'navy',
       units: [{ ...units[1], atlas: 'https://prism.example.com/poetry' }] };

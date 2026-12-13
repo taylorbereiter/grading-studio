@@ -195,6 +195,8 @@
  "class.u_col": "Tarea cambiada",
  "class.u_paste": "Notas pegadas",
  "class.u_score": "Nota escrita",
+ "class.score_stale": "Estas notas cambiaron en otro lugar. No se guardó esta modificación. Revisa las notas actuales antes de volver a intentarlo.",
+ "class.score_failed": "No se pudieron guardar estas notas. Tus cambios siguen aquí.",
  "class.u_setup": "Configuración de periodos cambiada",
  "class.u_typed": "Notas escritas cambiadas",
  "class.unit": "Unidad",

@@ -11,7 +11,6 @@ import { go, PARTS } from '../router.js';
 import { useSaving } from '../../services/saving.js';
 import { enterSample } from '../sample.js';
 import { GRADE_WAYS } from '../../engines/gways.js';
-import { saveLibrary, saveSetting } from '../../students/write.js';
 import { SYS_LIST } from './systems.js';
 import './prefs-lines.js';
 import '../mark/setup-lines.js';
@@ -39,6 +38,7 @@ function Welcome({ close }) {
   const f = S ? S.folder() : null, g = S ? S.google() : {};
   const typed = (i, v) => setClasses(l => { const n = l.slice(); n[i] = v; if (n.length < 12 && n[n.length - 1].trim()) n.push(''); return n; });
   const save = async () => {
+    const { saveLibrary, saveSetting } = await PARTS.write();
     const w = GRADE_WAYS.find(x => x[0] === way) || GRADE_WAYS[0], said = (sys === 'other' ? other : sys).trim().slice(0, 40);
     // Work that came in while she was being asked (her own folder or Drive, from another computer) keeps the settings it had there
     // (src/welcome.js wlSave): her answers add classes only.

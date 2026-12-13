@@ -19,7 +19,7 @@ function serveSite() {
     let p = decodeURIComponent(req.url.split('?')[0]);
     if (p === '/blank') { res.writeHead(200, { 'Content-Type': TYPES.html }); return res.end('<!doctype html><title>blank</title>'); }
     if (p === '/') p = '/index.html'; if (p === '/next/') p = '/next/index.html';
-    const ok = /^\/(index|planner)\.html$|^\/(sw\.js|version\.json|manifest\.webmanifest)$|^\/icons\/[\w-]+\.png$|^\/lang\/[\w-]+\.js$|^\/next\/(index\.html|sw\.js|version\.json|dist\/[\w-]+\.(js|css|woff2|webp))$/.test(p) || onDisk.extra(p);
+    const ok = /^\/(index|planner)\.html$|^\/(sw\.js|version\.json|manifest\.webmanifest)$|^\/icons\/[\w-]+\.png$|^\/lang\/[\w-]+\.js$|^\/next\/(index\.html|sw\.js|version\.json|dist\/[\w-]+\.(js|css|woff2|webp))$/.test(p) || p === '/next/proof.html' || onDisk.extra(p);
     const f = onDisk(p);
     if (!ok || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
     let body = fs.readFileSync(f);
@@ -65,6 +65,45 @@ async function typeComment(p, text) {
 }
 const leaveAsks = p => p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
 const toastSays = (p, s) => p.waitForFunction(s => [...document.querySelectorAll('.toast')].some(x => x.textContent.includes(s)), { timeout: 15000 }, s);
+
+test('closing just after typing keeps the last comment even after thirteen other downloads are saved', { timeout: 120000 }, async t => {
+  for (const pruned of [false, true]) {
+    const errors = [], ctx = await browser.createBrowserContext();
+    t.after(() => ctx.close());
+    const id = await makeWork(ctx, errors), p = await page(ctx, errors);
+    await p.goto(srv.url + 'blank');
+    if (pruned) await p.evaluate(id => localStorage.removeItem(id), id);
+    await openMark(p, id);
+    await p.waitForSelector('.mk-cmt');
+    const student = await p.evaluate(() => { const m = window.__mark.state(); return m.batch.students[m.cur].key; });
+    assert.equal(await p.evaluate(id => !!localStorage.getItem(id), id), !pruned);
+    const comment = 'The final edit before closing.';
+    await p.click('.mk-cmt'); await p.keyboard.down('Control'); await p.keyboard.press('KeyA'); await p.keyboard.up('Control');
+    await p.keyboard.type(comment);
+    const closed = new Promise(r => p.once('close', r));
+    await p.close({ runBeforeUnload: true }); await closed;
+    const q = await page(ctx, errors);
+    await q.goto(srv.url + 'next/proof.html');
+    await q.waitForFunction(() => !!window.__next?.write);
+    const result = await q.evaluate(async (id, student) => {
+      const N = window.__next; await N.start();
+      const read = async () => (await N.students.newestWork(id)).s[student].g.comment;
+      const before = await read();
+      for (let i = 0; i < 13; i++) {
+        const res = await N.write.saveWork('gs.b.extra' + i, d => {
+          d.setup = { mode: 'points', outOf: 10, criteria: [] };
+          d.s = { Example: { f: {}, h: {}, g: { rubric: [], points: '7' } } };
+        }, { fresh: true });
+        if (!res.full) throw new Error('Missing full copy');
+      }
+      return [before, await read()];
+    }, id, student);
+    assert.deepEqual(result, [comment, comment]);
+    await openMark(q, id);
+    await q.waitForFunction(text => document.querySelector('.mk-cmt')?.value === text, {}, comment);
+    assert.deepEqual(errors, []);
+  }
+});
 
 test('A-087, A-088, A-089: a save that fails shows the red bar on every screen, leaving asks first, Try again saves, Export goes to Return', async () => {
   const errors = [], ctx = await browser.createBrowserContext();

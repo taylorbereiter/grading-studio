@@ -2,7 +2,7 @@
 // format, info.kind 'year'), the file is read back and checked, and only then are this year's downloads cleared and the library
 // carried on (engines/gyear.js nyLib). Opening an archived year saves the year here to its own checked file first, then puts the
 // file's grading work in place of this browser's. The caller has every other window stop first (shared/tabs.js finish, over).
-import { takeWrite, takeSink, takeOpen, takeScan, takeSource } from './takehome.js';
+import { takeWrite, takeSink, saveDownload, takeOpen, takeScan, takeSource } from './takehome.js';
 import { localState } from './apply.js';
 import { carryLs, F } from './folder.js';
 import { takeLs } from './carry.js';
@@ -31,33 +31,36 @@ async function expect() {
 }
 async function check(file, pass, want, onp) {
   const rd = await takeOpen(file, pass), B = await takeScan(rd, onp);
+  if (!(await import('../engines/merge.js')).checkBackup(want, B)) return false;
   const ids = [...new Set([...Object.keys(B.meta), ...Object.keys(B.work)])].sort();
   return JSON.stringify(ids) === JSON.stringify(want.ids) && want.papers.every(id => B.papers[id]) && (B.ls['gs.lib'] || '') === want.lib && (B.plan || []).length === want.plan;
 }
 // Makes the year's file and checks it. kind: what the save box calls it. onp(stage 'save' | 'check', bytes, of). Returns { name, size } or throws: AbortError
 // (she closed the save box), or one with check: true (it didn't read back the same). Nothing here is changed either way.
-export async function yearArchive(year, pass, kind, onp) {
-  const G = await Y(), sink = await takeSink(G.nyFileName(year), kind), want = await expect();
-  const total = (await meta.entries()).reduce((a, [, m]) => a + ((m && m.size) || 0), 0);
+export async function yearArchive(year, pass, kind, onp, select) {
+  const G = await Y(), sink = await takeSink(G.nyFileName(year), kind);
   try {
-    const size = await takeWrite(sink, pass, n => onp && onp('save', n, total), null, { info: { kind: 'year', year }, onPlan: n => { want.plan = n; } });
+    const want = await expect(), began = Date.now();
+    const total = (await meta.entries()).reduce((a, [, m]) => a + ((m && m.size) || 0), 0);
+    const size = await takeWrite(sink, pass, n => onp && onp('save', n, total), null, { info: { kind: 'year', year }, verify: want });
     const file = await sink.file();
     if (onp) onp('check', 0, file.size);
     if (!await check(file, pass, want, n => onp && onp('check', Math.min(n, file.size), file.size))) throw Object.assign(new Error('The file did not match'), { check: true });
-    await sink.save();
-    noteBackup();
-    return { name: sink.name, size };
+    await saveDownload(sink, select);
+    noteBackup(began);
+    return { name: sink.name, size, stamp: want.stamp };
   } catch (e) { try { await sink.abort(); } catch {} throw e; }
 }
 
 // The new year. o: { from, to, dates, planner, roster, file }.
-export async function yearStart(o) {
+export async function yearStart(o, stamp) {
   const G = await Y(), lib = libNow(), A = await localState();
   G.yearUse(lib);
   const ids = [...new Set([...Object.keys(A.meta), ...Object.keys(A.work), ...(await meta.keys())])];
   const next = G.nyLib(lib, A.work, o), names = G.nyNames(lib);
-  try { await snapshot('Before starting ' + o.to, version()); } catch (e) { console.error(e); }
-  if (F.mod && (F.state === 'ok' || F.state === 'decide')) { try { await F.mod.folderSnapshot('Before starting ' + o.to); } catch (e) { console.error(e); } }
+  await snapshot('Before starting ' + o.to, version());
+  if (F.mod && (F.state === 'ok' || F.state === 'decide')) { await F.mod.folderSnapshot('Before starting ' + o.to); }
+  (await import('../engines/merge.js')).checkArchive(stamp, await localState(), carryLs());
   for (const id of ids) await dropDownload(id, 'local');
   const left = await meta.keys();
   if (left.length) throw new Error(left.length + ' downloads could not be cleared');
@@ -91,10 +94,11 @@ export async function yearOpen(file, pass, onp) {
 const YEAR_KEY = /^gs\.(b\..+|batches|tomb|dataV|wlCodes|rolls|setupUndo|refOpen\..*)$/;
 // Puts the file's grading work in place of this browser's. The year that was here is already in its own checked file (was:
 // { name, at, file }). The Planner is not changed; school files and examples belong to every year, so those here stay.
-export async function yearReplace(opened, was) {
+export async function yearReplace(opened, was, stamp) {
   const { B, rd } = opened, src = takeSource(rd, B);
-  try { await snapshot('Before opening ' + (B.info.year || 'an archived year'), version()); } catch (e) { console.error(e); }
-  if (F.mod && F.state !== 'none') await F.mod.unlink();
+  await snapshot('Before opening ' + (B.info.year || 'an archived year'), version());
+  const verify = async () => (await import('../engines/merge.js')).checkArchive(stamp, await localState(), carryLs());
+  if (F.mod && F.state !== 'none') await F.mod.unlink(verify); else await verify();
   const years = Array.isArray(libNow().years) ? libNow().years : [], carried = carryLs(), ls = {};
   for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('gs.') && !(k in carried) && !YEAR_KEY.test(k)) ls[k] = localStorage.getItem(k); }
   for (const [k, v] of Object.entries(B.ls || {})) if (k !== 'gs.dataV') ls[k] = v;

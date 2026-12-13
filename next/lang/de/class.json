@@ -195,6 +195,8 @@
  "class.u_col": "Aufgabe geändert",
  "class.u_paste": "Ergebnisse eingefügt",
  "class.u_score": "Ergebnis eingetragen",
+ "class.score_stale": "Diese Noten wurden an anderer Stelle geändert. Deine Änderung wurde nicht gespeichert. Prüfe die aktuellen Noten und versuche es erneut.",
+ "class.score_failed": "Diese Noten konnten nicht gespeichert werden. Deine Änderungen sind hier noch vorhanden.",
  "class.u_setup": "Zeiträume geändert",
  "class.u_typed": "Eingetragene Ergebnisse geändert",
  "class.unit": "Einheit",

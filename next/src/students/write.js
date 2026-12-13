@@ -14,11 +14,12 @@
 import { papers, edits, added, examples, work, meta, quick, quickList, newestWork, library, deleted, pickerRolls, gradingSetup, commentBank, rubrics, rubricsGone, carryNo, historySame, readings, videos, rubricPages, watchCodes, workTimer, setupUndo, lastBackup } from './index.js';
 import { words } from '../planning/index.js';
 import { mayWrite } from '../shared/lock.js';
-import { json, text, setText, remove } from '../shared/ls.js';
+import { json, text, textStrict, setText, remove } from '../shared/ls.js';
 import * as tabs from '../shared/tabs.js';
 import { saved } from '../shared/saved.js';
 import { KNOWN } from '../services/assistant.js';
 import { writeMany, openExisting } from '../shared/idb.js';
+import { queuePapers } from '../engines/gpaper.js';
 
 export const DATA_V = __GS_DATA_V__;
 export class CannotSave extends Error { constructor(why, what) { super(what + ': ' + why); this.name = 'CannotSave'; this.why = why; } }
@@ -30,7 +31,7 @@ const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
 export function check(what) {
   mayWrite(what);
-  let v = 0; try { v = +JSON.parse(text('gs.dataV')); } catch {} if (!(v >= 1)) v = 1;
+  const v = +JSON.parse(textStrict('gs.dataV') ?? '1');
   if (v !== DATA_V) throw new CannotSave('format', what);   // saved by a newer (or older) version: the current app moves it on first
   if (!tabs.live()) throw new CannotSave('replaced', what);
 }
@@ -43,18 +44,24 @@ export function check(what) {
 // download since, only what changed here goes in (src/saving.js saveBehind, tabMerge). Without a hold, change works on the newest copy.
 // A write and the read before it are one step for every window of the new app (the "gs-save" lock), so two never interleave.
 export async function saveWork(id, change, { fresh = false, hold = null } = {}) {
+  const left = hold?.left;
   return oneAtATime(async () => {
     check(id);
     const tomb = (json('gs.tomb', {}) || {})[id];
     if (tomb && !again.has(id)) throw new CannotSave('forgotten', id);
     const seen = tomb ? tomb.v || {} : null;
-    const prev = await newestWork(id); if (!prev && !fresh) throw new CannotSave('missing', id);
     // The screen opened this download as new, but marks and scores were saved for it before it opened: it didn't read them, so its
     // save would go over them. It stops, and opening the download again reads them (audit H-025).
-    if (fresh && hold && hold.opened) { const m = await meta.get(id).catch(() => null); if (m && (m.t || 0) < hold.opened && ((m.scored || 0) + (m.marked || 0) + (m.partial || 0)) > 0) throw new CannotSave('missing', id); }
-    const M = await merge(), data = hold ? {} : prev ? copy(prev) : {};
+    if (fresh && hold && hold.opened) { const m = await meta.get(id); if (m && (m.t || 0) < hold.opened && ((m.scored || 0) + (m.marked || 0) + (m.partial || 0)) > 0) throw new CannotSave('missing', id); }
+    const M = await merge(), prev = await newestWork(id);
+    if (hold?.left !== left) return { quick: true, full: false, superseded: true };
+    check(id);
+    if (!prev && !fresh) throw new CannotSave('missing', id);
+    const data = hold ? {} : prev ? copy(prev) : {};
     change(data);
-    data.t = Date.now();
+    // Normal saves keep Classic's timestamp. A tie goes to the quick copy.
+    // A closing tab below must also supersede any full write still in flight.
+    data.t = Math.max(Date.now(), +prev?.t || 0);
     let out = data;
     if (hold) {
       if (!hold.revs) hold.revs = M.revsOf(prev);
@@ -73,8 +80,8 @@ export async function saveWork(id, change, { fresh = false, hold = null } = {}) 
     } else M.stampData(M.revsOf(prev), data, tabs.devId(), Date.now(), seen);
     const r = await writeWork(id, out, M);
     if (tomb) { const tb = json('gs.tomb', {}) || {}; delete tb[id]; deleted.setJson(tb); again.delete(id); saved({ kind: 'setting', id: 'gs.tomb', side: 'students', from: 'local' }); }
-    if (hold) { hold.bad = !r.full; hold.seen = tabs.savedStamp(id); }
-    saved({ kind: 'work', id, side: 'students', data: out, before: prev });
+    if (hold && hold.left === left) { hold.bad = !r.full; if (!r.superseded) hold.seen = tabs.savedStamp(id); }
+    if (!r.superseded && (r.quick || r.full)) saved({ kind: 'work', id, side: 'students', data: out, before: prev });
     return r;
   });
 }
@@ -82,49 +89,72 @@ export async function saveWork(id, change, { fresh = false, hold = null } = {}) 
 // the stamps and the merge above keep their work, as they always have between two of its own windows.
 const oneAtATime = fn => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) ? navigator.locks.request('gs-save', fn) : fn();
 // Leaving the page (the tab closing or reloading), as the current app's saveNow(true) on beforeunload: there is no time to wait, so
-// only the quick copy is written, at once, over the quick copy already there. The next open reads the newer of the two copies
-// (index.js newestWork), and its first save writes the full copy. False when it could not (no save yet this visit, or no quick copy).
+// only the quick copy is written, at once. It may already have been pruned: in that case we need the revisions of an opened
+// download and an unchanged window stamp. An older queued save must never replace the copy we write on the way out.
 // With a hold that is behind another window, only what changed here goes in, from the quick copy (there is no time to read more).
 export const leavingReady = () => merge();
 export function saveWorkLeaving(id, change, { hold = null } = {}) {
   if (!engineNow) return false;
   check(id);
   if ((json('gs.tomb', {}) || {})[id]) return false;
-  const qid = id.replace(/^gs\.b\./, ''), prev = quick.json(qid); if (!prev) return false;
+  const qid = id.replace(/^gs\.b\./, ''), prev = quick.json(qid), st = tabs.savedStamp(id);
+  if (hold && tabs.forgotSince(id, hold.opened)) return false;
+  const behind = hold && (hold.behind || st !== hold.seen);
+  if (!prev && (!hold?.revs || behind)) return false;
+  if (behind && st && +st.split(':')[1] > (+prev?.t || 0)) return false;
+  const idx = quickList.json({});
   const M = engineNow;
-  let data = hold ? {} : copy(prev); change(data); data.t = Date.now();
+  let data = hold ? {} : copy(prev); change(data);
+  data.t = Math.max(Date.now(), (+prev?.t || 0) + 1, (+hold?.keptWork?.t || 0) + 1);
   if (hold && hold.revs) {
     if (!hold.bad) hold.wasOk = hold.revs;
-    const was = hold.wasOk, st = tabs.savedStamp(id);
+    const was = hold.wasOk;
     hold.revs = M.stampData(hold.revs, data, tabs.devId(), Date.now(), null);
-    if (hold.behind || (st && st !== hold.seen)) {
+    if (behind) {
       if (hold.behind || M.tabDiffers(was, prev)) { const m = M.tabMerge(data, was, prev); if (!m.changed) return true; data = m.data; }
     }
   } else M.stampData(M.revsOf(prev), data, tabs.devId(), Date.now(), null);
   quick.setText(qid, JSON.stringify(data));
-  const idx = quickList.json({}) || {}; idx[id] = data.t; quickList.setJson(idx);
-  tabs.stamp(id, data.t);
+  const stamp = tabs.stamp(id, data.t);
+  if (hold) { hold.seen = stamp; hold.left = data.t; }
+  idx[id] = data.t; quickList.setJson(idx);
   saved({ kind: 'work', id, side: 'students', data, before: prev });
   return true;
 }
 async function writeWork(id, data, M) {
-  const idx = quickList.json({}) || {}; idx[id] = data.t;
+  const idx = quickList.json({});
   const qid = id.replace(/^gs\.b\./, '');
-  const put = (k, v) => { try { quick.setText(k, JSON.stringify(v)); return true; } catch (e) { if (e && e.name === 'ReadOnly') throw e; return false; } };
-  let ok = put(qid, data);
-  tabs.stamp(id, data.t);
-  const kept = new Set((await meta.keys()).map(String));
-  const order = Object.entries(idx).sort((p, q) => q[1] - p[1]).map(([k]) => k);
-  for (const k of order.slice(12)) if (kept.has(k)) { quick.remove(k.replace(/^gs\.b\./, '')); delete idx[k]; }
-  while (!ok && order.length > 1) { const k = order.pop(); if (k === id || !kept.has(k)) continue; quick.remove(k.replace(/^gs\.b\./, '')); delete idx[k]; ok = put(qid, data); }
-  quickList.setJson(idx);
+  const old = textStrict(id), raw = JSON.stringify(data);
+  const put = () => { try { quick.setText(qid, raw); return true; } catch (e) { if (e?.name === 'ReadOnly') throw e; return false; } };
+  let ok = put();
+  const stamp = tabs.stamp(id, data.t);
+  const current = () => tabs.savedStamp(id) === stamp && textStrict(id) === (ok ? raw : old);
+  // A list row is not proof that the full copy includes a final edit. Verify
+  // the actual durable record and re-read the quick copy AFTER the await.
+  const order = Object.keys(idx).filter(k => k !== id && k.startsWith('gs.b.')).sort((a, b) => idx[b] - idx[a]);
+  for (let i = order.length - 1; i >= 0 && (!ok || i >= 11); i--) {
+    const k = order[i];
+    let full;
+    try { full = await work.get(k); } catch { continue; }   // no evidence that it is safe to evict
+    if (!current()) return { quick: ok, full: false, superseded: true };
+    const q = textStrict(k);
+    if (q != null && (!full || q !== JSON.stringify(full))) continue;
+    if (q != null) quick.remove(k.slice(5));
+    if (!ok) ok = put();
+  }
+  // A closing window can also have written the list while we checked.
+  const list = quickList.json({});
+  for (const k of order) if (textStrict(k) == null) delete list[k];
+  if (ok) list[id] = data.t;
+  try { quickList.setJson(list); } catch (e) { if (e?.name === 'ReadOnly') throw e; }
   let full = true;
   try {
     await work.put(data, id);
     await metaAfter(id, data, M);
   } catch (e) { if (e && e.name === 'ReadOnly') throw e; console.error(e); full = false; }
+  if (!current()) return { quick: ok, full, superseded: true };
   if (full && !ok) quick.remove(qid);
-  if ((text('gsc.saved.' + id) || '').startsWith(tabs.TAB + ':')) tabs.stamp(id, data.t + ':full');
+  if (full) tabs.stamp(id, data.t + ':full');
   return { quick: ok, full };
 }
 
@@ -171,7 +201,6 @@ export async function restoreWork(id, want, want2) {
 /* a download's papers (src/app/kept.js keepPapers and paperPut) */
 // The files of a download brought in, kept in this browser so it reopens by itself, and its row in the list of kept work. A download
 // over about 100 MB is kept in pieces ("id|file|piece"), the list going in last so it never names a piece that isn't there.
-const PAPER_ONE = 100e6, PAPER_PIECE = 64e6;
 // A forgotten download brought in again on purpose (src/folder.js stampWork, folderPapers): it isn't forgotten any more. Its papers
 // are kept, and its first save takes the tombstone away and is stamped with everything the tombstone had seen, so a synced copy or a
 // folder that still has the tombstone gives way to it. Until that save the tombstone stays. True when it was forgotten.
@@ -192,21 +221,7 @@ export async function keepPapers(b, label, list) {
 // The papers record itself, whole or in pieces (src/app/kept.js paperPut).
 async function putPapers(id, rec) {
   const under = IDBKeyRange.bound(id + '|', id + '|\uffff');
-  const held = e => (e.data ? e.data.buffer.byteLength : 0);
-  if (rec.entries.reduce((a, e) => a + held(e), 0) <= PAPER_ONE) { await papers.del(under); await papers.put(rec, id); }
-  else {
-    try {
-      const entries = [];
-      for (let i = 0; i < rec.entries.length; i++) {
-        const e = rec.entries[i], d = e.data;
-        if (!d) { entries.push(e); continue; }
-        let n = 0;
-        for (let at = 0; at < d.length; at += PAPER_PIECE, n++) await papers.put(d.slice(at, at + PAPER_PIECE), id + '|' + i + '|' + n);
-        entries.push({ path: e.path, data: null, parts: n, size: d.length });
-      }
-      await papers.put({ ...rec, entries }, id);
-    } catch (e) { await papers.del(id).catch(() => {}); await papers.del(under).catch(() => {}); throw e; }
-  }
+  await writeMany('grading-studio-keep', ['papers'], o => queuePapers(o.papers, under, id, rec));
 }
 
 /* a Word paper edited in the app (src/app/word.js keepEdit, dropEdit) */
@@ -445,7 +460,7 @@ export async function dropDownload(id, from = 'sync') {
 }
 
 // A take-home file or a year's file was made: Remove from this computer says how long ago (src/takehome.js store.set gs.lastBackup).
-export function noteBackup() { check('gs.lastBackup'); lastBackup.setJson(Date.now()); saved({ kind: 'setting', id: 'gs.lastBackup', side: 'students', from: 'local' }); }
+export function noteBackup(at = Date.now()) { check('gs.lastBackup'); lastBackup.setJson(at); saved({ kind: 'setting', id: 'gs.lastBackup', side: 'students', from: 'local' }); }
 // Remove from this computer (src/takehome.js removeHere): every download with its papers, marks, scores and comments, late files,
 // readings, Word edits, examples, kept videos and safety copies, and every gs.* setting but how the app looks. The Planner's work
 // stays. The caller has stopped the other windows first; school files and the focus session go through the Planner's own write.

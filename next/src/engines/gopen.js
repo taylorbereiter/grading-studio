@@ -376,11 +376,13 @@ const underId = id => IDBKeyRange.bound(id + '|', id + '|\uffff');
 async function keptBytes(id, i, e) {
   if (e.parts == null) return e.data || null;
   const out = new Uint8Array(e.size);
-  for (let n = 0, at = 0; n < e.parts; n++) {
+  let at = 0;
+  for (let n = 0; n < e.parts; n++) {
     const part = await kdo('papers', 'readonly', o => o.get(id + '|' + i + '|' + n));
     if (!part) throw new Error('A piece of a kept file is missing: ' + e.path);
     out.set(part, at); at += part.length;
   }
+  if (at !== out.length) throw new Error('Incomplete paper');
   return out;
 }
 // src/app/kept.js

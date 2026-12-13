@@ -76,7 +76,7 @@ function SavedLine() {
   const mins = at ? Math.floor((Date.now() - at) / 60000) : -1;
   // Until a folder or Drive holds a second copy, or when the folder needs her, it says so in amber (src/folder.js whereSay, railSaved).
   const S = useSaving(), f = S && S.folder ? S.folder() : null, g = S ? S.google() : {};
-  const warn = !f || sampleOn() ? '' : f.state === 'ask' ? 'saved.f_ask' : f.state === 'lost' ? 'saved.f_lost' : f.state === 'decide' ? 'saved.f_decide' : f.state === 'none' && f.booted && !g.email ? 'saved.not_backed' : '';
+  const warn = !f || sampleOn() ? '' : f.state === 'ask' ? 'saved.f_ask' : f.state === 'lost' ? 'saved.f_lost' : f.state === 'decide' ? 'saved.f_decide' : f.state === 'none' && f.booted && !(g.email && g.state === 'synced') ? 'saved.not_backed' : '';
   return <div class="saved" role="status" data-saved={at || ''}><Icon name="check" size="xs" /><span>{mins < 0 ? t('saved.all') : mins < 1 ? t('saved.now') : t('saved.ago', { n: mins })}</span>
     {warn && <span class="sv-w" data-savewarn={f.state}>{t(warn)}</span>}</div>;
 }

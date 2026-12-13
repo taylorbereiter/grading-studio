@@ -49,7 +49,8 @@ test('a concurrent disk-only unit edit retains both versions and dated teacher n
       const f = await units.getFileHandle('Grade 10 - Timestamp only.unit.json', { create: true });
       const w = await f.createWritable(); await w.write(JSON.stringify({ ...other, updated: other.updated + 1 })); await w.close();
     }, other);
-    await h.open(app, 'settings/ai'); await app.click('[data-pflink]');
+    await h.open(app, 'settings/ai');
+    await app.waitForSelector('[data-pflink]', { visible: true }); await app.click('[data-pflink]');
     await app.waitForSelector('[data-pflook]:not(:disabled)');
     assert.deepEqual((await disk(editor)).recovered, {}, 'no archive for an updated timestamp, even with no baseline');
 

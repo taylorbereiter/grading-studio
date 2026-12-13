@@ -27,6 +27,15 @@ function zhsHomeSay(k) {
 const LANG_ZHS = {
   name: '简体中文', locale: 'zh-Hans',
   words: {
+    "These scores changed elsewhere. This edit wasn’t saved. Check the latest scores before trying again.": "其他地方已更改这些分数。本次编辑未保存。请先查看最新分数再试一次。",
+    "Couldn’t save these scores. Your edits are still here.": "无法保存这些分数。你的编辑仍在这里。",
+    "Sync paused. These grades differ on this device and in Google Drive. Both copies will stay as they are until you choose.": "同步已暂停。此设备和 Google 云端硬盘中的成绩不同。在你选择前，两边都会保持原样。",
+    "The take-home file from {when} may be missing recent changes. Check it before removing this work.": "{when} 创建的随身文件可能不含最近的更改。移除前请先检查文件。",
+    "Grades or class details have changed since the take-home file from {when}. Make a new file before removing this work.": "自 {when} 创建随身文件后，成绩或班级资料已有更改。移除前请先创建新的随身文件。",
+    "Select the .gswork file you just downloaded to check it before continuing.": "请选择刚下载的 .gswork 文件，核对后再继续。",
+    "That file doesn’t match the download. Your work here is unchanged.": "所选文件与下载的文件不符。这里的资料没有更改。",
+    "Check the download": "核对下载的文件",
+    "Your work changed. Nothing was removed.": "资料已有更改。未移除任何内容。",
     // group work, in the band above the paper (src/groups.js)
     "Group work": "小组作业", "What the group shares": "小组共享的内容", "Share everything, give the group one score you can change for one partner, or give each partner their own score": "全部共享、给小组一个分数并可为某位组员调整，或给每位组员各自的分数", "Marks and grade shared": "批注和成绩共享", "Grade shared": "成绩共享", "Shared notes, own scores": "共享笔记，各自评分", "Own scores and comments": "各自的分数和评语", "Write for": "写给", "Group score, adjust a partner": "小组分数，调整某位组员", "What you do now goes to": "现在的操作应用到", "New typed notes go to every partner": "新输入的笔记会应用到每位组员", "New marks and typed notes go to every partner": "新的批注和输入的笔记会应用到每位组员", "New scores and typed notes go to every partner": "新的分数和输入的笔记会应用到每位组员", "New marks, scores and typed notes go to every partner": "新的批注、分数和输入的笔记会应用到每位组员", "Both": "全部", "Grade on their own…": "单独评分…", "Give this student their own grade and their own copy of the marks so far. The rest stay together.": "给这位学生自己的成绩和到目前为止的批注副本，其他人仍在同一组。", "One set of marks and one grade for all of them": "所有人共用一套批注和一个成绩", "Mark and grade once for the group": "为整组批改和评分一次",
     "No marks, left out": "没有批注，不计入", "Left out": "不计入", "Bring back": "放回来",

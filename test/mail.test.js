@@ -34,18 +34,24 @@ test('Settings, Display: the choice sticks, an Email button follows it, and My s
   await page.waitForSelector('#setMailApp button[data-v="gmail"][aria-pressed="true"]', { visible: true });
   await page.evaluate(() => {
     window.__mail = []; window.__gsMailTest = (h, u) => window.__mail.push([h, u]);
-    const a = document.createElement('a'); a.href = 'mailto:vp@school.example?subject=Hello'; a.id = 'tmail'; a.textContent = 'Email'; document.body.appendChild(a);
+    const a = document.createElement('a'); a.href = 'mailto:vp@example.invalid?subject=Hello'; a.id = 'tmail'; a.textContent = 'Email';
+    // The app handles webmail in document capture. Always cancel the
+    // browser's default action too, even if that handler regresses. DNS
+    // isolation cannot stop a mailto link from launching a desktop app.
+    a.addEventListener('click', e => e.preventDefault());
+    document.body.appendChild(a);
   });
   await page.click('#tmail');
   await page.click('#setMailApp button[data-v="outlook"]');
   assert.equal(await page.evaluate(() => localStorage.getItem('gs.mailApp')), '"outlook"');
   await page.click('#tmail');
   await page.click('#setMailApp button[data-v="app"]');
-  await page.click('#tmail');   // left to the browser: the mail app
+  // Check the native-app choice without asking the OS to open anything.
+  assert.deepEqual(await page.$eval('#tmail', a => [window.__gs.mailApp(), window.__gs.mailWeb(a.href)]), ['app', '']);
   const got = await page.evaluate(() => window.__mail);
   assert.equal(got.length, 2);
-  assert.match(got[0][1], /^https:\/\/mail\.google\.com\/mail\/\?view=cm&fs=1&to=vp%40school\.example&su=Hello$/);
-  assert.match(got[1][1], /^https:\/\/outlook\.office\.com\/mail\/deeplink\/compose\?to=vp%40school\.example&subject=Hello$/);
+  assert.match(got[0][1], /^https:\/\/mail\.google\.com\/mail\/\?view=cm&fs=1&to=vp%40example\.invalid&su=Hello$/);
+  assert.match(got[1][1], /^https:\/\/outlook\.office\.com\/mail\/deeplink\/compose\?to=vp%40example\.invalid&subject=Hello$/);
   // My setup: it is exported when it isn't the usual, and an import puts it back
   const ex = await page.evaluate(async () => { const e = await window.__gs.stpExport(); return (typeof e === 'string' ? JSON.parse(e) : e).marking; });
   assert.equal(ex.emailsOpenIn, 'app');

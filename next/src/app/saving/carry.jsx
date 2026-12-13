@@ -33,8 +33,24 @@ const Said = ({ title, text, more, btn, onClose }) => <Dialog open title={title}
 const Busy = ({ title, text, n, of, stop }) => <Dialog open title={title} onClose={() => {}}
   actions={stop ? <Button onClick={stop} data-svstopnow>{t('saving.stop')}</Button> : null}><div data-svbusy><Progress value={of ? Math.min(n || 0, of) : null} max={of || 1} text={text} label={text} /></div></Dialog>;
 
+// Browsers without a save picker only report that a download was requested.
+// Ask for the file itself before recording a backup or changing years.
+function useDownloadCheck() {
+  const [pending, setPending] = useState(null);
+  useEffect(() => () => pending?.resolve(null), [pending]);
+  const select = name => new Promise(resolve => setPending({ name, resolve }));
+  const done = f => { pending.resolve(f); setPending(null); };
+  return [select, pending && <Dialog open title={t('saving.checking')} onClose={() => done(null)}
+    actions={<Button onClick={() => done(null)} data-svdownloadcancel>{t('common.cancel')}</Button>}>
+    <label>{t('saving.download_pick')} <b data-raw>{pending.name}</b>
+      <input type="file" accept=".gswork" data-svdownload onChange={e => done(e.currentTarget.files[0])} />
+    </label>
+  </Dialog>];
+}
+
 /* Take my work with me */
 export function Take({ S, onClose }) {
+  const [select, download] = useDownloadCheck();
   const [p, setP] = useState(['', '']), [err, setErr] = useState(''), [lack, setLack] = useState([]), [run, setRun] = useState(null), [end, setEnd] = useState(null), stop = useRef(false);
   useEffect(() => { S.take().then(m => m.papersLacking()).then(setLack, e => console.error(e)); }, []);
   const go = async () => {
@@ -42,18 +58,19 @@ export function Take({ S, onClose }) {
     const T = await S.take();
     let sink; try { sink = await T.takeSink(t('saving.take_file', { day: day() }) + T.TAKE_EXT, t('saving.take_kind')); }
     catch (er) { if (er && er.name === 'AbortError') return; console.error(er); return setErr(t('saving.take_where')); }
-    const total = await T.sizeHere();
-    setRun({ n: 0, of: total });
     try {
-      const sz = await T.makeTakeHome(sink, p[0], n => setRun({ n, of: total }), () => stop.current);
+      const total = await T.sizeHere();
+      setRun({ n: 0, of: total });
+      const sz = await T.makeTakeHome(sink, p[0], n => setRun({ n, of: total }), () => stop.current, select);
       const l = await T.papersLacking();
       setEnd({ text: t('saving.take_done', { name: sink.name, size: size(sz) }), more: l.length ? t('saving.take_done_lack', { list: l.join(', ') }) : '' });
     } catch (er) {
       try { await sink.abort(); } catch {}
       if (er && er.name === 'AbortError') return onClose();
-      console.error(er); setEnd({ text: t('saving.take_fail'), fail: true });
+      console.error(er); setEnd({ text: t(er?.download ? 'saving.download_mismatch' : 'saving.take_fail'), fail: true });
     } finally { setRun(null); }
   };
+  if (download) return download;
   if (end) return <Said title={t('saving.take')} text={end.text} more={end.more} btn={end.fail ? t('saving.close') : ''} onClose={onClose} />;
   if (run) return <Busy title={t('saving.take')} text={run.of ? t('saving.packing_n', { n: size(run.n), of: size(run.of) }) : t('saving.packing')} n={run.n} of={run.of} stop={() => { stop.current = true; }} />;
   return <Dialog open title={t('saving.take')} onClose={onClose}
@@ -133,15 +150,15 @@ function Bring({ S, file, onClose }) {
 /* Remove from this computer */
 function Remove({ S, onClose }) {
   const [I, setI] = useState(null), [typed, setTyped] = useState(''), [busy, setBusy] = useState(false);
-  useEffect(() => { S.remove().then(m => m.removeInfo()).then(setI, e => console.error(e)); }, []);
+  useEffect(() => { S.remove().then(m => m.removeInfo()).then(setI, e => { console.error(e); toast(t('saving.rm_fail')); onClose(); }); }, []);
   if (!I) return null;
   const go = async () => {
     if (typed.trim().toUpperCase() !== t('saving.rm_word').toUpperCase()) return;
     setBusy(true);
-    try { await finish(); over('go'); await (await S.remove()).removeHere(); over('done'); toast(t('saving.rm_done')); reload(); }
-    catch (e) { console.error(e); over('done'); setBusy(false); toast(t('saving.rm_fail'), { ms: 15000 }); }
+    try { await finish(); over('go'); await (await S.remove()).removeHere(I.stamp); over('done'); toast(t('saving.rm_done')); reload(); }
+    catch (e) { console.error(e); over('done'); setBusy(false); onClose(); toast(t(e?.changed ? 'saving.changed' : 'saving.rm_fail'), { ms: 15000 }); }
   };
-  const warn = !I.n ? '' : !I.last ? t('saving.rm_never') : I.newer ? t('saving.rm_newer', { n: I.newer, when: when(I.last) }) : t('saving.rm_after', { when: when(I.last) });
+  const warn = !I.last ? t('saving.rm_never') : I.changed ? t('saving.rm_changed', { when: when(I.last) }) : I.newer ? t('saving.rm_newer', { n: I.newer, when: when(I.last) }) : t('saving.rm_after', { when: when(I.last) });
   return <Dialog open title={t('saving.rm')} onClose={onClose}
     actions={<><Button onClick={onClose}>{t('saving.rm_keep')}</Button><Button variant="primary" disabled={busy || typed.trim().toUpperCase() !== t('saving.rm_word').toUpperCase()} onClick={go} data-ok>{t('saving.rm')}</Button></>}>
     <p>{t('saving.rm_text', { n: I.n })}</p>
@@ -173,6 +190,7 @@ export function CarryCard() {
 
 /* the school year */
 function NewYear({ S, I, onClose }) {
+  const [select, download] = useDownloadCheck();
   const [o, setO] = useState({ from: I.now, to: I.next, dates: true, planner: I.planner, roster: false }), [p, setP] = useState(['', '']), [err, setErr] = useState('');
   const [run, setRun] = useState(null), [end, setEnd] = useState(null);
   const set = x => setO(v => ({ ...v, ...x }));
@@ -184,15 +202,16 @@ function NewYear({ S, I, onClose }) {
     const Yr = await S.year(), oo = { ...o, from, to };
     setRun({ text: t('saving.y_saving', { year: from }) });
     let made;
-    try { made = await Yr.yearArchive(from, p[0], t('saving.y_kind'), (s, n, of) => setRun({ text: s === 'check' ? (of ? t('saving.checking_n', { n: size(n), of: size(of) }) : t('saving.checking')) : t('saving.y_saving', { year: from }), n, of })); }
-    catch (er) { setRun(null); if (er && er.name === 'AbortError') return; console.error(er); return setEnd({ title: t('saving.y_start'), text: t(er && er.check ? 'saving.y_check_fail' : 'saving.y_fail'), fail: true }); }
+    try { made = await Yr.yearArchive(from, p[0], t('saving.y_kind'), (s, n, of) => setRun({ text: s === 'check' ? (of ? t('saving.checking_n', { n: size(n), of: size(of) }) : t('saving.checking')) : t('saving.y_saving', { year: from }), n, of }), select); }
+    catch (er) { setRun(null); if (er && er.name === 'AbortError') return; console.error(er); return setEnd({ title: t('saving.y_start'), text: t(er?.download ? 'saving.download_mismatch' : er && er.check ? 'saving.y_check_fail' : 'saving.y_fail'), fail: true }); }
     oo.file = made.name;
     setRun({ text: t('saving.y_starting', { year: to }) });
-    try { await finish(); over('go'); await Yr.yearStart(oo); over('done'); }
-    catch (er) { console.error(er); over('done'); setRun(null); return setEnd({ title: t('saving.y_start'), text: t('saving.y_start_fail', { year: from, file: made.name }), fail: true }); }
+    try { await finish(); over('go'); await Yr.yearStart(oo, made.stamp); over('done'); }
+    catch (er) { console.error(er); over('done'); setRun(null); return setEnd({ title: t('saving.y_start'), text: er?.changed ? t('saving.changed') : t('saving.y_start_fail', { year: from, file: made.name }), fail: true }); }
     setRun(null);
     setEnd({ title: t('saving.y_started', { year: to }), text: t('saving.y_started_text', { from, file: made.name, size: size(made.size) }), reload: true });
   };
+  if (download) return download;
   if (end) return <Said title={end.title} text={end.text} btn={end.fail ? t('saving.close') : ''} onClose={end.reload ? () => location.reload() : onClose} />;
   // the progress stays in the same box: one modal swapped for another while it works is not worth the risk
   return <Sheet open title={t('saving.y_start')} onClose={run ? () => {} : onClose}
@@ -214,6 +233,7 @@ function NewYear({ S, I, onClose }) {
     </div>}</Sheet>;
 }
 function OpenYear({ S, I, file, onClose }) {
+  const [select, download] = useDownloadCheck();
   const [p, setP] = useState(['', '']), [err, setErr] = useState(''), [run, setRun] = useState(null), [got, setGot] = useState(null), [end, setEnd] = useState(null);
   const open = async () => {
     const Yr = await S.year();
@@ -226,13 +246,14 @@ function OpenYear({ S, I, file, onClose }) {
     const Yr = await S.year();
     setRun({ text: t('saving.y_saving', { year: I.now }) });
     let made;
-    try { made = await Yr.yearArchive(I.now, p[0], t('saving.y_kind'), (s, n, of) => setRun({ text: s === 'check' ? t('saving.checking') : t('saving.y_saving', { year: I.now }), n, of })); }
-    catch (er) { setRun(null); if (er && er.name === 'AbortError') return; console.error(er); return setEnd({ text: t(er && er.check ? 'saving.y_check_fail' : 'saving.y_fail') }); }
+    try { made = await Yr.yearArchive(I.now, p[0], t('saving.y_kind'), (s, n, of) => setRun({ text: s === 'check' ? t('saving.checking') : t('saving.y_saving', { year: I.now }), n, of }), select); }
+    catch (er) { setRun(null); if (er && er.name === 'AbortError') return; console.error(er); return setEnd({ text: t(er?.download ? 'saving.download_mismatch' : er && er.check ? 'saving.y_check_fail' : 'saving.y_fail') }); }
     setRun({ text: t('saving.y_open_h', { year }) });
-    try { await finish(); over('go'); await Yr.yearReplace(got, { name: I.now, at: Date.now(), file: made.name }); over('done'); toast(t('saving.reloading')); reload(); }
-    catch (er) { console.error(er); over('done'); setRun(null); setEnd({ text: t('saving.y_open_fail', { now: I.now, file: made.name }) }); }
+    try { await finish(); over('go'); await Yr.yearReplace(got, { name: I.now, at: Date.now(), file: made.name }, made.stamp); over('done'); toast(t('saving.reloading')); reload(); }
+    catch (er) { console.error(er); over('done'); setRun(null); setEnd({ text: er?.changed ? t('saving.changed') : t('saving.y_open_fail', { now: I.now, file: made.name }) }); }
   };
   const f = S.folder ? S.folder() : null;
+  if (download) return download;
   if (end) return <Said title={t('saving.y_open')} text={end.text} btn={t('saving.close')} onClose={onClose} />;
   if (run) return <Busy title={t('saving.y_open')} text={run.text} n={run.n} of={run.of} />;
   if (got) return <Dialog open title={t('saving.y_open_h', { year })} onClose={onClose}

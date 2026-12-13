@@ -285,6 +285,35 @@ const focusCell = (p, key, n) => p.evaluate((k, nm) => document.querySelector('t
 const active = p => p.evaluate(() => { const a = document.activeElement; return a && a.dataset ? [a.dataset.bked || '', a.dataset.bkn || '', a.tagName] : null; });
 const menuItem = async (p, re) => { await p.click('[data-book-more]'); await p.waitForSelector('.pop [role^="menuitem"]'); await p.evaluate(s => [...document.querySelectorAll('.pop [role^="menuitem"]')].find(b => new RegExp(s).test(b.textContent)).click(), re); };
 const waitS = (p, id, n, test) => p.waitForFunction(new Function('id', 'n', 'const sOf = ' + sOf.toString() + '; const s = sOf(id, n); return (' + test + ')(s);'), {}, id, n);
+test('saving an old score sheet keeps the newer score from another window and leaves the draft open', async t => {
+  const ctx = await browser.createBrowserContext(), errors = [];
+  t.after(() => ctx.close());
+  const a = await page(ctx, errors), b = await page(ctx, errors);
+  await a.goto(srv.url + 'blank'); await plant(a, bookSeed());
+  for (const p of [a, b]) {
+    await p.goto(srv.url + 'next/#/class/c1/grades');
+    await p.waitForSelector('th[data-col="i4"] .colbtn');
+  }
+  const n = (await libOf(a)).classes[0].names[0];
+  await a.bringToFront();
+  await a.click('th[data-col="i4"] .colbtn');
+  await a.waitForSelector('dialog[open] [data-col-typed]');
+  await a.click('dialog[open] [data-col-typed]');
+  const input = 'dialog[open] [data-add-v]';
+  await a.waitForSelector(input);
+  await a.$eval(input, e => { e.value = '14'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await b.bringToFront();
+  await focusCell(b, 'i4', n);
+  await b.keyboard.type('19'); await b.keyboard.press('Enter');
+  await waitS(b, 'i4', n, 's => s && s.v === 19');
+  await a.bringToFront();
+  await a.click('dialog[open] [data-add-save]');
+  await a.waitForFunction(() => document.body.textContent.includes('These scores changed elsewhere'));
+  assert.equal(await a.$eval(input, e => e.value), '14');
+  assert.equal(itemOf(await libOf(a), 'i4').typed.s[n].v, 19);
+  assert.deepEqual(errors, []);
+});
+
 test('Grades tab keyboard run: typing, moving, missing, clearing, Escape and pasting; the column box, Term setup and Add scores; the current app reads the same', async () => {
   const ctx = await browser.createBrowserContext(), errors = [];
   const p = await page(ctx, errors);

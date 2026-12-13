@@ -26,6 +26,10 @@ const gBack = st => { const p = location.pathname.replace(/index\.html$/, ''); i
   } else try { const k = JSON.parse(sessionStorage.getItem('gs.gTok')); if (k && k.exp > Date.now()) { G.token = k.t; G.exp = k.exp; G.scope = k.scope || ''; } } catch {}
 }
 function gRedirect(scope, quiet) {
+  // The reconnect timer can fire while the browser is still leaving for
+  // a requested sign-in. It must not replace that request or its state.
+  if (quiet && G.redirecting) return;
+  G.redirecting = true;
   const st = crypto.getRandomValues(new Uint32Array(2)).join('');
   try { sessionStorage.setItem('gs.gState', st); } catch {}
   location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: gcid(), redirect_uri: gBack(st), response_type: 'token', scope, include_granted_scopes: 'true', state: st, ...(G.email ? { login_hint: G.email } : {}), ...(quiet ? { prompt: 'none' } : {}) });
@@ -91,6 +95,7 @@ async function signIn() {
 }
 function signOut() {
   if (G.token && window.google) try { google.accounts.oauth2.revoke(G.token); } catch {}
+  syncAsks = null; syncState = ''; syncFile = planFile = null;
   G.token = null; G.scope = ''; G.email = ''; store.del('gs.gEmail'); try { sessionStorage.removeItem('gs.gTok'); } catch {} renderGoogle(); toast('Signed out of Google');
 }
 // Google sign-in only works on the hosted copy (not a downloaded file or a preview frame).
@@ -99,8 +104,9 @@ function renderGoogle() {
   for (const el of document.querySelectorAll('.gAcct, #pickDrive, .gpOnly')) el.hidden = !GOK || !gcid();   // no key built in: nothing to sign in to
   if (!GOK || !gcid()) return;
   for (const el of document.querySelectorAll('.gAcct')) el.innerHTML = G.email
-    ? '<span class="muted" style="font-size:13px">Google: ' + esc(G.email) + ' · ' + (syncPaused() ? '<button class="link" data-gin id="syncState">' + syncState + '</button>' : '<span id="syncState">' + (syncState || 'synced') + '</span>') + '</span> <button class="link" data-gout>Sign out</button>'
+    ? '<span class="muted" style="font-size:13px">Google: ' + esc(G.email) + ' · ' + (syncPaused() ? '<button class="link" data-gin id="syncState">' + syncState + '</button>' : '<span id="syncState">' + (syncState || (store.get('gs.syncAt') ? 'synced' : 'not synced')) + '</span>') + '</span> <button class="link" data-gout>Sign out</button>'
     : '<button class="btn sm" data-gin>Sign in with Google</button>';
+  if (G.email && syncAsks) for (const el of document.querySelectorAll('.gAcct')) el.insertAdjacentHTML('beforeend', ' <button class="btn sm" data-drive-decide>Decide</button>');
   if (!PHONE) for (const el of document.querySelectorAll('.gAcct')) el.insertAdjacentHTML('beforeend', ' <button class="btn sm" data-gphone>Use on your phone</button>');
   for (const b of document.querySelectorAll('.needG')) b.hidden = !G.email;
   if (typeof phSignRender === 'function') phSignRender();
@@ -184,17 +190,17 @@ const SYNC_RX = /^gs\.(lib|setup|bank|rubrics|school|b\..+|rp\..+|rd\..+)$/;
   store.set = (k, v) => { const ok = raw(k, v); if (ok && SYNC_RX.test(k)) syncSoon(); return ok; };
 }
 function syncPaused() { return /sign in again/.test(syncState || ''); }
-function setSyncState(s) { const was = syncPaused(); syncState = s; if (PHONE) phMoreRender(); if (syncPaused() !== was) return renderGoogle(); const el = document.getElementById('syncState'); if (el) el.textContent = s; }
+function setSyncState(s) { const was = syncPaused(); syncState = s; if (!PHONE) renderWhere(); if (PHONE) phMoreRender(); if (syncPaused() !== was) return renderGoogle(); const el = document.getElementById('syncState'); if (el) el.textContent = s; }
 function syncSoon() { if (!G.email || sampleOn()) return; clearTimeout(syncT); setSyncState('saving…'); syncT = setTimeout(syncNow, 15000); }
 // The file and its version, so two devices saving at once can't write over each other. Drive counts every change to a file (version):
 // the count is read with the file, and read again just before writing. If another device saved in between, this one merges again first.
-const syncVer = async () => String((await (await gsync('files/' + syncFile.id + '?fields=id,version')).json()).version || '');
+const syncVer = async () => syncRevision((await (await gsync('files/' + syncFile.id + '?fields=id,version')).json()).version);
 async function syncRead() {
-  if (!syncFile) { const f = (await (await gsync("files?spaces=appDataFolder&fields=files(id)&q=" + encodeURIComponent("name='" + SYNC_NAME + "' and trashed=false"))).json()).files[0]; syncFile = f ? { id: f.id } : null; }
+  if (!syncFile) syncFile = syncListing(await (await gsync("files?spaces=appDataFolder&fields=nextPageToken,incompleteSearch,files(id)&q=" + encodeURIComponent("name='" + SYNC_NAME + "' and trashed=false"))).json());
   if (!syncFile) return null;
   syncFile.ver = await syncVer();
   const r = await gsync('files/' + syncFile.id + '?alt=media');
-  try { return await r.json(); } catch { return null; }
+  return syncGrading(await r.json());
 }
 async function syncWrite(body) {
   if (syncFile) {
@@ -210,25 +216,22 @@ async function syncWrite(body) {
   fd.append('file', new Blob([body], { type: 'application/json' }));
   syncFile = { id: (await (await gsync('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: fd })).json()).id };
 }
-// Where a folder would ask her (the same student, or a card's rubric, changed on two devices since they last matched), sync can't wait for
-// an answer on every device: the copy changed later is kept, the same choice on both sides, so they agree and stop asking. A download
-// forgotten on one device and worked on since on another comes back.
-function syncDecide(asks) {
-  const out = {};
-  for (const q of asks) {
-    if (q.gone) { out['!' + q.id] = 'back'; continue; }
-    const ta = q.ta || 0, tb = q.tb || 0, side = ta !== tb ? (tb > ta ? 'b' : 'a') : hashOf(q.b) > hashOf(q.a) ? 'b' : 'a';
-    (out[q.id] ||= {})[q.key] = side;
-  }
-  return out;
+let syncAsks = null;
+async function chooseDrive() {
+  const asks = syncAsks, email = G.email;
+  if (!asks) return syncNow();
+  const picked = await showConflicts(asks, { title: 'Two versions to choose between', intro: tr('Sync paused. These grades differ on this device and in Google Drive. Both copies will stay as they are until you choose.'), other: 'Google Drive', cancel: 'Decide later', noNewest: true });
+  if (picked && G.email === email) await syncNow({ asks, picked, email });
 }
-function syncNow() {
+document.addEventListener('click', e => { if (e.target.closest('[data-drive-decide]')) chooseDrive(); });
+function syncNow(choice) {
   if (!G.email || sampleOn()) return Promise.resolve();
+  if (syncBusy && choice) return syncBusy.then(() => syncNow(choice));
   if (syncBusy) { syncAgain = true; return syncBusy; }
   clearTimeout(syncT); syncT = null;
   syncBusy = (async () => {
     for (let tries = 1; ; tries++) {
-      try { await syncOnce(); return; } catch (e) {
+      try { await syncOnce(choice); return; } catch (e) {
         // the other device saved first: merge again with what it saved, a little later each time, and stop after a few tries
         if (e && e.status === 412 && tries < 5) { await new Promise(r => setTimeout(r, 500 * 2 ** tries + Math.random() * 500)); continue; }
         console.warn(e); setSyncState(/sign in/i.test(e && e.message) ? 'sign in again to sync' : 'not synced'); return;
@@ -239,34 +242,39 @@ function syncNow() {
 }
 // The Planner's timetable (classes, their times, the term and days off), for Today on a device that has no Planner of its own. Lessons stay put.
 async function syncPlan() {
-  const db = await planDb(false); if (!db) return null;
-  let su = null; try { su = await idbP(db.transaction('kv').objectStore('kv').get('setup')); } catch {} db.close();
+  const db = await openSavedDatabase('gs-lessons'); if (!db) return null;
+  let su; try { su = await idbP(db.transaction('kv').objectStore('kv').get('setup')); } finally { db.close(); }
   if (!su || !Array.isArray(su.classes) || !su.classes.length) return null;
   return { classes: su.classes.map(c => ({ id: c.id, name: c.name, color: c.color, meets: c.meets })), semStart: su.semStart || '', semEnd: su.semEnd || '', daysOff: su.daysOff || [] };
 }
-async function syncOnce() {
+async function syncOnce(choice) {
   setSyncState('syncing…');
   if (batch) await saveNow();
   const got = await syncRead(), B = got && got.app === 'Grading Studio sync' ? { work: got.work || {}, meta: got.meta || {}, tomb: got.tomb || {}, added: dvAdded(got.files), edits: {}, lib: got.lib, ls: got.ls || {} } : null;
+  // An unreadable Planner file must stop the sync before grading changes
+  // this browser, too. Re-read the local lessons when we apply the result.
+  const planner = await planBeforeMerge(got && got.planT);
   const A = await localState(), dev = devId(), now = Date.now();
   let rows = [], tomb = A.tomb;
   if (B) {
     B.edits = A.edits;   // Word edits stay on the computer they were made on: the file carries none, and that mustn't read as "taken off"
     await addedDates(A, B);   // a late file's own date, where the other side took one off under the same name
-    const v0 = libVer;
-    let libm = mergeLib(libHere(), B.lib, { dev, now });
-    if (libm.asks.length) libm = mergeLib(libHere(), B.lib, { dev, now, answers: syncDecide(libm.asks) });
-    for (const w of Object.values(A.work)) if (libm.mapA[w.cls]) w.cls = libm.mapA[w.cls];
-    for (const w of Object.values(B.work)) if (libm.mapB[w.cls]) w.cls = libm.mapB[w.cls];
-    let plan = mergeStates(A, B, { dev, now, linked: libLinked(libm.lib, libm.cards) });
-    if (plan.asks.length) plan = mergeStates(A, B, { dev, now, linked: libLinked(libm.lib, libm.cards), answers: syncDecide(plan.asks) });
-    libFollow(libm, plan.rows, dev, now);
+    const v0 = libVer, original = localStorage.getItem('gs.lib');
+    const { libm, plan, asks } = driveMerge(A, B, libHere(), dev, now, choice && choice.email === G.email ? choice : null);
+    if (asks) {
+      syncAsks = asks; setSyncState('not synced'); renderGoogle();
+      return;
+    }
     rows = plan.rows; tomb = plan.tomb;
     // The download open on screen keeps what's there; it takes what came in the next time round, once it's closed.
     const open = batch && batch.id, came = rows.filter(r => r.kind === 'new' || r.kind === 'gone' && r.onA || r.toA || (r.meta && JSON.stringify(r.meta) !== JSON.stringify(r.ma)));
     for (const row of came) if (row.id !== open && row.kind !== 'askGone') await applyRow(row, dvSource(got.files || {}));
     // a score saved while the rows above were being written: merge it in again, so the copy taken before doesn't write over it
-    if (libVer !== v0) { libm.lib = mergeLib(libHere(), libm.lib, { dev, now }).lib; libm.toA = true; }
+    if (libVer !== v0 || original !== localStorage.getItem('gs.lib')) {
+      const again = mergeLib(libHere(), libm.lib, { a: A.work, b: B.work, dev, now });
+      if (again.asks.length) { const e = new Error('Library changed'); e.status = 412; throw e; }
+      libm.lib = again.lib; libm.toA = true;
+    }
     if (libm.toA) { lib = migrateLib(libm.lib); libUndoForget(); if (!setLibFrom(lib)) throw browserFull(); if (batch && batch.assignment) { const f = findItem(batch.assignment.id); if (f) batch.assignment = f.it; } }
     store.set('gs.tomb', tomb);
     if (got.plan && JSON.stringify(got.plan) !== JSON.stringify(store.get('gs.planCopy', null))) { store.set('gs.planCopy', got.plan); if (typeof planRefresh === 'function') planRefresh(); }
@@ -288,21 +296,25 @@ async function syncOnce() {
     if (m) { const { papers, size, ...rest } = m; out.meta[id] = rest; }
   }
   delete out.ls['gs.lib'];
+  // The other device may have repaired a missing local copy. Check the
+  // merged result before either file can be uploaded.
+  syncGrading(out);
   if (out.ls['gs.focus']) try { out.ls['gs.focus'] = JSON.stringify(focusShared(JSON.parse(out.ls['gs.focus']))); } catch {}   // each device's own start of the day stays with it
   out.plan = (await syncPlan()) || (got && got.plan) || null;   // a device with no Planner passes on the one it was given
-  out.planT = await planSync(got && got.planT);   // the Planner, in a file of its own (below)
+  out.planT = await planSync(got && got.planT, planner);   // the Planner, in a file of its own (below)
   out.files = dvFiles(got && got.files, tomb);
   const pt = store.get('gsp.planTime', null); if (pt && typeof pt === 'object') out.pt = pt;
   const tn = taughtInMerge(store.get('gsp.taughtIn', null), null).out; if (Object.keys(tn.items).length) out.tn = tn;
   const body = JSON.stringify(out);
   if (!got || body !== JSON.stringify({ ...got, t: now })) await syncWrite(body);
-  store.set('gs.syncAt', now);
   dvCloud(out.files);
   // the pictures of the phone's copies of lessons too big to send go up after the marks (a few seconds' worth each sync), and the copies made go in now
   if (await planLiteMake()) {
     const t = await planSync(out.planT);
     if (t !== out.planT) { out.planT = t; await syncWrite(JSON.stringify(out)); }
   }
+  store.set('gs.syncAt', now);
+  if (syncAsks) { syncAsks = null; renderGoogle(); }
   setSyncState('synced');
   dvUpSoon();
 }
@@ -405,7 +417,7 @@ async function dvUp() {
       console.warn(e); setSyncState('marks synced; papers not sent yet'); return;
     }
   }
-  if (sent) { store.set('gs.cloudP', DV.files); await syncNow(); DV.sent = null; } else if (!syncBusy) setSyncState('synced');
+  if (sent) { store.set('gs.cloudP', DV.files); await syncNow(); DV.sent = null; } else if (!syncBusy && !syncAsks && syncState !== 'not synced') setSyncState('synced');
 }
 // Late files come with the marks; papers wait until she opens them (dvPull).
 const dvSource = files => ({
@@ -496,12 +508,12 @@ if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',
    iPhone clears a site's storage after weeks unused), never counts as deleting anything: Drive fills it again. */
 const PLAN_NAME = 'grading-studio-plan.json', PLAN_KEYS = ['setup', 'units', 'bank', 'activities', 'words', 'deflook'], PLAN_BIG = 2e6;
 let planFile = null;
-const planVer = async () => String((await (await gsync('files/' + planFile.id + '?fields=id,version')).json()).version || '');
+const planVer = async () => syncRevision((await (await gsync('files/' + planFile.id + '?fields=id,version')).json()).version);
 async function planFileRead() {
-  if (!planFile) { const f = (await (await gsync("files?spaces=appDataFolder&orderBy=createdTime&fields=files(id)&q=" + encodeURIComponent("name='" + PLAN_NAME + "' and trashed=false"))).json()).files[0]; planFile = f ? { id: f.id } : null; }
+  if (!planFile) planFile = syncListing(await (await gsync("files?spaces=appDataFolder&orderBy=createdTime&fields=nextPageToken,incompleteSearch,files(id)&q=" + encodeURIComponent("name='" + PLAN_NAME + "' and trashed=false"))).json());
   if (!planFile) return null;
   planFile.ver = await planVer();
-  try { return await (await gsync('files/' + planFile.id + '?alt=media')).json(); } catch { return null; }
+  return syncPlanner(await (await gsync('files/' + planFile.id + '?alt=media')).json());
 }
 async function planFileWrite(body) {
   if (planFile) {
@@ -520,21 +532,20 @@ const planOutV = (k, v) => k === 'units' && Array.isArray(v) ? v.map(u => { if (
 // What this device's Planner holds, with a time on everything that changed since the last sync. null: the store couldn't be read.
 async function planHere() {
   let seen = store.get('gs.planSeen', null) || { keys: {}, ids: [], gone: {}, t: {} };
-  const db = await planDb(false);
+  const db = await openSavedDatabase('gs-lessons');
   let lessons = [], kv = {};
   if (db) {
     try {
       const t = db.transaction(['lessons', 'kv']);
       lessons = (await idbP(t.objectStore('lessons').getAll())) || [];
       for (const k of PLAN_KEYS) { const v = await idbP(t.objectStore('kv').get(k)); if (v !== undefined) kv[k] = planOutV(k, v); }
-    } catch { db.close(); return null; }
-    db.close();
+    } finally { db.close(); }
   }
   // nothing here, though there were lessons at the last sync: the store was cleared, not every lesson deleted
   if (!lessons.length && !Object.keys(kv).length && (seen.ids || []).length) seen = { keys: {}, ids: [], gone: { ...(seen.gone || {}) }, t: {} };
   const A = { lessons: {}, kv: {}, gone: { ...(seen.gone || {}) } }, ids = new Set(), big = new Set(), bigInfo = {}, bigL = {}, liteL = {};
   for (const l of lessons) {
-    if (!l || !l.id) continue;
+    if (!l || !l.id) throw new Error('Unreadable lesson');
     const { _file, _mod, _sync, ...x } = l, j = JSON.stringify(x); ids.add(x.id);
     // a phone's copy of a lesson too big to send, made for the phone (planApply, _lite), never goes back: its pictures are only in Drive.
     // One whose mark was lost (saved again by a page that doesn't know it) is known by those pictures.
@@ -590,13 +601,18 @@ async function planLite(x) {
   return JSON.stringify(l).length > PLAN_BIG ? null : l;
 }
 const shaLite = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + s.length.toString(36); };
-async function planSync(remoteT) {
+async function planBeforeMerge(remoteT) {
+  const { mine, seen } = await planHere();
+  if (!mine && remoteT && remoteT === seen.planT) return;
+  return (await planFileRead()) ?? { lessons: {}, kv: {}, gone: {} };
+}
+async function planSync(remoteT, checked) {
   planLiteDue = [];
   if (sampleOn()) return remoteT;
   const here = await planHere(); if (!here) return remoteT;
   const { A, seen, big, bigInfo, bigL, liteL, lost, mine } = here;
   if (!mine && remoteT && remoteT === seen.planT) return remoteT;   // nothing new on either side
-  const now = Date.now(), B = (await planFileRead()) || { lessons: {}, kv: {}, gone: {} };
+  const now = Date.now(), B = checked ?? (await planFileRead()) ?? { lessons: {}, kv: {}, gone: {} };
   for (const id of lost) A.gone['l:' + id] = now;
   // a key changed here goes in now; on this device's first sync, what is already in Drive comes first
   for (const [k, x] of Object.entries(A.kv)) if (x.t === -1) x.t = now; else if (x.t === null) x.t = B.kv && B.kv[k] ? 0 : now;

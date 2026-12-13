@@ -13,6 +13,12 @@ const when = v => v ? date(new Date(v), { month: 'short', day: 'numeric', hour: 
 const keyOf = a => a.gone ? '!' + a.id : a.id + '|' + a.key;
 const fileName = p => String(p).split('/').pop();
 
+function conflictTitle(a) {
+  if (a.term == null) return a.name;
+  const period = a.term === '*' ? t('saving.cf_whole') : a.period || (a.outside ? t('saving.cf_outside') : t('saving.cf_year'));
+  return [a.name, period, a.predicted ? t('saving.cf_predicted') : a.criterion].filter(Boolean).join(' · ');
+}
+
 // One student who changed in both places.
 function Side({ r, at, anon, crit }) {
   if (!r) return <div class="mute">{t('saving.cf_nothing')}</div>;
@@ -51,13 +57,13 @@ export function Conflicts({ asks, title, intro, other, later, noNewest, onDone }
   const ok = () => { if (asks.some(a => !pick[keyOf(a)])) return toast(t('saving.cf_each')); onDone(pick); };
   const radio = (a, i, v, label, body) => <label class="cf-side"><span><input type="radio" name={'cf' + i} value={v} checked={pick[keyOf(a)] === v} onChange={() => choose(a, v)} /> <b>{label}</b></span>{body}</label>;
   return <Sheet open wide title={title || t('saving.cf_title')} onClose={() => onDone(null)}
-    footer={<><Button onClick={() => onDone(null)} data-cflater>{later || t('saving.cf_later')}</Button>{!noNewest && <Button onClick={newest} data-cfnew>{t('saving.cf_newest')}</Button>}<Button variant="primary" onClick={ok} data-cfok>{t('saving.cf_ok')}</Button></>}>
+    footer={<><Button onClick={() => onDone(null)} data-cflater>{later || t('saving.cf_later')}</Button>{!noNewest && !asks.some(a => a.typed) && <Button onClick={newest} data-cfnew>{t('saving.cf_newest')}</Button>}<Button variant="primary" onClick={ok} data-cfok>{t('saving.cf_ok')}</Button></>}>
     <p>{intro || t('saving.cf_intro')}</p>
     {asks.map((a, i) => a.gone
       ? <div class="cf-row" data-cf={i}><h3 data-raw>{a.name}</h3><p>{t('saving.cf_gone')}</p>
         <div class="cf-cols">{radio(a, i, 'gone', t('saving.cf_leave'))}{radio(a, i, 'back', t('saving.cf_back'))}</div></div>
       : <div class="cf-row" data-cf={i}>
-        <h3>{a.part ? t(PART[a.part] || 'saving.part_other') : a.anon ? t('saving.cf_anon') : <span data-raw>{a.key}</span>} <span class="mute">· <span data-raw>{a.name}</span></span></h3>
+        <h3>{a.part ? t(PART[a.part] || 'saving.part_other') : a.anon ? t('saving.cf_anon') : <span data-raw>{a.student || a.key}</span>} <span class="mute">· <span data-raw>{conflictTitle(a)}</span></span></h3>
         {a.part === 'setup' ? <p class="mute">{t('saving.cf_setup_note')}</p> : a.ca ? <p class="mute">{t('saving.cf_rows_diff')}</p> : null}
         <div class="cf-cols">
           {radio(a, i, 'a', a.la || t('saving.cf_here'), a.part ? <PartSide part={a.part} v={a.a} other={a.b} at={a.ta} anon={a.anon} /> : <Side r={a.a} at={a.ta} anon={a.anon} crit={a.ca} />)}

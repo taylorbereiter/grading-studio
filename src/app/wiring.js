@@ -287,8 +287,15 @@ document.addEventListener('keydown', e => {
 });
 let nudging = false;
 document.addEventListener('keyup', e => { if (/^Arrow/.test(e.key)) nudging = false; });
-window.addEventListener('beforeunload', () => { if (!batch || !batch.revs || !tabLive()) return;   // no revs yet: still opening, so nothing of hers has changed
-  try { commitEditors(); } catch (e) { console.error(e); } saveNow(true); });
+window.addEventListener('beforeunload', e => { if (!batch || !batch.revs || !tabLive()) return;
+  try {
+    commitEditors();
+    const due = saveDue || batch.quickFailed;
+    saveNow(true);
+    if (!due || !batch?.quickFailed) return;
+  } catch (err) { console.error(err); }
+  e.preventDefault(); e.returnValue = '';
+});
 applyDisp();
 renderLib(); renderGoogle();
 const keptFirst = loadKept();   // the address of an open assignment waits for this list before it reopens

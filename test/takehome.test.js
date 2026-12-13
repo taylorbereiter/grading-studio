@@ -2,7 +2,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { launch } = require('./helpers/chrome');
-const { goTo, openApp, answerDlg, openZip, waitPaper, appReady, goToStudent, setTool, drag, score, settle, catchDownloads, workOf, idbRead, closeBox } = require('./helpers/app');
+const { goTo, openApp, answerDlg, openZip, waitPaper, appReady, goToStudent, setTool, drag, score, settle, catchDownloads, pickFile, workOf, idbRead, closeBox } = require('./helpers/app');
 const { standardFiles, makePaper, zipOf } = require('./helpers/fixtures');
 const { loadLegacy } = require('./helpers/legacy');
 const { linkFolder, folderWait, folderList, takeHome, openFile, bringIt, openZipBackup } = require('./helpers/carry');
@@ -255,7 +255,7 @@ test('forgotten at home, forgotten at school, and an older file can’t bring it
 
 test('without a save dialog the file still comes out, as a download', async () => {
   const a = await laptop();
-  await a.page.evaluate(() => { window.showSaveFilePicker = undefined; });
+  await a.page.evaluate(() => { window.showSaveFilePicker = undefined; localStorage.setItem('gs.lastBackup', '123'); });
   const dl = await catchDownloads(a.page);
   await goTo(a.page, '#/settings'); await a.page.click('#takeBtn');
   await a.page.waitForSelector('#takeP1');
@@ -263,6 +263,13 @@ test('without a save dialog the file still comes out, as a download', async () =
   await a.page.$eval('#takeP2', e => { e.value = 'correct horse battery'; });
   const got = await dl.next(() => a.page.click('#takeGo'));
   assert.match(got.name, /^Grading Studio work .*\.gswork$/);
+  await a.page.waitForSelector('#takeDownloaded');
+  assert.equal(await a.page.evaluate(() => localStorage.getItem('gs.lastBackup')), '123');
+  const clean = await pickFile(a.page, '#takeDownloaded', got.bytes, 'checked.gswork');
+  try {
+    await a.page.waitForSelector('#takeDone');
+    assert.ok(await a.page.evaluate(() => +localStorage.getItem('gs.lastBackup') > 123));
+  } finally { clean(); }
   await a.close();
   const b = await openApp(browser);
   const { preview } = await openFile(b.page, got.bytes);

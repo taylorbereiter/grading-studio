@@ -159,7 +159,9 @@ async function workAt(bid) {
 }
 async function assemble({ raw, label, students, lib, assignment, question, earlier, paperList }) {
   const bid = E.batchIdOf(raw);
-  const keptWork = await workAt(bid);
+  // Capture the window stamp BEFORE reading. A save while opening the
+  // download must still force a merge on the first edit.
+  const seen = savedStamp(bid), keptWork = await workAt(bid);
   const work0 = E.newestWork(prefs.get(bid, null), keptWork);
   const rub = await rubricAt(assignment, work0, (assignment && assignment.name) || label || 'This download', question);
   if (!rub) return null;
@@ -182,7 +184,7 @@ async function assemble({ raw, label, students, lib, assignment, question, earli
   await E.loadRefs();
   await E.loadEdits();
   batch.revs = E.revsOf(E.revsBase(saved));
-  batch.seen = savedStamp(bid);   // whose save this window opened (src/saving.js b.seen): a newer stamp means another window saved since
+  batch.seen = seen;
   batch.lastS = saved && saved.s;
   E.restore();
   if (saved) pickedUp(batch.id, batch.students.filter(st => saved.s && saved.s[st.key]).length);

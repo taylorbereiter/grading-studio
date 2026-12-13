@@ -1,3 +1,13 @@
 # Planning in the Planner. gsp.timeCount also carries pe, the minutes of steady work in the Planner before it counts as planning
 # (3 unless the teacher changes it, 0 for never), copied from lib.me.focus on every load. Older pages read only what they know from it.
 localStorage:gsp.timeCount
+# Safety-copy headers created from this release include a slice count. The
+# reader accepts earlier headers without one, validates their contents, and
+# writes the count on the next new snapshot. No existing copy is rewritten.
+# gs.lib assignments gain per-student score histories inside the existing fv
+# map when a score changes. Old data uses a synthetic base derived from its
+# value until then. An older app can ignore the new keys. If it changes the
+# value under an old history, the next merge detects the mismatch and asks.
+# The same lazy migration applies to class-level MYP criteria and DP
+# predictions, keyed by a hash of term, student and criterion. The lv and
+# pred records stay in their original format. No earlier grade is rewritten.

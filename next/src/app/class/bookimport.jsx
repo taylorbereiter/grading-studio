@@ -6,7 +6,8 @@ import { h, Fragment } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
 import { Sheet, Button, Select, Checkbox, Segmented, toast, HeldInput } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
-import { engine as B, change, classIn } from '../../students/book.js';
+import { engine as B, classIn } from '../../students/book.js';
+import { useScoreSave } from './score-save.js';
 import * as G from '../../engines/gbki.js';
 import { use as coreUse, state as coreState, fmtNum } from '../../engines/gcore.js';
 import { undo as undoLast } from '../../services/undo.js';
@@ -32,6 +33,7 @@ function valOf(cell, max, of) {
 
 export function ImportSheet({ x, rows: given, onClose }) {
   const { c } = x, file = useRef(null);
+  const saveScores = useScoreSave(c);
   const [s, setS] = useState({ data: null, pick: {}, keep: true, over: {}, unit: '', all: '', cats: {}, info: true, err: '' });
   const set = part => setS(o => ({ ...o, ...part }));
   const items = c.units.flatMap(u => u.items);
@@ -101,12 +103,12 @@ export function ImportSheet({ x, rows: given, onClose }) {
   const show = (r, max) => (r.st === 'missing' ? t('class.missing') : r.st === 'excused' ? t('class.excused') : r.v == null ? '–' : fmtNum(r.v) + (max ? '/' + fmtNum(max) : '%') + (r.st === 'late' ? ' · ' + t('class.late') : ''));
   const colSet = (col, part) => { Object.assign(col, part); setS(s => ({ ...s })); };
 
-  const save = () => {
+  const save = async () => {
     const p = plan(); if (!p.length || p.some(q => q.col.to === null)) return;
     const bad = p.find(q => fixed(q.col) === undefined && !q.col.pct && !(q.col.max > 0));
     if (bad) return toast(t('class.bki_say_max', { name: bad.col.name }));
     const added = d.students.filter((st, i) => s.pick[i] === '+' && plusOk(i)).map(st => st.name), fill = s.info && (d.ids || d.mails) ? info().add : [];
-    change(t('class.u_import'), l => {
+    const ok = await saveScores(p.filter(q => q.it).map(q => q.it.id), t('class.u_import'), l => {
       const k = classIn(l, c.id); if (!k) return;
       // new types first, as her own (lib.book.cats holds the whole list once it differs from the usual three)
       const made = {}, want = [...new Set(p.filter(q => !q.it || !q.it.type).map(q => q.col.type).filter(y => y && y.startsWith('+:')))];
@@ -132,7 +134,8 @@ export function ImportSheet({ x, rows: given, onClose }) {
           u.items.push(it = { id: uid(), name, classId: k.id, type, due: col.due, typed: B.typedStamp(null, { max: q.max, s: q.s }) });
         }
       }
-    }, true);
+    });
+    if (!ok) return;
     toast(t('class.bki_done', { n: p.length }) + (added.length ? ' ' + t('class.bki_done_stu', { n: added.length }) : ''), { undo: undoLast });
     onClose();
   };

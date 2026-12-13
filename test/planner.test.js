@@ -270,7 +270,16 @@ test('working with Claude: notes and comments go out, Claude’s changes come ba
     await page.click('.ls-stage .ls-body');
     await page.waitForSelector('.ls-rted');
     // the file never carries the pending copy
-    const file = await page.evaluate(async () => { const P = window.__planner; await new Promise(r => setTimeout(r, 1200)); return JSON.parse(await (await (await P.L.dir.getFileHandle(P.L.open._file)).getFile()).text()); });
+    // A 400 ms save followed by an 800 ms folder write can invalidate a File
+    // read at exactly 1200 ms. Wait for the restored slide to reach the file.
+    const file = await (await page.waitForFunction(async () => {
+      const { L } = window.__planner;
+      try {
+        const f = await (await L.dir.getFileHandle(L.open._file)).getFile();
+        const data = JSON.parse(await f.text());
+        return data.slides[1].title === 'Warm-up' && data;
+      } catch (e) { if (e.name !== 'NotReadableError') throw e; return false; }
+    }, { polling: 100, timeout: 10000 })).jsonValue();
     assert.equal(file.pending, undefined);
     assert.equal(file.slides[1].ask, 'Make this a journal prompt');
     assert.deepEqual(a.errors, []);

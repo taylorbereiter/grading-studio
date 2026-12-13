@@ -229,6 +229,25 @@ test('just opening a download in a second tab changes nothing for the first', as
   await close();
 });
 
+test('a stale gradebook cannot silently replace a score saved in another tab on the same device', async t => {
+  const names = ['Example A', 'Example B'], item = { id: 'quiz', name: 'Quiz', type: 'ic', typed: { max: 10, s: { [names[0]]: { v: 3, t: 1 } } } };
+  const lib = { seed2627: true, classes: [{ id: 'c1', name: 'Test', names, units: [{ id: 'u', name: 'Unit', items: [item] }] }], loose: { id: '', units: [] } };
+  const a = await openApp(browser, { seed: { ls: { 'gs.lib': JSON.stringify(lib), 'gsc.dev': 'same' } } });
+  t.after(() => a.close());
+  const b = await openApp(browser, { server: a.srv, context: a.ctx });
+  // While a grade editor is open, libNews leaves the draft alone.
+  await a.page.evaluate(() => { document.querySelector('#dlg').hidden = false; });
+  const type = (page, n, v) => page.evaluate((n, v) => {
+    const scores = l => l.classes[0].units[0].items[0].typed.s;
+    scores(__gs.state().lib)[n] = { v, t: Date.now() };
+    __gs.saveLib();
+    return scores(JSON.parse(localStorage.getItem('gs.lib')));
+  }, n, v);
+  assert.equal((await type(b.page, names[0], 8))[names[0]].v, 8);
+  assert.equal(await a.page.evaluate(n => __gs.state().lib.classes[0].units[0].items[0].typed.s[n].v, names[0]), 3);
+  assert.equal((await type(a.page, names[0], 4))[names[0]].v, 8);
+});
+
 test('rosters set in two tabs both stay', async () => {
   const lib = { seed2627: true, classes: [{ id: 'c1', name: '12EL-1', names: [], units: [] }, { id: 'c2', name: '12EL-2', names: [], units: [] }], loose: { id: '', units: [] } };
   const a = await openApp(browser, { seed: { ls: { 'gs.lib': JSON.stringify(lib) } } });
@@ -321,11 +340,11 @@ async function fillQuick(page) {
     const idx = JSON.parse(localStorage.getItem('gs.batches') || '{}');
     for (let i = 0, size = 400000; size >= 2000; i++) {
       const id = 'gs.b.fill' + i, t = 1000 + i, data = { t, s: {}, pad: 'x'.repeat(size) };
-      try { localStorage.setItem(id, JSON.stringify(data)); idx[id] = t; await put('work', id, { t, s: {} }); await put('meta', id, { id, name: 'Filler ' + i, n: 0, t, scored: 0 }); }
+      try { localStorage.setItem(id, JSON.stringify(data)); idx[id] = t; await put('work', id, data); await put('meta', id, { id, name: 'Filler ' + i, n: 0, t, scored: 0 }); }
       catch { size = Math.floor(size / 2); }
     }
     try { localStorage.setItem('gs.batches', JSON.stringify(idx)); } catch { const k = Object.keys(localStorage).find(x => x.startsWith('gs.b.fill')); localStorage.removeItem(k); localStorage.setItem('gs.batches', JSON.stringify(idx)); }
-    for (let n = 2000, i = 0; n >= 1; i++) { try { localStorage.setItem('gs.b.last' + i, 'x'.repeat(n)); } catch { n = Math.floor(n / 2); } }
+    for (let n = 2000, i = 0; n >= 1; i++) { try { localStorage.setItem('filler.last' + i, 'x'.repeat(n)); } catch { n = Math.floor(n / 2); } }
     db.close();
   });
   await page.evaluate(() => window.__gs.reloadKept());

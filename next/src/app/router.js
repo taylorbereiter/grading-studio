@@ -109,6 +109,7 @@ export const PARTS = {
   snip: () => import('./mark/snip.jsx'),
   // the save layer for marking (students/write.js), loaded with the first save
   write: () => import('../students/write.js'),
+  gradeUndo: () => import('../students/undo.js'),
   // a class's assignments, and bringing papers in for one (the opening engine loads only when papers come in)
   work: () => import('./screens/class-work.jsx'),
   // an assignment made, changed or deleted there, and its less common tools (no papers, forget, a unit's link)
@@ -177,6 +178,7 @@ export const PARTS = {
   setfocus: () => import('./focus/settings.jsx'),
   // the focus timer's runner and panel (app/focus/bus.js loads it)
   focus: () => import('./focus/run.js'),
+  focusAside: () => import('./focus/aside.jsx'),
   bank: () => import('./plan/bank-edit.jsx'),
   // clips to show the class (mark/clips.jsx)
   clips: () => import('./mark/clips.jsx'),

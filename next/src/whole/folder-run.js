@@ -45,20 +45,27 @@ async function writeBytes(dir, name, data) {
     return fh;
   } catch (e) { if (e) e.onFolder = true; throw e; }   // running out of room here is told apart from the browser running out
 }
-export async function writeJson(dir, name, obj) {
+export async function writeJson(dir, name, obj, seen) {
   const s = JSON.stringify(obj);
   await writeBytes(dir, name + '.new', s);
   const fh = await writeBytes(dir, name, s);
   await dir.removeEntry(name + '.new').catch(() => {});
+  if (seen) seen[name] = (await fh.getFile()).lastModified + ':' + (await engine()).hashOf(s);
   return fh;
 }
-export async function readJson(dir, name) {
+export async function readJson(dir, name, seen) {
+  let damaged;
   for (const n of [name + '.new', name]) {
-    let s; try { s = await (await (await dir.getFileHandle(n)).getFile()).text(); } catch (e) { if (e.name === 'NotFoundError') continue; throw e; }
-    let o; try { o = JSON.parse(s); } catch { continue; }   // cut short: the other one is whole
-    if (n !== name) await writeJson(dir, name, o);   // a .new still here means that write never finished, so finish it
+    let file, text;
+    try { file = await (await dir.getFileHandle(n)).getFile(); text = await file.text(); }
+    catch (e) { if (e.name === 'NotFoundError') continue; throw e; }
+    let o;
+    try { o = (await engine()).folderDocument(name, text); } catch (e) { damaged = e; continue; }
+    if (n !== name) await writeJson(dir, name, o, seen);   // finish an interrupted, complete write
+    else if (seen) seen[name] = file.lastModified + ':' + (await engine()).hashOf(text);
     return o;
   }
+  if (damaged) throw damaged;   // both absent is different from neither readable
   return null;
 }
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -82,7 +89,7 @@ async function editRef(id, p) { const r = await edits.get(id + '|' + p); return 
 // The folder brought up to date with the browser for one download. data: the work to write, or null to leave it. A student she
 // hasn't decided about stays as the folder has them, Word edits too.
 async function pushDownload(id, data) {
-  const dir = await dlDir(id, true), info = await dlInfo(id, dir), before = JSON.stringify(info), held = fld.hold[id], isHeld = p => !!held && ('e:' + p) in held;
+  const dir = await dlDir(id, true), info = structuredClone(await dlInfo(id, dir)), before = JSON.stringify(info), held = fld.hold[id], isHeld = p => !!held && ('e:' + p) in held;
   const there = r => !fld.have || !r || !r.hash || fld.have.has(r.hash + '.dat');
   if (!info.papers || !info.papers.every(there)) {
     const rec = await papers.get(id);
@@ -104,7 +111,11 @@ async function pushDownload(id, data) {
     const r = await editRef(id, p); if (r) info.edits[p] = r;
   }
   const m = await meta.get(id); if (m) info.meta = m;
-  if (JSON.stringify(info) !== before) await writeJson(dir, 'info.json', info);
+  // Preparing the bytes may have taken a while. Recheck both documents
+  // before replacing either one, including during a full reconciliation.
+  if (await foreignWrite(id)) return false;
+  const seen = { ...fld.seen.get(id) };
+  if (JSON.stringify(info) !== before) await writeJson(dir, 'info.json', info, seen);
   fld.info.set(id, info);
   if (data) {
     let out = held ? { ...data, s: { ...data.s, ...held } } : data;
@@ -112,20 +123,37 @@ async function pushDownload(id, data) {
       out = { ...out, pv: { ...out.pv } };
       for (const [k, h] of Object.entries(fld.holdSet[id])) { if (h.val === undefined) delete out[k]; else out[k] = h.val; if (h.v) out.pv[k] = h.v; else delete out.pv[k]; }
     }
-    const fh = await writeJson(dir, 'work.json', out);
-    fld.seen.set(id, (await fh.getFile()).lastModified);
+    await writeJson(dir, 'work.json', out, seen);
   }
+  fld.seen.set(id, seen);
+  return true;
 }
 // Has someone else (another browser, say) written this download since this window last did?
 async function foreignWrite(id) {
-  if (!fld.seen.has(id)) return false;
-  try { return (await (await (await dlDir(id)).getFileHandle('work.json')).getFile()).lastModified !== fld.seen.get(id); } catch (e) { if (e.name === 'NotFoundError') return false; throw e; }
+  let dir;
+  try { dir = await dlDir(id); } catch (e) { if (e.name === 'NotFoundError') return fld.seen.has(id); throw e; }
+  // The same work can be rewritten alongside a new late file. Timestamps
+  // detect that rewrite, content hashes also catch equal-time edits.
+  const seen = {}, was = fld.seen.get(id) || {};
+  for (const name of ['info.json', 'work.json']) {
+    await readJson(dir, name, seen);
+    if (was[name] !== seen[name]) return true;
+  }
+  return false;
 }
+// Another laptop may have changed a grade in the linked folder while this
+// window was open. Compare the contents, including edits within the same tick.
+const libraryRevision = (doc, tomb) => JSON.stringify([doc?.ls, tomb || {}]);
 async function pushLibrary() {
+  const doc = await readJson(fld.root, 'library.json'), gone = await readJson(fld.root, 'tombstones.json');
+  if (libraryRevision(doc, gone) !== fld.seenLib) return false;
   const ls = carryLs();
   if (ls['gs.lib'] && Object.keys(fld.holdLib).length) ls['gs.lib'] = (await engine()).libHold(ls['gs.lib'], fld.holdLib);   // a card's rubric she hasn't decided about stays as the folder has it
-  await writeJson(fld.root, 'library.json', { t: Date.now(), ls });
-  await writeJson(fld.root, 'tombstones.json', tombs());
+  const next = { t: Date.now(), ls }, tomb = tombs();
+  await writeJson(fld.root, 'library.json', next);
+  await writeJson(fld.root, 'tombstones.json', tomb);
+  fld.seenLib = libraryRevision(next, tomb);
+  return true;
 }
 // All of what's in the folder, except the bytes.
 async function stateOf() {
@@ -134,12 +162,15 @@ async function stateOf() {
   for await (const [n] of (await fld.root.getDirectoryHandle('files', { create: true })).entries()) B.have.add(n);
   fld.have = B.have;
   const l = await readJson(fld.root, 'library.json');
-  if (l) { B.ls = l.ls || {}; try { B.lib = JSON.parse(B.ls['gs.lib']); } catch {} }
+  fld.seenLib = libraryRevision(l, B.tomb);
+  if (l) { B.ls = l.ls; if ('gs.lib' in B.ls) B.lib = JSON.parse(B.ls['gs.lib']); }
   const dls = await fld.root.getDirectoryHandle('downloads', { create: true });
   for await (const [nm, h] of dls.entries()) {
     if (h.kind !== 'directory') continue;
-    const id = decodeURIComponent(nm), info = await readJson(h, 'info.json'), work = await readJson(h, 'work.json');
-    if (work) { B.work[id] = work; try { fld.seen.set(id, (await (await h.getFileHandle('work.json')).getFile()).lastModified); } catch {} }
+    const id = decodeURIComponent(nm), seen = {};
+    const info = await readJson(h, 'info.json', seen), work = await readJson(h, 'work.json', seen);
+    if (work) B.work[id] = work;
+    fld.seen.set(id, seen);
     if (info) {
       B.info[id] = info; fld.info.set(id, info);
       B.meta[id] = { ...(info.meta || { id, name: info.label || 'A download', n: 0, t: (work && work.t) || 0 }), id, papers: !!info.papers };
@@ -371,6 +402,7 @@ async function vkSync(full) {
 
 /* the write queue */
 function kick() {
+  if (fld.stopping) return;
   if (F.state === 'none' || F.state === 'ask' || F.state === 'lost' || fld.run || fld.sync) return;
   if (!fld.work.size && !fld.lib && !fld.gone.size) return;
   fld.run = runQueue().finally(() => { fld.run = null; kick(); });
@@ -378,13 +410,21 @@ function kick() {
 async function runQueue() {
   set('saving');
   try {
-    for (const id of [...fld.gone]) { await folderRemove(id); fld.gone.delete(id); fld.lib = true; }
+    for (const id of [...fld.gone]) {
+      if (await foreignWrite(id)) { fld.gone.delete(id); fld.run = null; reconcile(); return; }
+      await folderRemove(id); fld.gone.delete(id); fld.lib = true;
+    }
     for (const [id, data] of [...fld.work]) {
       if (fld.work.get(id) === data) fld.work.delete(id);
-      if (await foreignWrite(id)) { fld.run = null; reconcile(); return; }   // pushing would take off what only the folder has
-      try { await pushDownload(id, data); } catch (e) { if (!fld.work.has(id)) fld.work.set(id, data); throw e; }
+      try { if (!await pushDownload(id, data)) { fld.run = null; reconcile(); return; } } catch (e) { if (!fld.work.has(id)) fld.work.set(id, data); throw e; }
     }
-    if (fld.lib) { fld.lib = false; try { await pushLibrary(); await schSync(); } catch (e) { fld.lib = true; throw e; } }
+    if (fld.lib) {
+      fld.lib = false;
+      try {
+        if (!await pushLibrary()) { fld.run = null; reconcile(); return; }
+        await schSync();
+      } catch (e) { fld.lib = true; throw e; }
+    }
     await dailySnapshot();
     await papersMirror([...fld.info.keys()]).catch(e => console.error(e));
     try { await exSync(); } catch (e) { console.error(e); }
@@ -403,12 +443,18 @@ async function trouble(e) {
 // Back to working: no folder change is taken on trust, so everything is compared again.
 export async function resume(ask) {
   clearTimeout(fld.timer);
-  if (!fld.picked) return false;
+  const picked = fld.picked;
+  if (!picked || fld.stopping) return false;
   let p = 'lost';
   try { p = await fld.picked.queryPermission({ mode: 'readwrite' }); if (p !== 'granted' && ask) p = await fld.picked.requestPermission({ mode: 'readwrite' }); } catch (e) { console.error(e); }
+  if (picked !== fld.picked || fld.stopping) return false;
   if (p !== 'granted') { set(p === 'lost' ? 'lost' : 'ask'); return false; }
   fld.day = '';
-  try { fld.root = await rootOf(fld.picked); await reconcile(); return true; } catch (e) { await trouble(e); return false; }
+  try {
+    const root = await rootOf(picked);
+    if (picked !== fld.picked || fld.stopping) return false;
+    fld.root = root; await reconcile(); return true;
+  } catch (e) { if (picked === fld.picked && !fld.stopping) await trouble(e); return false; }
 }
 async function rootOf(picked) {
   const has = async d => { try { await d.getFileHandle('gs-folder.json'); return true; } catch (e) { if (e.name === 'NotFoundError' || e.name === 'TypeMismatchError') return false; throw e; } };
@@ -425,6 +471,7 @@ If this browser is ever cleared, open Grading Studio, link this folder again, an
 `;
 // The browser and the folder compared, per student, and each brought up to date with the other.
 export function reconcile() {
+  if (fld.stopping) return;
   if (fld.sync) { fld.again = true; return fld.sync; }
   fld.sync = reconcileNow().catch(trouble).finally(() => {
     fld.sync = null; fld.have = null;
@@ -441,8 +488,9 @@ async function reconcileNow() {
   const A = await localState(), B = await stateOf(), dev = devId(), now = Date.now();
   await addedDates(A, B);
   let prefer; try { if (localStorage.getItem('gsc.win')) prefer = 'a'; } catch {}
+  const originalLibrary = localStorage.getItem('gs.lib');
   const libA = library.json(null) || { classes: [], loose: { id: '', units: [] } };
-  const libm = M.mergeLib(libA, B.lib, { prefer, dev, now, answers: fld.answers });
+  const libm = M.mergeLib(libA, B.lib, { a: A.work, b: B.work, prefer, dev, now, answers: fld.answers });
   for (const w of Object.values(A.work)) if (libm.mapA[w.cls]) w.cls = libm.mapA[w.cls];
   for (const w of Object.values(B.work)) if (libm.mapB[w.cls]) w.cls = libm.mapB[w.cls];
   const plan = M.mergeStates(A, B, { answers: fld.answers, prefer, dev, now, linked: M.libLinked(libm.lib, libm.cards) });
@@ -450,7 +498,7 @@ async function reconcileNow() {
   const open = openWork(), taking = plan.rows.filter(r => r.kind === 'new' || r.kind === 'gone' && r.onA || r.kind === 'merge' && (r.extra || r.setIn.length || r.rows.some(x => x.pick === 'b')));
   const hadWork = Object.keys(A.work).length > 0;
   if ((taking.length || libm.notes.length) && hadWork) {   // to undo a merge that went wrong
-    try { await snapshot('Before bringing in work from your folder'); } catch (e) { console.error(e); }
+    await snapshot('Before bringing in work from your folder');
     await folderSnapshot('Before bringing in work');
   }
   const src = sourceOf(B), n = plan.rows.length;
@@ -460,25 +508,31 @@ async function reconcileNow() {
   for (const a of libm.asks) { fld.holdLib[a.id] = a.there; const w = B.work[a.batchId]; if (w) (fld.holdSet[a.batchId] ||= {}).setup = { val: w.setup, v: w.pv && w.pv.setup }; }
   for (const row of plan.rows) {
     fld.prog = n > 3 ? ++i + ' / ' + n : ''; setFolder();
-    if (row.kind === 'gone') { await applyRow(row, src, 'folder'); await folderRemove(row.id); continue; }
+    if (row.kind === 'gone') {
+      if (await foreignWrite(row.id)) { fld.again = true; return; }
+      await applyRow(row, src, 'folder');
+      await folderRemove(row.id); continue;
+    }
     if (row.kind === 'askGone') continue;
     await applyRow(row, src, 'folder');
     for (const k of (row.files || { fromA: [] }).fromA) { const x = fld.info.get(row.id); if (x && x.added[k]) delete x.added[k]; }
-    await pushDownload(row.id, row.toB || !B.work[row.id] ? row.work || null : null);
+    if (!await pushDownload(row.id, row.toB || !B.work[row.id] ? row.work || null : null)) { fld.again = true; return; }
     students += (row.rows || []).filter(x => x.pick === 'b').length;
   }
   fld.prog = '';
+  if (localStorage.getItem('gs.lib') !== originalLibrary) { fld.again = true; return; }
   if (libm.toA) takeLibrary(libm.lib, 'folder');
   const tomb = { ...plan.tomb };
   if (JSON.stringify(tombs()) !== JSON.stringify(tomb)) takeTombs(tomb, 'folder');
   const ls = prefer ? {} : M.mergeLs(carryLs(), B.ls || {}, k => Object.keys(tomb).some(id => k.includes(id)));
   for (const [k, v] of Object.entries(ls)) takeLs(k, v, 'folder');
-  await pushLibrary();
+  fld.lib = false;
+  if (!await pushLibrary()) { fld.again = true; return; }
   await schSync();
   try { await exSync(); } catch (e) { console.error(e); }
   try { await papersMirror([...fld.info.keys()], true); } catch (e) { console.error(e); }
   try { await vkSync(true); } catch (e) { console.error(e); }
-  fld.lib = false; fld.answers = {};
+  fld.answers = {};
   try { localStorage.removeItem('gsc.win'); } catch {}
   await dailySnapshot();
   fld.at = Date.now();
@@ -494,17 +548,26 @@ async function reconcileNow() {
 /* linking, and after each save */
 export async function boot(h) { fld.picked = h; F.name = h.name; await resume(false); }
 export async function use(h) {
+  if (fld.stopping) throw new Error('Folder busy');
   fld.picked = h; F.name = h.name; F.booted = true; set('saving'); fld.info.clear(); fld.seen.clear();
   await folderHandle.put(h, 'dir');
   return resume(false);
 }
 export async function pick() { await use(await window.showDirectoryPicker({ id: 'gs-folder', mode: 'readwrite' })); return F.state; }
 export const snaps = async () => fld.root ? snapList() : [];
-export async function unlink() {
-  await folderHandle.del('dir').catch(() => {});
-  clearTimeout(fld.timer);
-  Object.assign(fld, { picked: null, root: null, hold: {}, holdSet: {}, holdLib: {}, asks: [], lib: false }); fld.work.clear(); fld.gone.clear(); fld.info.clear(); fld.seen.clear();
-  F.name = ''; set('none');
+export async function unlink(verify) {
+  // A merge in flight can still bring in grades and set the state back to
+  // saved. Let it finish before unlinking or confirming a destructive change.
+  if (fld.stopping) throw new Error('Folder busy');
+  fld.stopping = true;
+  try {
+    await Promise.all([fld.run, fld.sync]);
+    if (verify) await verify();
+    await folderHandle.del('dir');
+    clearTimeout(fld.timer);
+    Object.assign(fld, { picked: null, root: null, hold: {}, holdSet: {}, holdLib: {}, asks: [], lib: false }); fld.work.clear(); fld.gone.clear(); fld.info.clear(); fld.seen.clear();
+    F.name = ''; set('none');
+  } finally { fld.stopping = false; kick(); }
 }
 // A save through the layer, or a write taken in from the Drive sync.
 export function saved(e) {

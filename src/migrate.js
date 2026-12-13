@@ -18,140 +18,14 @@ const gsData = (() => {
   const MIGRATIONS = [
   ];
   const DATA_V = Math.max(1, ...MIGRATIONS.map(s => s.to));
-  const SAFETY_DB = 'grading-studio-safety', SNAP_KEEP = 3, STUCK_MS = 30000, KEEP_DB = 'grading-studio-keep', SLICE_MAX = 32e6, TRY_KEY = 'gsm.try';   // TRY_KEY is outside gs.*, so copies and backups never carry it
-  // What a safety copy holds, besides every gs.* key in localStorage. Papers stay out: they're large and never change.
-  const STORES = [[KEEP_DB, 'work'], [KEEP_DB, 'meta'], [KEEP_DB, 'edits'], ['grading-studio-added', 'files'], ['grading-studio-examples', 'ex'], ['grading-studio-examples', 'pix']];   // examples' pictures are small, and a copy put back needs them
+  const STUCK_MS = 30000, TRY_KEY = 'gsm.try';
   const info = { note: '' };   // shown once the app is up
   const endTry = () => { try { localStorage.removeItem(TRY_KEY); } catch {} };
   let stopped = false;   // she stopped a stuck update: a step still running can't change anything from here on
   const live = () => { if (stopped) throw new Error('This update was stopped'); };
 
   const version = () => { let v = 0; try { v = +JSON.parse(localStorage.getItem('gs.dataV')); } catch {} return v >= 1 ? v : 1; };
-  const lsKeys = pre => { const o = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(pre)) o.push(k); } return o; };
-  // Opens a database only if it's already there; the app makes its own, at its own version.
-  const openOld = name => new Promise(res => {
-    const r = indexedDB.open(name);
-    r.onupgradeneeded = () => r.transaction.abort();
-    r.onsuccess = () => res(r.result); r.onerror = () => res(null);
-  });
-  const readAll = (db, name) => new Promise((res, rej) => {
-    const tx = db.transaction(name), o = tx.objectStore(name), a = o.getAll(), b = o.getAllKeys();
-    tx.oncomplete = () => res({ k: b.result, v: a.result }); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
-  });
-  const keysOf = (db, name) => new Promise((res, rej) => { const q = db.transaction(name).objectStore(name).getAllKeys(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
-  const writeAll = (db, name, fn) => new Promise((res, rej) => {
-    const tx = db.transaction(name, 'readwrite'); fn(tx.objectStore(name));
-    tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
-  });
-  async function withDb(name, fn) { const db = await openOld(name); if (!db) return null; try { return await fn(db); } finally { db.close(); } }
-  const safetyDb = () => new Promise((res, rej) => {
-    const r = indexedDB.open(SAFETY_DB, 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore('meta'); r.result.createObjectStore('data'); };
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-
-  /* safety copies */
-  // A browser refuses one record over about 130 MB, so a copy is kept as records in the data store: "id" holds localStorage, and "id|0", "id|1"... hold slices
-  // of the stores, { where, k, v }, of at most SLICE_MAX. A larger file gets a slice to itself, which fits since the app saved it as one record.
-  const sizeOf = v => !v || typeof v !== 'object' ? (typeof v === 'string' ? v.length * 2 : 8) : ArrayBuffer.isView(v) ? v.buffer.byteLength : v instanceof ArrayBuffer ? v.byteLength : Object.values(v).reduce((n, x) => n + sizeOf(x), 16);   // a view is stored with its whole buffer
-  function sliced(stores) {
-    const out = [];
-    for (const [where, s] of Object.entries(stores)) {
-      let p = null, n = 0;
-      s.k.forEach((k, i) => {
-        const z = sizeOf(s.v[i]);
-        if (!p || n + z > SLICE_MAX) { out.push(p = { where, k: [], v: [] }); n = 0; }
-        p.k.push(k); p.v.push(s.v[i]); n += z;
-      });
-    }
-    return out;
-  }
-  const slicesOf = id => IDBKeyRange.bound(id + '|', id + '|\uffff');
-  // Everything in one transaction, so a closed tab or a full disk leaves no part of a copy behind.
-  const inCopies = (db, fn) => new Promise((res, rej) => {
-    const tx = db.transaction(['meta', 'data'], 'readwrite');
-    tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
-    try { fn(tx.objectStore('meta'), tx.objectStore('data')); } catch (e) { rej(e); try { tx.abort(); } catch {} }
-  });
-  const dropCopy = (meta, data, id) => { meta.delete(id); data.delete(id); data.delete(slicesOf(id)); };
-  // o.state: this copy is for an update, and how that went: running, done, failed or stopped. o.replace: the id of the copy this one takes the place of.
-  async function snapshot(why, toV, o = {}) {
-    const ls = {}; for (const k of lsKeys('gs.')) ls[k] = localStorage.getItem(k);
-    const stores = {};
-    for (const [dbName, name] of STORES) await withDb(dbName, async db => { if (db.objectStoreNames.contains(name)) stores[dbName + '/' + name] = await readAll(db, name); });
-    if (!Object.keys(ls).length && !Object.values(stores).some(s => s.k.length)) return null;   // a brand-new browser has nothing to keep
-    const t = Date.now(), id = t + '-' + Math.random().toString(36).slice(2, 6), m = { id, t, why, app: APP_VERSION, fromV: version(), toV, ...(o.state ? { state: o.state } : {}) };
-    const db = await safetyDb();
-    try {
-      if (o.state) live();
-      await inCopies(db, (meta, data) => {
-        data.put({ ls }, id); sliced(stores).forEach((p, i) => data.put(p, id + '|' + i)); meta.put(m, id);
-        if (o.replace) dropCopy(meta, data, o.replace);
-      });
-      const old = (await readAll(db, 'meta')).v.sort((a, b) => b.t - a.t).slice(SNAP_KEEP);
-      if (old.length) await inCopies(db, (meta, data) => { for (const c of old) dropCopy(meta, data, c.id); });
-    } finally { db.close(); }
-    return m;
-  }
-  const snapshots = () => withDb(SAFETY_DB, async db => db.objectStoreNames.contains('meta') ? (await readAll(db, 'meta')).v.sort((a, b) => b.t - a.t) : []).then(l => l || []);
-  const readCopy = id => withDb(SAFETY_DB, db => new Promise((res, rej) => {
-    const tx = db.transaction('data'), o = tx.objectStore('data'), a = o.get(id), b = o.getAll(slicesOf(id));
-    tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
-    tx.oncomplete = () => {
-      if (!a.result) return res(null);
-      const stores = {};
-      for (const p of b.result) { const s = stores[p.where] ||= { k: [], v: [] }; s.k = s.k.concat(p.k); s.v = s.v.concat(p.v); }
-      res({ ls: a.result.ls, stores });
-    };
-  }));
-  const markCopy = (id, state) => withDb(SAFETY_DB, async db => { const all = await readAll(db, 'meta'), c = all.v.find(x => x.id === id); if (c) await writeAll(db, 'meta', o => o.put({ ...c, state }, id)); }).catch(e => console.error(e));
-  // Everything a safety copy holds goes back exactly as it was, and anything added since goes, even from a store that didn't exist yet.
-  // Papers aren't in a copy and stay, so a download opened since keeps its row, with no marks. That way Forget can still reach it and an undo finds its papers.
-  async function putBackData(rec) {
-    const was = await withDb(KEEP_DB, db => db.objectStoreNames.contains('meta') ? readAll(db, 'meta') : null);
-    for (const k of lsKeys('gs.')) localStorage.removeItem(k);
-    for (const [k, v] of Object.entries(rec.ls)) localStorage.setItem(k, v);
-    for (const [dbName, name] of STORES) {
-      const s = rec.stores[dbName + '/' + name] || { k: [], v: [] };
-      await withDb(dbName, db => db.objectStoreNames.contains(name) ? writeAll(db, name, o => { o.clear(); s.k.forEach((k, i) => o.put(s.v[i], k)); }) : null);
-    }
-    await withDb(KEEP_DB, async db => {
-      if (!db.objectStoreNames.contains('papers') || !db.objectStoreNames.contains('meta')) return;
-      const papers = (await keysOf(db, 'papers')).filter(k => !String(k).includes('|')), now = await readAll(db, 'meta');   // a big download's pieces are "id|..."; the id alone is the download
-      await writeAll(db, 'meta', o => {
-        now.k.forEach((k, i) => { if (now.v[i].papers && !papers.includes(k)) o.put({ ...now.v[i], papers: false }, k); });
-        for (const k of papers) if (!now.k.includes(k)) {
-          const row = was && was.v[was.k.indexOf(k)];
-          o.put({ ...(row || { id: k, name: 'A download', n: 0, t: Date.now() }), scored: 0, papers: true }, k);
-        }
-      });
-    });
-  }
-  // The button on the start screen. How things are now is kept first, so a wrong click can be undone too.
-  async function putBack(id) {
-    const rec = await readCopy(id);
-    if (!rec) throw new Error('That safety copy is gone');
-    await snapshot('Before putting back an earlier safety copy', version());
-    await putBackData(rec);
-  }
-  // Forget means gone, so a forgotten download comes out of every safety copy too, and Put back can't bring it back.
-  const forget = id => withDb(SAFETY_DB, db => !db.objectStoreNames.contains('data') ? null : new Promise((res, rej) => {
-    const tx = db.transaction('data', 'readwrite'), c = tx.objectStore('data').openCursor(), mine = k => k === id || String(k).startsWith(id + '|');   // late files and Word edits are keyed "id|..."
-    tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
-    c.onsuccess = () => {
-      const x = c.result; if (!x) return;
-      const r = x.value;
-      if (r.ls) {
-        for (const k of Object.keys(r.ls)) if (k.includes(id)) delete r.ls[k];
-        if (r.ls['gs.batches']) { try { const b = JSON.parse(r.ls['gs.batches']); delete b[id]; r.ls['gs.batches'] = JSON.stringify(b); } catch {} }
-        x.update(r);
-      } else if (r.k.some(mine)) {   // the rest of a slice stays; a slice that's left empty does no harm
-        const on = r.k.map(k => !mine(k));
-        x.update({ where: r.where, k: r.k.filter((_, i) => on[i]), v: r.v.filter((_, i) => on[i]) });
-      }
-      x.continue();
-    };
-  }));
+  const { STORES, lsKeys, withDb, readAll, writeAll, markCopy, snapshot, snapshots, readCopy, putBack, putBackData, forget } = makeSafetyCopies({ APP_VERSION, version, live });
 
   /* format changes */
   const m = {

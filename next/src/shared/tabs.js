@@ -9,7 +9,7 @@
 //   gsc.finish       changes just before that: the others save what is half typed or waiting, saying gsc.saving.<window> until done.
 //   gsc.dev          this browser's own id, for the merge stamps.
 // What a window does when it hears one of these is the screen's: it registers with on(). No DOM is used here.
-import { text } from './ls.js';
+import { text, textStrict } from './ls.js';
 
 export const TAB = (() => { try { return crypto.getRandomValues(new Uint32Array(1))[0].toString(36); } catch { return Math.random().toString(36).slice(2, 8); } })();
 const raw = k => text(k);
@@ -26,7 +26,7 @@ export function on(kind, f) { heard[kind].add(f); return () => heard[kind].delet
 // false once another window has started replacing everything: from then on this window writes nothing (src/saving.js tabLive).
 export function live() {
   if (halted) return false;
-  const v = raw('gsc.over');
+  const v = textStrict('gsc.over');
   if (v === overSeen) return true;
   halted = true;
   fire('stopped');
@@ -39,16 +39,16 @@ let reload = () => { try { location.reload(); } catch {} };
 export const onReload = f => { reload = f; };   // for tests
 
 export function stamp(id, t) { const v = TAB + ':' + t; return put('gsc.saved.' + id, v) ? v : raw('gsc.saved.' + id); }
-export const savedStamp = id => raw('gsc.saved.' + id);
+export const savedStamp = id => textStrict('gsc.saved.' + id);
 // This browser's id (src/folder.js devId): made the first time it is needed.
 export function devId() {
-  let d = raw('gsc.dev');
+  let d = textStrict('gsc.dev');
   if (!d) { d = 'd' + crypto.getRandomValues(new Uint32Array(2)).join('').slice(0, 12); put('gsc.dev', d); }
   return d;
 }
 // Forgetting a download (src/app/kept.js forgetKept): the other windows close it.
 export const forget = id => put('gsc.forgot.' + id, String(Date.now()));
-export const forgotSince = (id, opened) => +(raw('gsc.forgot.' + id) || 0) > (opened || 0);
+export const forgotSince = (id, opened) => +(textStrict('gsc.forgot.' + id) || 0) > (opened || 0);
 
 // This window is about to replace everything, so the others get a moment to finish first: long enough to hear, and then as long
 // as any of them says it is still saving (src/saving.js tabsFinish).

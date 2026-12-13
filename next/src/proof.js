@@ -16,6 +16,7 @@ import * as whole from './whole/index.js';
 import { carryLs, LS_LOCAL } from './whole/folder.js';
 import * as idb from './shared/idb.js';
 import * as tabs from './shared/tabs.js';
+import { saving } from './services/saving.js';
 
 // Every typed accessor, found by what it names.
 const all = [students, planning, device].flatMap(m => Object.values(m)).filter(a => a && typeof a === 'object');
@@ -47,4 +48,5 @@ const coverage = () => Object.entries(DATABASES).flatMap(([db, x]) => Object.key
   .concat(LOCAL.filter(e => e[2] === 'work' && !keyAcc(e[0].endsWith('.') ? e[0] + 'x' : e[0])).map(e => 'localStorage:' + e[0]));
 
 whole.startWhole();
-window.__next = { dumpRaw, rewriteAll, coverage, start, stop, lockState, takeOver, students, planning, crossings, write: { ...studentWrites, ...planningWrites }, studentUndo, undo, whole, carryLs, LS_LOCAL: LS_LOCAL.source, idb, tabs };
+window.__next = { dumpRaw, rewriteAll, coverage, start, stop, lockState, takeOver, students, planning, crossings, write: { ...studentWrites, ...planningWrites }, studentUndo, undo, whole, carryLs, LS_LOCAL: LS_LOCAL.source, idb, tabs,
+  saving, safety: () => import('./whole/safety.js') };

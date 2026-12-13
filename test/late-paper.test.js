@@ -42,8 +42,10 @@ async function lateFile(page, dir, name) {
   await page.waitForFunction(n => { const b = window.__gs.state().batch; return b && b.students.some(s => s.key === n && s.files.length); }, { timeout: 30000 }, name);
 }
 async function scoreHim(page, name, pts) {
+  await page.waitForFunction(n => window.__gs.state().batch?.students?.length === n && document.querySelectorAll('#stuList .stu').length === n, {}, NAMES.length);
   await goToStudent(page, await page.evaluate(n => window.__gs.state().batch.students.findIndex(s => s.key === n), name));
   await page.waitForSelector('#ptsIn');
+  await page.waitForFunction(name => document.querySelector('#paper .who h2')?.innerText === name, {}, name);
   await page.$eval('#ptsIn', e => { e.focus(); e.select(); }); await page.keyboard.type(pts); await page.keyboard.press('Tab');
   await settle(page);
 }

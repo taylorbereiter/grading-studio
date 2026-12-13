@@ -74,10 +74,14 @@ const MANIFEST = { name: 'Grading Studio', short_name: 'Grading Studio', descrip
 function writeEngines() {
   const src = fs.readFileSync(path.join(ROOT, 'src/merge.js'), 'utf8');
   const out = '// MADE BY next/build.js FROM src/merge.js. Do not edit: change src/merge.js and build again.\n/* eslint-disable */\n' + src +
-    '\nexport { hashOf, recHash, revsOf, stampData, workCounts, workVec, libPrev, stampLib, mergeLib, mergeWork, mergeStates, mergeLs, focusShared, planTimeMerge, taughtInMerge, vJoin, tabDiffers, tabMerge, mergePlan, libLinked, libFollow, libHold, snapKeep };\n';
+    '\nexport { syncListing, syncRevision, syncGrading, syncPlanner, driveMerge, folderDocument, checkDownloads, checkBackup, checkedDownload, checkArchive, removalStatus, hashOf, recHash, revsOf, stampData, workCounts, workVec, libPrev, stampLib, mergeLib, mergeWork, mergeStates, mergeLs, focusShared, planTimeMerge, taughtInMerge, vJoin, tabDiffers, tabMerge, mergePlan, libLinked, libFollow, libHold, snapKeep };\n';
   fs.mkdirSync(path.join(NEXT, 'src/engines'), { recursive: true });
   const f = path.join(NEXT, 'src/engines/merge.js');
   if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== out) fs.writeFileSync(f, out);
+  // Use the identical safety-copy reader and writer in Classic and the new app.
+  const safety = '// MADE BY next/build.js FROM src/safety-copy.js. Do not edit.\n' + fs.readFileSync(path.join(ROOT, 'src/safety-copy.js'), 'utf8') + '\nexport { makeSafetyCopies };\n';
+  const sf = path.join(NEXT, 'src/engines/safety-copy.js');
+  if (!fs.existsSync(sf) || fs.readFileSync(sf, 'utf8') !== safety) fs.writeFileSync(sf, safety);
   writePlanner();
   writeActivities(); writePbank();
   writeGrading();
@@ -418,6 +422,7 @@ export const tnRngSet = r => { tnRng = r; };
   ], `let lib = { me: null };
 export const useLib = l => { lib = l || { me: null }; };
 `, ['lib'], ['gcore']],
+  ['gpaper', ['queuePapers'], '', [], []],   // same atomic paper replacement in either app
   ['gkept', [
     // where each kept download stands and Today's groups (src/app/screens.js keptState, keptBack; src/app/kept.js cardOfKept;
     // src/today.js homeGroups; src/shell.js classLeft), for Home and the sidebar, read from the library and kept rows they are

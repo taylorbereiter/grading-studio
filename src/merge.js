@@ -5,6 +5,93 @@
 // If each has seen something the other hasn't, both changed since they last matched, and she's shown both. Times only break a tie the order can't,
 // which is when an old record has no history to go on.
 // An old record stands for its own content, as { '~hash': 1 }. Its first change keeps that entry, so the changed copy is known to come after the old one.
+// The take-home file and year archive carry the same grading records in
+// both apps. A row advertising grades or papers is not the work itself.
+function checkDownloads(state, ls, papers) {
+  if ('gs.lib' in ls && !Array.isArray(JSON.parse(ls['gs.lib'])?.classes)) throw new Error('Unreadable library');
+  for (const [id, m] of Object.entries(state.meta)) {
+    if (!syncMap(m) || ((m.scored || m.marked || m.partial || m.fb) && !syncMap(state.work[id]?.s))) throw new Error('Missing work');
+    if (m.papers && !papers.has(id)) throw new Error('Missing papers');
+  }
+  for (const w of Object.values(state.work)) if (!w || typeof w !== 'object' || Array.isArray(w)) throw new Error('Unreadable work');
+}
+function checkBackup(want, got) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const records = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => same(a[k], b[k]));
+  return records(want.work, got.work) && records(want.meta, got.meta) && same(want.tomb, got.tomb) &&
+    same(want.ls, got.ls) && want.plan === (got.plan || []).length &&
+    want.papers.every(id => got.papers[id]?.entries.length);
+}
+// A browser download can be canceled or renamed after we hand it off.
+// Compare the actual file with the authenticated copy in bounded pieces.
+async function checkedDownload(blob, file) {
+  if (!file) throw new DOMException('Canceled', 'AbortError');
+  const mismatch = () => { throw Object.assign(new Error('Different download'), { download: true }); };
+  if (!blob.size || file.size !== blob.size) mismatch();
+  const step = 4 * 1024 * 1024;
+  for (let i = 0; i < blob.size; i += step) {
+    const read = async b => new Uint8Array(await b.slice(i, i + step).arrayBuffer());
+    const [a, b] = await Promise.all([read(blob), read(file)]);
+    if (a.length !== Math.min(step, blob.size - i) || b.length !== a.length) mismatch();
+    for (let j = 0; j < a.length; j++) if (a[j] !== b[j]) mismatch();
+  }
+  return file.name;
+}
+// Download rows do not change when someone edits a typed grade. Count the
+// newer quick/full copies as well, and warn separately about library edits.
+// A timestamp alone can never prove that every kind of work was backed up.
+function removalStatus(A, ls, last) {
+  const ids = [...new Set([...Object.keys(A.meta), ...Object.keys(A.work)])];
+  const newer = ids.filter(id => Math.max(A.meta[id]?.t || 0, A.work[id]?.t || 0) > last).length;
+  const lib = JSON.parse(ls['gs.lib'] ?? '{"classes":[]}');
+  if (!Array.isArray(lib?.classes)) throw new Error('Unreadable library');
+  const changed = [...libWalk(lib).values()].some(({ node }) => node.at > last ||
+    Object.values(node.typed?.s || {}).some(r => r?.t > last) || Object.values(node.typed?.gone || {}).some(t => t > last)) ||
+    Object.values(lib.gone || {}).some(r => r?.t > last);
+  const stamp = hashOf([A, ls['gs.lib'], ls['gs.bank'], ls['gs.rubrics'], ls['gs.school'], last]);
+  return { n: ids.length, last, newer, changed, stamp };
+}
+// Reading, writing and authenticating an archive can take minutes. A tab
+// may have saved more work by the time all windows have finished saving.
+function checkArchive(stamp, state, ls) {
+  if (!stamp || removalStatus(state, ls, 0).stamp !== stamp) throw Object.assign(new Error('Work changed during archive'), { changed: true });
+}
+// Drive has two different file formats. Only an explicit, empty listing
+// means "create a new file". Unrecognized bytes must stay recoverable.
+const syncMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
+// Check the temporary file before it can replace the previous good one.
+// A truncated record is recoverable only if the other copy is readable.
+function folderDocument(name, raw) {
+  const o = JSON.parse(raw);
+  if (!syncMap(o) ||
+      (name === 'library.json' && (!syncMap(o.ls) || ('gs.lib' in o.ls && !Array.isArray(JSON.parse(o.ls['gs.lib'])?.classes)))) ||
+      (name === 'work.json' && !syncMap(o.s)) ||
+      (name === 'gs-folder.json' && (o.app !== 'Grading Studio' || o.v !== 1))) throw new Error('Unreadable ' + name);
+  return o;
+}
+function syncListing(result) {
+  const files = result?.files;
+  if (!Array.isArray(files) || files.length > 1 || result.nextPageToken || result.incompleteSearch || (files.length && (typeof files[0]?.id !== 'string' || !files[0].id))) throw new Error('Unclear Drive listing');
+  return files.length ? { id: files[0].id } : null;
+}
+function syncRevision(v) {
+  if (!/^\d+$/.test(String(v))) throw new Error('Missing Drive version');
+  return String(v);
+}
+function syncGrading(g) {
+  if (g?.app !== 'Grading Studio sync' || g.v !== 1 || !Array.isArray(g.lib?.classes) ||
+      ![g.work, g.meta, g.tomb, g.ls].every(syncMap) || (g.files != null && !syncMap(g.files)) ||
+      Object.values(g.work).some(w => !syncMap(w?.s))) throw new Error('Unreadable grading file');
+  checkDownloads(g, g.ls, new Set());
+  return g;
+}
+function syncPlanner(g) {
+  if (![g?.lessons, g?.kv, g?.gone].every(syncMap) || g.app != null || g.v != null ||
+      Object.entries(g.lessons).some(([id, l]) => !id || l?.id !== id) ||
+      Object.values(g.kv).some(k => !syncMap(k) || !('v' in k)) ||
+      [g.lite, g.big].some(x => x != null && !syncMap(x))) throw new Error('Unreadable Planner file');
+  return g;
+}
 const mHash = s => {
   let h1 = 0x811c9dc5, h2 = 0x1234567;
   for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822519); }
@@ -543,7 +630,62 @@ function libWalk(l) {
 const nodeParts = e => ({ p: e.parent, ...e.fields });
 const nodeHash = e => hashOf(nodeParts(e));
 const nodeV = e => e.node.v || (h => h ? { ['~' + h]: 1 } : {})(nodeHash(e));
-const fieldHashes = e => { const o = {}; for (const [k, x] of Object.entries(nodeParts(e))) { const h = hashOf(x); if (h) o[k] = h; } return o; };
+// The existing field history can also track a single student's typed grade.
+// Older copies ignore these entries and may carry them through an edit.
+// Only trust a clock if its content tag still matches the actual value.
+// Class grades are stored by term, then student. Two devices' edits to
+// different criteria in the same row must travel together. Project each
+// criterion or prediction onto the same per-cell merge as typed scores.
+// The tuple is only used in memory. Stored history keys contain a hash.
+const gradeField = (k, type) => type === 'i' ? k === 'typed' : type === 'c' && (k === 'lv' || k === 'pred');
+const scorePrefix = k => k === 'typed' ? 'score:' : 'score:' + k + ':';
+const typedKey = (n, k) => scorePrefix(k) + mHash(n);
+function scoreRows(k, value) {
+  if (k === 'typed') return value || {};
+  const s = Object.create(null), gone = Object.create(null);
+  for (const [term, rows] of Object.entries(value || {})) for (const [student, row] of Object.entries(rows)) {
+    for (const part of k === 'pred' ? ['g'] : Object.keys(row)) {
+      if (part === 't') continue;
+      const key = JSON.stringify([term, student, part]);
+      if (row[part] == null) gone[key] = row.t;
+      else s[key] = { v: row[part], t: row.t };
+    }
+  }
+  return { s, gone };
+}
+function termRows(k, s, gone) {
+  const out = Object.create(null);
+  for (const n of k === 'pred' ? [...Object.keys(s), ...Object.keys(gone)] : Object.keys(s)) {
+    const [term, student, part] = JSON.parse(n), rows = out[term] ||= Object.create(null);
+    const r = rows[student] ||= Object.create(null);
+    if (s[n]) r[part] = s[n].v;
+    const t = s[n]?.t || gone[n];
+    if (t && !(r.t >= t)) r.t = t;
+  }
+  return out;
+}
+const typedNames = a => [...Object.keys(a.s || {}), ...Object.keys(a.gone || {})];
+const typedRow = (a, n) => {
+  const r = a.s && Object.hasOwn(a.s, n) && a.s[n];
+  return r && !(a.gone && a.gone[n] > (r.t || 0)) ? r : null;
+};
+const typedHash = r => { if (!r) return '-'; const { t, ...v } = r; return hashOf(v) || '+'; };
+function typedClock(clock, h) {
+  if (!clock || !clock['=' + h]) return h ? { ['~' + h]: 1 } : {};
+  const v = { ...clock }; delete v['=' + h]; return v;
+}
+const typedStampV = (clock, h) => ({ ...clock, ['=' + (h || '-')]: 1 });
+function fieldHashes(e) {
+  const o = {};
+  for (const [k, x] of Object.entries(nodeParts(e))) {
+    const h = hashOf(x); if (h) o[k] = h;
+    if (x && gradeField(k, e.type)) {
+      const rows = scoreRows(k, x);
+      for (const n of typedNames(rows)) o[typedKey(n, k)] = typedHash(typedRow(rows, n));
+    }
+  }
+  return o;
+}
 const fieldV = (e, k) => (e.node.fv && e.node.fv[k]) || (h => h ? { ['~' + h]: 1 } : {})(hashOf(nodeParts(e)[k]));
 const fieldT = (e, k) => Math.max(0, ...Object.values((e.node.fv && e.node.fv[k]) || {}).filter(n => n > 1)) || e.node.at || 0;
 function libPrev(l) { const m = new Map(); for (const e of libWalk(l).values()) m.set(e.id, { h: nodeHash(e), v: e.node.v, fh: fieldHashes(e), fv: e.node.fv }); return m; }
@@ -555,7 +697,10 @@ function stampLib(l, prev, dev, now) {
       e.node.v = vBump((p && p.v) || (p ? { ['~' + p.h]: 1 } : {}), dev, now); e.node.at = now;
       if (p) {
         const fv = { ...p.fv };
-        for (const k of new Set([...Object.keys(fh), ...Object.keys(p.fh)])) if (fh[k] !== p.fh[k]) fv[k] = vBump(fv[k] || (p.fh[k] ? { ['~' + p.fh[k]]: 1 } : {}), dev, now);
+        for (const k of new Set([...Object.keys(fh), ...Object.keys(p.fh)])) if (fh[k] !== p.fh[k]) {
+          if (k.startsWith('score:')) fv[k] = typedStampV(vBump(typedClock(fv[k], p.fh[k] || (fv[k] ? '-' : '')), dev, now), fh[k]);
+          else fv[k] = vBump(fv[k] || (p.fh[k] ? { ['~' + p.fh[k]]: 1 } : {}), dev, now);
+        }
         e.node.fv = fv;
       }
     }
@@ -623,15 +768,35 @@ function mergeLib(a0, b0, o = {}) {
     if (y.type === 'c' && blankClass(y.node)) { kept.set(id, x); continue; }
     const vx = nodeV(x), vy = nodeV(y), ge = vGeq(vx, vy), le = vGeq(vy, vx);
     if (ge && !le) { kept.set(id, x); continue; }
-    if (le && !ge) { kept.set(id, y); if (x.type === 'c') rosterNote(notes, x, y); else notes.push({ kind: 'changed', type: x.type, name: y.fields.name }); continue; }
+    if (le && !ge) {
+      kept.set(id, y);
+      if (x.type === 'c') rosterNote(notes, x, y);
+      // The preview uses these notes to decide whether to offer a transfer.
+      // A resolved grade can be the only change coming back to this device.
+      if (x.type !== 'c' || ['lv', 'pred'].some(k => hashOf(x.fields[k]) !== hashOf(y.fields[k]))) {
+        notes.push({ kind: 'changed', type: x.type, name: y.fields.name });
+      }
+      continue;
+    }
     // Both changed, or there's no history to tell by. Field by field: the one that changed it, and if both did, the later time. A roster takes everyone from both, so no name is ever lost by merging.
-    const said = o.answers && o.answers[id] && o.answers[id][SET_ASK + 'setup'], win = (y.node.at || 0) > (x.node.at || 0) ? y : x, m = mergeFields(x, y, win, dev, now, said);
-    // Until she's answered, this copy keeps its own stamps: it hasn't taken in the other's rubric, so the question stays open.
-    const e = { ...win, parent: m.parts.p, fields: {}, node: { ...win.node, v: m.ask ? x.node.v : vBump(vJoin(vx, vy), dev, now), at: m.ask ? x.node.at : now, fv: m.fv } };
+    const answers = (o.answers && o.answers[id]) || {}, said = answers[SET_ASK + 'setup'], win = (y.node.at || 0) > (x.node.at || 0) ? y : x, m = mergeFields(x, y, win, dev, now, answers);
+    // Leave the question open until the teacher has chosen a rubric or grade.
+    const pending = m.ask || m.scores.length;
+    const e = { ...win, parent: m.parts.p, fields: {}, node: { ...win.node, v: pending ? x.node.v : vBump(vJoin(vx, vy), dev, now), at: pending ? x.node.at : now, fv: m.fv } };
     for (const k of Object.keys(win.fields)) delete e.node[k];
     for (const [k, val] of Object.entries(m.parts)) if (k !== 'p' && val !== undefined) e.fields[k] = e.node[k] = val;
     if (m.ask) { asks.push({ key: SET_ASK + 'setup', part: 'setup', id, name: e.fields.name, batchId: e.fields.batchId, a: x.fields.setup, b: y.fields.setup, ta: fieldT(x, 'setup'), tb: fieldT(y, 'setup'), there: y.node }); cards[id] = 'ask'; }
     else if (m.chose) cards[id] = said;
+    for (const score of m.scores) {
+      const anon = [o.a, o.b].some(w => w && [x, y].some(z => w[z.fields.batchId]?.anon?.on));
+      if (score.term != null) {
+        const terms = [...(a.book?.terms || []), ...(b.book?.terms || [])];
+        const term = terms.find(t => t.id === score.term);
+        score.period = term?.name || score.term;
+        score.outside = !score.period && !!terms.length;
+      }
+      asks.push({ ...score, typed: true, id, name: e.fields.name, there: y.node, anon });
+    }
     if (x.type === 'c' && m.both.includes('names')) {
       const seen = new Set((x.fields.names || []).map(n => n.normalize('NFC'))), add = (y.fields.names || []).filter(n => !seen.has(n.normalize('NFC')));
       e.fields.names = e.node.names = [...(x.fields.names || []), ...add];
@@ -649,13 +814,7 @@ function mergeLib(a0, b0, o = {}) {
       for (const k of new Set([...Object.keys(xa), ...Object.keys(ya)])) out[k] = !xa[k] ? ya[k] : !ya[k] ? xa[k] : (ya[k].t || 0) > (xa[k].t || 0) ? ya[k] : xa[k];
       e.fields.att = e.node.att = out;
     }
-    // an MYP class's term levels and a DP class's predicted grades: student by student within each term, the one saved later
-    for (const f of ['lv', 'pred']) if (x.type === 'c' && m.both.includes(f)) {
-      const xl = x.fields[f] || {}, yl = y.fields[f] || {}, out = {};
-      for (const t of new Set([...Object.keys(xl), ...Object.keys(yl)])) { const a = xl[t] || {}, b = yl[t] || {}; out[t] = {}; for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) out[t][n] = !a[n] ? b[n] : !b[n] ? a[n] : (b[n].t || 0) > (a[n].t || 0) ? b[n] : a[n]; }
-      e.fields[f] = e.node[f] = out;
-    }
-    const other = m.both.filter(k => k !== 'names' && k !== 'info' && k !== 'att' && k !== 'lv' && k !== 'pred');
+    const other = m.both.filter(k => k !== 'names' && k !== 'info' && k !== 'att');
     if (other.length) notes.push({ kind: 'both', type: x.type, name: e.fields.name, rubric: other.includes('setup') });
     else if (m.fromY.some(k => k !== 'names')) notes.push({ kind: 'changed', type: x.type, name: e.fields.name });
     kept.set(id, e);
@@ -721,18 +880,59 @@ function todoMerge(a, b) {
   if (corder) out.corder = corder; else delete out.corder;
   return out;
 }
-// Two copies of an assignment's typed-in scores (src/book.js, bkPut) made one: for each student, whichever copy changed theirs last
-// (each score has its time, t; a score taken out leaves its time in gone). Out of, and the rest, go with the copy changed later.
-function typedMerge(a, b, bLater) {
-  const sa = a.s || {}, sb = b.s || {}, ga = a.gone || {}, gb = b.gone || {}, s = {}, gone = {};
-  for (const n of new Set([...Object.keys(sa), ...Object.keys(sb), ...Object.keys(ga), ...Object.keys(gb)])) {
-    const ta = Math.max(sa[n] ? sa[n].t || 0 : -1, ga[n] || -1), tb = Math.max(sb[n] ? sb[n].t || 0 : -1, gb[n] || -1);
-    const fromB = tb > ta || (tb === ta && bLater), r = fromB ? sb[n] : sa[n], g = fromB ? gb[n] : ga[n];
-    if (r && !(g > (r.t || 0))) s[n] = r; else if (g) gone[n] = g;
+// The same row edited independently needs a choice, even if the two computers'
+// clocks seem to agree. Times are for display. The choice is valid only for
+// the two values shown, and its history includes both sides on the next sync.
+function typedSide(r) {
+  if (!r) return null;
+  const v = r.p != null ? r.p + '%' : r.v;
+  const points = [...(r.tries || []), v].filter(x => x != null).join(' → ') + (r.xc ? ' +' + r.xc : '');
+  return { g: { points, status: r.st, rubric: Object.entries(r.l || {}).map(([k, x]) => k + ' ' + x), comment: typeof r.fb === 'string' ? r.fb : '' } };
+}
+function typedMerge(field, x, y, bLater, dev, now, answers, scores, fv) {
+  const a = scoreRows(field, x.fields[field]), b = scoreRows(field, y.fields[field]), s = Object.create(null), gone = Object.create(null);
+  // Earlier clients removed a cleared criterion without a tombstone.
+  // An edited term missing a previously present cell is ambiguous. Ask
+  // instead of silently restoring it. A genuinely new cell still travels.
+  const cleared = (side, own, peer) => field === 'lv' && side.node.fv?.lv &&
+    (own || !peer || Object.keys(peer).some(k => k.startsWith('~'))) ? side.node.at || 0 : 0;
+  for (const n of new Set([...typedNames(a), ...typedNames(b)])) {
+    const k = typedKey(n, field), rx = typedRow(a, n), ry = typedRow(b, n);
+    const cx = x.node.fv && x.node.fv[k], cy = y.node.fv && y.node.fv[k];
+    const ta = rx ? rx.t || 0 : a.gone?.[n] || cleared(x, cx, cy);
+    const tb = ry ? ry.t || 0 : b.gone?.[n] || cleared(y, cy, cx);
+    const hx = rx || ta || cx ? typedHash(rx) : '', hy = ry || tb || cy ? typedHash(ry) : '';
+    const vx = typedClock(cx, hx), vy = typedClock(cy, hy), ge = vGeq(vx, vy), le = vGeq(vy, vx);
+    let fromB = le && !ge, v = fromB ? vy : vx, chosen = false;
+    if (hx === hy) { fromB = tb > ta || (tb === ta && bLater); v = vJoin(vx, vy); }
+    else if (ge === le) {
+      // A criterion shares its row time with other criteria. An unrelated
+      // change can update that time while the question is open in a folder.
+      const key = k + ':' + hashOf(field === 'typed' ? [rx, ta, ry, tb] : [hx, vx, hy, vy]), said = answers[key];
+      if (said === 'a' || said === 'b') { chosen = true; fromB = said === 'b'; v = vBump(vJoin(vx, vy), dev, now); }
+      else {
+        const [term, student, part] = field === 'typed' ? [null, n] : JSON.parse(n);
+        const about = term == null ? {} : { term, criterion: field === 'lv' ? part : '', predicted: field === 'pred' };
+        scores.push({ key, student, ...about, a: typedSide(rx), b: typedSide(ry), ta, tb });
+      }
+    }
+    const r = fromB ? ry : rx, h = fromB ? hy : hx;
+    if (r) s[n] = r; else if (h) gone[n] = (fromB ? tb || y.node.at : ta || x.node.at) || now;
+    if (h && (cx || cy || chosen)) fv[k] = typedStampV(v, h);
   }
+  if (field !== 'typed') return termRows(field, s, gone);
   const out = { ...(bLater ? { ...a, ...b } : { ...b, ...a }), s };
   if (Object.keys(gone).length) out.gone = gone; else delete out.gone;
   return out;
+}
+// Keep the individual histories even when a merge only changes another field.
+// This also remembers clearing the very last typed grade on a download.
+function typedHistory(fv, x, y, field = 'typed') {
+  for (const e of [x, y]) for (const [k, v] of Object.entries(e?.node.fv || {})) if (k.startsWith(scorePrefix(field))) {
+    const h = Object.keys(v).find(key => key.startsWith('='));
+    fv[k] = fv[k] && h && fv[k][h] ? vJoin(fv[k], v) : v;
+  }
+  return fv;
 }
 // The Planner on two devices (src/app/drive.js, planSync): each lesson by its own time (updated), each kept setting by its time; a lesson
 // deleted on either side after its last change stays deleted (gone: { 'l:<id>': time }).
@@ -782,29 +982,39 @@ function mergePlan(A, B) {
   for (const k of new Set([...Object.keys(ka), ...Object.keys(kb)])) { const a = ka[k], b = kb[k]; kv[k] = !a ? b : !b ? a : k === 'bank' ? { v: mergeBank(a.v, b.v), t: Math.max(a.t || 0, b.t || 0) } : (b.t || 0) >= (a.t || 0) ? b : a; }
   return Object.keys(lite).length ? { lessons, kv, gone, lite } : { lessons, kv, gone };
 }
-function mergeFields(x, y, win, dev, now, said) {
+function mergeFields(x, y, win, dev, now, answers) {
+  const said = answers[SET_ASK + 'setup'], scores = [];
   const fx = nodeParts(x), fy = nodeParts(y), parts = {}, fv = {}, both = [], fromY = [];
   let ask = false, chose = false;
+  typedHistory(fv, x, y);
   for (const k of new Set([...Object.keys(fx), ...Object.keys(fy)])) {
     const hx = hashOf(fx[k]), hy = hashOf(fy[k]), real = (x.node.fv && x.node.fv[k]) || (y.node.fv && y.node.fv[k]), vx = fieldV(x, k), vy = fieldV(y, k);
     if (hx === hy) { parts[k] = fx[k]; if (real) fv[k] = vJoin(vx, vy); continue; }
     const ge = vGeq(vx, vy), le = vGeq(vy, vx);
-    if (ge && !le) { parts[k] = fx[k]; if (real) fv[k] = vx; }
+    if (ge && !le) { if (gradeField(k, x.type)) typedHistory(fv, x, null, k); parts[k] = fx[k]; if (real) fv[k] = vx; }
     else if (le && !ge) { parts[k] = fy[k]; if (real) fv[k] = vy; fromY.push(k); }
     // a card's rubric decides its grades, so it's hers to choose, as it is for a download with no card
     else if (k === 'setup' && x.type === 'i' && partAsks(k, fx[k], fy[k])) {
       if (said) { parts[k] = (said === 'b' ? fy : fx)[k]; fv[k] = vBump(vJoin(vx, vy), dev, now); chose = true; if (said === 'b') fromY.push(k); }
       else { parts[k] = fx[k]; fv[k] = vx; ask = true; }
     }
-    // scores typed in on two devices (a phone and a computer): student by student, so both sets of scores stay
-    else if (k === 'typed' && fx[k] && fy[k] && typeof fx[k] === 'object' && typeof fy[k] === 'object') { parts[k] = typedMerge(fx[k], fy[k], win === y); fv[k] = vBump(vJoin(vx, vy), dev, now); if (hashOf(parts[k]) !== hx) fromY.push(k); }
+    // Gradebook columns, criterion levels and predictions merge cell by cell.
+    else if (gradeField(k, x.type)) {
+      const before = scores.length;
+      parts[k] = typedMerge(k, x, y, win === y, dev, now, answers, scores, fv);
+      fv[k] = scores.length > before ? vx : vBump(vJoin(vx, vy), dev, now);
+      if (hashOf(parts[k]) !== hx) fromY.push(k);
+    }
     else { parts[k] = (win === y ? fy : fx)[k]; fv[k] = vBump(vJoin(vx, vy), dev, now); both.push(k); if (win === y) fromY.push(k); }
   }
-  return { parts, fv, both, fromY, ask, chose };
+  return { parts, fv, both, fromY, ask, chose, scores };
 }
 function vJoinNode(x, y) {
   if (!x.node.v && !y.node.v) return x;
-  return { ...x, node: { ...x.node, v: vJoin(nodeV(x), nodeV(y)) } };
+  const node = { ...x.node, v: vJoin(nodeV(x), nodeV(y)) };
+  const fv = typedHistory({ ...node.fv }, x, y);
+  if (Object.keys(fv).length) node.fv = fv;
+  return { ...x, node };
 }
 function rosterNote(notes, x, y) {
   const was = x.fields.names || [], now = y.fields.names || [], add = now.filter(n => !was.includes(n)), drop = was.filter(n => !now.includes(n));
@@ -825,10 +1035,42 @@ function libFollow(m, rows, dev, now) {
     m.toA = m.toB = true;
   }
 }
+// Background sync cannot answer a grading question. Leave both copies alone
+// until the teacher chooses, then re-read them and check both values again.
+// A concurrent edit to a forgotten download still brings that work back.
+function driveMerge(A, B, lib, dev, now, choice) {
+  const key = q => q.id + '|' + q.key, sig = q => hashOf([key(q), q.a, q.b, q.ta, q.tb]);
+  const seen = new Set(choice ? choice.asks.map(sig) : []), asks = [], answers = {};
+  const collect = rows => {
+    for (const q of rows) {
+      if (q.gone) { answers['!' + q.id] = 'back'; continue; }
+      asks.push(q);
+      const v = seen.has(sig(q)) && choice.picked[key(q)];
+      if (v === 'a' || v === 'b') (answers[q.id] ||= {})[q.key] = v;
+    }
+  };
+  const cards = () => mergeLib(lib, B.lib, { a: A.work, b: B.work, dev, now, answers });
+  let libm = cards();
+  if (libm.asks.length) { collect(libm.asks); libm = cards(); }
+  for (const w of Object.values(A.work)) if (libm.mapA[w.cls]) w.cls = libm.mapA[w.cls];
+  for (const w of Object.values(B.work)) if (libm.mapB[w.cls]) w.cls = libm.mapB[w.cls];
+  const work = () => mergeStates(A, B, { dev, now, answers, linked: libLinked(libm.lib, libm.cards) });
+  let plan = work();
+  if (plan.asks.length) { collect(plan.asks); plan = work(); }
+  if (libm.asks.length || plan.asks.length) return { asks };
+  libFollow(libm, plan.rows, dev, now);
+  return { libm, plan };
+}
 // A card put back as the other copy has it, in a saved library: a question she hasn't answered leaves the other copy as it was.
 function libHold(text, held) {
   const l = JSON.parse(text);
-  for (const e of libWalk(l).values()) if (held[e.id]) { for (const k of Object.keys(e.node)) delete e.node[k]; Object.assign(e.node, held[e.id]); }
+  for (const e of libWalk(l).values()) if (held[e.id]) {
+    // A disputed class grade must not put the old assignments back.
+    const units = e.node.units;
+    for (const k of Object.keys(e.node)) delete e.node[k];
+    Object.assign(e.node, held[e.id]);
+    if (e.type === 'c') e.node.units = units;
+  }
   return JSON.stringify(l);
 }
 // Two copies of the school resources list (school.js) made one. Each item carries when it was last changed, a deleted one too,

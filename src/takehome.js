@@ -53,12 +53,15 @@ async function takeWrite(sink, pass, onp, stop, more) {
   await keepWait;   // a big download may still be going in
   const A = await localState();
   const metas = Object.keys(A.meta), ids = [...new Set([...metas, ...Object.keys(A.work)])];
+  const ls = carryLs(), paperIds = await paperHeads();
+  checkDownloads(A, ls, new Set(paperIds));
   await frame({ k: 'info', app: 'Grading Studio', kind: 'take-home', t: Date.now(), from: location.host || 'an offline copy', ver: gsData.APP_VERSION, dataV: gsData.version(), downloads: ids.length, ...((more && more.info) || {}) });
-  await frame({ k: 'ls', ls: carryLs() });
+  await frame({ k: 'ls', ls });
   await frame({ k: 'tomb', tomb: A.tomb });
   for (const id of ids) await frame({ k: 'dl', id, work: A.work[id] || null, meta: A.meta[id] || null });
-  for (const id of await paperHeads()) {   // one file's bytes at a time, however big the download
-    const rec = await kdo('papers', 'readonly', o => o.get(id)), es = (rec && rec.entries) || [];
+  for (const id of paperIds) {   // one file's bytes at a time, however big the download
+    const rec = await kdo('papers', 'readonly', o => o.get(id)), es = rec?.entries;
+    if (!es?.length) throw new TakeError('damaged');
     for (let i = 0; i < es.length; i++) { const data = await keptBytes(id, i, es[i]); if (data) await frame({ k: 'paper', id, label: rec.label || '', path: es[i].path }, data); else await frame({ k: 'paper', id, label: rec.label || '', path: es[i].path, none: true }); }
   }
   await eachRec(addDb, 'files', async (k, rec) => { const { data, ...r } = rec, i = k.indexOf('|'); await frame({ k: 'added', id: k.slice(0, i), lk: k.slice(i + 1), rec: r }, data); });
@@ -68,12 +71,18 @@ async function takeWrite(sink, pass, onp, stop, more) {
     await frame({ k: 'edit', id: k.slice(0, i), path: k.slice(i + 1), t: rec.t || 1, nd: rec.data.length, hasOrig: !!rec.orig }, both);
   });
   await schReady;   // the files of the school resources (school.js)
-  for (const f of schRefs()) { const data = await schBytes(f.hash); if (data) await frame({ k: 'school', hash: f.hash }, data); }
+  for (const item of JSON.parse(ls['gs.school'] || 'null')?.items || []) {
+    if (item.gone || !item.file?.hash) continue;
+    const hash = item.file.hash, rec = await schDo('readonly', o => o.get(hash));
+    if (rec?.data) await frame({ k: 'school', hash }, rec.data);
+  }
   await exTakeFrames(frame);
   // The Planner: its lessons, units, timetable and files, one record at a time (nyPlanFrames, in newyear.js), and its few settings kept by this browser.
   const planN = await nyPlanFrames(frame);
   await frame({ k: 'planls', ls: planLs() });
   if (more && more.onPlan) more.onPlan(planN);
+  if (more?.verify && more.info?.kind === 'year') more.verify.stamp = removalStatus(A, ls, 0).stamp;
+  if (more?.verify) Object.assign(more.verify, { work: A.work, meta: A.meta, tomb: A.tomb, ls, papers: paperIds, plan: planN });
   if (more && more.extra) await more.extra(frame);
   await frame({ k: 'end' });
   await seal(true);
@@ -87,10 +96,31 @@ async function takeSink(name) {
   // A school's policy can block the save dialog. Only her saying no stops here: otherwise it comes as a plain download, which still works.
   try {
     const fh = takeSinkFor || (window.showSaveFilePicker ? await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Grading Studio take-home file', accept: { 'application/octet-stream': [TAKE_EXT] } }] }) : null);
-    if (fh) { const w = await fh.createWritable(); return { name: fh.name, write: b => w.write(b), close: () => w.close(), abort: () => w.abort() }; }
+    if (fh) { const w = await fh.createWritable(); return { name: fh.name, write: b => w.write(b), close: () => w.close(), abort: () => w.abort(), file: () => fh.getFile(), save: async () => {} }; }
   } catch (e) { if (e && e.name === 'AbortError') throw e; console.error(e); }
-  const parts = [];
-  return { name, write: async b => { parts.push(new Blob([b])); }, close: () => saveBlob(name, new Blob(parts, { type: 'application/octet-stream' })), abort: async () => {} };
+  const parts = []; let blob;
+  return { name, write: async b => { parts.push(new Blob([b])); }, close: async () => { blob = new Blob(parts, { type: 'application/octet-stream' }); }, abort: async () => {}, file: async () => blob, plain: true, save: () => saveBlob(name, blob) };
+}
+
+// The save picker reads its file back directly. A download only starts a
+// request to the browser, so check the copy on disk before continuing.
+async function takeConfirmDownload(sink) {
+  if (!sink.plain) return;
+  await sink.save();
+  openDlg('<div class="bh"><h2>' + esc(tr('Check the download')) + '</h2></div>' +
+    '<div class="bb"><label>' + esc(tr('Select the .gswork file you just downloaded to check it before continuing.')) + ' <b>' + esc(sink.name) + '</b>' +
+    '<input id="takeDownloaded" type="file" accept=".gswork"></label></div>' +
+    '<div class="bf"><button class="btn" data-close>' + esc(tr('Cancel')) + '</button></div>', true);
+  const signal = dlgOff.signal;
+  const file = await new Promise(resolve => {
+    dlgGone = () => resolve(null);
+    $('#dlgBox').onclick = e => { if (e.target.closest('[data-close]')) closeDlg(); };
+    $('#takeDownloaded').onchange = e => resolve(e.target.files[0]);
+    $('#takeDownloaded').focus();
+  });
+  if (file) nyProgress($('#dlgBox'))(tr('Check the download'));
+  sink.name = await checkedDownload(await sink.file(), file);
+  if (signal.aborted) throw new DOMException('Canceled', 'AbortError');
 }
 
 /* reading */
@@ -144,7 +174,8 @@ async function takeScan(rd, onp) {
       const f = JSON.parse(td.decode(await rd.read(pos + 4, len)));
       pos += 4 + len;
       seen = Math.max(seen, Math.floor((pos - 1) / rd.chunk));
-      const n = f.n || 0;
+      const n = f.n ?? 0;
+      if (!Number.isSafeInteger(n) || n < 0 || pos + n > rd.plainLen) throw new TakeError('damaged');
       if (f.k === 'info') B.info = f;
       else if (f.k === 'ls') { B.ls = f.ls || {}; try { B.lib = JSON.parse(B.ls['gs.lib']); } catch {} }
       else if (f.k === 'tomb') B.tomb = f.tomb || {};
@@ -163,6 +194,8 @@ async function takeScan(rd, onp) {
     }
   } catch (e) { if (e instanceof TakeError) throw e; console.error(e); throw new TakeError('damaged'); }
   if (pos !== rd.plainLen || !B.info || B.info.app !== 'Grading Studio') throw new TakeError('damaged');
+  try { checkDownloads(B, B.ls, new Set(Object.keys(B.papers))); }
+  catch { throw new TakeError('damaged'); }
   return B;
 }
 const takeSource = (rd, B) => ({
@@ -226,14 +259,20 @@ function openTake() {
     $('#takeStop').onclick = () => { stopped = true; };
     let total = 0; for (const m of keptMeta.values()) total += m.size || 0;
     try {
-      const size = await takeWrite(sink, p1, n => { const b = $('#takeBar'), m = $('#takeMsg'); if (b && total) { b.max = total; b.value = Math.min(n, total); } if (m) m.textContent = 'Packing your work… ' + fmtSize(n) + (total ? ' of about ' + fmtSize(total) : ''); }, () => stopped);
-      store.set('gs.lastBackup', Date.now()); renderBackup();
+      const began = Date.now(), verify = {};
+      const size = await takeWrite(sink, p1, n => { const b = $('#takeBar'), m = $('#takeMsg'); if (b && total) { b.max = total; b.value = Math.min(n, total); } if (m) m.textContent = 'Packing your work… ' + fmtSize(n) + (total ? ' of about ' + fmtSize(total) : ''); }, () => stopped, { verify });
+      const got = await takeScan(await takeOpen(await sink.file(), p1));
+      if (!checkBackup(verify, got)) throw new TakeError('damaged');
+      if (stopped) throw new DOMException('Stopped', 'AbortError');
+      await takeConfirmDownload(sink);
+      store.set('gs.lastBackup', began); renderBackup();
       const lacking = papersLacking();
       end('Done: <b>' + esc(sink.name) + '</b> (' + fmtSize(size) + '). ' + (movingTo() ? 'Now open the new address, <b>' + esc(movingTo()) + '</b>, and use <b>Bring work in</b> in Settings.' : 'Open Grading Studio on the other computer and use <b>Bring work in</b>. The same goes for the trip back.') + (lacking.length ? '<br><br><b>Its papers aren’t in the file for: ' + esc(lacking.join(', ')) + '.</b> Only the marks and scores went. You’ll need those downloads on the other computer.' : ''), 'Done');
     } catch (er) {
       try { await sink.abort(); } catch {}
       if (er && er.name === 'AbortError') return closeDlg();
       console.error(er);
+      if (er?.download) return end(esc(tr('That file doesn’t match the download. Your work here is unchanged.')), 'Close');
       end('The file didn’t finish, so it isn’t usable. ' + (er && er.name === 'QuotaExceededError' ? 'There isn’t enough room on that disk. ' : '') + 'Your work here is fine. Please try again, somewhere with more room.', 'Close');
     }
   };
@@ -311,10 +350,15 @@ function partSide(part, v, other, t, anon) {
   return out.join('');
 }
 // The questions, as a block of radio buttons. Nothing's chosen until she chooses it.
+function conflictTitle(a) {
+  if (a.term == null) return a.name;
+  const period = a.term === '*' ? tr('Whole year') : a.period || (a.outside ? tr('Outside the terms') : tr('This year'));
+  return [a.name, period, a.predicted ? tr('Predicted grades') : a.criterion].filter(Boolean).join(' · ');
+}
 function conflictsHtml(asks, other) {
   return asks.map((a, i) => {
     if (a.gone) return '<div class="cfrow" data-cf="' + i + '"><h3>' + esc(a.name) + '</h3><p>This download was forgotten, but one copy has work on it from after that.</p><label class="chk"><input type="radio" name="cf' + i + '" value="gone"> Leave it forgotten</label><label class="chk"><input type="radio" name="cf' + i + '" value="back"> Bring it back</label></div>';
-    return '<div class="cfrow" data-cf="' + i + '"><h3>' + esc(a.part ? PART_SAY[a.part] : a.anon ? 'A student (anonymous grading is on)' : a.key) + ' <span class="muted">· ' + esc(a.name) + '</span></h3>' + (a.part === 'setup' ? '<p class="muted" style="font-size:14px;margin:0 0 6px">Scores stay saved either way. Totals and percents follow the one you pick.</p>' : a.ca ? '<p class="muted cfrows" style="font-size:14px;margin:0 0 6px">These two copies don’t have the same rubric rows, so each shows its own. ' + (a.off ? 'A score on a row with no match by name in the rows you keep comes in blank, for you to score again.' : 'The one you pick goes onto the rows you keep, row by row.') + '</p>' : '') + '<div class="cfcols">' +
+    return '<div class="cfrow" data-cf="' + i + '"><h3>' + esc(a.part ? PART_SAY[a.part] : a.anon ? 'A student (anonymous grading is on)' : a.student || a.key) + ' <span class="muted">· ' + esc(conflictTitle(a)) + '</span></h3>' + (a.part === 'setup' ? '<p class="muted" style="font-size:14px;margin:0 0 6px">Scores stay saved either way. Totals and percents follow the one you pick.</p>' : a.ca ? '<p class="muted cfrows" style="font-size:14px;margin:0 0 6px">These two copies don’t have the same rubric rows, so each shows its own. ' + (a.off ? 'A score on a row with no match by name in the rows you keep comes in blank, for you to score again.' : 'The one you pick goes onto the rows you keep, row by row.') + '</p>' : '') + '<div class="cfcols">' +
       '<label class="cfside"><span><input type="radio" name="cf' + i + '" value="a"> <b>' + esc(a.la || 'On this computer') + '</b></span>' + (a.part ? partSide(a.part, a.a, a.b, a.ta, a.anon) : sideHtml(a.a, a.ta, a.anon, a.ca)) + '</label>' +
       '<label class="cfside"><span><input type="radio" name="cf' + i + '" value="b"> <b>' + esc(a.lb || other) + '</b></span>' + (a.part ? partSide(a.part, a.b, a.a, a.tb, a.anon) : sideHtml(a.b, a.tb, a.anon, a.cb)) + '</label></div></div>';
   }).join('');
@@ -335,7 +379,7 @@ function conflictsNewest(asks, root) {
 function showConflicts(asks, { title, intro, other, cancel, noNewest }) {
   return new Promise(done => {
     openDlg('<div class="bh"><h2>' + esc(title) + '</h2></div><div class="bb" id="cfBox"><p style="margin-top:0">' + esc(intro) + '</p>' + conflictsHtml(asks, other) + '</div>' +
-      '<div class="bf"><button class="btn" data-cflater>' + esc(cancel) + '</button>' + (noNewest ? '' : '<button class="btn" data-cfnew>Pick the newest for each</button>') + '<button class="btn primary" data-cfok>Use what I picked</button></div>');
+      '<div class="bf"><button class="btn" data-cflater>' + esc(cancel) + '</button>' + (noNewest || asks.some(a => a.typed) ? '' : '<button class="btn" data-cfnew>Pick the newest for each</button>') + '<button class="btn primary" data-cfok>Use what I picked</button></div>');
     const box = $('#dlgBox');
     dlgGone = () => done(null);   // Esc or a click outside is a not now as well
     box.onclick = e => {
@@ -368,7 +412,7 @@ const libHere = () => { const had = store.get('gs.lib', null); return had ? migr
 async function bringPlan(B) {
   const A = await localState(), dev = devId(), now = Date.now(), work = {};
   await addedDates(A, B);
-  const libm = mergeLib(libHere(), B.lib, { dev, now });
+  const libm = mergeLib(libHere(), B.lib, { a: A.work, b: B.work, dev, now });
   for (const w of Object.values(A.work)) if (libm.mapA[w.cls]) w.cls = libm.mapA[w.cls];
   for (const [id, w] of Object.entries(B.work)) work[id] = libm.mapB[w.cls] ? { ...w, cls: libm.mapB[w.cls] } : w;
   const Bm = { ...B, work }, plan = mergeStates(A, Bm, { dev, now, linked: libLinked(libm.lib, libm.cards) });
@@ -413,7 +457,7 @@ async function bringPreview(B, src, label, sub, again) {
       (sameN ? '<p class="muted" style="font-size:14px">' + sameN + (sameN === 1 ? ' download has' : ' downloads have') + ' nothing to bring in.</p>' : '') +
       (asks.length ? '<h3 style="margin:16px 0 6px">' + (asks.every(a => a.notBoth) ? 'These don’t match' : 'Changed in both places') + ': which one do you want?</h3>' + conflictsHtml(asks, label === 'this file' ? 'In the file' : 'In the backup') : '') +
       room + '<p class="muted" style="font-size:14px">A safety copy of how things are now is made first, so you can undo this under Saving and carrying.</p>') + '</div>' +
-    '<div class="bf"><button class="btn" data-close>Cancel</button>' + (asks.length ? '<button class="btn" data-cfnew>Pick the newest for each</button>' : '') + (nothing ? '' : '<button class="btn primary" id="bringGo">Bring it in</button>') + '</div>');
+    '<div class="bf"><button class="btn" data-close>Cancel</button>' + (asks.length && !asks.some(a => a.typed) ? '<button class="btn" data-cfnew>Pick the newest for each</button>' : '') + (nothing ? '' : '<button class="btn primary" id="bringGo">Bring it in</button>') + '</div>');
   const box = $('#dlgBox');
   box.onclick = async e => {
     if (e.target.closest('[data-close]')) return closeDlg();
@@ -440,8 +484,9 @@ async function bringApply(B0, src, shown, answers) {
   if (batch) { commitEditors(); await saveNow(); }
   const { A, B, libm: open, lsSet, plan: openPlan, dev, now } = await bringPlan(B0);
   if ([...openPlan.asks, ...open.asks].some(a => !shown.has(askSig(a)))) return false;
-  const libm = open.asks.length ? mergeLib(libHere(), B.lib, { dev, now, answers }) : open;   // she's answered about a card's rubric
+  const libm = open.asks.length ? mergeLib(libHere(), B.lib, { a: A.work, b: B.work, dev, now, answers }) : open;   // she's answered about a card's rubric
   const plan = mergeStates(A, B, { answers, dev, now, linked: libLinked(libm.lib, libm.cards) });
+  if (libm.asks.length || plan.asks.length) return false;
   libFollow(libm, plan.rows, dev, now);
   batch = null;
   await gsData.snapshot('Before bringing work in', gsData.version());
@@ -489,19 +534,19 @@ async function bringApply(B0, src, shown, answers) {
 const PLAN_LS_SKIP = /^gsp\.(presentTimer|focusRun|focusQ|focusGo|taughtIn)$/;   // the focus session going on stays in this browser, and the phone's notes waiting for the Planner come by sync
 function planLs() {
   const o = {};
-  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('gsp.') && !PLAN_LS_SKIP.test(k)) o[k] = localStorage.getItem(k); } } catch {}
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('gsp.') && !PLAN_LS_SKIP.test(k)) o[k] = localStorage.getItem(k); }
   return o;
 }
 async function planBringPlan(B) {
   const none = { n: 0, lessons: 0, other: 0, empty: false, list: [] };
   if (!B.plan || !B.plan.length || (B.info && B.info.kind === 'year')) return none;
   const have = { lessons: new Set(), kv: new Set() }; let units = 0;
-  const db = await planDb(false);
+  const db = await openSavedDatabase('gs-lessons');
   if (db) {
     try {
       for (const s of ['lessons', 'kv']) for (const k of await idbP(db.transaction(s).objectStore(s).getAllKeys())) have[s].add(k);
       if (have.kv.has('units')) { const u = await idbP(db.transaction('kv').objectStore('kv').get('units')); units = Array.isArray(u) ? u.length : 0; }
-    } catch (e) { console.error(e); } finally { db.close(); }
+    } finally { db.close(); }
   }
   const empty = !have.lessons.size && !have.kv.has('setup') && !units;
   const list = B.plan.filter(r => (r.f.s === 'lessons' || r.f.s === 'kv') && (empty || !have[r.f.s].has(r.f.key)));
@@ -557,26 +602,35 @@ async function restoreBackup(file) {
 /* Remove from this computer */
 const LS_LOOKS = /^gs\.(theme|ink|hl|penW|disp|zoom|panels|rate|arrsize|spsize|sheetall|xall|xedit|rdOpen|calcpos|calchist|gcid|dataV)$/;
 async function removeHere() {
-  const last = store.get('gs.lastBackup', 0), list = [...keptMeta.values()], newer = list.filter(m => (m.t || 0) > last), linked = fld.state !== 'none';
+  const inspect = async () => removalStatus(await localState(), carryLs(), +store.get('gs.lastBackup', 0) || 0);
+  const { n, last, newer, changed, stamp } = await inspect(), linked = fld.state !== 'none';
   const folderLine = linked ? '\n\nYour linked folder “' + fld.name + '” isn’t touched: its files stay where they are, and this browser stops saving to it. To delete them, delete that folder yourself.' : '';
-  const warn = !list.length ? '' : !last ? '\n\nYou haven’t made a take-home file from this browser, so anything done here may not be anywhere else.'
-    : newer.length ? '\n\n' + newer.length + (newer.length === 1 ? ' download has' : ' downloads have') + ' changes since your last take-home file (' + whenOf(last) + '). Those changes aren’t in that file.' : '\n\nYour last take-home file was made ' + whenOf(last) + ', after your last change.';
-  const typed = await askTextDlg('This removes all student work from this browser: ' + list.length + (list.length === 1 ? ' download' : ' downloads') + ' with their papers, marks, scores and comments, plus rosters, units, rubrics, late files, readings, Word edits, school resources, examples and safety copies.' + warn + folderLine + '\n\nPlanner work isn’t touched. This can’t be undone.\n\nType REMOVE to go ahead.', '', { ok: 'Remove from this computer', cancel: 'Keep it', danger: true });
+  const warn = !last ? '\n\nYou haven’t made a take-home file from this browser, so anything done here may not be anywhere else.'
+    : !changed && newer ? '\n\n' + newer + (newer === 1 ? ' download has' : ' downloads have') + ' changes since your last take-home file (' + whenOf(last) + '). Those changes aren’t in that file.'
+    : '\n\n' + tr(changed ? 'Grades or class details have changed since the take-home file from {when}. Make a new file before removing this work.' : 'The take-home file from {when} may be missing recent changes. Check it before removing this work.').replace('{when}', whenOf(last));
+  const typed = await askTextDlg('This removes all student work from this browser: ' + n + (n === 1 ? ' download' : ' downloads') + ' with their papers, marks, scores and comments, plus rosters, units, rubrics, late files, readings, Word edits, school resources, examples and safety copies.' + warn + folderLine + '\n\nPlanner work isn’t touched. This can’t be undone.\n\nType REMOVE to go ahead.', '', { ok: 'Remove from this computer', cancel: 'Keep it', danger: true });
   if (typed == null) return;
   if (typed.trim().toUpperCase() !== 'REMOVE') return sayDlg('That didn’t say REMOVE, so nothing was removed.');
   await keepWait;   // papers still going in would land after the clearing
+  await tabsFinish();
+  if ((await inspect()).stamp !== stamp) return sayDlg(tr('Your work changed. Nothing was removed.'));
   tabsOver('go');   // no other tab writes from here on
-  if (linked) await folderUnlink();
-  batch = null;
-  clearTimeout(saveT); saveBad.clear();
   try {
+    if (fld.state !== 'none') await folderUnlink(async () => {
+      if ((await inspect()).stamp !== stamp) throw Object.assign(new Error('Work changed'), { changed: true });
+    });
+    batch = null;
+    clearTimeout(saveT); saveBad.clear();
     for (const n of ['papers', 'work', 'meta', 'edits']) await kdo(n, 'readwrite', o => o.clear());
     await idbDo('readwrite', o => o.clear());
     await new Promise(res => { const r = indexedDB.deleteDatabase('grading-studio-safety'); r.onsuccess = r.onerror = r.onblocked = () => res(); });
     await schRemoveAll();
     await exRemoveAll();
     await vkClear();   // video files kept in this browser
-  } catch (e) { console.error(e); tabsOver('done'); return sayDlg('Not everything could be removed. Close any other Grading Studio tabs and try again.'); }
+  } catch (e) {
+    console.error(e); tabsOver('done');
+    return sayDlg(e?.changed ? tr('Your work changed. Nothing was removed.') : 'Not everything could be removed. Close any other Grading Studio tabs and try again.');
+  }
   for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('gsc.saved.') || k.startsWith('gsc.forgot.') || k.startsWith('gs.') && !LS_LOOKS.test(k))) localStorage.removeItem(k); }
   try { for (const k of ['gsc.win', 'gsp.focusRun', 'gsp.focusQ', 'gsp.focusGo']) localStorage.removeItem(k); } catch {}   // the focus session going on names the work
   tabsOver('done');

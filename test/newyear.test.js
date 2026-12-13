@@ -4,7 +4,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), http = require('http');
 const { launch } = require('./helpers/chrome');
-const { ROOT, builtHtml, openApp, openZip, goTo, appReady, pickFile, settle, score, closeBox, waitPaper } = require('./helpers/app');
+const { ROOT, builtHtml, openApp, openZip, goTo, appReady, pickFile, catchDownloads, settle, score, closeBox, waitPaper } = require('./helpers/app');
 const { standardFiles, zipOf } = require('./helpers/fixtures');
 const { gradingSeed } = require('./helpers/steady');
 const BASE = require('./helpers/base');   // the current app's pages: classic/ since the switch
@@ -210,6 +210,39 @@ test('a new year: this year goes to a checked file, the classes carry on empty, 
     assert.deepEqual(page.errors, []);
     await close();
   } finally { await ctx.close().catch(() => {}); await srv.close(); }
+});
+
+test('a downloaded year must match before grades can be cleared', async t => {
+  const { page, close } = await openApp(browser, { seed: seed() }); t.after(close);
+  await goTo(page, '#/settings');
+  await page.evaluate(() => { window.showSaveFilePicker = undefined; localStorage.setItem('gs.lastBackup', '123'); });
+  const dl = await catchDownloads(page); t.after(() => dl.close());
+  const state = () => page.evaluate(() => [localStorage.getItem('gs.lib'), localStorage.getItem('gs.b.n1'), window.__gs.kept().size, localStorage.getItem('gs.lastBackup')]);
+  const before = await state();
+  assert.equal(before[2], 2);
+  const make = async () => {
+    await page.click('#yearBtn'); await page.waitForSelector('#nyGo');
+    await page.$eval('#takeP1', (e, p) => { e.value = p; }, PASS);
+    await page.$eval('#takeP2', (e, p) => { e.value = p; }, PASS);
+    const copy = await dl.next(() => page.click('#nyGo'));
+    await page.waitForSelector('#takeDownloaded'); return copy.bytes;
+  };
+  await make();
+  await page.click('#dlgBox [data-close]'); await page.waitForSelector('#takeDownloaded', { hidden: true });
+  assert.deepEqual(await state(), before);
+  const wrong = await make();
+  wrong[wrong.length - 1] ^= 1;
+  t.after(await pickFile(page, '#takeDownloaded', wrong, 'wrong.gswork'));
+  await page.waitForSelector('#nyDone');
+  assert.match(await page.$eval('#nyDone', e => e.textContent), /doesn’t match/);
+  assert.deepEqual(await state(), before);
+  await closeBox(page);
+  const ok = await make();
+  t.after(await pickFile(page, '#takeDownloaded', ok, 'verified.gswork'));
+  await page.waitForSelector('#nyDone', { timeout: 60000 });
+  assert.match(await page.$eval('#nyDone', e => e.textContent), /Everything from 2026–27 is in verified\.gswork/);
+  const after = await state();
+  assert.equal(after[2], 0); assert.ok(+after[3] > 123);
 });
 
 test('nothing is cleared when the file does not check out', async () => {

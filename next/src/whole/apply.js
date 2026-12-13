@@ -13,7 +13,7 @@ export async function localState() {
   for (const [k, v] of await work.entries()) A.work[k] = newer(A.work[k], v);
   for (const [k, v] of await meta.entries()) A.meta[k] = v;
   for (const [k, v] of await edits.entries()) { const i = k.indexOf('|'); (A.edits[k.slice(0, i)] ||= {})[k.slice(i + 1)] = (v && v.t) || 1; }
-  let keys = []; try { keys = await added.keys(); } catch {}
+  const keys = await added.keys();
   for (const k of keys) { const i = k.indexOf('|'); (A.added[k.slice(0, i)] ||= {})[k.slice(i + 1)] = 0; }
   return A;
 }
@@ -47,6 +47,8 @@ export async function applyRow(row, src, from, hold) {
 export async function keptBytes(id, i, e) {
   if (e.parts == null) return e.data || null;
   const out = new Uint8Array(e.size);
-  for (let n = 0, at = 0; n < e.parts; n++) { const part = await papers.get(id + '|' + i + '|' + n); if (!part) throw new Error('A piece of a kept file is missing'); out.set(part, at); at += part.length; }
+  let at = 0;
+  for (let n = 0; n < e.parts; n++) { const part = await papers.get(id + '|' + i + '|' + n); if (!part) throw new Error('A piece of a kept file is missing'); out.set(part, at); at += part.length; }
+  if (at !== out.length) throw new Error('Incomplete paper');
   return out;
 }
