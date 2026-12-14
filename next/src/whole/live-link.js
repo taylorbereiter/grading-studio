@@ -35,6 +35,7 @@ const SIGNAL_APP = 'Grading Studio live-link';
 const CHANNEL_LABEL = 'gs-live';
 
 const DEFAULTS = {
+  pollNegotiatingMs: 50,
   pollConnectingMs: 120,
   pollIdleConnectMs: 500,
   pollDirectMs: 120000,
@@ -224,6 +225,8 @@ export function createLiveLink(options = {}) {
       const base = cfg.backoffStepsMs[idx];
       return base + Math.floor(Math.random() * Math.min(2000, base * 0.1));
     }
+    if (createdByMe) return 0;
+    if (peers.size > 0 || reconnectPeers.size > 0) return cfg.pollNegotiatingMs;
     // Poll fast while actively handshaking; gently relax if no remote peer has appeared yet.
     if (idlePolls <= 4) return cfg.pollConnectingMs;
     return Math.min(cfg.pollIdleConnectMs, cfg.pollConnectingMs + (idlePolls - 4) * 80);
@@ -492,12 +495,12 @@ export function createLiveLink(options = {}) {
         // Offerer immediately issues a fresh offer (toGen: null) using cached lastDoc to avoid an extra read RTT.
         reconnectPeers.set(peerId, nowFn());
         startOffer(peerId, null, false, lastDoc, fileVer).catch(() => {});
-        schedulePoll(cfg.pollConnectingMs);
+        schedulePoll(cfg.pollNegotiatingMs);
       } else {
         // Answerer polls immediately for the offerer's fresh offer; falls back to presence refresh if none arrives.
         reconnectPeers.set(peerId, nowFn());
         lastPresenceAt = nowFn();
-        schedulePoll(cfg.pollConnectingMs);
+        schedulePoll(cfg.pollNegotiatingMs);
       }
     } else if (!hasOpenPeer()) {
       schedulePoll(nextPollDelay());
