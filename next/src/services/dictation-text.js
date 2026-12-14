@@ -1,0 +1,68 @@
+// Pure formatting. Only the recognition results are edited. Keep each already formatted result intact.
+const marks = {
+  comma: ',', 'full stop': '.', period: '.', 'question mark': '?', 'exclamation mark': '!', 'exclamation point': '!',
+  colon: ':', semicolon: ';', 'new line': '\n', 'new paragraph': '\n\n',
+  'open quote': '“', 'close quote': '”', 'open bracket': '(', 'close bracket': ')'
+};
+const command = new RegExp('\\b(literal )?(' + Object.keys(marks).join('|') + ')\\b', 'gi');
+const ends = /[.!?。！？…][”’"')\]]*\s*$/u;
+const begins = s => !s.trim() || ends.test(s) || /\n[ \t]*$/.test(s);
+const noGap = lang => /^(zh|ja)$/.test(lang);
+const gap = (a, b, lang) => {
+  if (!a || !b || noGap(lang) || /\s$|[(\[“‘¿¡]$/u.test(a) || /^[\s.,)\]”’…。！？、，]/u.test(b)) return '';
+  if (/^[!?:;]/.test(b)) return lang === 'fr' ? '\u00a0' : '';
+  return ' ';
+};
+
+function punctuation(s) {
+  return s.replace(command, (all, literal, word, i) => {
+    const key = word.toLowerCase();
+    if (literal) return word;
+    const left = s.slice(0, i).trimEnd(), right = s.slice(i + all.length).trimStart();
+    // Language lessons often talk about the punctuation itself. Leave ambiguous instructions alone.
+    if (/\b(a|an|the|each|every|your|my|its|their|which|second|first|final|last|missing|use|add|needs?|insert|write|after|before|about|say|word|called|is|of|for|in|with|without|another|next|put|at|by|to|during|remove|delete|include|and|or)$/i.test(left)
+      || /^(splice|splices|usage|after|before|between|instead|means|is|goes|belongs|should|marks?|rules?|here|of|in history|at the end)\b/i.test(right)
+      || (!left && right && !/^(open |new )/.test(key) && !/^(close )/.test(key))
+      || /[,:;.!?]$/.test(left) && !/^(open |close |new )/.test(key)) return word;
+    return marks[key];
+  });
+}
+
+function format(raw, before, lang) {
+  const s = raw.trim();
+  if (!s || !/^(en|es|de|fr|pt|zh|ja|ko)$/.test(lang)) return s;
+  if (noGap(lang)) return s;
+  if (/^[“"‘'(\[¿¡]*\p{Lu}/u.test(s) && ends.test(s) && !/[ \t]{2}| [,.]/.test(s)) return s;
+  let v = s.replace(/[ \t]+/g, ' ');
+  if (lang === 'en') v = punctuation(v).replace(/\bi\b/g, 'I');
+  v = v.replace(/[ \t]*\n[ \t]*/g, '\n').replace(/[ \t]+([,.!?;:)\]”])/gu, '$1')
+    .replace(/([(\[“])[ \t]+/gu, '$1').replace(/([,;:!?])(?=\p{L})/gu, '$1 ')
+    .replace(/(\p{Ll}\.)(?=\p{Ll})/gu, '$1 ');
+  if (lang === 'fr') v = v.replace(/([^\s])\s*([?!:;])/g, (_, c, m) => /[?!]/.test(c) ? c + m : c + '\u00a0' + m);
+  if (lang !== 'ko') {
+    if (begins(before)) v = v.replace(/^([\s“"‘'(\[¿¡]*)(\p{Ll})/u, (_, p, c) => p + c.toLocaleUpperCase(lang));
+    v = v.replace(/((?:[.!?][”"’)']* +|\n+)[“"‘'(\[¿¡]*)(\p{Ll})/gu, (_, p, c) => p + c.toLocaleUpperCase(lang));
+    if (lang === 'es') v = v.replace(/([^.!?¿¡\n]+)([?!])/g, (m, clause, mark, at) => {
+      if (!begins(before + v.slice(0, at))) return m;
+      return clause.replace(/^(\s*)/, '$1' + (mark === '?' ? '¿' : '¡')) + mark;
+    });
+  }
+  return v;
+}
+
+// A final is a recognition boundary, not a sentence boundary. Only a real pause or Stop can supply a missing period.
+const unfinished = /\b(a|an|the|and|or|but|if|because|for|from|on|at|with|without|of|in|into|to|that|which|where|when|while|although|so|your|their|my|our|this is|you can|you should|could|would|should|than|is|are|was|were|i)\s*$/i;
+export function dictate(phrases, before = '', after = '', locale = 'en') {
+  const lang = locale.toLowerCase().split('-')[0];
+  let out = '';
+  for (const { words, end } of phrases) {
+    let v = format(words, before + out, lang);
+    if (!v) continue;
+    if (v[0] === '.' && (before + out).trimEnd().endsWith('.')) v = v.slice(1).trimStart();
+    if (v.startsWith('\n') && out && lang === 'en' && /[\p{L}\d]$/u.test(out) && !unfinished.test(out)) out += '.';
+    out += gap(before + out, v, lang) + v;
+    if (lang === 'en' && end && !after.trim() && /[\p{L}\d]$/u.test(out) && (!unfinished.test(out) || /\b(read|carry|go|keep|move) on$/i.test(out))) out += '.';
+  }
+  if (out.endsWith('.') && after.startsWith('.') && !out.endsWith('..')) out = out.slice(0, -1);
+  return out + gap(out, after, lang);
+}
