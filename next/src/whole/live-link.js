@@ -113,6 +113,7 @@ export function createLiveLink(options = {}) {
 
   let fileId = null;
   let fileVer = null;
+  let lastDoc = null;
   let createdByMe = false;
   let writeChain = Promise.resolve();
 
@@ -269,7 +270,9 @@ export function createLiveLink(options = {}) {
       if (v != null) fileVer = v;
       let parsed = null;
       try { parsed = JSON.parse(text); } catch {}
-      return { doc: normalizeDoc(parsed), ver: v, exists: true };
+      const normalized = normalizeDoc(parsed);
+      lastDoc = normalized;
+      return { doc: normalized, ver: v, exists: true };
     } catch (e) {
       if (e && e.status === 404) {
         fileId = null;
@@ -325,6 +328,7 @@ export function createLiveLink(options = {}) {
             if (j && j.version != null) nextVer = String(j.version);
           } catch {}
           if (nextVer != null) fileVer = nextVer;
+          lastDoc = doc;
           if (ver != null && nextVer != null && Number(nextVer) > Number(ver) + 1) {
             metrics.driveConflicts++;
           }
@@ -344,6 +348,7 @@ export function createLiveLink(options = {}) {
         const j = await r.json();
         fileId = j.id;
         fileVer = j.version != null ? String(j.version) : '1';
+        lastDoc = doc;
         createdByMe = true;
         return doc;
       }
@@ -484,9 +489,9 @@ export function createLiveLink(options = {}) {
       backoffIdx = 0;
       setState('connecting');
       if (myId < peerId) {
-        // Offerer immediately issues a fresh offer (toGen: null) rather than racing on a presence write.
+        // Offerer immediately issues a fresh offer (toGen: null) using cached lastDoc to avoid an extra read RTT.
         reconnectPeers.set(peerId, nowFn());
-        startOffer(peerId, null, false).catch(() => {});
+        startOffer(peerId, null, false, lastDoc, fileVer).catch(() => {});
         schedulePoll(cfg.pollConnectingMs);
       } else {
         // Answerer polls immediately for the offerer's fresh offer; falls back to presence refresh if none arrives.
@@ -645,6 +650,8 @@ export function createLiveLink(options = {}) {
     attachChannel(peer, dc);
 
     try {
+      // Overlap Drive read with ICE gathering when we don't already have a fresh baseDoc.
+      const readP = (!baseDoc && fileId) ? readSignalDoc().catch(() => null) : null;
       const offer = await peer.pc.createOffer();
       if (peer.closed) return;
       await peer.pc.setLocalDescription(offer);
@@ -652,6 +659,12 @@ export function createLiveLink(options = {}) {
       if (peer.closed || !peer.pc.localDescription) return;
       const sdp = peer.pc.localDescription.sdp;
       const sigKey = myId + '>' + peerId;
+      let useDoc = baseDoc;
+      let useVer = baseVer;
+      if (readP) {
+        const res = await readP;
+        if (res && res.exists) { useDoc = res.doc; useVer = res.ver; }
+      }
       await updateSignalDoc((doc, now) => {
         doc.peers[myId] = { at: now, gen: myGen };
         doc.sig[sigKey] = {
@@ -664,7 +677,7 @@ export function createLiveLink(options = {}) {
         };
         lastPresenceAt = now;
         return true;
-      }, { baseDoc, baseVer });
+      }, { baseDoc: useDoc, baseVer: useVer });
     } catch {
       if (!peer.closed) closePeer(peerId);
     }
@@ -973,6 +986,7 @@ export function createLiveLink(options = {}) {
     answeredOfferGens.clear();
     fileId = null;
     fileVer = null;
+    lastDoc = null;
     createdByMe = false;
     lastPresenceAt = 0;
     tickQueued = false;
