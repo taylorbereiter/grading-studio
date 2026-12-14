@@ -1036,20 +1036,34 @@ test('both devices can make a second round of concurrent edits to a directly mer
   assert.equal(onDrive(D).f[paths[0]][0].length, 2);
 });
 
-test('an open margin note is not committed, replaced or closed by direct ink', async t => {
-  const { a, b, D } = await direct(t);
-  await b.click('.mk-tools [data-tool="note"]');
-  await b.mouse.click(...await point(b, 0, 300));
-  await b.waitForSelector('.pop textarea');
-  await b.keyboard.type('Keep');
-  await tick(a);
+for (const touch of [false, true]) test('an open margin note keeps its draft and caret during direct ink with ' +
+  (touch ? 'touch' : 'a mouse'), async t => {
+  const { a, b, D, sent } = await direct(t);
+  const [receiver, sender] = touch ? [b, a] : [a, b];
+  await receiver.bringToFront();
+  const press = selector => touch ? receiver.tap(selector) : receiver.click(selector);
+  await press('.mk-tools [data-tool="note"]');
+  const xy = await point(receiver, 0, 300);
+  if (touch) await receiver.touchscreen.tap(...xy);
+  else await receiver.mouse.click(...xy);
+  // The touch screen waits for a tap on the field. Watch the actual
+  // textarea and keep the caret in the middle of its unsaved text.
+  const field = await receiver.waitForSelector('.pop textarea');
+  await press('.pop textarea');
+  await receiver.keyboard.type('Keep going');
+  await field.evaluate(el => el.setSelectionRange(4, 4));
+  await tick(sender);
+  await until(() => sent.some(e => e.to === receiver), 'ink sent to the editing device');
   await pause(200);
-  assert.equal(await b.evaluate(() => __mark.state().activeEditor.ta === document.activeElement), true);
-  await b.keyboard.type(' this');
-  await b.click('.pop [data-a="ok"]');
+  assert.deepEqual(await field.evaluate(el => [
+    !!__mark.state().activeEditor?.note, el.isConnected, el === document.activeElement,
+    el.value, el.selectionStart, el.selectionEnd,
+  ]), [true, true, true, 'Keep going', 4, 4]);
+  await receiver.keyboard.type(' this');
+  await press('.pop [data-a="ok"]');
   await until(async () => await ink(b) === 2 && await ink(a) === 2, 'note and check both appeared', 1600);
   await until(() => onDrive(D)?.f[paths[0]]?.[0]?.length === 2, 'note and check stored');
-  assert.equal(onDrive(D).f[paths[0]][0].find(m => m.t === 'note').text, 'Keep this');
+  assert.equal(onDrive(D).f[paths[0]][0].find(m => m.t === 'note').text, 'Keep this going');
 });
 
 // Read the public exports of the lazy module the screen is using.
