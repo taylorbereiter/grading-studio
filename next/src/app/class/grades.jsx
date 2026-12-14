@@ -3,7 +3,8 @@
 // cell as the current app words it, each type's average and the term grade at the right with why it is what it is, the class
 // average along the foot. The term and percent or points are switches above it; Copy scores copies the table as the current app does.
 import { h, Fragment } from 'preact';
-import { useState, useRef, useLayoutEffect } from 'preact/hooks';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'preact/hooks';
+import { memo } from 'preact/compat';
 import { Segmented, Icon, EmptyState, Button, Menu, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { href, PARTS } from '../router.js';
@@ -11,6 +12,7 @@ import { copyText } from '../../services/clipboard.js';
 import { useBook, classBook, handoff } from './data.js';
 import { engine as B, change } from '../../students/book.js';
 import { prefs } from '../../students/prefs.js';
+import { onSaved } from '../../shared/saved.js';
 import { fmtNum } from '../../engines/gcore.js';
 import { itemIn, ColDialog, TypesDialog, SetupSheet, AddSheet } from './bookedit.jsx';
 import { ChartsSheet } from './charts.jsx';
@@ -23,8 +25,28 @@ import { usePart } from '../parts.js';
 import './lines.js';
 
 // What-if: students left out of the class averages, per class, for this visit only and never saved (src/book.js bkLeftAll).
-const leftAll = {};
-export const leftOf = id => leftAll[id] || (leftAll[id] = new Set());
+// External readers get a snapshot copy; mutations go through toggleLeft/clearLeft, which replace the Set and notify subscribers.
+const leftAll = {}, leftSubs = new Set();
+const notifyLeft = () => leftSubs.forEach(f => f());
+const leftKey = id => String(id);
+export const leftOf = id => new Set(leftAll[leftKey(id)] || []);
+function toggleLeft(id, n) {
+  const k = leftKey(id), next = new Set(leftAll[k] || []);
+  if (next.has(n)) next.delete(n); else next.add(n);
+  leftAll[k] = next;
+  notifyLeft();
+}
+function clearLeft(id) {
+  const k = leftKey(id);
+  if (!leftAll[k] || !leftAll[k].size) return;
+  leftAll[k] = new Set();
+  notifyLeft();
+}
+function useLeft(id) {
+  const k = leftKey(id), [, bump] = useState(0);
+  useEffect(() => { const f = () => bump(n => n + 1); leftSubs.add(f); return () => leftSubs.delete(f); }, []);
+  return leftAll[k] || (leftAll[k] = new Set());
+}
 const onlyOn = () => prefs.get('gs.bkOnly', null) == 1;
 
 const keep = (k, v) => { try { if (v === undefined) return JSON.parse(sessionStorage.getItem('gsn.book.' + k)); sessionStorage.setItem('gsn.book.' + k, JSON.stringify(v)); } catch {} return null; };
@@ -34,8 +56,8 @@ export const typeName = (id, own) => (DEF[id] != null && (!own || B.bkIsDef(id) 
 const day = s => (s ? B.bkDay(s) : '');
 export const pct = v => (v == null ? '' : B.pctAvgText(v));
 
-// One cell as the current app words it (src/book.js bkCellText).
-function Cell({ cell, show, col }) {
+// One cell as the current app words it (src/book.js bkCellText). Rendered directly as VNodes (not a per-cell component) for 30x40 speed.
+function cellNode(cell, show, col) {
   if (col.type === 'xc') return cell && cell.xc ? <span class="bxc">+{fmtNum(cell.xc)}</span> : <span class="none">–</span>;
   if (!cell) return <span class="none">–</span>;
   if (cell.st === 'missing') return <span class="ms">{t('class.missing')}</span>;
@@ -55,14 +77,28 @@ export default function Grades({ classId, sub }) {
   // The phone's open assignment and the table's active cell own their inputs until the
   // teacher exits them. Replacing either on a resize would drop an uncommitted value.
   const phone = useMatches('(max-width:640px)'), [held, hold] = useState(null);
-  const [box, setBox] = useState(null), [whole, setWhole] = useState(false), [Imp, setImp] = useState(null), [only, setOnly] = useState(onlyOn), [pick, setPick] = useState(false), [, redraw] = useState(0);
+  const [box, setBox] = useState(null), [whole, setWhole] = useState(false), [Imp, setImp] = useState(null), [only, setOnly] = useState(onlyOn), [pick, setPick] = useState(false);
+  const [avgDp, setAvgDp] = useState(() => prefs.get('gs.avgDp', null));
+  useEffect(() => {
+    const sync = () => setAvgDp(prefs.get('gs.avgDp', null));
+    const off = onSaved(e => { if (e.kind === 'setting' && e.id === 'gs.avgDp') sync(); });
+    const onSto = e => { if (e.key === null || e.key === 'gs.avgDp') sync(); };
+    if (typeof window !== 'undefined') window.addEventListener('storage', onSto);
+    return () => { off(); if (typeof window !== 'undefined') window.removeEventListener('storage', onSto); };
+  }, []);
+  const left = useLeft(classId);
   // #/class/<id>/grades/type-<card> (the Assignments tab's No papers: just type the scores): that card's typing, then the address back
   useLayoutEffect(() => { if (!b || !/^type-/.test(sub || '')) return; setBox({ add: true, itId: sub.slice(5) }); location.replace(href('class', classId, 'grades')); }, [b, sub]);
   // grades/charts, grades/goals, grades/reports, grades/sheets: the card's sheet, opened (Find and the tab row reach them by address)
   useLayoutEffect(() => { if (!b || !['charts', 'goals', 'reports', 'sheets'].includes(sub)) return; setBox({ [sub]: true }); location.replace(href('class', classId, 'grades')); }, [b, sub]);
   const Gl = usePart('goals', !!(box && box.goals)), Rp = usePart('reports', !!(box && box.reports)), Ps = usePart('sheets', !!(box && box.sheets)), Mc = usePart('mypCharts', !!(box && box.charts && b && !b.error && (c0 => c0 && B.classWay(c0) === 'myp')((b.lib.classes || []).find(k => k.id === classId))));
+  const x = b ? classBook(b, classId) : null;
+  const xCols = x && x.cols, xConf = x && x.conf, xNow = x && x.now;
+  const on = useMemo(() => { if (!xCols) return ''; const tabs0 = B.bkTabs(xCols); return term != null && tabs0.some(tb => tb[0] === term) ? term : xNow; }, [xCols, xNow, term]);
+  const cols = useMemo(() => (!xCols ? [] : on === '*' ? xCols : xCols.filter(k => k.termId === on)), [xCols, on]);
+  const ct = useMemo(() => (xConf ? B.bkCountTypes(xConf) : []), [xConf]);
+  const labelOf = useCallback(id => { const k = B.bkCats().find(y => y[0] === id); return typeName(id, k && k[2]); }, []);
   if (!b) return <div class="loading" aria-busy="true" />;
-  const x = classBook(b, classId);
   if (x && handoff.rows && handoff.cls === classId && !box) { const rows = handoff.rows; handoff.rows = null; PARTS.bki().then(m => { setImp(() => m.ImportSheet); setBox({ imp: true, rows }); }); }
   if (!x) return <EmptyState icon="warn" title={t('class.read_failed')} />;
   const { c, conf } = x;
@@ -70,11 +106,10 @@ export default function Grades({ classId, sub }) {
   if (!c.names.length) return <><EmptyState icon="people" title={t('class.no_roster')} text={t('class.no_roster_text')} action={<span class="row gap"><a class="btn" href={href('class', classId, 'people')}>{t('class.add_roster')}</a>
     <Button icon="upload" onClick={() => PARTS.bki().then(m => { setImp(() => m.ImportSheet); setBox({ imp: true }); })} data-bki-first>{t('class.bki_menu')}</Button></span>} />
     {box && box.imp && Imp && <Imp x={x} onClose={() => setBox(null)} />}</>;
-  const tabs = B.bkTabs(x.cols), on = term != null && tabs.some(tb => tb[0] === term) ? term : x.now;
-  const cols = on === '*' ? x.cols : x.cols.filter(k => k.termId === on);
+  const tabs = B.bkTabs(x.cols);
   const choose = v => { setTerm(v); keep('term:' + classId, v); };
   const termLabel = ([id, name]) => (id === '*' ? t('class.whole_year') : id === '' ? t(conf.terms.length ? 'class.outside_terms' : 'class.this_year') : name);
-  const ct = B.bkCountTypes(conf), w = conf.w, labelOf = id => { const k = B.bkCats().find(y => y[0] === id); return typeName(id, k && k[2]); };
+  const w = conf.w;
   const weights = ct.map(([id]) => t('class.weight', { type: labelOf(id), n: +w[id] })).join(', ');
   const termName = termLabel(tabs.find(tb => tb[0] === on) || ['', '']);
   const copy = () => {
@@ -83,7 +118,7 @@ export default function Grades({ classId, sub }) {
     copyText(rows.join('\n')).then(ok => toast(t(ok ? 'class.copied_table' : 'class.copy_failed')));
   };
   const setOnlyKept = v => { if (v) prefs.set('gs.bkOnly', 1); else prefs.del('gs.bkOnly'); setOnly(v); };
-  const untyped = x.cols.filter(k => !k.type), left = leftOf(c.id), table = on !== '*', myp = x.way === 'myp', dp = x.way === 'dp';
+  const untyped = x.cols.filter(k => !k.type), table = on !== '*', myp = x.way === 'myp', dp = x.way === 'dp';
   const more = [
     { label: t('class.term_setup'), sub: t('class.term_setup_sub'), icon: 'settings', onSelect: () => setBox({ setup: true }) },
     { label: t('class.graded_how_short'), icon: 'grades', onSelect: () => setBox({ grading: true }) },
@@ -111,7 +146,7 @@ export default function Grades({ classId, sub }) {
     {table && !myp && !whole && (held ?? phone) && x.cols.length ? <PhoneScores x={x} hold={hold} onTable={() => setWhole(true)} />
       : table && myp ? <MypBook x={x} cols={cols} all={x.cols} term={on} termName={termName} tab={tab} />
       : !table ? <Year x={x} ct={ct} labelOf={labelOf} tab={tab} /> : !cols.length ? <EmptyState icon="grades" title={t('class.nothing_graded', { name: c.name })} text={t('class.nothing_graded_text')} />
-      : <Table x={x} cols={cols} show={show} ct={ct} labelOf={labelOf} term={on} tab={tab} only={only} pick={pick} left={left} hold={hold} onLeft={() => redraw(k => k + 1)} onCol={col => setBox({ col })} />}
+      : <Table x={x} cols={cols} show={show} ct={ct} labelOf={labelOf} term={on} tab={tab} only={only} pick={pick} left={left} avgDp={avgDp} hold={hold} onCol={col => setBox({ col })} />}
     {table && !myp && cols.length > 0 && <details class="bkhow" data-book-how><summary>{t('class.how_title')}</summary>
       <p class="mute small">{[t('class.how_order'), ct.length ? t(on ? 'class.how_types_term' : 'class.how_types') : '', t('class.how_never'), cols.some(k => k.type === 'xc') ? t('class.how_xc') : '', only ? '' : t('class.how_typed')].filter(Boolean).join(' ')}</p></details>}
     {c.names.length > 0 && <div class="gfoot"><button type="button" class="gl2" onClick={() => setBox({ charts: true })} data-open-charts><span class="ic"><Icon name="chart" /></span>
@@ -162,38 +197,65 @@ function nextCell(td, dr, dc) {
   return all[all.indexOf(td) + (dc || dr)] || null;
 }
 
-function Table({ x, cols, show, ct, labelOf, term, tab, only, pick, left, hold, onLeft, onCol }) {
-  const { c, conf } = x, groups = only ? [] : B.bkGroups(cols), w = conf.w;
+const GradeRow = memo(function GradeRow({ n, i, r, inRow, c, dp, avgDp, flatCols, show, ct, conf, labelOf, term, pick, stopKey, editKey, editSeed, onToggle, onFinish }) {
+  return <tr data-stu={i} class={inRow ? '' : 'out'}><th scope="row">{pick && <input type="checkbox" class="cp-pick" checked={inRow} aria-label={t('class.count_in', { name: n })} onChange={() => onToggle(n)} data-pick={i} />}
+    <a class="stu" href={href('class', c.id, 'people', i + 1)}><span class="cav" aria-hidden="true" data-raw>{initials(n)}</span><span data-raw>{n}</span></a>{!inRow && <span class="tag">{t('class.left_out')}</span>}</th>
+    {flatCols.map(({ col, sep }) => { const cell = col.cells.get(n), ed = editable(col, cell), on = editKey === col.key;
+      return <td key={col.key} class={(sep ? 'sep' : '') + (low(cell, col) ? ' lo' : '') + (ed ? ' ed' : '')} data-cell={col.key} data-copy={ticked(cell, col) ? '✓' : undefined}
+        {...(ed ? { 'data-bked': col.key, 'data-bkn': n, tabIndex: stopKey === col.key ? 0 : -1 } : {})}>
+        {on ? <input class="cin" defaultValue={editSeed != null ? editSeed : B.bkCellVal(recOf(col, n), col)} aria-label={t('class.cell_label', { name: n })} data-cin
+          ref={el => { if (el && !el.dataset.f) { el.dataset.f = '1'; el.focus(); if (editSeed != null) el.setSelectionRange(el.value.length, el.value.length); else el.select(); } }}
+          onKeyDown={e => { const k = e.key, s = e.shiftKey ? -1 : 1;
+            if (k === 'Enter' || k === 'Tab' || k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); onFinish(e.currentTarget, true, k === 'Tab' ? 0 : k === 'Enter' ? s : k === 'ArrowUp' ? -1 : 1, k === 'Tab' ? s : 0); }
+            else if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); onFinish(e.currentTarget, false); } }}
+          onBlur={e => onFinish(e.currentTarget, true)} /> : cellNode(cell, show, col)}</td>; })}
+    {ct.map(([id], j) => <td key={id} class={'avg' + (j ? '' : ' sep')}>{r.by[id] != null ? pct(r.by[id]) : <span class="none">–</span>}{id === 'ic' && r.xcIc ? <span class="tag">{t('class.xc_short')}</span> : null}</td>)}
+    <td class={'term' + (ct.length ? '' : ' sep')} title={why(r, conf, ct, labelOf)} data-grade={r.grade != null ? Math.round(r.grade * 100) / 100 : ''} data-copy={r.grade != null ? pct(r.grade) : '–'}>
+      {r.grade != null ? pct(r.grade) : <span class="none">–</span>}{dp && <DpSay c={c} p={r.grade} n={n} term={term} />}{r.soFar && r.grade != null ? <small>{t('class.so_far')}</small> : null}{r.xcTerm ? <span class="tag">{t('class.xc_short')}</span> : null}</td></tr>;
+});
+
+function Table({ x, cols, show, ct, labelOf, term, tab, only, pick, left, avgDp, hold, onCol }) {
+  const { c, conf } = x, w = conf.w, dp = x.way === 'dp';
   const [edit, setEdit] = useState(null), [at, setAt] = useState(null), want = useRef(null);
+  const setAtSame = useCallback((key, n) => setAt(prev => (prev && prev[0] === key && prev[1] === n ? prev : [key, n])), []);
   useLayoutEffect(() => { if (edit) { hold(false); return () => hold(null); } }, [!!edit]);
-  useLayoutEffect(() => { if (!want.current || edit) return; const td = cellAt(tab.current, want.current[0], want.current[1]); want.current = null; if (td) { td.focus(); td.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } });
-  const grades = c.names.map(n => B.bkGrade(n, cols, conf)), inn = c.names.map(n => !left.has(n));
-  const avgOf = id => { const ps = grades.filter((_, i) => inn[i]).map(r => (id ? r.by[id] : r.grade)).filter(v => v != null); return ps.length ? pct(B.bkMean(ps)) : '–'; };
-  const names = c.names.filter((_, i) => inn[i]);
-  const colAvg = col => {
+  useLayoutEffect(() => { if (!want.current || edit) return; const td = cellAt(tab.current, want.current[0], want.current[1]); want.current = null; if (td) { td.focus(); td.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }, [at, edit]);
+  const groups = useMemo(() => (only ? [] : B.bkGroups(cols)), [only, cols]);
+  const flatCols = useMemo(() => { const out = []; for (const g of groups) g.cols.forEach((col, j) => out.push({ col, sep: !j })); return out; }, [groups]);
+  const byKeyMap = useMemo(() => new Map(cols.map(y => [y.key, y])), [cols]);
+  const byKey = k => byKeyMap.get(k);
+  const grades = useMemo(() => c.names.map(n => B.bkGrade(n, cols, conf)), [c.names, cols, conf]);
+  const { inn, names } = useMemo(() => { const inn0 = c.names.map(n => !left.has(n)); return { inn: inn0, names: c.names.filter((_, i) => inn0[i]) }; }, [c.names, left]);
+  const colAvgs = useMemo(() => flatCols.map(({ col }) => {
     if (col.type === 'xc') return t('class.n_given', { n: names.filter(n => col.cells.get(n)).length });
     if (col.type === 'fm') return names.filter(n => (col.cells.get(n) || {}).fb).length + '/' + names.length;
-    const ps = names.map(n => col.cells.get(n)).filter(B.bkCounts).map(k => k.pct); return ps.length ? pct(B.bkMean(ps)) : '–';
-  };
-  const outOf = col => { const m = [...col.cells.values()].find(k => k && k.max); return (m ? t('class.out_of', { n: fmt(m.max) }) : day(col.due)); };
-  const byKey = k => cols.find(y => y.key === k);
-  const first = (() => { for (const n of c.names) for (const g of groups) for (const col of g.cols) if (editable(col, col.cells.get(n))) return [col.key, n]; return null; })();
+    const ps = []; for (const n of names) { const k = col.cells.get(n); if (B.bkCounts(k)) ps.push(k.pct); }
+    return ps.length ? pct(B.bkMean(ps)) : '–';
+  }), [flatCols, names, avgDp]);
+  const outOfs = useMemo(() => flatCols.map(({ col }) => {
+    let max = null; for (const k of col.cells.values()) if (k && k.max) { max = k.max; break; }
+    return max ? t('class.out_of', { n: fmt(max) }) : day(col.due);
+  }), [flatCols]);
+  const avgOf = id => { const ps = []; for (let i = 0; i < grades.length; i++) if (inn[i]) { const v = id ? grades[i].by[id] : grades[i].grade; if (v != null) ps.push(v); } return ps.length ? pct(B.bkMean(ps)) : '–'; };
+  const first = useMemo(() => { for (const n of c.names) for (const { col } of flatCols) if (editable(col, col.cells.get(n))) return [col.key, n]; return null; }, [c.names, flatCols]);
   const stop = at && byKey(at[0]) && c.names.includes(at[1]) ? at : first;
-  const go = (key, n) => { want.current = [key, n]; setAt([key, n]); };
+  const go = (key, n) => { want.current = [key, n]; setAtSame(key, n); };
   const bad = () => toast(t('class.not_a_score'));
   const commit = (col, n, text) => { const r = recOf(col, n), rec = B.bkParse(text, r, col); if (rec === undefined) { if (String(text).trim() !== B.bkCellVal(r, col)) bad(); return; } if (JSON.stringify(rec) !== JSON.stringify(B.bkParse(B.bkCellVal(r, col), r, col))) putScore(col, n, rec); };
   const open = (td, seed) => {
     const col = byKey(td.dataset.bked), n = td.dataset.bkn; if (!col) return;
     if (fbOnly(col)) { const r = recOf(col, n); putScore(col, n, { ...r, v: null, fb: !r.fb }); go(col.key, n); return; }
-    setAt([col.key, n]); setEdit({ key: col.key, n, seed });
+    setAtSame(col.key, n); setEdit({ key: col.key, n, seed });
   };
-  const finish = (inp, keepIt, dr, dc) => {
+  const finishRef = useRef(null);
+  finishRef.current = (inp, keepIt, dr, dc) => {
     if (!edit || inp.dataset.off) return; const col = byKey(edit.key), td = inp.closest('td'), n = edit.n;
     inp.dataset.off = '1';
     if (keepIt && col) commit(col, n, inp.value);
     const to = (dr || dc) && td ? nextCell(td, dr, dc) : null;
     setEdit(null); if (to) go(to.dataset.bked, to.dataset.bkn); else go(edit.key, n);
   };
+  const onFinish = useCallback((inp, keepIt, dr, dc) => finishRef.current(inp, keepIt, dr, dc), []);
   const onKey = e => {
     const td = e.target.closest && e.target.closest('td[data-bked]'); if (!td || e.target !== td || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key, col = byKey(td.dataset.bked);
@@ -222,33 +284,30 @@ function Table({ x, cols, show, ct, labelOf, term, tab, only, pick, left, hold, 
     go(td.dataset.bked, td.dataset.bkn);
     toast([t('class.pasted', { n: puts.length }), bads ? t('class.paste_bad', { n: bads }) : '', over ? t('class.paste_over') : ''].filter(Boolean).join(' '));
   };
-  const toggle = n => { if (left.has(n)) left.delete(n); else left.add(n); onLeft(); };
+  const onBodyClick = e => {
+    if (e.target.tagName === 'INPUT') return;
+    const td = e.target.closest && e.target.closest('td[data-bked]'); if (!td) return;
+    if (edit && edit.key === td.dataset.bked && edit.n === td.dataset.bkn) return;
+    open(td);
+  };
+  const onBodyFocus = e => {
+    const td = e.target && e.target.tagName === 'TD' && e.target.dataset.bked ? e.target : null;
+    if (td) setAtSame(td.dataset.bked, td.dataset.bkn);
+  };
+  const toggle = useCallback(n => toggleLeft(c.id, n), [c.id]);
   return <div class={'card gbw' + (only ? ' only' : '')}><table class="book" ref={tab} data-book={c.id} data-term={term} onKeyDown={onKey} onPaste={onPaste}>
     <thead><tr class="cp-grp"><th />{groups.map(g => <th colSpan={g.cols.length} class="sep">{typeName(g.t, g.s)}{g.t === 'fm' ? ' · ' + (+w.fm > 0 ? w.fm + '%' : t('class.fb_only')) : g.t && g.t !== 'xc' && +w[g.t] > 0 ? ' · ' + w[g.t] + '%' : ''}</th>)}<th colSpan={ct.length + 1} class="sep" /></tr>
       <tr class="c" data-rove><th>{t('class.student')}</th>
-        {groups.map(g => g.cols.map((col, j) => <th class={j ? '' : 'sep'} data-col={col.key}><button type="button" class="colbtn" tabIndex={g === groups[0] && !j ? 0 : -1} title={t('class.col_menu')} onClick={() => onCol(col)}
+        {flatCols.map(({ col, sep }, k) => <th key={col.key} class={sep ? 'sep' : ''} data-col={col.key}><button type="button" class="colbtn" tabIndex={k === 0 ? 0 : -1} title={t('class.col_menu')} onClick={() => onCol(col)}
           onKeyDown={e => { const all = [...e.currentTarget.closest('tr').querySelectorAll('.colbtn')], i = all.indexOf(e.currentTarget), d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d && all[i + d]) { e.preventDefault(); all[i + d].focus(); } }}>
-          <span data-raw>{col.name}</span><small>{outOf(col)}</small></button></th>))}
-        {ct.map(([id], j) => <th class={'avg' + (j ? '' : ' sep')} data-copy={t('class.avg_of', { type: labelOf(id) })}>{labelOf(id)}<small>{t('class.average_w', { n: +w[id] })}</small></th>)}
+          <span data-raw>{col.name}</span><small>{outOfs[k]}</small></button></th>)}
+        {ct.map(([id], j) => <th key={id} class={'avg' + (j ? '' : ' sep')} data-copy={t('class.avg_of', { type: labelOf(id) })}>{labelOf(id)}<small>{t('class.average_w', { n: +w[id] })}</small></th>)}
         <th class={'term' + (ct.length ? '' : ' sep')}>{t(term ? 'class.term_grade' : 'class.grade')}</th></tr></thead>
-    <tbody>{c.names.map((n, i) => { const r = grades[i];
-      return <tr data-stu={i} class={inn[i] ? '' : 'out'}><th scope="row">{pick && <input type="checkbox" class="cp-pick" checked={inn[i]} aria-label={t('class.count_in', { name: n })} onChange={() => toggle(n)} data-pick={i} />}
-        <a class="stu" href={href('class', c.id, 'people', i + 1)}><span class="cav" aria-hidden="true" data-raw>{initials(n)}</span><span data-raw>{n}</span></a>{!inn[i] && <span class="tag">{t('class.left_out')}</span>}</th>
-        {groups.map(g => g.cols.map((col, j) => { const cell = col.cells.get(n), ed = editable(col, cell), on = edit && edit.key === col.key && edit.n === n;
-          return <td class={(j ? '' : 'sep') + (low(cell, col) ? ' lo' : '') + (ed ? ' ed' : '')} data-cell={col.key} data-copy={ticked(cell, col) ? '✓' : undefined}
-            {...(ed ? { 'data-bked': col.key, 'data-bkn': n, tabIndex: stop && stop[0] === col.key && stop[1] === n ? 0 : -1, onClick: e => { if (!on && e.target.tagName !== 'INPUT') open(e.currentTarget); }, onFocus: () => setAt([col.key, n]) } : {})}>
-            {on ? <input class="cin" defaultValue={edit.seed != null ? edit.seed : B.bkCellVal(recOf(col, n), col)} aria-label={t('class.cell_label', { name: n })} data-cin
-              ref={el => { if (el && !el.dataset.f) { el.dataset.f = '1'; el.focus(); if (edit.seed != null) el.setSelectionRange(el.value.length, el.value.length); else el.select(); } }}
-              onKeyDown={e => { const k = e.key, s = e.shiftKey ? -1 : 1;
-                if (k === 'Enter' || k === 'Tab' || k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); finish(e.currentTarget, true, k === 'Tab' ? 0 : k === 'Enter' ? s : k === 'ArrowUp' ? -1 : 1, k === 'Tab' ? s : 0); }
-                else if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(e.currentTarget, false); } }}
-              onBlur={e => finish(e.currentTarget, true)} /> : <Cell cell={cell} show={show} col={col} />}</td>; }))}
-        {ct.map(([id], j) => <td class={'avg' + (j ? '' : ' sep')}>{r.by[id] != null ? pct(r.by[id]) : <span class="none">–</span>}{id === 'ic' && r.xcIc ? <span class="tag">{t('class.xc_short')}</span> : null}</td>)}
-        <td class={'term' + (ct.length ? '' : ' sep')} title={why(r, conf, ct, labelOf)} data-grade={r.grade != null ? Math.round(r.grade * 100) / 100 : ''} data-copy={r.grade != null ? pct(r.grade) : '–'}>
-          {r.grade != null ? pct(r.grade) : <span class="none">–</span>}<DpSay c={c} p={r.grade} n={n} term={term} />{r.soFar && r.grade != null ? <small>{t('class.so_far')}</small> : null}{r.xcTerm ? <span class="tag">{t('class.xc_short')}</span> : null}</td></tr>; })}</tbody>
-    <tfoot><tr><th scope="row">{t('class.class_average')}{left.size > 0 && <small class="cp-leftn">{t('class.without_n', { n: left.size })} · <button type="button" class="link" onClick={() => { left.clear(); onLeft(); }} data-count-all>{t('class.count_everyone')}</button></small>}</th>
-      {groups.map(g => g.cols.map((col, j) => <td class={j ? '' : 'sep'}>{colAvg(col)}</td>))}
-      {ct.map(([id], j) => <td class={'avg' + (j ? '' : ' sep')}>{avgOf(id)}</td>)}<td class={'term' + (ct.length ? '' : ' sep')}>{avgOf('')}</td></tr></tfoot>
+    <tbody onClick={onBodyClick} onFocusCapture={onBodyFocus}>{c.names.map((n, i) => <GradeRow key={n} n={n} i={i} r={grades[i]} inRow={inn[i]} c={c} dp={dp} avgDp={avgDp} flatCols={flatCols} show={show} ct={ct} conf={conf} labelOf={labelOf} term={term} pick={pick}
+      stopKey={stop && stop[1] === n ? stop[0] : ''} editKey={edit && edit.n === n ? edit.key : ''} editSeed={edit && edit.n === n ? edit.seed : undefined} onToggle={toggle} onFinish={onFinish} />)}</tbody>
+    <tfoot><tr><th scope="row">{t('class.class_average')}{left.size > 0 && <small class="cp-leftn">{t('class.without_n', { n: left.size })} · <button type="button" class="link" onClick={() => clearLeft(c.id)} data-count-all>{t('class.count_everyone')}</button></small>}</th>
+      {flatCols.map(({ col, sep }, k) => <td key={col.key} class={sep ? 'sep' : ''}>{colAvgs[k]}</td>)}
+      {ct.map(([id], j) => <td key={id} class={'avg' + (j ? '' : ' sep')}>{avgOf(id)}</td>)}<td class={'term' + (ct.length ? '' : ' sep')}>{avgOf('')}</td></tr></tfoot>
   </table></div>;
 }
 

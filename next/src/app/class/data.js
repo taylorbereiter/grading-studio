@@ -17,18 +17,39 @@ export function useBook() {
     let live = true, tok = 0;
     const read = () => { const k = ++tok; readBook().then(b => { if (live && k === tok) set(b); }, e => { console.error(e); if (live) set({ error: true }); }); };
     read();
-    const off = onSaved(e => { if (e.side === 'students' && (e.kind === 'library' || e.kind === 'work')) read(); });
-    // another window: its library, and marks it saved in a download (src/saving.js gsc.saved.*, audit H-063)
-    const offs = [tabs.on('library', k => { if (k === 'gs.lib') read(); }), tabs.on('saved', read)];
-    return () => { live = false; off(); offs.forEach(f => f()); };
+    const off = onSaved(e => {
+      if (e.side === 'students' && (e.kind === 'library' || e.kind === 'work' || e.kind === 'papers' || (e.kind === 'setting' && (e.id === 'gs.setup' || e.id === 'gs.avgDp')))) read();
+    });
+    // Another window: library, setup, saved marks, forgotten downloads, and average precision
+    const offs = [
+      tabs.on('library', k => { if (k === 'gs.lib' || k === 'gs.setup') read(); }),
+      tabs.on('saved', read),
+      tabs.on('forgot', read),
+    ];
+    const onSto = e => { if (e.key === null || e.key === 'gs.avgDp' || (e.key && e.key.startsWith('gs.b.'))) read(); };
+    if (typeof window !== 'undefined') window.addEventListener('storage', onSto);
+    return () => {
+      live = false; off(); offs.forEach(f => f());
+      if (typeof window !== 'undefined') window.removeEventListener('storage', onSto);
+    };
   }, []);
   return v;
 }
 // One class's part of the book: the class as saved, its columns (each with its cells and term), the terms, and the term now.
+// Heavy columns/conf are memoized per readBook() snapshot `b`, while `now` (termNow) is always computed fresh for the current date.
+const classCache = new WeakMap();
 export function classBook(b, id) {
   if (!b || b.error) return null;
-  const c = classIn(b.lib, id); if (!c) return null;
-  return { c, lib: b.lib, cols: classCols(b.lib, c, b.cols), conf: B.ibConf(c, conf(b.lib)), now: termNow(b.lib), way: B.classWay(c) };   // a DP class can weigh its components its own way (src/ib.js ibConf)
+  let byId = classCache.get(b);
+  if (!byId) { byId = new Map(); classCache.set(b, byId); }
+  const key = String(id);
+  let base = byId.get(key);
+  if (!base) {
+    const c = classIn(b.lib, id); if (!c) return null;
+    base = { c, lib: b.lib, cols: classCols(b.lib, c, b.cols), conf: B.ibConf(c, conf(b.lib)), way: B.classWay(c) };   // a DP class can weigh its components its own way (src/ib.js ibConf)
+    byId.set(key, base);
+  }
+  return { ...base, now: termNow(b.lib) };
 }
 export { fullLibrary };
 // Scores waiting to be imported into a class just made from a Google Classroom file (class/classroom.jsx): its Grades tab opens
