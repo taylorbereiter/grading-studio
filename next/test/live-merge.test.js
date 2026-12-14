@@ -125,3 +125,33 @@ test('broken grades, vectors and pages cannot stand in for an empty record', () 
   for (const r of [null, { v: { phone: -1 } }, { g: { rubric: {} } }, { f: { draft: { 1: null } } },
     { f: { draft: { 0: [{ t: 'pen', pts: [[3, null]] }] } } }]) assert.equal(live.validStudent(r), false);
 });
+
+test('the first edit of a legacy score is never treated as a fork from blank', () => {
+  const legacy = blank(); legacy.g.points = '5';
+  const a = edit(legacy, 'desk', r => { r.g.points = ''; r.g.comment = 'Cleared the score'; });
+  const b = edit(null, 'phone', r => { r.g.points = '5'; });
+  for (const [x, y] of [[a, b], [b, a]]) {
+    assert.equal(live.joinStudent(x, y, [undefined]), null);
+    assert.equal(merge.mergeWork({ s: { fixture: x } }, { s: { fixture: y } }).ask.length, 1);
+  }
+});
+
+test('undo and redo snapshots keep remote criteria and their timestamps independently', () => {
+  const st = {}, step = () => ({ grade: st, before: JSON.stringify({ rubric: [1], atR: { 0: 1 } }) });
+  const state = { undoStack: [step()], redoStack: [step()] };
+  rebase(state, st, null, { rubric: [3], atR: { 0: 2 } }, { rubric: [3, 2], atR: { 0: 2, 1: 3 } });
+  for (const [u] of [state.undoStack, state.redoStack])
+    assert.deepEqual(JSON.parse(u.before), { rubric: [1, 2], atR: { 0: 1, 1: 3 } });
+});
+
+test('undoing a page turn carries the other device’s ink into the original page coordinates', () => {
+  const file = { rot: { 0: 90 } }, step = { file, idx: 0, rot: 0, before: '[]' };
+  const stacks = { undoStack: [step], redoStack: [], pages: [{ file, idx: 0, W: 800, H: 600 }] };
+  const remote = { t: 'check', x: 440, y: 160 };
+  const turn = (marks, w, h, dir) => {
+    for (const p of marks) [p.x, p.y] = dir > 0 ? [h - p.y, p.x] : [p.y, w - p.x];
+  };
+  rebase(stacks, file, 0, [], [remote], turn);
+  assert.deepEqual(JSON.parse(step.before), [{ t: 'check', x: 160, y: 360 }]);
+  assert.equal(remote.x, 440, 'the record on the wire was untouched');
+});

@@ -472,7 +472,7 @@ const scoreThree = p => p.$eval(scoreButton, el => el.click());
 const gradeOnScreen = p => p.evaluate(selector => [
   document.querySelector(selector)?.getAttribute('aria-pressed') === 'true', document.querySelector('.mk-cmt')?.value,
 ], scoreButton);
-const storedStudent = p => p.evaluate((id, key) => new Promise((resolve, reject) => {
+const storedStudent = (p, which = id) => p.evaluate((id, key) => new Promise((resolve, reject) => {
   const open = indexedDB.open('grading-studio-keep');
   open.onerror = () => reject(open.error);
   open.onsuccess = () => {
@@ -480,7 +480,7 @@ const storedStudent = p => p.evaluate((id, key) => new Promise((resolve, reject)
     read.onerror = () => { db.close(); reject(read.error); };
     read.onsuccess = () => { db.close(); resolve(read.result?.s?.[key] || null); };
   };
-}), id, keys[0]);
+}), which, keys[0]);
 async function reopen(p, which = id) {
   await p.evaluate(id => { location.hash = '#/mark/' + encodeURIComponent(id); }, which);
   await p.waitForFunction(id => window.__mark?.ready && __mark.read && __mark.state().batch?.id === id &&
@@ -1052,4 +1052,350 @@ test('an open margin note is not committed, replaced or closed by direct ink', a
   await until(async () => await ink(b) === 2 && await ink(a) === 2, 'note and check both appeared', 1600);
   await until(() => onDrive(D)?.f[paths[0]]?.[0]?.length === 2, 'note and check stored');
   assert.equal(onDrive(D).f[paths[0]][0].find(m => m.t === 'note').text, 'Keep this');
+});
+
+// Read the public exports of the lazy module the screen is using.
+// No replacement save or merge code is installed in the browser.
+async function observeDrive(p) {
+  const [file] = Object.entries(require('../../../dist/meta.json').outputs).find(([, o]) => o.entryPoint === 'next/src/whole/drive.js');
+  await p.evaluate(async file => {
+    const entry = performance.getEntriesByType('resource').find(e => e.name.endsWith('/' + file));
+    window.drive = await import(entry.name);
+  }, path.basename(file));
+}
+async function holdCompletion(p) {
+  await p.evaluate(() => {
+    const proto = IDBTransaction.prototype;
+    const descriptor = Object.getOwnPropertyDescriptor(proto, 'oncomplete');
+    Object.defineProperty(proto, 'oncomplete', { ...descriptor, set(fn) {
+      if (this.db.name !== 'grading-studio-keep' || this.mode !== 'readwrite' || !this.objectStoreNames.contains('work')) {
+        return descriptor.set.call(this, fn);
+      }
+      Object.defineProperty(proto, 'oncomplete', descriptor);
+      descriptor.set.call(this, e => { window.finishWrite = () => fn.call(this, e); });
+    } });
+  });
+}
+const forceSync = p => p.evaluate(() => drive.syncNow());
+const driveStatus = p => p.evaluate(() => drive.syncState());
+const refresh = p => p.evaluate(() => window.dispatchEvent(new Event('focus')));
+const versionless = () => Object.assign(fakeDrive(), { noTag: true });
+function phoneChange(D, update) {
+  const out = D.file();
+  update(out.work[id], out);
+  D.body = JSON.stringify(out);
+  D.etag++;
+}
+const phoneRecord = (text = 'From the phone') => ({
+  g: { rubric: [], points: '', comment: text }, f: {}, h: {}, at: Date.now(), v: { mobile: Date.now() },
+});
+
+for (const event of ['pagehide', 'beforeunload']) test('returning from ' + event + ' promotes quick-only ink and takes the next phone edit', async t => {
+  const D = versionless(), a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'ready to receive');
+  await observeDrive(a);
+  await a.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
+  await tick(a);
+  await a.evaluate(type => window.dispatchEvent(new Event(type, { cancelable: true })), event);
+  assert.ok(await a.evaluate(id => !!JSON.parse(localStorage.getItem(id))?.s, id));
+  phoneChange(D, w => { w.s[keys[1]] = phoneRecord(); });
+  await a.evaluate(type => {
+    delete navigator.onLine;
+    if (type === 'pagehide') window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    else window.dispatchEvent(new Event('focus'));
+  }, event);
+  await until(async () => (await storedStudent(a))?.f[paths[0]][0]?.length === 1, 'quick copy reached IndexedDB after return', 3000);
+  await until(() => a.evaluate(() => __mark.state().batch.students[1].grade.comment === 'From the phone'), 'phone edit arrived');
+  await until(() => onDrive(D)?.f[paths[0]][0]?.length === 1, 'last mark reached Drive');
+  assert.equal(await ink(a), 1);
+  assert.equal(await a.$eval('[data-save]', el => el.dataset.save), 'saved');
+});
+
+test('a busy paper cannot block another assignment or a manual sync', async t => {
+  const D = versionless(); addSecondAssignment(D);
+  const a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'ready to receive');
+  await observeDrive(a);
+  await a.focus('.mk-cmt');
+  phoneChange(D, (w, out) => { w.s[keys[0]] = phoneRecord(); out.work[otherId].s[keys[0]] = phoneRecord('Other download'); });
+  const before = await a.evaluate(() => drive.syncAt());
+  await forceSync(a);
+  assert.equal(await driveStatus(a), 'saving');
+  assert.equal(await a.evaluate(() => drive.syncAt()), before);
+  assert.equal((await storedStudent(a, otherId))?.g.comment, 'Other download');
+  assert.equal(await a.evaluate(() => document.activeElement.matches('.mk-cmt')), true);
+  const reads = calls(D, a, 'read').length;
+  await forceSync(a);
+  assert.ok(calls(D, a, 'read').length > reads);
+  await a.evaluate(() => document.activeElement.blur());
+  await until(async () => (await gradeOnScreen(a))[1] === 'From the phone', 'the waiting paper also caught up');
+});
+
+test('the direct snapshot never labels changed page structure as the previous paper', async t => {
+  const { a, b, sent } = await direct(t);
+  await tick(a);
+  await until(() => ink(b), 'first stroke delivered');
+  await a.evaluate(() => __mark.saved());
+  sent.length = 0;
+  // Rotate the page and its ink in the same turn, then commit a score
+  // before the full save, just as a quick turn followed by a tap would.
+  await a.evaluate(() => {
+    const s = __mark.state(), st = s.batch.students[0], f = st.files[0], m = f.marks[0][0];
+    f.rot = { 0: 90 };
+    [m.x, m.y] = [s.pages[0].H - m.y, m.x];
+    s.saveSoon();
+    document.querySelector('.mk-crit[data-row="0"] [data-v="3"]').click();
+  });
+  await a.evaluate(() => __mark.saved());
+  assert.equal((await storedStudent(a)).r[paths[0]][0], 90);
+  assert.equal(sent.length, 0, 'no ink in the wrong coordinate system');
+  assert.equal((await storedStudent(b)).f[paths[0]][0][0].x, 160);
+});
+
+test('only the sender writes a normal burst with no exposed ETag', async t => {
+  const { a, b, D } = await direct(t);
+  D.noTag = true; D.calls.length = 0;
+  await tick(a);
+  await tick(a, 0, 250);
+  await until(async () => await ink(b) === 2, 'both marks arrived directly');
+  await until(() => onDrive(D)?.f[paths[0]][0].length === 2, 'sender uploaded the burst');
+  await pause(1300);
+  assert.equal(calls(D, b, 'write').length, 0);
+  assert.equal(calls(D, a, 'write').length, 1);
+  assert.equal(calls(D, a, 'write')[0].match, undefined);
+});
+
+test('a receipt appears only after the complete incoming copy is stored', async t => {
+  const { a, b } = await direct(t);
+  await holdCompletion(b);
+  await tick(a);
+  await b.waitForFunction(() => !!window.finishWrite);
+  try {
+    await pause(100);
+    assert.doesNotMatch(await b.$eval('.mk-live', el => el.title), /Received/);
+  } finally { await b.evaluate(() => window.finishWrite()); }
+  await until(() => b.$('.mk-live time'), 'receipt after the commit');
+});
+
+async function homeBeside(t) {
+  const D = versionless(), a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'ready for a second tab');
+  const home = await a.browserContext().newPage();
+  await home.setBypassServiceWorker(true); await D.hook(home);
+  await home.goto(site.url + 'next/#/home');
+  await until(() => calls(D, home, 'read').length, 'home tab reconnected');
+  await observeDrive(home);
+  await home.evaluate(() => drive.S.busy);
+  await a.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
+  return { a, home, D };
+}
+
+test('a closing tab beats a future-dated Drive put when its stamp changes during the write', async t => {
+  const { a, home, D } = await homeBeside(t);
+  phoneChange(D, w => { w.s[keys[1]] = phoneRecord(); w.t = Date.now() + 3600000; });
+  await holdCompletion(home);
+  const syncing = forceSync(home);
+  await home.waitForFunction(() => window.finishWrite, { timeout: 5000 });
+  try {
+    await comment(a, 'Saved while closing');
+    await a.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    assert.equal(await home.evaluate((id, key) => JSON.parse(localStorage.getItem(id))?.s[key]?.g.comment, id, keys[0]), 'Saved while closing');
+    await a.close();
+  } finally { await home.evaluate(() => window.finishWrite()); }
+  await syncing;
+  assert.equal((await storedStudent(home))?.g.comment, 'Saved while closing');
+  assert.equal(onDrive(D)?.g.comment, 'Saved while closing');
+  assert.equal(onDrive(D, 1)?.g.comment, 'From the phone');
+  assert.ok(calls(D, home, 'write').every(x => !x.match));
+});
+
+test('a Drive deletion waits for the save lock and asks about a newer edit before removing anything', async t => {
+  const { a, home, D } = await homeBeside(t);
+  const { workVec } = await import('../../src/engines/merge.js');
+  phoneChange(D, (work, out) => {
+    out.tomb[id] = { t: Date.now(), name: 'Draft', v: { ...workVec(work), mobile: Date.now() } };
+    delete out.work[id]; delete out.meta[id]; delete out.files[id];
+  });
+  await lockSave(home);
+  let syncing;
+  try {
+    await scoreThree(a);
+    const saving = a.evaluate(() => __mark.saved());
+    await until(() => saveWaiting(home), 'a real score is waiting for the lock');
+    syncing = forceSync(home);
+    await until(() => home.evaluate(async id => !!JSON.parse(localStorage.getItem('gs.tomb'))?.[id] ||
+      (await navigator.locks.query()).pending.filter(l => l.name === 'gs-save').length >= 2, id), 'deletion queued');
+    assert.equal(await home.evaluate(id => !!JSON.parse(localStorage.getItem('gs.tomb'))?.[id], id), false,
+      'not even a tombstone may be committed before the check');
+    await home.evaluate(() => window.unlock());
+    await saving; await syncing;
+    assert.equal((await storedStudent(home))?.g.rubric[0], 3);
+    assert.ok(await home.evaluate(() => drive.S.questions?.asks.some(a => a.gone)));
+  } finally { await home.evaluate(() => window.unlock()); await syncing; }
+});
+
+test('a later local save and an unfinished paper upload cannot be reported as synced', async t => {
+  const D = versionless(), a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'ready to edit');
+  await observeDrive(a);
+  let release;
+  D.intercept = call => {
+    if (call.op === 'write' && !release) return new Promise(r => { release = r; });
+  };
+  await scoreThree(a); await a.evaluate(() => __mark.saved());
+  const syncing = forceSync(a);
+  await until(() => release, 'first upload waiting');
+  try {
+    await comment(a, 'Later save');
+    await a.evaluate(() => __mark.saved());
+  } finally { release(); }
+  await syncing;
+  assert.equal(await driveStatus(a), 'saving');
+  for (const state of ['saving', 'offline', 'signin']) {
+    assert.equal(await a.evaluate(s => { drive.S.state = s; drive.setPapersState(''); return drive.syncState(); }, state), state);
+  }
+  await forceSync(a);
+  assert.equal(onDrive(D).g.comment, 'Later save');
+});
+
+test('a structural change waits for closing without advancing the successful sync stamp', async t => {
+  const D = versionless(), a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'ready for another edit');
+  await observeDrive(a);
+  const before = await a.evaluate(() => drive.syncAt());
+  phoneChange(D, w => { w.s[keys[0]] = { ...phoneRecord(), r: { [paths[0]]: { 0: 90 } } }; });
+  await forceSync(a);
+  assert.notEqual(await driveStatus(a), 'synced');
+  assert.equal(await a.evaluate(() => drive.syncAt()), before);
+  assert.equal(await storedStudent(a), null);
+  await a.evaluate(() => { location.hash = '#/home'; });
+  await until(async () => (await storedStudent(a))?.r[paths[0]][0] === 90, 'closed download received the change');
+  await until(async () => await driveStatus(a) === 'synced', 'complete after closing');
+});
+
+test('a link receipt cannot turn a later undo into a deletion of the other device’s typed notes', async t => {
+  const { a, b } = await direct(t);
+  await a.waitForSelector('[data-pmore]'); await a.click('[data-pmore]');
+  await a.waitForSelector('.pop [role^="menuitem"]');
+  await a.evaluate(() => [...document.querySelectorAll('.pop [role^="menuitem"]')]
+    .find(e => (e.querySelector('b') || e).textContent.trim() === 'Typed notes').click());
+  await a.waitForSelector('.mk-tn .tned');
+  await a.click('.mk-tn .tned'); await a.keyboard.type('First');
+  await a.evaluate(() => document.activeElement.blur());
+  const notes = p => p.evaluate(() => __mark.state().batch.students[0].grade.tn?.l.map(x => x.s).join(' '));
+  await until(async () => (await notes(b))?.includes('First'), 'original notes reached the phone');
+  await a.evaluate(() => __mark.saved());
+  await b.evaluate(() => {
+    const s = __mark.state();
+    s.batch.students[0].grade.tn.l.push({ s: 'Peer' }); s.saveSoon();
+  });
+  await until(async () => (await notes(a))?.includes('Peer'), 'phone notes came back');
+  await undo(a);
+  assert.match((await notes(a)) || '', /Peer/);
+  await undo(a, true);
+  assert.match((await notes(a)) || '', /Peer/);
+});
+
+test('undo and redo preserve a second criterion scored on the other device', async t => {
+  const { a, b } = await direct(t);
+  await scoreThree(a); await a.evaluate(() => __mark.saved());
+  await until(async () => (await gradeOnScreen(b))[0], 'first criterion reached the phone');
+  await b.$eval('.mk-crit[data-row="1"] [data-v="2"]', el => el.click());
+  const scores = p => p.evaluate(() => {
+    const r = __mark.state().batch.students[0].grade.rubric; return [r[0] ?? null, r[1] ?? null];
+  });
+  await until(async () => (await scores(a))[1] === 2, 'second criterion reached the laptop');
+  await undo(a);
+  assert.deepEqual(await scores(a), [null, 2]);
+  await undo(a, true);
+  assert.deepEqual(await scores(a), [3, 2]);
+});
+
+test('a manual sync during a quota pause visibly queues a retry and both couriers observe the pause', async t => {
+  const D = versionless();
+  D.real = true;
+  const a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'connected');
+  await observeDrive(a);
+  let failedAt;
+  D.intercept = call => {
+    if (call.op === 'read' && !failedAt) {
+      failedAt = call.at;
+      return { status: 429, headers: { 'Retry-After': '7' } };
+    }
+  };
+  await forceSync(a);
+  assert.equal(await driveStatus(a), 'not');
+  await forceSync(a);
+  assert.equal(await driveStatus(a), 'saving');
+  await a.evaluate(() => window.dispatchEvent(new Event('online')));
+  assert.equal(await driveStatus(a), 'saving');
+  await pause(1600);
+  assert.equal(D.calls.filter(c => c.at > failedAt + 150).length, 0, 'no handshake or sync requests inside the quota pause');
+  await until(() => calls(D, a, 'read').some(c => c.at >= failedAt + 6950), 'scheduled sync was retried', 8500);
+});
+
+test('scrolling while directly connected does not turn on rapid polling', async t => {
+  const { a, b, D } = await direct(t);
+  D.calls.length = 0;
+  for (let i = 0; i < 6; i++) {
+    await a.evaluate(() => window.dispatchEvent(new WheelEvent('wheel')));
+    await pause(800);
+  }
+  for (const p of [a, b]) assert.ok(calls(D, p, 'version').length <= 1);
+});
+
+test('the Drive metadata validator is never sent as an upload precondition', async t => {
+  const D = versionless(), a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'connected');
+  await observeDrive(a);
+  await a.evaluate(() => {
+    const send = window.fetch.bind(window);
+    window.fetch = async (url, opts) => {
+      const r = await send(url, opts);
+      if (!String(url).includes('/f1?fields=id,version')) return r;
+      return new Response(await r.text(), { status: 200, headers: { ETag: '"metadata-only"' } });
+    };
+  });
+  D.calls.length = 0;
+  await scoreThree(a); await forceSync(a);
+  assert.equal(calls(D, a, 'write').length, 1);
+  assert.equal(calls(D, a, 'write')[0].match, undefined);
+});
+
+test('a missing sync file is rediscovered from a fresh listing without reopening', async t => {
+  const D = versionless(), a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'connected');
+  await observeDrive(a);
+  D.body = null;
+  D.intercept = call => !D.body && ['version', 'read'].includes(call.op) ? { status: 404 } : null;
+  await scoreThree(a); await forceSync(a);
+  assert.equal(D.file()?.work[id]?.s[keys[0]]?.g.rubric[0], 3);
+  assert.equal(await driveStatus(a), 'synced');
+});
+
+test('a marking route without a kept paper does not reject every incoming change', async t => {
+  const D = versionless(), a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'connected');
+  await observeDrive(a);
+  await a.evaluate(() => { location.hash = '#/home'; });
+  await a.waitForSelector('.hello');
+  await a.evaluate(id => new Promise((resolve, reject) => {
+    const open = indexedDB.open('grading-studio-keep');
+    open.onsuccess = () => {
+      const db = open.result, tx = db.transaction('papers', 'readwrite');
+      tx.objectStore('papers').delete(id);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onabort = () => reject(tx.error);
+    };
+  }), id);
+  phoneChange(D, (w, out) => { delete out.files[id]; });
+  await forceSync(a);
+  await a.evaluate(id => { drive.P.files = {}; location.hash = '#/mark/' + encodeURIComponent(id); }, id);
+  await a.waitForFunction(() => document.body.textContent.includes('aren’t kept in this browser'), { timeout: 5000 });
+  await a.evaluate(() => drive.S.busy);
+  phoneChange(D, w => { w.s[keys[0]] = phoneRecord(); });
+  await refresh(a);
+  await until(async () => (await storedStudent(a))?.g.comment === 'From the phone', 'grade kept for the missing paper', 3000);
+  await until(async () => await driveStatus(a) === 'synced', 'sync finished', 2000);
 });

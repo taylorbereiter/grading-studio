@@ -6,7 +6,7 @@ async function fixture(t) {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const calls = [], state = { visible: true, marking: true };
   const clock = driveClock({
-    visible: () => state.visible, marking: () => state.marking, now: Date.now,
+    visible: () => state.visible, direct: () => state.direct, marking: () => state.marking, now: Date.now,
     poll() { calls.push('version'); clock.watch(); },
     send() { calls.push('sync'); clock.start(); },
   });
@@ -57,4 +57,19 @@ test('a quota pause covers new saves, retries get farther apart, and success res
   clock.backoff(); tick(9999); assert.equal(calls.length, 1);
   tick(1001); assert.equal(calls.length, 2);
   clock.success(); clock.backoff('invalid'); tick(6000); assert.equal(calls.length, 3);
+});
+
+test('an idle screen makes a few checks a minute and a direct link never needs fast version checks', async t => {
+  const { calls, state, clock, tick } = await fixture(t);
+  const second = () => tick(1000);
+  function minute() { calls.length = 0; for (let i = 0; i < 60; i++) second(); return calls.length; }
+  for (let i = 0; i < 30; i++) second();
+  assert.ok(minute() <= 4, 'lone tab idle rate');
+  state.direct = true; clock.activity(); clock.watch();
+  assert.ok(minute() <= 4, 'direct connection');
+  for (let i = 0; i < 5; i++) minute();
+  assert.ok(minute() <= 1, 'long-idle connection');
+  state.direct = false; clock.activity();
+  tick(2000);
+  assert.equal(calls.at(-1), 'version');
 });
