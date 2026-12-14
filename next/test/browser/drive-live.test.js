@@ -1315,6 +1315,17 @@ test('a quick save before an incoming put commits aborts that transaction', asyn
   assert.equal(onDrive(D, 1)?.g.comment, 'From the phone');
 });
 
+test('a missing lock query cannot strand a deferred deletion after the other tab closes', async t => {
+  const { a, home, D } = await homeBeside(t);
+  await deleteOnPhone(D);
+  await forceSync(home);
+  assert.equal(await driveStatus(home), 'saving');
+  assert.equal(await hasTomb(home), false);
+  await home.evaluate(() => { navigator.locks.query = undefined; });
+  await a.close();
+  await until(() => hasTomb(home), 'the next idle version check retried the protected deletion', 19500);
+});
+
 test('a closing tab beats a future-dated Drive put when its stamp changes during the write', async t => {
   const { a, home, D } = await homeBeside(t);
   phoneChange(D, w => { w.s[keys[1]] = phoneRecord(); w.t = Date.now() + 3600000; });

@@ -287,7 +287,11 @@ let checked, parked, signalSeen, unconfirmed, pendingChoice, lostUntil = 0, chec
 let elsewhere = new Map();
 async function otherWindowChanged() {
   if (!elsewhere.size) return false;
-  const { held } = await navigator.locks.query();
+  // Some browsers can request a lock but cannot inspect the holders.
+  // Retry the guarded merge on the next check in that case.
+  let held;
+  try { held = (await navigator.locks?.query?.())?.held; } catch {}
+  if (!held) return true;
   for (const [id, stamp] of elsewhere) {
     if (stamp !== savedStamp(id) || !held.some(lock => lock.name === viewLock(id))) return true;
   }
