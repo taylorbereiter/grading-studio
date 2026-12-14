@@ -22,7 +22,7 @@ import { flushOpen, openWork, closingWork } from '../app/openwork.js';
 import { sampleOn } from '../app/sample.js';
 import { driveClock } from './drive-clock.js';
 import {
-  activePaper, liveScreen, planLive, applyLive, rememberLive, resetLive, deferLive, waitingLive,
+  activePaper, liveScreen, planLive, applyLive, rememberLive, resetLive, deferLive, clearDeferred,
   marking, paperId, changePaper, afterClosing, startLive, pokeLive,
 } from './live-work.js';
 
@@ -34,7 +34,9 @@ export const S = { state: '', busy: null, again: false, file: null, libVer: 0, o
 const coord = (k, v) => { try { lsSet(k, JSON.stringify(v)); } catch (e) { if (e && e.name === 'ReadOnly') throw e; } };
 export const paused = () => /^signin/.test(S.state || '');
 // The papers going up after the marks: sending, full (her Drive is full, so papers stay here), notsent, or '' when done.
-export function setPapersState(s) { if (!S.questions && S.state !== 'not') setState(s ? 'papers_' + s : 'synced'); }
+export function setPapersState(s) {
+  if (!S.questions && (S.state === 'synced' || S.state.startsWith('papers_'))) setState(s ? 'papers_' + s : 'synced');
+}
 function setState(s) { S.state = s; changed(); }
 export const syncState = () => S.state;
 export const syncAt = () => +lsJson('gs.syncAt', 0) || 0;
@@ -133,7 +135,7 @@ async function once(choice, check) {
   if (closingWork()) await flushOpen();
   const A = await localState(), dev = devId(), now = Date.now();
   check();
-  let rows = [], tomb = A.tomb;
+  let rows = [], tomb = A.tomb, deferred;
   if (B) {
     B.edits = A.edits;   // Word edits stay on the computer they were made on
     await addedDates(A, B);
@@ -154,19 +156,19 @@ async function once(choice, check) {
     // A stroke or pending save puts the decision off, never the edit.
     const hold = activePaper(), open = hold?.id;
     const paper = rows.find(row => row.id === open);
+    clearDeferred();
     if (live.joined) rows.find(row => row.id === live.id).toB = true;
     if (paper && (paper.toA || paper.kind === 'gone')) {
       const applied = await applyLive(hold, paper, live, check);
       check();
-      if (applied === false) {
-        deferLive(hold, () => syncNow(choice));
-        return false;
-      }
       if (!applied) {
-        // A removed file, changed rubric or other structural edit is
-        // applied by the full row reader after leaving this screen.
-        afterClosing(() => syncNow(choice));
-        if (paper.kind === 'gone') return false;
+        // Leave just this download as it is on BOTH devices. Continue
+        // with the rest of the library and Planner. Never advance the
+        // common copy or acknowledge an unfinished revision.
+        deferred = open;
+        if (hold !== activePaper()) S.again = true;
+        else if (applied === false) deferLive(hold, () => syncNow(choice));
+        else afterClosing(() => syncNow(choice));
       }
     }
     const came = rows.filter(r => r.kind === 'new' || r.kind === 'gone' && r.onA || r.toA || (r.meta && JSON.stringify(r.meta) !== JSON.stringify(r.ma)));
@@ -184,9 +186,11 @@ async function once(choice, check) {
       libm.lib = again.lib; libm.toA = true;
     }
     if (libm.toA) takeLibrary(libm.lib);
-    if (JSON.stringify(deleted.json({}) || {}) !== JSON.stringify(tomb)) takeTombs(tomb);
+    const here = { ...tomb };
+    if (deferred && !A.tomb[deferred]) delete here[deferred];
+    if (JSON.stringify(deleted.json({}) || {}) !== JSON.stringify(here)) takeTombs(here);
     if (got.plan && JSON.stringify(got.plan) !== JSON.stringify(planCopy.json(null))) savePref('gs.planCopy', got.plan);
-    for (const [k, v] of Object.entries(M.mergeLs(carryLs(), B.ls, k => Object.keys(tomb).some(id => k.includes(id))))) takeLs(k, v);
+    for (const [k, v] of Object.entries(M.mergeLs(carryLs(), B.ls, k => Object.keys(here).some(id => k.includes(id))))) takeLs(k, v);
     if (got.pt) { const m = M.planTimeMerge(planTime.json(null), got.pt); if (m.toA) takeLs('gsp.planTime', JSON.stringify(m.out)); }
     if (got.tn) { const m = M.taughtInMerge(taughtIn.json(null), got.tn); if (m.toA) takeLs('gsp.taughtIn', JSON.stringify(m.out)); }
   }
@@ -195,6 +199,11 @@ async function once(choice, check) {
   const ids = new Set([...Object.keys(A.work), ...Object.keys(A.meta), ...rows.map(r => r.id)]);
   for (const id of ids) {
     if (tomb[id]) continue;
+    if (id === deferred) {
+      if (got.work[id]) out.work[id] = got.work[id];
+      if (got.meta[id]) out.meta[id] = got.meta[id];
+      continue;
+    }
     const row = rows.find(r => r.id === id), w = row ? row.work : A.work[id], m = row ? row.meta : A.meta[id];
     // Taking a change in bumps the local work and list times. Do not echo
     // those times (or the open student) back and wake the other device.
@@ -227,9 +236,13 @@ async function once(choice, check) {
     if (t !== out.planT) { out.planT = t; await write(JSON.stringify(out), check); }
   }
   check();
-  rememberLive(out);
+  if (!deferred) rememberLive(out);
   startLive(enabled, syncSoon);  // this sync may itself have renewed the key
   S.questions = null;
+  if (deferred || clock.pending()) {
+    setState('saving');
+    return false;
+  }
   coord('gs.syncAt', now);
   setState('synced');
   S.onDone.forEach(f => f());
@@ -237,7 +250,7 @@ async function once(choice, check) {
 }
 // The revision we have actually reconciled. Reading a new version number
 // alone (or a failed download) is never enough to advance it.
-let checked, signalSeen, checking = false, generation = 0;
+let checked, parked, signalSeen, checking = false, generation = 0;
 const visible = () => GOK && G.email && !sampleOn() && !document.hidden && navigator.onLine !== false;
 const clock = driveClock({ visible, marking, poll, send: () => syncNow() });
 function failed(e) {
@@ -265,14 +278,13 @@ async function poll() {
       }
       signalSeen = signal;
     }
-    if (v !== checked) { clock.activity(); syncNow(); }
+    if (v !== checked && v !== parked) { clock.activity(); syncNow(); }
     else clock.watch();
   } catch (e) { if (started === generation) failed(e); }
   finally { checking = false; }
 }
 export function syncNow(choice) {
   if (!G.email || sampleOn()) return Promise.resolve();
-  if (waitingLive() && !choice) return Promise.resolve();
   if (S.busy && choice) return S.busy.then(() => syncNow(choice));
   if (S.busy) { S.again = true; return S.busy; }
   if (navigator.onLine === false) { setState('offline'); return Promise.resolve(); }
@@ -285,8 +297,12 @@ export function syncNow(choice) {
   S.busy = (async () => {
     for (let tries = 1; started === generation; tries++) {
       try {
-        if (await once(choice, check) === false) return;
-        if (started === generation) { checked = S.file?.ver; clock.success(); }
+        const complete = await once(choice, check);
+        if (started === generation) {
+          if (complete === false) parked = S.file?.ver;
+          else { checked = S.file?.ver; parked = undefined; }
+          clock.success();
+        }
         return;
       } catch (e) {
         if (started !== generation) return;
@@ -315,7 +331,7 @@ export async function signIn() {
 const PLAN_NAME = 'grading-studio-plan.json', PLAN_KEYS = ['setup', 'units', 'bank', 'activities', 'words', 'deflook'], PLAN_BIG = 2e6;
 const PF = { file: null };
 export function resetSync() {
-  ++generation; checked = signalSeen = undefined; clock.reset(); S.again = false;
+  ++generation; checked = parked = signalSeen = undefined; clock.reset(); S.again = false;
   resetLive();
   S.questions = S.file = PF.file = null;
   S.state = '';
@@ -445,7 +461,7 @@ export function startDrive() {
   window.addEventListener('focus', back);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { G.quiet = false; back(); } else leave(); });
   window.addEventListener('pagehide', leave);
-  window.addEventListener('pageshow', () => { if (document.visibilityState === 'visible') G.quiet = false; });
+  window.addEventListener('pageshow', e => { if (document.visibilityState === 'visible') { G.quiet = false; if (e.persisted) back(); } });
   setInterval(() => { if (G.email && GOK && document.visibilityState === 'visible' && gLive() && !S.busy && !sampleOn()) syncNow(); }, 5 * 60000);
   try { new BroadcastChannel('gs-plan-out').onmessage = () => syncSoon(); } catch {}
   // Signed in last time: reconnect quietly when the page opens. On an iPhone's home screen that's a trip to Google and back, once an hour at most.

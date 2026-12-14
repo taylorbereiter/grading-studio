@@ -275,6 +275,10 @@ function onLeave() {
   leaving = true;
   try { K.commitEditors(); clearTimeout(saveT); saveT = null; K.saveNow(true); }
   finally { leaving = false; }
+  // A cancelled exit need not fire focus. A frozen page resumes its
+  // timers on return. Promote only this quick copy, never a later edit.
+  const seq = saveSeq;
+  setTimeout(() => { if (seq === saveSeq && saveState === 'partly') saveNowDone(); }, 250);
   return saveState === 'partly';
 }
 // The engines' own notes, said in the language (they write English): only the ones the screen has a line for. The rest stay quiet,

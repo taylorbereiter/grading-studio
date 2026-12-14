@@ -204,7 +204,7 @@ export function receiveWork(hold, decide) {
     if (hold.behind || hold.bad || tabs.savedStamp(id) !== hold.seen) return false;
     const change = decide(prev);
     if (!change) return change;
-    const { data, apply, retry } = change;
+    const { data, apply, retry, committed } = change;
     data.t = Math.max(+prev.t + 1 || 0, data.t || Date.now());
     const left = hold.left;
     const r = await writeWork(id, data, M, hold, apply);
@@ -212,6 +212,7 @@ export function receiveWork(hold, decide) {
     hold.seen = tabs.savedStamp(id);
     if (!r.full) { retry(); throw new CannotSave('incoming', id); }
     saved({ kind: 'work', id, side: 'students', from: 'sync', data, before: prev });
+    committed?.();
     return true;
   });
 }
@@ -465,16 +466,41 @@ export function saveWatchCodes(map) { check('gs.wlCodes'); watchCodes.setJson(ma
    syncOnce). Each write is what the current app writes for the same row, and says so with from: 'sync' (or 'folder'), so the copy
    it came from isn't sent the same thing straight back as news. */
 // A download's merged marks and scores: the full copy, the other windows told (this one too: hold.seen), the quick copy dropped.
-export async function takeWork(id, data, from = 'sync', current) {
-  if (current) return oneAtATime(async () => {
+const changedWork = () => Object.assign(new Error('Changed while syncing'), { status: 412 });
+function checkedWork(id, current, take) {
+  if (!current) return take();
+  return oneAtATime(async () => {
     const prev = await newestWork(id);
-    if (!current(prev)) throw Object.assign(new Error('Changed while syncing'), { status: 412 });
-    return takeWork(id, data, from);
+    if (!current(prev)) throw changedWork();
+    return take();
   });
+}
+export function takeWork(id, data, from = 'sync', current) {
+  return checkedWork(id, current, () => putIncoming(id, data, from));
+}
+async function putIncoming(id, data, from) {
   check(id);
-  const before = textStrict(id);
-  await work.put(data, id);
-  if (textStrict(id) !== before) throw Object.assign(new Error('Saved while closing'), { status: 412 });
+  const before = textStrict(id), stamp = tabs.savedStamp(id);
+  let prior;
+  await writeMany('grading-studio-keep', ['work'], ({ work }) => {
+    const read = work.get(id);
+    read.onsuccess = () => { prior = read.result; };
+    work.put(data, id);
+  });
+  if (textStrict(id) !== before || tabs.savedStamp(id) !== stamp) {
+    // A closing window can only make a quick copy, without the lock.
+    // Undo our put before retrying: a fast remote clock could otherwise
+    // make it win over that last edit. Never roll back a third writer.
+    await writeMany('grading-studio-keep', ['work'], ({ work }) => {
+      const read = work.get(id);
+      read.onsuccess = () => {
+        if (JSON.stringify(read.result) !== JSON.stringify(data)) return;
+        if (prior === undefined) work.delete(id);
+        else work.put(prior, id);
+      };
+    });
+    throw changedWork();
+  }
   const st = tabs.stamp(id, data.t);
   quick.remove(id.replace(/^gs\.b\./, ''));
   const idx = quickList.json({}) || {}; if (id in idx) { delete idx[id]; quickList.setJson(idx); }

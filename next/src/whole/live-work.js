@@ -1,6 +1,6 @@
 // Drive and the optional direct link use the same evidence and the
 // same locked read / merge / in-place application on an open paper.
-import { liveHistory, paperShape, validStudent, validVector } from '../engines/live-merge.js';
+import { liveHistory, paperShape, studentShape, validStudent, validVector } from '../engines/live-merge.js';
 import { mergeWork } from '../engines/merge.js';
 import { receiveWork } from '../students/write.js';
 import { openHold, closingWork } from '../app/openwork.js';
@@ -10,7 +10,7 @@ import { connected, clearStatus } from '../app/mark/live-state.js';
 const history = liveHistory();
 export const paperId = () => { const r = current(); return r.chunk === 'mark' && r.params.id; };
 export const marking = () => !!paperId();
-let screen, pending, timer, onClose, connection, shape;
+let screen, pending, onClose, connection, shape, students;
 export const liveScreen = async () => marking() && (screen ||= await import('../app/mark/live.js'));
 export function activePaper() {
   const b = openHold();
@@ -24,10 +24,10 @@ export function changePaper(resume) {
 export function afterClosing(resume) { onClose = resume; }
 export function resetLive() {
   connection?.stop();
-  connection = shape = null;
+  connection = shape = students = null;
   clearStatus();
   history.clear();
-  clearTimeout(timer);
+  pending?.off();
   pending = onClose = null;
 }
 export function rememberLive(out) {
@@ -35,6 +35,7 @@ export function rememberLive(out) {
   if (!onClose) {
     history.remember(id, out.work[id]);
     shape = id && out.work[id] && paperShape(out.work[id]);
+    students = out.work[id]?.s;
     if (shape != null) connection?.drain?.();
   }
 }
@@ -72,21 +73,20 @@ export async function applyLive(b, row, live, check) {
 // media requests while the teacher is writing. Always re-read both
 // copies when resuming. Changes of paper structure wait for closing.
 export function deferLive(b, resume) {
-  clearTimeout(timer);
-  pending = { b, resume };
-  let delay = 100;
+  pending?.off();
   const wait = () => {
-    if (!waitingLive()) {
-      pending = null;
-      resume();
-    } else timer = setTimeout(wait, delay = Math.min(2000, delay * 2));
+    try { if (b === activePaper() && !screen.ready(b)) return; }
+    catch {}  // retry through the full sync's read-error handling
+    clearDeferred();
+    resume();
   };
-  timer = setTimeout(wait, 150);
+  const off = screen.wakeOnChange(wait);
+  const timer = setTimeout(wait, 150);
+  pending = { resume, off() { clearTimeout(timer); off(); } };
 }
-export function waitingLive() {
-  if (!pending || pending.b !== activePaper()) return false;
-  try { return !screen?.ready(pending.b); }
-  catch { return false; }  // retry through the full sync's read-error handling
+export function clearDeferred() {
+  pending?.off();
+  pending = null;
 }
 
 function accepts({ student, record, v } = {}) {
@@ -105,16 +105,16 @@ function listen(link, ui, enabled, syncSoon) {
   const unwatch = link.onState?.(report);
   report();
   const active = () => shape != null && enabled() && link.state() === 'direct' && !onClose && activePaper();
-  const off = ui.publish(active, () => shape, message => {
+  const off = ui.publish(active, key => key == null ? shape : studentShape(students?.[key]), message => {
     history.note(message);
     try { link.send(message); } catch (e) { console.warn(e); }
   });
   const queue = [];
-  let running, retry, stopped, delay = 40;
+  let running, retry, stopped;
   async function drain() {
     if (running || stopped) return;
     running = true;
-    clearTimeout(retry);
+    retry?.(); retry = null;
     try {
       while (!stopped && queue.length) {
         if (shape == null) break;
@@ -148,9 +148,8 @@ function listen(link, ui, enabled, syncSoon) {
     finally {
       running = false;
       if (queue.length && shape != null && !stopped) {
-        retry = setTimeout(drain, delay);
-        delay = Math.min(250, delay * 2);
-      } else delay = 40;
+        retry = ui.wakeOnChange(drain);
+      }
     }
   }
   const unlisten = link.onRecord(msg => {
@@ -163,7 +162,7 @@ function listen(link, ui, enabled, syncSoon) {
   });
   return {
     drain,
-    stop() { stopped = true; clearTimeout(retry); off(); unwatch?.(); unlisten?.(); link.stop(); },
+    stop() { stopped = true; retry?.(); off(); unwatch?.(); unlisten?.(); link.stop(); },
   };
 }
 

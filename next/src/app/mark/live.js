@@ -5,11 +5,12 @@ import { state, use } from '../../engines/gcore.js';
 import { hashOf, recHash, revsOf, stampData } from '../../engines/merge.js';
 import { paperShape, studentShape } from '../../engines/live-merge.js';
 import { devId, savedStamp, live } from '../../shared/tabs.js';
-import { menuAt, onEdit, saveLabel } from './marking.js';
+import { menuAt, onEdit, onMarking, saveLabel } from './marking.js';
 import { redraw } from './paper.js';
 import { canRebase, rebase, retain } from './rebase.js';
-import { turnMarks } from '../../engines/gmark.js';
+import { studentRecord, turnMarks } from '../../engines/gmark.js';
 import { received } from './live-state.js';
+import { openHold, closingWork } from '../openwork.js';
 
 const copy = x => JSON.parse(JSON.stringify(x));
 const grade = r => ({ rubric: [], points: '', comment: '', ...r?.g });
@@ -27,6 +28,19 @@ export function editing() {
 export function ready(b) {
   return b && b === state().batch && b.revs && !b.reopening && !b.behind && !b.bad &&
     saveLabel() === 'saved' && savedStamp(b.id) === b.seen && !editing();
+}
+// No polling while the teacher has a box open. The editor, keyboard
+// and canvas can all finish on the same event, so check after handlers.
+export function wakeOnChange(wake) {
+  let timer;
+  const later = () => { clearTimeout(timer); timer = setTimeout(wake, 0); };
+  const off = onMarking(later);
+  const events = ['pointerup', 'pointercancel', 'focusout', 'blur', 'keyup', 'close', 'pageshow'];
+  for (const e of events) window.addEventListener(e, later, true);
+  return () => {
+    clearTimeout(timer); off();
+    for (const e of events) window.removeEventListener(e, later, true);
+  };
 }
 function marks(st) {
   const f = {};
@@ -66,9 +80,13 @@ export function publish(active, shape, send) {
       const b = active(), s = state();
       if (!b || b !== s.batch || !b.revs || b.behind || b.reopening || b.bad || !live() || savedStamp(b.id) !== b.seen) return;
       const st = b.students[s.cur];
-      if (!st || openShape(b, s.setup) !== shape()) return;
+      if (!st || openShape(b, s.setup) !== shape()) { pending.clear(); return; }
       const key = st.key, old = b.published?.[key] || b.revs.s[key];
-      const r = { h: {}, ...b.lastS?.[key], f: marks(st), g: st.grade };
+      const r = studentRecord(st) || { h: {}, f: {}, g: st.grade };
+      s.stampWork({ students: [st] }, { s: { [key]: r } });
+      // A rotation, edited Word file or layout change needs the full
+      // merge. Never send ink in coordinates the receiver hasn't seen.
+      if (studentShape(r) !== shape(key)) { pending.delete(key); return; }
       if (recHash(r) === (old?.h || '')) return;
       const record = copy(r), data = { s: { [key]: record } };
       const base = revsOf(null);
@@ -143,8 +161,9 @@ export function prepare(b, prev, data, only) {
       }
       if (s.selected && pages.has(s.selected.page) && !s.selected.page.marks().includes(s.selected.mark)) use({ selected: null });
       for (const pg of pages) redraw(pg);
-      if (updates.length) { s.renderList(); received(); }
+      if (updates.length) s.renderList();
     },
+    committed() { if (updates.length && openHold() === b && !closingWork()) received(); },
     retry() { if (b === state().batch) s.saveSoon(); },
   };
 }
