@@ -1566,7 +1566,9 @@ for (const voice of [false, true]) test(voice
   await a.waitForSelector('.pop [role^="menuitem"]');
   await a.evaluate(() => [...document.querySelectorAll('.pop [role^="menuitem"]')]
     .find(e => (e.querySelector('b') || e).textContent.trim() === 'Typed notes').click());
-  await a.waitForSelector('.mk-tn .tned');
+  // Opening Typed notes focuses the editor after it appears. Finish
+  // opening before typing, or that focus can undo the blur below.
+  await a.waitForFunction(() => document.activeElement?.matches('.mk-tn .tned'));
   if (voice) await asDictated(a, '.mk-tn .tned');
   await a.click('.mk-tn .tned'); await a.keyboard.type('First');
   if (voice) assert.ok(await a.evaluate(() => !!__mark.state().undoStack.at(-1).voice));
