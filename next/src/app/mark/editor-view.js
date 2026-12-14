@@ -2,6 +2,7 @@
 // list, marks palette and score panel can all move when the phone turns or folds.
 import { t } from '../../i18n/t.js';
 import { input } from './focus.js';
+import './lines.js';
 
 // Space for one line and a full row of choices side by side, plus the footer.
 const minimum = 94, gap = 4;
@@ -24,31 +25,49 @@ function pin(el, x, y) { el.style.setProperty('--edit-at', y + 'px auto auto ' +
 // Moving the comment card leaves its mark on the paper. The position
 // lives only as long as this editor. Pointer capture ends on release or cancel.
 function addGrip(editor, schedule) {
-  const grip = document.createElement('span');
+  const grip = document.createElement('button');
+  grip.type = 'button';
   grip.className = 'edgrip';
-  grip.textContent = t('mark.move');
+  const label = editor.el.querySelector('.lbl'); // also hosts the interim words while dictating
+  label.textContent = t('mark.move');
+  grip.append(label);
   grip.title = t('mark.move_box');
   editor.el.prepend(grip);
+  let dragged = false;
+  const move = (x, y) => {
+    editor.moved = { x, y, room: editor.room };
+    schedule();
+  };
   grip.onpointerdown = e => {
     if (!e.isPrimary || e.button !== 0) return;
     e.preventDefault();
+    if (e.pointerType === 'mouse') return;
+    dragged = false;
     grip.setPointerCapture(e.pointerId);
-    const rect = editor.el.getBoundingClientRect();
-    const dx = e.clientX - rect.left, dy = e.clientY - rect.top, room = editor.room;
-    grip.onpointermove = move => {
-      if (move.pointerId !== e.pointerId) return;
-      editor.moved = { x: move.clientX - dx, y: move.clientY - dy, room };
-      schedule();
+    const { left, top } = editor.el.getBoundingClientRect();
+    grip.onpointermove = next => {
+      if (next.pointerId !== e.pointerId) return;
+      const dx = next.clientX - e.clientX, dy = next.clientY - e.clientY;
+      if (!dragged && Math.hypot(dx, dy) < 4) return;
+      dragged = true;
+      move(left + dx, top + dy);
     };
   };
   grip.onlostpointercapture = () => { grip.onpointermove = null; };
+  // A single tap or a screen-reader activation also works without dragging.
+  grip.onkeydown = e => { if (e.key === 'Enter') e.stopPropagation(); }; // Enter in the field commits the comment
+  grip.onclick = e => {
+    if (e.detail && (dragged || e.pointerType === 'mouse')) return;
+    const rect = editor.el.getBoundingClientRect();
+    move(rect.left, rect.top + rect.bottom < editor.top + editor.bottom ? editor.bottom : editor.top);
+  };
 }
 
 function place(paper, editor) {
   const { el, source, mark, moved } = editor;
   const panel = paper.getBoundingClientRect(), view = window.visualViewport;
   const left = panel.left + 4, right = panel.right - 4;
-  const typing = paper.closest('[data-mark-edit]');
+  const typing = !!paper.closest('[data-mark-edit]');
   const top = Math.max(panel.top, typing ? view.offsetTop : 0) + 3;
   const bottom = Math.min(panel.bottom, typing ? view.offsetTop + view.height : innerHeight) - 3;
   if (bottom <= top || right <= left) return;
@@ -59,9 +78,8 @@ function place(paper, editor) {
   // enough to reveal it. viewport.js restores the original position on close.
   // A Move drag also calls place. Reveal on a keyboard or viewport change,
   // not every time the teacher moves a text box under the same keyboard.
-  const reveal = typing && (top !== editor.viewTop || bottom !== editor.viewBottom);
-  editor.viewTop = typing && top;
-  editor.viewBottom = typing && bottom;
+  const reveal = typing && (!editor.typing || top !== editor.top || bottom !== editor.bottom);
+  Object.assign(editor, { top, bottom, typing });
   if (reveal) {
     const last = bottom - (spot.bottom - spot.top);
     const reserve = Math.min(minimum + gap, Math.max(0, last - top));
@@ -82,7 +100,9 @@ function place(paper, editor) {
     el.classList.toggle('split', room < 150);
     size(el, width, room);
     editor.room = room;
-    pin(el, x, beside(el.offsetHeight));
+    const y = beside(el.offsetHeight);
+    if (moved) Object.assign(moved, { x, y });
+    pin(el, x, y);
     return;
   }
   const handle = el.nextElementSibling, bar = handle.nextElementSibling;

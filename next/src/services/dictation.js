@@ -158,7 +158,8 @@ export function begin(job, done) {
   const outside = e => {
     if (button.contains(e.target) || el.contains(e.target)) return;
     // Saved comments can be added during dictation without firing input. insert() rechecks the actual value.
-    if (button.closest('.pop')?.querySelector('.chips')?.contains(e.target) ||
+    const card = button.closest('.pop');
+    if (card?.querySelector('.edgrip')?.contains(e.target) || card?.querySelector('.chips')?.contains(e.target) ||
       button.closest('.mk-cbox')?.nextElementSibling?.matches('.mk-cbank') && e.target.closest('.mk-cbank')) return;
     leave();
   };
