@@ -52,14 +52,14 @@ export function CommandBar() {
 
 /* ---------- dictation ---------- */
 // Keep the button cheap. The recognition and editing code loads on the first press.
-export function Mic({ target, onInsert }) {
+export function Mic({ target, onInsert, getRange }) {
   const [on, setOn] = useState(false), live = useRef(), selection = useRef();
   useEffect(() => () => { live.current?.cancel?.(); live.current = null; }, []);
   if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) return null;
   const start = async e => {
     const el = target(), button = e.currentTarget;
     if (!el || live.current) return;
-    const job = live.current = { el, button, onInsert, value: el.value, a: el.selectionStart, b: el.selectionEnd, range: selection.current };
+    const job = live.current = { el, button, onInsert, value: el.value, a: el.selectionStart, b: el.selectionEnd, range: getRange?.(el) || selection.current };
     const done = err => {
       if (live.current !== job) return;
       live.current = null; setOn(false);

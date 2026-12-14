@@ -8,6 +8,8 @@
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { Button, IconButton, Segmented, toast, useModal, Mic } from '../../ui/index.js';
+import { input, refocus } from './focus.js';
+import { revealEditor } from './touch.js';
 import { state, use, fmtNum, COLORS, NOTE_COLORS, PTS_AMBER, ptsColor, percentFor, setCheckInk, totalInk } from '../../engines/gcore.js';
 import { shownName, lightForPage, lightCanvas } from '../../engines/gdraw.js';
 import { copyPicture, canvasPng } from '../../engines/gsnip.js';
@@ -150,7 +152,11 @@ function NoteEd({ st, q, onDone }) {
   const m = Z.qzNoteOf(st, q), ink = COLORS[state().inkColor] || COLORS.red;
   const [as, setAs] = useState(m ? (m.t === 'note' ? 'note' : 'text') : prefs.get('gs.qmNoteAs', 'note') === 'text' ? 'text' : 'note');
   const [col, setCol] = useState((m && m.color) || ink), ta = useRef();
-  useEffect(() => { const x = ta.current; if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, []);
+  useEffect(() => {
+    const x = ta.current; if (!x) return;
+    if (input.touch) revealEditor(x.parentElement); else x.focus();
+    x.setSelectionRange(x.value.length, x.value.length);
+  }, []);
   const save = async () => {
     const text = ta.current.value.trim();
     if (text || m) { prefs.set('gs.qmNoteAs', as); await C.quickDo([st], () => Z.qzNoteSet(st, q, text, as, col), again); }
@@ -163,9 +169,9 @@ function NoteEd({ st, q, onDone }) {
   };
   return <div class="qmned" data-qmned>
     <textarea ref={ta} rows={2} class="input" placeholder={t('qk.qm_note_ph')} aria-label={t('qk.qm_cm')} style={{ color: col }} defaultValue={m ? m.text : ''} onKeyDown={keys} data-raw />
-    <div class="qmnedc"><Mic target={() => ta.current} onInsert={put => { put(); ta.current.focus(); }} /><span class="mute">{t('qk.qm_color')}</span>{Object.entries(NOTE_COLORS).map(([k, v]) => <button type="button" class="sw" style={{ background: v }} aria-pressed={v === col || (k === 'yellow' && col === PTS_AMBER) ? 'true' : 'false'}
-      aria-label={t('qk.qm_note_in', { c: k })} title={k} onClick={() => { setCol(v); ta.current.focus(); }} data-qnc={k} />)}</div>
-    <div class="qmnedb"><Segmented size="sm" label={t('qk.qm_note_as')} value={as} onChange={v => { setAs(v); ta.current.focus(); }} options={[{ value: 'note', label: t('qk.qm_as_note') }, { value: 'text', label: t('qk.qm_as_text') }]} />
+    <div class="qmnedc"><Mic target={() => ta.current} onInsert={put => { put(); if (!input.micTouch) ta.current.focus(); }} /><span class="mute">{t('qk.qm_color')}</span>{Object.entries(NOTE_COLORS).map(([k, v]) => <button type="button" class="sw" style={{ background: v }} aria-pressed={v === col || (k === 'yellow' && col === PTS_AMBER) ? 'true' : 'false'}
+      aria-label={t('qk.qm_note_in', { c: k })} title={k} onClick={() => { setCol(v); refocus(ta.current); }} data-qnc={k} />)}</div>
+    <div class="qmnedb"><Segmented size="sm" label={t('qk.qm_note_as')} value={as} onChange={v => { setAs(v); refocus(ta.current); }} options={[{ value: 'note', label: t('qk.qm_as_note') }, { value: 'text', label: t('qk.qm_as_text') }]} />
       <span class="mute">{t('qk.qm_note_keys')}</span><Button size="sm" variant="primary" onClick={save} data-nsave>{t('qk.qm_save')}</Button></div>
   </div>;
 }
