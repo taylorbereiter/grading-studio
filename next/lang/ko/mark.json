@@ -1,4 +1,7 @@
 {
+ "mark.live_connected": "다른 기기 연결됨",
+ "mark.live_received": "마지막 수신 {time}",
+ "mark.live_close": "동기화를 마치려면 이 답안지를 닫으세요",
  "mark.tabs": "채점 단계",
  "mark.mark": "채점",
  "mark.grades": "성적",

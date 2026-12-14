@@ -1,4 +1,7 @@
 {
+ "mark.live_connected": "別の端末と接続中",
+ "mark.live_received": "最終受信 {time}",
+ "mark.live_close": "同期を完了するにはこの答案を閉じてください",
  "mark.tabs": "採点の手順",
  "mark.mark": "採点",
  "mark.grades": "成績",

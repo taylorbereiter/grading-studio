@@ -159,7 +159,7 @@ test('leaving with a delayed save keeps both sync and an immediate reopen behind
     await a.evaluate(() => window.dispatchEvent(new Event('focus')));
     await a.evaluate(id => { location.hash = '#/mark/' + encodeURIComponent(id); }, id);
     await a.waitForSelector('.markscreen');
-    await pause(350);
+    await a.waitForFunction(async id => (await navigator.locks.query()).held.filter(l => l.name === 'gs-view-' + id).length === 2, {}, id);
     assert.equal(await a.evaluate(() => __mark.ready), false, 'the reopen did not read the pre-save copy');
     assert.equal((D.reads || 0), reads, 'sync is waiting too');
   } finally { await a.evaluate(() => window.unlock()); }

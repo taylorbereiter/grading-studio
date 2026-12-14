@@ -46,14 +46,16 @@ test('an earlier save or teardown cannot release a new screen, even for the same
 });
 
 test('a completed write reporting failure cannot release the hold or let a sync read', async () => {
-  let stored = false;
-  const leave = work.setOpenWork({ id: 'draft' }, async () => stored);
+  let stored = false, unlocked = 0;
+  const leave = work.setOpenWork({ id: 'draft' }, async () => stored, () => ++unlocked);
   await assert.rejects(leave(), /not saved/);
   assert.equal(work.openWork(), 'draft');
   await assert.rejects(work.flushOpen(), /not saved/);
+  assert.equal(unlocked, 0, 'a sibling tab still cannot delete the unsaved work');
   stored = true;
   await work.flushOpen();
   assert.equal(work.openWork(), null);
+  assert.equal(unlocked, 1);
 });
 
 test('a rejected final save leaves a retryable hold and cannot let a reader past', async () => {
@@ -85,4 +87,16 @@ test('the last paper can supply an example only while its saved copy is unchange
   values['gsc.saved.draft'] = 'local:1:full';
   values['gsc.forgot.draft'] = '3';
   assert.equal(work.exampleWork(), null);
+});
+
+test('an unsaved paper reopened from memory gives up each view lock exactly once', async () => {
+  const batch = { id: 'draft' }, released = [];
+  const leave = work.setOpenWork(batch, async () => false, () => released.push(1));
+  await assert.rejects(leave(), /not saved/);
+  assert.deepEqual(released, []);
+  const close = work.setOpenWork(batch, async () => true, () => released.push(2));
+  assert.deepEqual(released, [1]);
+  await close();
+  await leave();
+  assert.deepEqual(released, [1, 2]);
 });

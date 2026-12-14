@@ -1,4 +1,7 @@
 {
+ "mark.live_connected": "Gerät verbunden",
+ "mark.live_received": "Empfangen um {time}",
+ "mark.live_close": "Zum Abschließen der Synchronisierung diese Arbeit schließen",
  "mark.tabs": "Korrekturschritte",
  "mark.mark": "Korrigieren",
  "mark.grades": "Noten",

@@ -166,6 +166,13 @@ async function workAt(bid) {
   await new Promise(r => setTimeout(r, 400));
   return (await read()) || null;
 }
+// Install the counterpart to loadEdits as soon as the batch is opened.
+// Include edited Word papers and removals synchronously in every snapshot,
+// including the final one taken when leaving the page (src/folder.js stampWork).
+function stampWork(b, data) {
+  for (const st of b.students) for (const f of st.files) if (f.edited) ((data.s[st.key] ||= { f: {}, g: st.grade, h: {} }).e ||= {})[f.path] = f.edited;
+  if (b.goneNow) data.gone = b.goneNow;
+}
 async function assemble({ raw, label, students, lib, assignment, question, earlier, paperList }) {
   const bid = E.batchIdOf(raw);
   // Capture the window stamp BEFORE reading. A save while opening the
@@ -178,7 +185,7 @@ async function assemble({ raw, label, students, lib, assignment, question, earli
   let setup = state().setup;
   if (rub.su) setup = setupOver(rub.su);
   delete setup.spot;
-  use({ batch, setup });
+  use({ batch, setup, stampWork });
   batch.keptWork = keptWork;
   // no work saved for it yet (papers just brought in): its first save makes the record (students/write.js saveWork fresh)
   if (!keptWork && !prefs.get(bid, null)) batch.fresh = true;

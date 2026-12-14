@@ -5,6 +5,9 @@ import * as D from '../../engines/gdraw.js';
 import { prefs } from '../../students/prefs.js';
 import { PARTS } from '../router.js';
 import { releaseCanvas } from './canvas.js';
+// Live sync updates marks in place. Offscreen pages pick them up when they
+// return, and visible pages use the same covers-before-content check.
+export { draw as redraw } from '../../engines/gdraw.js';
 
 let pdfjs = null, viewW = null, cacheHook = null, pgSeq = 0;
 export const setPaperCache = h => { cacheHook = h; };
