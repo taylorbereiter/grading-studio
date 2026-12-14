@@ -1479,7 +1479,7 @@ test('undoing and redoing a page turn repositions incoming pen, highlight, margi
   const marks = [
     { t: 'pen', pts: [[111, 80, .5], [133, 90, .6]], color: colour, w: 2 },
     { t: 'hl', x: 160, y: 160, w: 50, h: 20, color: colour },
-    { t: 'note', ax: 175, ay: 260, text: 'Remote note' },
+    { t: 'note', ax: 175, ay: 260, text: 'Remote note', color: colour },
     { t: 'text', x: 310, y: 310, text: 'Remote text', size: 12, color: colour },
   ];
   phoneChange(D, w => {
@@ -1502,14 +1502,41 @@ test('undoing and redoing a page turn repositions incoming pen, highlight, margi
   assert.deepEqual(await current(), marks);
 });
 
-test('a link receipt cannot turn a later undo into a deletion of the other device’s typed notes', async t => {
+// Exercise the same input tag as speech recognition without requesting a microphone.
+async function asDictated(p, selector) {
+  await p.$eval(selector, el => {
+    const voice = {};
+    el.addEventListener('input', e => { e.dictated = voice; }, true);
+  });
+}
+
+test('undoing a dictated comment keeps the score received from the phone', async t => {
+  const { a, b } = await direct(t);
+  await asDictated(a, '.mk-cmt');
+  await comment(a, 'Spoken draft');
+  await a.evaluate(() => __mark.saved());
+  await until(async () => (await gradeOnScreen(b))[1] === 'Spoken draft', 'the phone received the comment');
+  await scoreThree(b);
+  await until(async () => (await gradeOnScreen(a))[0], 'the laptop received the score');
+  await a.bringToFront();
+  await undo(a);
+  assert.deepEqual(await gradeOnScreen(a), [true, '']);
+  await undo(a, true);
+  assert.deepEqual(await gradeOnScreen(a), [true, 'Spoken draft']);
+});
+
+for (const voice of [false, true]) test(voice
+  ? 'undoing a voice-tagged notes step keeps the incoming phone line'
+  : 'a link receipt cannot turn a later undo into a deletion of the other device’s typed notes', async t => {
   const { a, b } = await direct(t);
   await a.waitForSelector('[data-pmore]'); await a.click('[data-pmore]');
   await a.waitForSelector('.pop [role^="menuitem"]');
   await a.evaluate(() => [...document.querySelectorAll('.pop [role^="menuitem"]')]
     .find(e => (e.querySelector('b') || e).textContent.trim() === 'Typed notes').click());
   await a.waitForSelector('.mk-tn .tned');
+  if (voice) await asDictated(a, '.mk-tn .tned');
   await a.click('.mk-tn .tned'); await a.keyboard.type('First');
+  if (voice) assert.ok(await a.evaluate(() => !!__mark.state().undoStack.at(-1).voice));
   await a.evaluate(() => document.activeElement.blur());
   const notes = p => p.evaluate(() => __mark.state().batch.students[0].grade.tn?.l.map(x => x.s).join(' '));
   await until(async () => (await notes(b))?.includes('First'), 'original notes reached the phone');
