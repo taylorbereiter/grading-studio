@@ -1,9 +1,7 @@
 // Each final phrase goes through normal input immediately. Only tentative words stay in the mic.
 import { listen } from './speech.js';
 import { dictate, closingMark, pauseMark } from './dictation-text.js';
-import { getLocale, t } from '../i18n/t.js';
-import { toast } from '../ui/overlay.jsx';
-import { suggestion } from './dictation-review.js';
+import { getLocale } from '../i18n/t.js';
 
 let current;
 export function begin(job, done) {
@@ -12,7 +10,7 @@ export function begin(job, done) {
   const lang = el.lang || el.parentElement?.closest('[lang]:not(html)')?.lang || getLocale();
   const plain = typeof job.value === 'string', session = { dictation: true };
   let range = job.range, ended = false, changed = false, writing = false, observer, mic;
-  let last = '', start, reviewable = true, paused = false;
+  let last = '', paused = false;
   if (!plain) {
     if (!el.isContentEditable) return done(true);
     if (!range || !el.contains(range.commonAncestorContainer)) {
@@ -31,7 +29,7 @@ export function begin(job, done) {
   // Rebase our own caret after a hand edit. Never restore an earlier copy of the box.
   const input = () => {
     if (writing) return;
-    changed = true; last = ''; reviewable = false;
+    changed = true; last = '';
     if (!plain) { range.collapse(false); return; }
     const old = job.value, next = el.value;
     let i = 0, j = 0;
@@ -68,7 +66,6 @@ export function begin(job, done) {
       try {
         if (plain) {
           if (/^[.,!?;:]/.test(text)) job.a -= before.match(/[ \t]*$/)[0].length;
-          start ??= job.a;
           // Native undo where the browser already owns the right selection. Never focus to insert.
           if (!changed && el.matches(':focus') && el.selectionStart === job.a && el.selectionEnd === job.b)
             document.execCommand('insertText', false, text);
@@ -101,26 +98,6 @@ export function begin(job, done) {
     };
     if (onInsert) onInsert(put); else put();
   };
-  const review = () => {
-    if (!globalThis.Proofreader || !reviewable || !plain || start == null || job.a <= start) return;
-    const before = job.value.slice(0, start), text = job.value.slice(start, job.a), after = job.value.slice(job.a);
-    const original = text.trim();
-    let expected = text;
-    const matches = () => valid() && !current && el.value === before + expected + after;
-    const replace = v => {
-      if (!matches()) return false;
-      el.setRangeText(v, before.length, before.length + expected.length, 'end');
-      expected = v;
-      el.dispatchEvent(Object.assign(new Event('input', { bubbles: true }), { dictated: { dictation: true } }));
-      return true;
-    };
-    suggestion(globalThis.Proofreader, original, lang).then(fix => {
-      if (!fix || !matches()) return;
-      toast(original + ' → ' + fix, { ms: 20000, action: { label: t('dictate.apply'), run() {
-        if (replace(text.replace(original, () => fix))) toast(t('dictate.applied'), { undo: () => replace(text) });
-      } } });
-    });
-  };
   const pause = () => { paused = !output.textContent && !!last; };
   const finish = (err, discard = false) => {
     if (ended) return;
@@ -130,7 +107,7 @@ export function begin(job, done) {
     document.removeEventListener('keydown', keys, true);
     window.removeEventListener('pagehide', leave, true);
     mic?.cancel();
-    try { if (!discard && valid()) { insert(); if (!err) review(); } }
+    try { if (!discard && valid()) insert(); }
     finally { el.removeEventListener('input', input); done(err); }
   };
   const leave = () => finish();

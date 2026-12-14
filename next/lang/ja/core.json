@@ -35,8 +35,6 @@
  "dictate.stop": "音声入力を停止",
  "dictate.listening": "聞き取り中",
  "dictate.failed": "音声入力が停止しました。キーボードのマイクを使えます。",
- "dictate.apply": "修正を適用",
- "dictate.applied": "修正しました",
  "file.from_computer": "このパソコンから",
  "file.from_drive_pick": "Google Drive から",
  "file.from_drive": "Google ドライブ",

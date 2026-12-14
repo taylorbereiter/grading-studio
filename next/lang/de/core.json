@@ -35,8 +35,6 @@
  "dictate.stop": "Diktat beenden",
  "dictate.listening": "Hört zu",
  "dictate.failed": "Diktat beendet. Sie können das Mikrofon der Tastatur verwenden.",
- "dictate.apply": "Korrektur übernehmen",
- "dictate.applied": "Korrektur übernommen",
  "file.from_computer": "Von diesem Computer",
  "file.from_drive_pick": "Aus Google Drive",
  "file.replace": "Ersetzen",

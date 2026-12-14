@@ -35,8 +35,6 @@
  "dictate.stop": "Arrêter la dictée",
  "dictate.listening": "À l’écoute",
  "dictate.failed": "Dictée arrêtée. Vous pouvez utiliser le micro du clavier.",
- "dictate.apply": "Appliquer la correction",
- "dictate.applied": "Correction appliquée",
  "file.from_computer": "Depuis cet ordinateur",
  "file.from_drive_pick": "Depuis Google Drive",
  "file.link": "Lien",

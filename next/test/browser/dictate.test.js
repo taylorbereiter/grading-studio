@@ -252,26 +252,6 @@ test('a failed start and an error followed by end each give just one keyboard fa
   assert.equal(await notices(), 2);
 });
 
-test('optional proofreading shows a change before applying it and can undo just that change', async t => {
-  const p = await paper(t);
-  await p.type('.mk-cmt', 'Keep this.');
-  await p.evaluate(() => {
-    window.Proofreader = { availability: async () => 'available', create: async () => ({
-      proofread: async s => { window.checkedText = s; return { correctedInput: 'These are clear.' }; }
-    }) };
-  });
-  await openMic(p, overall);
-  await p.evaluate(() => { rec.say('these is clear'); rec.onend(); });
-  const button = '.toast button:not(.x)';
-  await p.waitForSelector(button, { visible: true });
-  assert.equal(await p.evaluate(() => window.checkedText), 'These is clear.');
-  assert.equal(await comment(p), 'Keep this. These is clear.');
-  await p.locator(button).click();
-  assert.equal(await comment(p), 'Keep this. These are clear.');
-  await p.locator(button).click();
-  assert.equal(await comment(p), 'Keep this. These is clear.');
-});
-
 async function reach(p, mic, ta) {
   const good = await p.evaluate((s, t) => {
     const b = document.querySelector(s), el = document.querySelector(t), r = b.getBoundingClientRect(), a = el.getBoundingClientRect();
