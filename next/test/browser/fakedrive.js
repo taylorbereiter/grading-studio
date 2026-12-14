@@ -124,6 +124,7 @@ function fakeDrive(opts = {}) {
       if (/upload\/drive\/v3\/files\/f1\?uploadType=media/.test(u) && r.method() === 'PATCH') {
         const body = r.postData() || await r.fetchPostData();
         if (call.match && call.match !== '"' + D.etag + '"') { D.refused++; return json({}, 412); }
+        call.written = true;
         D.body = body; D.etag++; D.writes++; D.readAt = null; D.seq.push('sync'); return json({ id: 'f1', version: String(D.etag) }, 200, D.noTag ? {} : { ETag: '"' + D.etag + '"' });
       }
       if (/upload\/drive\/v3\/files\?uploadType=multipart/.test(u)) {

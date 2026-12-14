@@ -8,12 +8,15 @@ const { plant, appReady, openZip, settle } = require('../../../test/helpers/app'
 const { makePaper, zipOf } = require('../../../test/helpers/fixtures');
 const { serveBuild } = require('../../../test/helpers/steady');
 const { fakeDrive } = require('./fakedrive');
+const { withInk, measure, requestMinute, steadyMinute } = require('./live-mark-bench');
 
 const keys = ['Alpha Fixture', 'Beta Fixture'], paths = keys.map(k => k + '/Draft.pdf');
 const pause = ms => new Promise(r => setTimeout(r, ms));
 let browser, site, id, bins, seed;
 before(async () => {
-  browser = await launch({ args: ['--disable-gpu'] });
+  // The test launcher blocks DNS (including .local). Use local candidates
+  // directly for the real data channel between isolated browser stores.
+  browser = await launch({ args: ['--disable-gpu', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
   site = await serveBuild({ index: fs.readFileSync(path.join(__dirname, '../../../classic/index.html'), 'utf8') });
   bins = {};
   for (const [i, file] of paths.entries()) bins[file] = await makePaper({ title: 'Example ' + i, pages: 3 });
@@ -43,20 +46,42 @@ async function until(f, message, ms = 10000) {
   while (Date.now() - start < ms) { if (await f()) return Date.now() - start; await pause(40); }
   assert.fail(message);
 }
-async function device(t, D, phone = false, old = false) {
+function transportFile({ outputs }) {
+  const [file] = Object.entries(outputs).find(([, o]) => o.entryPoint === 'next/src/whole/live-transport.js');
+  return path.basename(file);
+}
+function replaceTransport(js) {
+  return { file: transportFile(require('../../../dist/meta.json')), js };
+}
+function observeLink(p, meta = require('../../../dist/meta.json')) {
+  return p.evaluate(async file => {
+    const entry = performance.getEntriesByType('resource').find(e => e.name.endsWith('/' + file));
+    window.linkState = (await import(entry.name)).connect().state;
+  }, transportFile(meta));
+}
+async function device(t, D, phone = false, old = false, serve) {
   const ctx = await browser.createBrowserContext(), p = await ctx.newPage(), errors = [];
   t.after(async () => { await ctx.close(); assert.deepEqual(errors, []); });
   p.on('pageerror', e => errors.push(e.message));
-  await p.setBypassServiceWorker(true); await D.hook(p);
+  if (!D.real && !D.module) D.module = replaceTransport(`
+    export function connect() {
+      return { state: () => 'none', send: () => false, onRecord() {}, stop() {} };
+    }`);
+  await p.setBypassServiceWorker(true); await D.hook(p, serve || D.build?.serve);
   // A foldable phone used open for marking. The width is not its identity.
   await p.setViewport({ width: phone ? 980 : 1440, height: 860, hasTouch: phone });
   await p.goto(site.url + 'blank');
-  await plant(p, { ...seed, ls: { ...seed.ls, 'gs.phone': phone ? '1' : '0', 'gsc.dev': phone ? 'mobile' : 'desk' } });
+  await plant(p, { ...seed, idb: D.idb || seed.idb, ls: { ...seed.ls, 'gs.phone': phone ? '1' : '0', 'gsc.dev': phone ? 'mobile' : 'desk' } });
   if (old) {
     await p.goto(site.url); await appReady(p);
     await p.evaluate(async id => { await __gs.gIn(); await __gs.syncNow(); await __gs.reopenKept(id); }, id);
     await settle(p);
   } else {
+    if (serve) {
+      // The pre-live app takes a download only while it is closed.
+      await p.goto(site.url + 'next/');
+      await p.waitForFunction(() => localStorage.getItem('gs.syncAt'));
+    }
     await p.goto(site.url + 'next/#/mark/' + encodeURIComponent(id));
     await p.waitForFunction(() => window.__mark?.ready && __mark.read && __mark.state().pages[0]?.bmp && localStorage.getItem('gs.syncAt'));
     assert.equal(await p.evaluate(() => document.hidden), false);
@@ -75,19 +100,18 @@ async function pair(t, D = fakeDrive()) {
 // There is no testing hook in the shipped app.
 async function direct(t) {
   const D = fakeDrive(), hook = D.hook, devices = [], sent = [];
-  const { outputs } = require('../../../dist/meta.json');
-  const [file] = Object.entries(outputs).find(([, o]) => o.entryPoint === 'next/src/whole/live-transport.js');
-  D.module = { file: path.basename(file), js: `
+  D.module = replaceTransport(`
     export function connect() {
       let state = 'direct';
       return {
         state: () => state,
         onState: f => { window.setLink = v => { state = v; f(); }; },
+        poke: () => { window.pokes = (window.pokes || 0) + 1; },
         send: message => { window.bridge(message).catch(() => {}); return true; },
         onRecord: f => { window.deliver = f; },
         stop: () => { window.deliver = null; }
       };
-    }` };
+    }`);
   const deliver = ({ to, message }) => to.evaluate(m => window.deliver(m), message);
   D.hook = async p => {
     devices.push(p);
@@ -104,13 +128,17 @@ async function direct(t) {
 }
 const onDrive = (D, student = 0) => D.file().work[id].s[keys[student]];
 const calls = (D, page, op) => D.calls.filter(x => x.page === page && x.op === op);
-async function point(p, page = 0, x = 160) {
-  return p.evaluate((page, x) => {
+const lockSave = p => p.evaluate(() => new Promise(resolve => {
+  navigator.locks.request('gs-save', () => new Promise(done => { window.unlock = done; resolve(); }));
+}));
+const saveWaiting = p => p.evaluate(async () => (await navigator.locks.query()).pending.some(l => l.name === 'gs-save'));
+async function point(p, page = 0, x = 160, y = 360) {
+  return p.evaluate((page, x, y) => {
     const pg = __mark.state().pages[page];
     pg.canvas.scrollIntoView({ block: 'center' });
     const r = pg.canvas.getBoundingClientRect();
-    return [r.left + x * pg.s, r.top + 360 * pg.s];
-  }, page, x);
+    return [r.left + x * pg.s, r.top + y * pg.s];
+  }, page, x, y);
 }
 async function tick(p, page = 0, x) {
   await p.click('.mk-tools [data-tool="check"]');
@@ -137,21 +165,150 @@ async function pick(p, i) {
   await p.evaluate(i => document.querySelector('.mk-row[data-st="' + i + '"]').click(), i);
   await p.waitForFunction(i => __mark.ready && __mark.state().cur === i && __mark.state().pages[0]?.bmp, {}, i);
 }
-async function watchInk(p, page = 0, x = 160) {
-  await p.evaluate((n, x) => {
+async function watchInk(p, page = 0, x = 160, y = 360) {
+  await p.evaluate((n, x, y) => {
     const pg = __mark.state().pages[n], c = pg.canvas, ctx = c.getContext('2d'), k = c.width / (pg.W + pg.side);
-    const box = () => ctx.getImageData((x - 18) * k, 342 * k, 36 * k, 36 * k).data;
-    const old = box();
+    const box = () => ctx.getImageData((x - 18) * k, (y - 18) * k, 36 * k, 36 * k).data;
+    const old = box(), count = pg.marks().length;
     window.sawInk = 0;
     function frame() {
-      if (pg.marks().length && box().some((v, i) => v !== old[i])) {
+      if (pg.marks().length > count && box().some((v, i) => v !== old[i])) {
         window.sawInk = performance.timeOrigin + performance.now();
         return;
       }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
-  }, page, x);
+  }, page, x, y);
+}
+
+test('the real link loads only on signed-in marking screens, stays out of the sample and stops on leaving', async t => {
+  const D = fakeDrive(), ctx = await browser.createBrowserContext(), p = await ctx.newPage();
+  t.after(() => ctx.close());
+  const url = site.url + 'next/', paper = url + '#/mark/' + encodeURIComponent(id);
+  const file = replaceTransport('').file;
+  let loaded = 0;
+  await p.setBypassServiceWorker(true);
+  await D.hook(p);
+  p.on('request', r => { if (r.url().endsWith('/' + file)) loaded++; });
+  await p.goto(site.url + 'blank');
+  await plant(p, { ...seed,
+    ls: { 'gs.lib': seed.ls['gs.lib'], 'sample:gs.lib': seed.ls['gs.lib'], 'sample:gs.gEmail': seed.ls['gs.gEmail'],
+      'sample:gs.sampleBuilt': '"example"' },
+    idb: { ...seed.idb, 'sample-grading-studio-keep': seed.idb['grading-studio-keep'] },
+  });
+  for (const sample of [false, true]) {
+    if (sample) {
+      await p.goto(site.url + 'blank');
+      await p.evaluate(email => {
+        localStorage.setItem('gs.gEmail', email);
+        localStorage.setItem('gs.sampleOn', '1');
+      }, seed.ls['gs.gEmail']);
+    }
+    await p.goto(paper);
+    await p.waitForFunction(() => window.__mark?.ready && __mark.state().pages[0]?.bmp);
+    assert.equal(await p.evaluate(() => !!window.__gsSample?.on), sample);
+    await pause(700);
+    assert.equal(loaded, 0);
+    assert.equal(D.signalReqs, 0);
+  }
+  await p.goto(site.url + 'blank');
+  await p.evaluate(() => localStorage.removeItem('gs.sampleOn'));
+  await p.goto(url);
+  await p.waitForFunction(() => localStorage.getItem('gs.syncAt'));
+  assert.equal(loaded, 0, 'signed-in home');
+  await p.goto(paper);
+  await until(() => D.signalReqs, 'marking started the handshake');
+  assert.equal(loaded, 1);
+  await observeLink(p);
+  await p.evaluate(() => { location.hash = '#/home'; });
+  await p.waitForFunction(() => window.linkState() === 'off');
+});
+
+// Keep a real channel in the regular browser checks. GS_MARK_BENCH=1
+// repeats each measurement 20 times and adds the matched Drive-only run.
+const benchmark = !!process.env.GS_MARK_BENCH;
+test('a late join wakes a lone visible laptop and the first mark arrives directly', { timeout: benchmark ? 210000 : 52000 }, async t => {
+  const D = fakeDrive();
+  D.real = true;
+  D.driveLatencyMs = 200;
+  const a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'papers listed');
+  // Observe the instance the app already started, without starting a
+  // second one or waking the laptop by focusing or reloading the page.
+  await observeLink(a);
+  await a.evaluate(() => {
+    window.visibilityChanges = 0;
+    document.addEventListener('visibilitychange', () => ++window.visibilityChanges);
+  });
+  await a.waitForFunction(() => window.linkState() === 'none', { timeout: 35000, polling: 100 });
+  await pause(2600);
+  assert.equal(await a.evaluate(() => window.linkState()), 'none', 'a paired check did not wake on our own last signal');
+  if (benchmark) {
+    await requestMinute(t, D, [a], pause);
+    const before = D.signalReqs;
+    await until(() => D.signalReqs > before, 'lone laptop probed again', 18000);
+  }
+  const opened = Date.now(), b = await device(t, D, true);
+  await Promise.all([a, b].map(p => p.waitForSelector('[data-live=direct]', { timeout: 7500 })));
+  const linked = Date.now();
+  await watchInk(a);
+  const start = await tick(b);
+  await a.waitForFunction(() => window.sawInk, { timeout: 1000 });
+  const seen = Math.round(await a.evaluate(() => window.sawInk));
+  assert.equal(await a.evaluate(() => window.visibilityChanges), 0);
+  assert.equal(await ink(a), 1);
+  assert.ok(calls(D, a, 'version').some(c => c.paired && c.at >= opened), 'the grading check watched both versions');
+  t.diagnostic('Phone open to direct ' + (linked - opened) + ' ms, to visible first mark ' + (seen - opened) +
+    ' ms, edit to visible ' + (seen - start) + ' ms');
+  assert.ok(seen - opened < 7500, 'the laptop did not wait for its next 15-second handshake probe');
+  assert.ok(seen - start < 1000);
+  await until(() => onDrive(D)?.f[paths[0]]?.[0]?.length, 'first edit also reached Drive');
+  if (benchmark) {
+    await pause(5000);
+    await requestMinute(t, D, [a, b], pause);
+  }
+});
+
+for (const real of benchmark ? [true, false] : [true]) {
+  test('marking latency over ' + (real ? 'loopback WebRTC' : 'Drive alone') + ' with 200 ms Drive requests', { timeout: 450000 }, async t => {
+    const D = fakeDrive();
+    D.real = real;
+    D.driveLatencyMs = 200;
+    D.idb = withInk(seed.idb, keys[1], paths[1]);
+    const { a, b } = await pair(t, D);
+    await measure(t, { a, b, D, until, pick, point, watchInk, pause, id, keys, paths, n: benchmark ? 20 : 1 });
+  });
+}
+
+// GS_MARK_BASE=<commit> node --test --test-name-pattern="steady minute" next/test/browser/drive-live.test.js
+// Keep the real transport running in both modes. A newer signaling
+// protocol makes this version settle in 'none', with the ordinary
+// fallback probes still visible in the request counts.
+if (process.env.GS_MARK_BASE) for (const direct of [false, true]) {
+  for (const ref of [process.env.GS_MARK_BASE, null]) {
+    const mode = direct ? 'Linked' : 'Drive only';
+    test('steady minute of marking, ' + mode + ', ' + (ref || 'current build'), { timeout: 200000 }, async t => {
+      const D = fakeDrive();
+      D.real = true;
+      D.driveLatencyMs = 200;
+      if (ref) D.build = builtAt(ref);
+      if (!direct) {
+        D.signalN = 1;
+        D.signals = [{ id: 's1', version: 1, body: JSON.stringify({ app: 'Grading Studio live-link', v: 99, peers: {}, sig: {} }) }];
+      }
+      const { a, b } = await pair(t, D);
+      for (const p of [a, b]) {
+        await observeLink(p, D.build?.meta);
+        await p.waitForFunction(state => window.linkState() === state, { timeout: 35000 }, direct ? 'direct' : 'none');
+      }
+      await pause(5000);
+      if (!direct && !ref) await requestMinute(t, D, [a, b], pause, mode);
+      const count = () => onDrive(D)?.f[paths[0]]?.[0]?.length;
+      await steadyMinute(t, { a, b, D, point, pause, until, ink, count });
+      for (const p of [a, b]) assert.equal(await p.evaluate(() => window.linkState()), direct ? 'direct' : 'none');
+    });
+  }
 }
 
 test('two visible marking devices check versions, batch saves and fetch a changed revision automatically', async t => {
@@ -264,7 +421,7 @@ test('a comment in progress keeps its focus and caret, then takes ink without mo
   assert.equal(onDrive(D).g.comment, 'Keep on writing');
 });
 
-test('a copy using the previous sync can read a new mark and send back a comment', async t => {
+test('a Classic copy using the previous sync can read a new mark and send back a comment', async t => {
   const D = fakeDrive(), a = await device(t, D);
   await tick(a);
   await until(() => onDrive(D)?.f[paths[0]], 'new client saved a mark');
@@ -277,6 +434,40 @@ test('a copy using the previous sync can read a new mark and send back a comment
   await settle(old); await old.evaluate(() => __gs.syncNow());
   await until(async () => await a.$eval('.mk-cmt', el => el.value) === 'Earlier client', 'the open new client took the old comment');
   assert.equal(await ink(a), 1);
+});
+
+// A known earlier build served directly from git, in memory. Neither a
+// second checkout nor a special build of the app is needed.
+function builtAt(sha) {
+  assert.match(sha, /^[0-9a-f]{8,40}$/);
+  const zip = require('node:child_process').execFileSync('git',
+    ['archive', '--format=zip', sha, '--', 'index.html', 'sw.js', 'version.json', 'dist'], { maxBuffer: 64 << 20 });
+  const files = require('fflate').unzipSync(zip);
+  const serve = u => {
+    if (!u.startsWith(site.url + 'next/')) return;
+    const name = new URL(u).pathname.slice('/next/'.length) || 'index.html';
+    const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2' };
+    return files[name] ? { contentType: mime[name.split('.').pop()] || 'application/octet-stream', body: Buffer.from(files[name]) } : { status: 404 };
+  };
+  return { serve, meta: JSON.parse(Buffer.from(files['dist/meta.json'])) };
+}
+
+// An additional release check when both builds are in git. A shallow CI
+// checkout needs no second build and always has the Classic check above.
+if (process.env.GS_PREVIOUS_SYNC) test('the previous release and a live marking screen exchange work both ways', async t => {
+  const { serve } = builtAt(process.env.GS_PREVIOUS_SYNC);
+  const D = fakeDrive();
+  D.real = true;
+  const a = await device(t, D);
+  await tick(a);
+  await until(() => onDrive(D)?.f[paths[0]], 'new client saved ink');
+  const b = await device(t, D, true, false, serve);
+  assert.equal(await ink(b), 1);
+  await comment(b, 'From the earlier release');
+  await until(async () => await a.$eval('.mk-cmt', el => el.value) === 'From the earlier release', 'old client delivered its comment', 26000);
+  assert.equal(await ink(a), 1);
+  assert.equal(calls(D, b, 'version').some(c => c.paired), false);
+  assert.equal(onDrive(D).f[paths[0]][0].length, 1);
 });
 
 test('a competing write between the version check and PATCH makes the writer merge again', async t => {
@@ -297,14 +488,56 @@ test('a competing write between the version check and PATCH makes the writer mer
   assert.equal(await a.evaluate(() => __mark.state().batch.students[1].grade.comment), 'A second device');
 });
 
+test('without an exposed ETag the first of two racing writers still notices the later revision', async t => {
+  const D = fakeDrive();
+  D.noTag = true;
+  const { a, b } = await pair(t, D);
+  const waiting = [];
+  D.intercept = call => {
+    if (call.op !== 'write' || waiting.length === 2) return;
+    assert.equal(call.match, undefined);
+    return new Promise(resolve => {
+      waiting.push(resolve);
+      if (waiting.length === 2) for (const done of waiting) done();
+    });
+  };
+  try {
+    await Promise.all([tick(a), tick(b, 2)]);
+    await until(() => waiting.length === 2, 'both writes passed their version checks');
+    await until(async () => await ink(a, 2) && await ink(b), 'the overwritten writer reconciled again');
+    assert.equal(onDrive(D).f[paths[0]][0].length, 1);
+    assert.equal(onDrive(D).f[paths[0]][2].length, 1);
+  } finally { for (const done of waiting) done(); }
+});
+
+test('signing out while a download is in flight cannot apply the old account’s record', async t => {
+  const { a, b, D } = await pair(t);
+  let resume, waiting;
+  const gate = new Promise(r => { resume = r; });
+  D.intercept = call => {
+    if (call.page === b && call.op === 'read') { waiting = true; return gate; }
+  };
+  try {
+    await tick(a);
+    await until(() => waiting, 'the phone has started a download');
+    await b.evaluate(() => { location.hash = '#/settings/saving'; });
+    await b.waitForSelector('[data-svout]');
+    await b.click('[data-svout]');
+    await b.waitForSelector('[data-svin]');
+  } finally { resume(); }
+  await pause(350);
+  await b.evaluate(id => { location.hash = '#/mark/' + encodeURIComponent(id); }, id);
+  await b.waitForFunction(() => __mark.ready && __mark.state().pages[0]?.bmp && document.querySelector('.mk-top'));
+  assert.equal(await ink(b), 0, 'the signed-out phone did not take the download');
+  assert.equal(await b.$('.mk-live'), null);
+});
+
 test('an edit started while the receiving save lock is busy cannot be overwritten', async t => {
   const { a, b, D } = await pair(t);
-  await b.evaluate(() => new Promise(resolve => {
-    navigator.locks.request('gs-save', () => new Promise(done => { window.unlock = done; resolve(); }));
-  }));
+  await lockSave(b);
   await tick(a);
   await until(() => onDrive(D)?.f[paths[0]], 'upload complete');
-  await until(() => b.evaluate(async () => (await navigator.locks.query()).pending.some(l => l.name === 'gs-save')), 'receiver is waiting on the lock');
+  await until(() => saveWaiting(b), 'receiver is waiting on the lock');
   await tick(b, 2);
   await b.evaluate(() => window.unlock());
   await until(async () => await ink(b) && await ink(a, 2), 'both edits survived');
@@ -356,19 +589,22 @@ test('a failed read after seeing a new version retries the same revision, respec
   assert.equal(D.etag, rev);
 });
 
-test('an offline edit stays here and is sent on reconnect without another edit', async t => {
-  const D = fakeDrive(), a = await device(t, D);
-  await until(() => D.file()?.files?.[id], 'papers listed');
+test('an offline mark and a simultaneous online mark reconcile on reconnect without another edit', async t => {
+  const { a, b, D } = await pair(t);
   await a.setOfflineMode(true);
   await a.waitForFunction(() => !navigator.onLine);
   await tick(a);
   await a.waitForFunction((k, s) => JSON.parse(localStorage.getItem(k) || '{}').s?.[s]?.v?.desk, {}, id, keys[0]);
-  const n = D.calls.length;
+  const fromLaptop = () => D.calls.filter(c => c.page === a).length;
+  const n = fromLaptop();
+  await tick(b, 2);
   await pause(2250);
-  assert.equal(D.calls.length, n, 'no polling or sending offline');
-  assert.equal(onDrive(D), undefined);
+  assert.equal(fromLaptop(), n, 'no polling or sending offline');
+  assert.equal(onDrive(D).f[paths[0]][2].length, 1);
+  assert.equal(onDrive(D).f[paths[0]][0]?.length || 0, 0);
   await a.setOfflineMode(false);
-  await until(() => onDrive(D)?.f[paths[0]]?.[0].length, 'reconnected', 4000);
+  await until(async () => await ink(a, 2) && await ink(b), 'both screens caught up', 5500);
+  for (const page of [0, 2]) assert.equal(onDrive(D).f[paths[0]][page].length, 1);
 });
 
 test('direct ink reaches the other canvas before the local debounce, with the exact revision saved later', async t => {
@@ -440,6 +676,43 @@ test('Drive reconciles a lost direct message', async t => {
   assert.deepEqual(onDrive(D).v, sent[0].message.v);
 });
 
+test('a malformed, misaddressed or incompatible record cannot replace local ink', async t => {
+  const { a, b, D, sent, deliver } = await direct(t);
+  await tick(a);
+  await until(() => ink(b), 'first mark received', 900);
+  const { message } = sent[0], v = { ...message.v, other: 100 };
+  const blank = { ...message, v, record: { ...message.record, f: {}, v } };
+  for (const invalid of [
+    { ...blank, batch: 'different' },
+    { ...blank, shape: 'different rubric' },
+    { ...blank, student: 'unknown' },
+    { ...blank, v: message.v },
+    { ...blank, record: { ...blank.record, f: { [paths[0]]: { 0: null } } } },
+    { ...blank, record: { ...blank.record, f: { unknown: { 0: [{ t: 'check', x: 50, y: 50 }] } } } },
+  ]) await deliver({ to: b, message: invalid });
+  await pause(250);
+  assert.equal(await ink(b), 1);
+  assert.deepEqual(await b.evaluate((k, s) => JSON.parse(localStorage.getItem(k)).s[s].v, id, keys[0]), message.v);
+  await until(() => onDrive(D)?.f[paths[0]], 'original ink archived');
+  assert.deepEqual(onDrive(D).v, message.v);
+});
+
+test('one version request watches grading and wakes the link for a changed handshake without downloading work', async t => {
+  const { b, D } = await direct(t);
+  await until(() => calls(D, b, 'version').some(c => c.paired), 'first paired version observation');
+  await b.evaluate(() => { window.setLink('none'); window.pokes = 0; });
+  D.calls.length = 0;
+  D.signals = [{ id: 's1', version: 1 }];
+  await until(() => b.evaluate(() => window.pokes), 'a new handshake woke the link', 3500);
+  const n = calls(D, b, 'version').length;
+  await until(() => calls(D, b, 'version').length > n, 'quiet check', 3500);
+  assert.equal(await b.evaluate(() => window.pokes), 1);
+  D.signals[0].version++;
+  await until(async () => await b.evaluate(() => window.pokes) === 2, 'updated handshake woke the link again', 3500);
+  assert.ok(calls(D, b, 'version').every(c => c.paired));
+  assert.equal(calls(D, b, 'read').length, 0);
+});
+
 test('a direct message mid-stroke waits, then both the complete stroke and the incoming mark survive', async t => {
   const { a, b, D, sent } = await direct(t);
   await b.click('.mk-tools [data-tool="pen"]');
@@ -473,6 +746,24 @@ test('a direct undo back to blank before the first local save still supersedes t
   assert.deepEqual(onDrive(D).f, {});
   assert.equal(await ink(b), 0);
   assert.deepEqual(await a.evaluate((id, key) => JSON.parse(localStorage.getItem(id)).s[key].v, id, keys[0]), sent[1].message.v);
+});
+
+test('two direct edits keep their own revisions while the first local save is waiting', async t => {
+  const { a, b, D, sent } = await direct(t);
+  await lockSave(a);
+  try {
+    await tick(a);
+    await until(() => saveWaiting(a), 'first save queued');
+    await tick(a, 0, 270);
+    await until(async () => await ink(b) === 2, 'both edits reached the phone before either local write', 900);
+    assert.equal(sent.length, 2);
+    assert.ok(sent[1].message.v.desk > sent[0].message.v.desk);
+  } finally { await a.evaluate(() => window.unlock()); }
+  const saved = () => a.evaluate((id, k) => JSON.parse(localStorage.getItem(id) || '{}').s?.[k], id, keys[0]);
+  await until(async () => (await saved())?.f[paths[0]][0].length === 2, 'both edits saved here');
+  assert.deepEqual((await saved()).v, sent[1].message.v);
+  await until(() => onDrive(D)?.f[paths[0]]?.[0]?.length === 2, 'both edits on Drive');
+  assert.deepEqual(onDrive(D).v, sent[1].message.v);
 });
 
 test('an edit during the full write recognises its own quick copy and still goes directly', async t => {
