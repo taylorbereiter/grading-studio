@@ -171,12 +171,15 @@ export function Session({ p, l, slot, explicitClass, explicitDay, start, onSlide
     tplReady().then(done);
     return () => { alive = false; clearTimeout(id); };
   }, [tplOk]);
-  useEffect(() => {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  // Before the first paint, so Escape pressed as soon as the waiting screen mounts is not lost.
+  useLayoutEffect(() => {
     if (tplOk) return;
-    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCloseRef.current(); } };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
-  }, [tplOk, onClose]);
+  }, [tplOk]);
   const [progress, setProgress] = useState(null);
   // Keep the deck and its class together if another window edits the lesson while it is on screen.
   const [lesson] = useState(l);

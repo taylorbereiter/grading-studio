@@ -181,6 +181,52 @@ test('a plain take-home download counts as a backup only after the file is check
   assert.ok(await p.evaluate(() => +localStorage.getItem('gs.lastBackup') > 123));
 });
 
+test('Take my work with me waits for the missing-papers check before opening so its button never shifts under a click', async t => {
+  const p = await open(); t.after(() => p.close());
+  await p.evaluateOnNewDocument(() => {
+    window.__delayKeepOpen = false;
+    window.__takeMount = null;
+    const origOpen = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function(name, ...rest) {
+      const req = origOpen.call(this, name, ...rest);
+      if (window.__delayKeepOpen && name === 'grading-studio-keep') {
+        const desc = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess');
+        let userFn = null;
+        Object.defineProperty(req, 'onsuccess', {
+          get: () => userFn,
+          set(fn) {
+            userFn = fn;
+            desc.set.call(req, function(ev) { setTimeout(() => fn && fn.call(this, ev), 80); });
+          },
+          configurable: true,
+        });
+      }
+      return req;
+    };
+    const mo = new MutationObserver(() => {
+      const ok = document.querySelector('dialog[open] [data-ok]');
+      if (ok && !window.__takeMount) {
+        window.__takeMount = {
+          lackPresent: !!document.querySelector('[data-svlack]'),
+          okTop: Math.round(ok.getBoundingClientRect().top),
+        };
+      }
+    });
+    document.addEventListener('DOMContentLoaded', () => mo.observe(document.documentElement, { childList: true, subtree: true }));
+  });
+  await settings(p);
+  await p.evaluate(() => { window.__delayKeepOpen = true; });
+  await p.click('[data-svtake]');
+  await p.waitForSelector('dialog[open] [data-svp1]');
+  await p.waitForSelector('[data-svlack]');
+  const got = await p.evaluate(() => ({
+    mount: window.__takeMount,
+    okTopAfter: Math.round(document.querySelector('dialog[open] [data-ok]').getBoundingClientRect().top),
+  }));
+  assert.equal(got.mount && got.mount.lackPresent, true, 'missing-papers warning must be present when the dialog first opens');
+  assert.equal(got.okTopAfter, got.mount.okTop, 'Take dialog OK button must not shift vertically after opening');
+});
+
 test('a canceled year download keeps the original grades and backup date', async t => {
   const p = await open(); t.after(() => p.close());
   await settings(p); await p.waitForSelector('[data-svyearnew]');

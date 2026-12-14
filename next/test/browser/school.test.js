@@ -209,3 +209,29 @@ test('A-026: a person’s to-dos open from their row, and Add a to-do for them m
   assert.deepEqual(it && it.ppl, ['spA']);
   assert.deepEqual(errors, []); await ctx.close();
 });
+
+test('D-023: an email link on School is caught immediately on cold load without waiting for deferred boot', async () => {
+  const errors = [], ctx = await browser.createBrowserContext(), p = await page(ctx, errors), s = gradingSeed(), t0 = Date.parse('2026-10-26T10:00:00Z');
+  s.ls['gs.school'] = JSON.stringify({ items: [], order: [], people: [{ id: 'spFast', name: 'Rowan Placeholder', role: 'Principal', email: 'rowan@example.org', at: t0 }] });
+  await p.evaluateOnNewDocument(() => {
+    window.__mails = [];
+    window.__gsMailTest = (h, u) => window.__mails.push([h, u]);
+    window.__mailPrevented = null;
+    document.addEventListener('click', e => {
+      if (e.target.closest && e.target.closest('[data-schmail]')) {
+        window.__mailPrevented = e.defaultPrevented;
+        e.preventDefault();
+      }
+    }, false);
+  });
+  await p.goto(srv.url + 'blank'); await plant(p, s);
+  await p.goto(srv.url + 'next/#/school');
+  await p.waitForSelector('[data-schp="spFast"] [data-schmail]', { timeout: 15000 });
+  const tClick = await p.evaluate(() => Math.round(performance.now()));
+  await p.click('[data-schp="spFast"] [data-schmail]');
+  const got = await p.evaluate(() => ({ mails: window.__mails, prevented: window.__mailPrevented }));
+  assert.equal(got.prevented, true, 'mailClick must intercept mailto clicks immediately on cold load (clicked at ' + tClick + ' ms)');
+  assert.equal(got.mails.length, 1, 'mailto link opened via webmail handler on cold load');
+  assert.match(got.mails[0][0], /^mailto:rowan@example\.org/);
+  assert.deepEqual(errors, []); await ctx.close();
+});
