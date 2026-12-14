@@ -8,6 +8,7 @@ import { devId, savedStamp, live } from '../../shared/tabs.js';
 import { menuAt, onEdit, saveLabel } from './marking.js';
 import { redraw } from './paper.js';
 import { rebase, retain } from './rebase.js';
+import { received } from './live-state.js';
 
 const copy = x => JSON.parse(JSON.stringify(x));
 const grade = r => ({ rubric: [], points: '', comment: '', ...r?.g });
@@ -120,7 +121,7 @@ export function prepare(b, prev, data) {
       }
       if (s.selected && pages.has(s.selected.page) && !s.selected.page.marks().includes(s.selected.mark)) use({ selected: null });
       for (const pg of pages) redraw(pg);
-      if (updates.length) s.renderList();
+      if (updates.length) { s.renderList(); received(); }
     },
     retry() { if (b === state().batch) s.saveSoon(); },
   };

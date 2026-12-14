@@ -20,6 +20,7 @@ import { prefs } from '../../students/prefs.js';
 import { onSaved } from '../../shared/saved.js';
 import { shownName, anonOn, anonOrder, quizLabel } from '../../engines/gdraw.js';
 import '../mark/lines.js';
+import { LiveStatus } from '../mark/live-status.jsx';
 
 // The checks' way in (next/test/browser/mark.test.js): the open work, drawing one page at a given scale, and waiting for a save.
 const seam = { state, gradeOf, renderPage, ready: false, maths: { state, gradeOf, setupOver, DEFAULT_SETUP, SCALE12, SCALE_FIVES, fmtNum }, saved: () => (MK ? MK.M.saveNowDone() : Promise.resolve()) };
@@ -610,7 +611,7 @@ export default function MarkScreen({ route, classes }) {
       <h1 class="mk-title">{cls && <span class="dot" />}{cls && <b data-raw>{cls.name}</b>}<span data-raw class="asg">{w ? w.batch.name : ''}</span></h1>
       {!solo && <Tabs label={t('mark.tabs')} value={tab} onChange={v => go('mark', id, v === 'mark' ? '' : v)}
         tabs={TABS.filter(k => k !== 'examples' || exN || tab === k).map(k => ({ id: k, label: TAB_LINE[k](), count: k === 'examples' && exN ? exN : null }))} />}
-      <span class="grow" />
+      <LiveStatus />
       {w && <span class="mk-save mute" role="status" data-save={MK ? MK.M.saveLabel() : 'saved'}>{saveLine(MK ? MK.M.saveLabel() : 'saved')}</span>}
       {/* marked so far and the average (one button to Insights), Quick mark and Setup: one stop in the Tab order */}
       <Rove class="mk-acts" role="toolbar" aria-label={t('mark.cmd_this')}>

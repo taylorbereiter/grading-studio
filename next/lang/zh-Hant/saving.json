@@ -1,4 +1,6 @@
 {
+ "saving.live_connected": "已連接另一部裝置",
+ "saving.live_received": "上次接收於 {time}",
  "saving.where_h": "你的工作存在哪裡",
  "saving.w_sample": "範例，只在你瀏覽時保存",
  "saving.w_sample_tip": "這裡沒有你自己的資料。離開範例後就會清除",

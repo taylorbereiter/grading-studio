@@ -79,8 +79,10 @@ async function direct(t) {
   const [file] = Object.entries(outputs).find(([, o]) => o.entryPoint === 'next/src/whole/live-transport.js');
   D.module = { file: path.basename(file), js: `
     export function connect() {
+      let state = 'direct';
       return {
-        state: () => 'direct',
+        state: () => state,
+        onState: f => { window.setLink = v => { state = v; f(); }; },
         send: message => { window.bridge(message).catch(() => {}); return true; },
         onRecord: f => { window.deliver = f; },
         stop: () => { window.deliver = null; }
@@ -169,6 +171,8 @@ test('two visible marking devices check versions, batch saves and fetch a change
   const delay = Math.round(await b.evaluate(() => window.sawInk) - start);
   t.diagnostic('Drive edit to visible ink ' + delay + ' ms');
   assert.ok(delay < 5000);
+  await b.waitForSelector('[data-live="received"]');
+  assert.match(await b.$eval('.mk-live', el => el.title), /Received at .*\d/);
   const revision = D.etag;
   await pause(2500);
   assert.equal(D.etag, revision, 'taking ink in does not re-upload the work');
@@ -369,6 +373,7 @@ test('an offline edit stays here and is sent on reconnect without another edit',
 
 test('direct ink reaches the other canvas before the local debounce, with the exact revision saved later', async t => {
   const { a, b, D, sent } = await direct(t);
+  assert.equal(await a.$eval('.mk-top [data-live="direct"]', el => el.title), 'Device connected');
   await watchInk(b);
   await a.evaluate(() => window.addEventListener('pointerdown', e => {
     if (e.target.matches('canvas')) window.edited = performance.timeOrigin + performance.now();
@@ -388,6 +393,16 @@ test('direct ink reaches the other canvas before the local debounce, with the ex
   assert.deepEqual(await stored(a), sent[0].message.v);
   await until(() => onDrive(D)?.v, 'record became durable');
   assert.deepEqual(onDrive(D).v, sent[0].message.v);
+  const label = await b.$eval('.mk-live', el => el.title);
+  assert.match(label, /Device connected .*Received at .*\d/);
+  assert.ok(await b.$eval('.mk-top .mk-live time', el => el.getBoundingClientRect().width > 0), 'receipt time fits the foldable');
+  if (process.env.GS_LIVE_CAPTURE) {
+    for (const [p, name] of [[a, 'computer'], [b, 'phone']]) {
+      await p.screenshot({ path: 'out/live-' + name + '.png', clip: { x: 0, y: 0, width: p.viewport().width, height: 175 } });
+    }
+  }
+  await b.evaluate(() => window.setLink('none'));
+  assert.equal(await b.$eval('[data-live="received"]', el => el.title), label.split(' · ')[1]);
   await pause(2000);
   assert.equal(D.etag, rev + 1, 'no second upload of the same revision');
 });

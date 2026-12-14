@@ -5,6 +5,7 @@ import { mergeWork } from '../engines/merge.js';
 import { receiveWork } from '../students/write.js';
 import { openHold } from '../app/openwork.js';
 import { current } from '../app/router.js';
+import { connected, clearStatus } from '../app/mark/live-state.js';
 
 const history = liveHistory();
 export const paperId = () => { const r = current(); return r.chunk === 'mark' && r.params.id; };
@@ -21,6 +22,7 @@ export function afterClosing(resume) { onClose = resume; }
 export function resetLive() {
   connection?.stop();
   connection = shape = null;
+  clearStatus();
   history.clear();
   clearTimeout(timer);
   pending = onClose = null;
@@ -82,6 +84,9 @@ function accepts({ student, record, v } = {}) {
 // old messages lose by order, conflicts wait for the full-file choices,
 // and a dropped message will turn up again in the durable copy.
 function listen(link, ui, enabled, syncSoon) {
+  const report = () => connected(enabled() && link.state() === 'direct');
+  const unwatch = link.onState?.(report);
+  report();
   const active = () => enabled() && link.state() === 'direct' && !onClose && activePaper();
   const off = ui.publish(active, () => shape, message => {
     history.note(message);
@@ -134,7 +139,7 @@ function listen(link, ui, enabled, syncSoon) {
     queue.push(msg);
     drain();
   });
-  return () => { stopped = true; clearTimeout(retry); off(); link.stop(); };
+  return () => { stopped = true; clearTimeout(retry); off(); unwatch?.(); link.stop(); };
 }
 
 export async function startLive(enabled, syncSoon) {
