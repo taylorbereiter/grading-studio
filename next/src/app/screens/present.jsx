@@ -18,7 +18,7 @@ import { latestTaught, saveTaughtNote, waitsForComputer } from '../../planning/t
 import { fullCan } from '../../services/size.js';
 import { saveErrorMessage } from '../plan/save.js';
 import { prSlotNow } from '../../engines/present.js';
-import { rtParse, rtInlineHtml, normTaught } from '../../engines/planner.js';
+import { rtParse, rtInlineHtml, normTaught } from '../../engines/planbase.js';
 import { classOf, today } from '../plan/lessons.js';
 import { t, date } from '../../i18n/t.js';
 import * as PT from '../plan/ptimer.js';

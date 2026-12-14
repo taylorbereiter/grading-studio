@@ -1,6 +1,6 @@
 // MADE BY next/build.js FROM src/planner/bank.js (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
-import { L, lid } from './planner.js';
+import { L, lid } from './planbase.js';
 
 // src/planner/bank.js
 const B_TOP = 4, B_TOP_MAX = 10;

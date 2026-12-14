@@ -19,7 +19,7 @@ import { Sheet, Dialog, Button, IconButton, Icon, TextInput, Checkbox, Segmented
 import { Mic } from '../../ui/services.jsx';
 import { t, date } from '../../i18n/t.js';
 import { go, PARTS } from '../router.js';
-import { engine } from '../../planning/engine.js';
+import { engine, loadPlanPptx } from '../../planning/engine.js';
 import * as T from '../../engines/plantools.js';
 import { saveLesson, saveVersion, saveLessonFile, dropLessonFile } from '../../planning/write.js';
 import { lessonBlob } from '../../planning/plan.js';
@@ -249,7 +249,7 @@ export function Finished({ p, l, save, onClose }) {
 // Download slides: the finished file while it still matches the slides; otherwise asks which.
 export function WhichDeck({ p, l, onClose }) {
   const fin = async () => { onClose(); const b = await lessonBlob(l.final.id); if (!b) return toast(t('tool.file_missing')); saveAs(l.final.name, b); };
-  const make = () => { onClose(); try { saveAs(engine(p).fileBase(l) + '.pptx', new Blob([engine(p).buildPptx(l)], { type: PPTX })); } catch (e) { console.error(e); toast(t('tool.pptx_failed')); } };
+  const make = async () => { onClose(); try { const E = engine(p), { buildPptx } = await loadPlanPptx(); saveAs(E.fileBase(l) + '.pptx', new Blob([buildPptx(l)], { type: PPTX })); } catch (e) { console.error(e); toast(t('tool.pptx_failed')); } };
   return <Dialog open title={t('tool.which_deck')} onClose={onClose} actions={<><Button variant="quiet" onClick={onClose}>{t('common.cancel')}</Button><Button onClick={fin} data-focus="deck-final">{t('tool.the_final')}</Button><Button variant="primary" onClick={make}>{t('tool.make_from_slides')}</Button></>}>
     <p>{t('tool.which_deck_text', { name: l.final.name })}</p>
   </Dialog>;
@@ -258,7 +258,9 @@ export function WhichDeck({ p, l, onClose }) {
 /* ---------- downloads: one lesson with its files, a whole week ---------- */
 async function deckFor(p, l) {
   if (l.final) { const b = await lessonBlob(l.final.id); if (b) return { name: l.final.name, u8: new Uint8Array(await b.arrayBuffer()) }; }
-  try { const E = engine(p); return { name: E.fileBase(l) + '.pptx', u8: E.buildPptx(l) }; } catch (e) { console.warn(e); return null; }
+  if (!l.slides || !l.slides.length) return null;
+  const E = engine(p), { buildPptx } = await loadPlanPptx();
+  return { name: E.fileBase(l) + '.pptx', u8: buildPptx(l) };
 }
 async function lessonEntries(p, l, dir) {
   const out = {}, used = new Set(), put = (name, u8) => { let n = safeName(name), k = 2; while (used.has(n.toLowerCase())) n = safeName(name).replace(/(\.\w+)?$/, m => ' (' + (k++) + ')' + m); used.add(n.toLowerCase()); out[(dir ? dir + '/' : '') + n] = [u8, { level: 0 }]; };
@@ -271,16 +273,20 @@ async function lessonEntries(p, l, dir) {
   return out;
 }
 export async function downloadAll(p, l) {
-  const e = await lessonEntries(p, l, ''); if (!Object.keys(e).length) return toast(t('tool.nothing_yet'));
+  let e;
+  try { e = await lessonEntries(p, l, ''); } catch (er) { console.error(er); return toast(t('tool.pptx_failed')); }
+  if (!Object.keys(e).length) return toast(t('tool.nothing_yet'));
   saveAs(engine(p).fileBase(l) + '.zip', new Blob([fflate.zipSync(e)], { type: 'application/zip' }));
 }
 export async function downloadWeek(p, mon) {
   const all = {}; let n = 0;
   toast(t('tool.week_getting'), { ms: 4000 });
-  for (const d of weekDays(p, mon)) for (const { c } of periods(p, d)) for (const l of lessonsOn(p, c.id, d)) {
-    const dir = safeName(date(at(d), { weekday: 'short', month: 'numeric', day: 'numeric' }).replace(/\//g, '-') + ' · ' + c.name + ' · ' + (l.title || '') + (l.variantOf || l.variant ? ' (' + varName(l) + ')' : ''));
-    Object.assign(all, await lessonEntries(p, l, dir)); n++;
-  }
+  try {
+    for (const d of weekDays(p, mon)) for (const { c } of periods(p, d)) for (const l of lessonsOn(p, c.id, d)) {
+      const dir = safeName(date(at(d), { weekday: 'short', month: 'numeric', day: 'numeric' }).replace(/\//g, '-') + ' · ' + c.name + ' · ' + (l.title || '') + (l.variantOf || l.variant ? ' (' + varName(l) + ')' : ''));
+      Object.assign(all, await lessonEntries(p, l, dir)); n++;
+    }
+  } catch (e) { console.error(e); return toast(t('tool.pptx_failed')); }
   if (!n) return toast(t('tool.week_none'));
   saveAs(safeName(t('tool.week_file', { day: date(at(mon), { month: 'short', day: 'numeric' }) })) + '.zip', new Blob([fflate.zipSync(all)], { type: 'application/zip' }));
   toast(t('tool.week_done', { n }), { ms: 5000 });

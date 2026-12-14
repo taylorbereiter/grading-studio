@@ -1,6 +1,6 @@
 // MADE BY next/build.js FROM src/planner/*.js (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
-import { meetingsOn } from './planner.js';
+import { meetingsOn } from './planbase.js';
 // src/planner/lessons.js
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 // src/planner/present.js

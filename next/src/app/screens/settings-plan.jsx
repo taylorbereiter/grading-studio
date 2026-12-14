@@ -48,7 +48,7 @@ async function readTemplate(file) {
   if (!/\.(pptx|potx)$/i.test(file.name)) return say(t('plan.tpl_not_pptx'));
   if (file.size > 40 * 1024 * 1024) return say(t('plan.tpl_too_big'));
   const u8 = new Uint8Array(await file.arrayBuffer());
-  const [{ unzipSync }, { tplLayouts }] = await Promise.all([import('fflate'), import('../../engines/planner.js')]);
+  const [{ unzipSync }, { tplLayouts }] = await Promise.all([import('fflate'), import('../../engines/planpptx.js')]);
   let z; try { z = unzipSync(u8); } catch { return say(t('plan.tpl_cant_open')); }
   if (!z['ppt/presentation.xml']) return say(t('plan.tpl_cant_open'));
   const lay = tplLayouts(z);

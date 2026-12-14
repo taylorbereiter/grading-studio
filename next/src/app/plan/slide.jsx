@@ -2,9 +2,9 @@
 // width asked for. The teacher's words in it are escaped by slideHtml and marked as hers (data-raw). edit: drawn as the Planner's
 // editor draws it, each box marked to be clicked and typed in (the lesson editor's plan/onslide.jsx names the boxes).
 import { h } from 'preact';
-import { useState, useRef, useLayoutEffect, useMemo } from 'preact/hooks';
+import { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'preact/hooks';
 import CSS from '../../engines/slidecss.js';
-import { engine } from '../../planning/engine.js';
+import { engine, tplRevision, onTpl } from '../../planning/engine.js';
 import { isExample, exampleUrl, loadExample } from './examples.js';
 
 // The current Planner's page sets p{margin:0 0 6px}; slides drawn here need the same, or a short box like the exit ticket's tag clips.
@@ -12,10 +12,10 @@ export const SLIDE_CSS = CSS + '.ls-slide p{margin:0 0 6px}';
 let put = false;
 function sheet() { if (put) return; put = true; const s = document.createElement('style'); s.dataset.slides = ''; s.textContent = SLIDE_CSS; document.head.appendChild(s); }
 const HTML_CACHE = new WeakMap();
-function cachedHtml(E, shown, lesson, edit) {
+function cachedHtml(E, shown, lesson, edit, tRev) {
   if (!shown) return '';
   const look = (lesson && lesson.look) || '', sub = shown.layout === 'title' && !shown.body ? JSON.stringify(lesson && lesson.slots || '') : '';
-  const key = (edit ? '1|' : '0|') + look + '|' + sub;
+  const key = (edit ? '1|' : '0|') + look + '|' + (E.L.defLook || '') + '|' + tRev + '|' + sub;
   let by = HTML_CACHE.get(shown);
   if (by && by.has(key)) return by.get(key);
   let html = ''; try { html = E.slideHtml(shown, lesson, !!edit); } catch (e) { console.error(e); }
@@ -42,8 +42,10 @@ export function Slide({ slide, lesson, plan, width = 320, label, fill, edit, ...
   useLayoutEffect(() => { if (ex && exampleUrl(ex) == null) loadExample(ex).then(() => redraw(n => n + 1)); }, [ex]);
   const exSrc = ex ? exampleUrl(ex) || '' : '';
   const shown = useMemo(() => (ex ? { ...slide, img: { ...slide.img, src: exSrc } } : slide), [slide, ex, exSrc]);
-  const E = engine(plan), k = width / 1280;
-  const html = useMemo(() => cachedHtml(E, shown, lesson, !!edit), [E, shown, lesson && lesson.look, shown && shown.layout === 'title' && !shown.body ? lesson && lesson.slots : null, !!edit, exTick]);
+  const [tRev, setTRev] = useState(tplRevision);
+  useEffect(() => { const off = onTpl(setTRev); setTRev(tplRevision()); return off; }, []);
+  const E = engine(plan), k = width / 1280, rev = tplRevision();
+  const html = useMemo(() => cachedHtml(E, shown, lesson, !!edit, rev), [E, shown, lesson && lesson.look, E.L.defLook || '', rev, tRev, shown && shown.layout === 'title' && !shown.body ? lesson && lesson.slots : null, !!edit, exTick]);
   const inner = useMemo(() => ({ __html: html }), [html]);
   // In view/Present/thumbnail mode, expand overflowing boxes into free space below and step font size down so words never clip.
   useLayoutEffect(() => { if (edit) return; const el = box.current && box.current.querySelector('.ls-slide'); if (el) try { E.slideFit(el, 'show'); } catch {} }, [E, html, edit]);

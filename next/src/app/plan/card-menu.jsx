@@ -7,7 +7,7 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import { Dialog, Sheet, Button, IconButton, Icon, Select, TextInput, Chip, toast } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { go, href, PARTS } from '../router.js';
-import { engine } from '../../planning/engine.js';
+import { engine, loadPlanPptx } from '../../planning/engine.js';
 import { saveLesson, deleteLesson, saveKv, savePref, saveLessonFile } from '../../planning/write.js';
 import { lessonBlob } from '../../planning/plan.js';
 import { today, classOf, at } from './lessons.js';
@@ -52,8 +52,8 @@ export function CopyTo({ p, l, onClose }) {
 export async function download(p, l) {
   try {
     if (l.final) { const T = await PARTS.tools(); if (T.finFresh(l)) return T.downloadFinal(l); }
-    const E = engine(p);
-    saveAs(E.fileBase(l) + '.pptx', new Blob([E.buildPptx(l)], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }));
+    const E = engine(p), { buildPptx } = await loadPlanPptx();
+    saveAs(E.fileBase(l) + '.pptx', new Blob([buildPptx(l)], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }));
   } catch (e) { console.error(e); toast(t('plan.pptx_failed')); }
 }
 export async function remove(l) {

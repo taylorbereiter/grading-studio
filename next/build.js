@@ -95,18 +95,19 @@ const PLANNER_ROOTS = [
   // the timetable and the school week
   'L', 'plWeekOffs', 'mondayOf', 'meetingsOn', 'partnerSlots', 'unitAt', 'unitEnd',
   // lessons and slides: the model, the deck rules (28 to 36 pt, agenda on slide 2), drawing and measuring a slide
-  'lid', 'LAYOUTS', 'deckAgenda', 'deckSizes', 'deckAdd', 'deckSizeSay', 'normSlide', 'normLesson', 'deckStart', 'slideHtml', 'slideFit', 'tplPreview',
-  // files: the lesson's file in the Planner folder, the .pptx from the teacher's template
-  'lessonForFile', 'fileBase', 'b64ToU8', 'buildPptx', 'mimeOf',
+  'lid', 'LAYOUTS', 'deckAgenda', 'deckSizes', 'deckAdd', 'deckSizeSay', 'normSlide', 'normLesson', 'deckStart', 'slideHtml', 'slideFit',
+  // files: the lesson's file in the Planner folder
+  'lessonForFile', 'fileBase', 'b64ToU8', 'mimeOf',
   // the assistant: the lesson as one message, the .zip that comes back, versions
   'lessonText', 'lessonZipAsk', 'lessonContext', 'lessonBack', 'ZIP_SKIP', 'baseName', 'MAX_FILE', 'snap', 'MAX_VERSIONS',
   // a lesson's materials and links
   'uniqueName', 'normLinks', 'lkUrl', 'lkHost',
   // units
-  'normUnit', 'tplLayouts',
+  'normUnit',
   // where each class got to, for the phone's notes put on their lessons (planning/taught-fold.js)
   'normTaught', 'rtParse', 'rtInlineHtml',
 ];
+const PPTX_ROOTS = ['tplPreview', 'buildPptx', 'tplLayouts'];
 const TOOLS_ROOTS = ['pptxToSlides', 'docxOf', 'shareLesson', 'finSig', 'docClean', 'DOC_CSS', 'shrinkPic', 'imgSrc',
   // slide looks and the editor's text tools: per-box sizes, biggest that fits, moving a box, lists and formatting (src/planner/boxes.js, rich.js)
   'LOOKS', 'lookOf', 'ownTpl', 'PT', 'BOX_KEYS', 'boxSizes', 'boxUsual', 'boxSize', 'boxOver',
@@ -123,7 +124,7 @@ function writeActivities() {
   const { lift } = require('./tools/lift.js');
   const out = lift({ roots: ['ACTIVITIES', 'PARTS', 'KINDS', 'BOOK', 'actVideo', 'actSlide', 'normActivity'], deny: PLANNER_DENY,
     header: '// MADE BY next/build.js FROM src/planner/activities.js (next/tools/lift.js). Do not edit: change the source and build again.\n/* eslint-disable */\n',
-    given: ['normSlide', 'lid'], preamble: "import { normSlide, lid } from './planner.js';\n" });
+    given: ['normSlide', 'lid'], preamble: "import { normSlide, lid } from './planbase.js';\n" });
   const f = path.join(NEXT, 'src/engines/activities.js');
   if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== out) fs.writeFileSync(f, out);
 }
@@ -133,41 +134,51 @@ function writePbank() {
   const { lift } = require('./tools/lift.js');
   const out = lift({ roots: ['tidyBank', 'normScale', 'scaleTop', 'normRef', 'normRubric', 'normBankScale', 'presetScale', 'rescale', 'bTop', 'bMax', 'bLevels', 'bOneTop', 'bRowScale', 'B_TOP', 'B_TOP_MAX', 'bankNatural', 'bankRubrics', 'bankScales'], deny: PLANNER_DENY,
     header: '// MADE BY next/build.js FROM src/planner/bank.js (next/tools/lift.js). Do not edit: change the source and build again.\n/* eslint-disable */\n',
-    given: ['L', 'lid'], preamble: "import { L, lid } from './planner.js';\n" });
+    given: ['L', 'lid'], preamble: "import { L, lid } from './planbase.js';\n" });
   const f = path.join(NEXT, 'src/engines/pbank.js');
   if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== out) fs.writeFileSync(f, out);
 }
 function writePlanner() {
-  const { lift } = require('./tools/lift.js');
+  const { lift, depthOf } = require('./tools/lift.js');
+  const head = '// MADE BY next/build.js FROM src/planner/*.js (next/tools/lift.js). Do not edit: change the source and build again.\n/* eslint-disable */\n';
   const out = lift({ roots: PLANNER_ROOTS, deny: PLANNER_DENY,
     header: '// MADE BY next/build.js FROM src/planner/*.js (next/tools/lift.js). Do not edit: change the source and build again.\n' +
       '// L holds what the Planner keeps in memory: the new app puts the timetable in L.setup (and lessons, units) before calling.\n/* eslint-disable */\n',
     given: ['myActivities'],
     // The teacher's own activities come from L.activities (the new app reads them with the rest), not from the Planner's database.
-    preamble: "import * as fflate from 'fflate';\nconst myActivities = async () => ((L && L.activities) || []).filter(a => a && a.name);\n" });
+    preamble: "const myActivities = async () => ((L && L.activities) || []).filter(a => a && a.name);\n" });
+  const decl = new Set([...out.matchAll(/^(?:async )?function\*? ?(\w+)|^(?:const|let|var) (\w+)/gm)].map(m => m[1] || m[2]));
+  for (const ln of out.split('\n')) if (/^(?:const|let|var) /.test(ln)) for (const x of ln.matchAll(/,\s*([A-Za-z_$][\w$]*)\s*=(?!=|>)/g)) if (depthOf(ln.slice(0, x.index)) === 0) decl.add(x[1]);
+  // next/src/engines/planpptx.js: PowerPoint template preview/layouts and .pptx export (pulls fflate ZIP only when needed).
+  const pptx = lift({ roots: PPTX_ROOTS, deny: PLANNER_DENY, header: '', given: [...decl] });
+  const pptxUsed = [...decl].filter(n => new RegExp('\\b' + n.replace(/\$/g, '\\$') + '\\b').test(pptx));
+  const pptxOut = head + "import { zipSync, unzipSync } from 'fflate';\nconst fflate = { zipSync, unzipSync };\nimport { " + pptxUsed.join(', ') + " } from './planbase.js';\n" + pptx;
   // next/src/engines/plantools.js: what the lesson's own tools need beyond that (reading a finished .pptx, a lesson file to share,
   // a document as .docx, rich slide text, looks, a class's lasting links). Lifted the same way into its own module, loaded only by
   // the lesson tools screen; every name the planner engine already holds is imported from it, so both share one L.
-  const decl = new Set([...out.matchAll(/^(?:async )?function\*? ?(\w+)|^(?:const|let|var) (\w+)/gm)].map(m => m[1] || m[2]));
   const tools = lift({ roots: TOOLS_ROOTS, deny: PLANNER_DENY, header: '', given: [...decl] });
   const used = [...decl].filter(n => new RegExp('\\b' + n.replace(/\$/g, '\\$') + '\\b').test(tools));
-  const head = '// MADE BY next/build.js FROM src/planner/*.js (next/tools/lift.js). Do not edit: change the source and build again.\n/* eslint-disable */\n';
   // Only Present needs to choose which of today's classes is meeting now.
   const present = lift({ roots: ['prSlotNow'], deny: PLANNER_DENY, given: ['meetingsOn'], header: head,
-    preamble: "import { meetingsOn } from './planner.js';" });
+    preamble: "import { meetingsOn } from './planbase.js';" });
   const presentFile = path.join(NEXT, 'src/engines/present.js');
   if (!fs.existsSync(presentFile) || fs.readFileSync(presentFile, 'utf8') !== present) fs.writeFileSync(presentFile, present);
-  const toolsOut = head + "import * as fflate from 'fflate';\nimport { " + used.join(', ') + " } from './planner.js';\n" + tools;
+  const toolsOut = head + "import * as fflate from 'fflate';\nimport { " + used.join(', ') + " } from './planbase.js';\n" + tools;
   // next/src/engines/pfolder.js: the Planner folder's own words and file shapes (src/planner/lessons.js folderReadme, units.js
   // unitBase, bank.js bankForFile) and what reading a teacher profile there needs, loaded only when a Planner folder is linked.
   // Only L is shared with the planner engine (the rest is copied in), so the screens that load that engine carry none of this.
-  const pfOut = head + "import { L } from './planner.js';\n" + lift({ roots: PFOLDER_ROOTS, deny: PLANNER_DENY, header: '', given: ['L'] });
+  const pfOut = head + "import { L } from './planbase.js';\n" + lift({ roots: PFOLDER_ROOTS, deny: PLANNER_DENY, header: '', given: ['L'] });
   const pff = path.join(NEXT, 'src/engines/pfolder.js');
   if (!fs.existsSync(pff) || fs.readFileSync(pff, 'utf8') !== pfOut) fs.writeFileSync(pff, pfOut);
-  const exported = new Set(PLANNER_ROOTS), extra = used.filter(n => !exported.has(n));
-  const plannerOut = extra.length ? out + 'export { ' + extra.join(', ') + ' };\n' : out;
+  const exported = new Set(PLANNER_ROOTS), extra = [...new Set([...used, ...pptxUsed])].filter(n => !exported.has(n));
+  const baseOut = extra.length ? out + 'export { ' + extra.join(', ') + ' };\n' : out;
+  const bf = path.join(NEXT, 'src/engines/planbase.js');
+  if (!fs.existsSync(bf) || fs.readFileSync(bf, 'utf8') !== baseOut) fs.writeFileSync(bf, baseOut);
+  const xf = path.join(NEXT, 'src/engines/planpptx.js');
+  if (!fs.existsSync(xf) || fs.readFileSync(xf, 'utf8') !== pptxOut) fs.writeFileSync(xf, pptxOut);
+  const barrelOut = head + "export * from './planbase.js';\nexport * from './planpptx.js';\n";
   const f = path.join(NEXT, 'src/engines/planner.js');
-  if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== plannerOut) fs.writeFileSync(f, plannerOut);
+  if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== barrelOut) fs.writeFileSync(f, barrelOut);
   const tf = path.join(NEXT, 'src/engines/plantools.js');
   if (!fs.existsSync(tf) || fs.readFileSync(tf, 'utf8') !== toolsOut) fs.writeFileSync(tf, toolsOut);
   // The slide's own look (what slideHtml draws), taken from the Planner page's stylesheet: the rules about the slide and its text,

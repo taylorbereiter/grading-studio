@@ -1,6 +1,6 @@
 // MADE BY next/build.js FROM src/planner/*.js (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
-import { L } from './planner.js';
+import { L } from './planbase.js';
 
 // src/planner/bank.js
 const bankBase = (kind, x) => x.name.replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 90) + (kind === 'scales' ? '.scale.json' : '.rubric.json');

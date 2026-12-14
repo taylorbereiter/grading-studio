@@ -16,7 +16,7 @@ import { bank as bankRec, words } from '../../planning/index.js';
 import { saveKv } from '../../planning/write.js';
 import * as undoList from '../../services/undo.js';
 import { rebaseList, rebaseMap } from '../../shared/rebase.js';
-import { L, lid } from '../../engines/planner.js';
+import { L, lid } from '../../engines/planbase.js';
 import { tidyBank, normRubric, normBankScale, presetScale, rescale, scaleTop, bMax, bLevels, bOneTop, B_TOP, B_TOP_MAX, bankNatural, bankScales } from '../../engines/pbank.js';
 import { saveFailed } from './save.js';
 import './lines.js';
