@@ -1314,7 +1314,7 @@ html.still .pdflk-play{animation:none}
   .mk-menu,.mk-fly,.mk-lfmenu,.mk-lmenu,.mk-calc,.mk-paper .pop{position:fixed;inset:var(--view-top,0px) 0 auto!important;margin:8px auto;max-width:calc(100vw - 16px)}
   .mk-calc,.mk-paper .pop{max-height:calc(var(--view-h,100dvh) - 16px);overflow:auto}
   .mk-calc>*,.mk-paper .pop>*,.mk-paper .edbar>*{flex-shrink:0}
-  .mk-paper .edbar{max-width:100%;overflow-x:auto}
+  .mk-paper .edbar{left:0!important;right:0;width:max-content;max-width:100%;margin-inline:auto;overflow-x:auto}
   .mk-paper .edbar button{min-width:34px;min-height:34px}
   .mk-paper .pop{z-index:12}
   .mk-paper .pop .btn,.mk-paper .pop .nsw{min-height:34px;min-width:34px}

@@ -83,7 +83,13 @@ export function installTouch(P, { zoom, setZoom, commit, selecting }) {
     if (!tch.f.size) tch.mode = '';
     else if (tch.mode === 'two') tch.mode = 'lift';   // one of two fingers lifted: the other neither draws nor drags the page about
   };
+  // Stamp and long press open a menu under the finger. Its release belongs to the canvas,
+  // even when the browser would dispatch a second, compatibility click on a menu item.
+  const release = e => {
+    if (innerWidth < 1024 && e.target.tagName === 'CANVAS' && document.querySelector('.mk-menu')) e.preventDefault();
+  };
+  P.addEventListener('touchend', release, { passive: false });
   P.addEventListener('pointerdown', down, true);
   addEventListener('pointermove', move, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
-  return () => { cancelAnimationFrame(tch.glide); P.removeEventListener('pointerdown', down, true); removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); };
+  return () => { cancelAnimationFrame(tch.glide); P.removeEventListener('touchend', release); P.removeEventListener('pointerdown', down, true); removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); };
 }

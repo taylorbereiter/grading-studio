@@ -609,6 +609,12 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 /* a right-click in the Planner (plan/ctx.jsx): the menu, and the comment box inside a sheet */
 .ctxmenu{width:auto;max-width:340px;gap:2px;padding:6px}.ctxmenu .btn{justify-content:flex-start;text-align:left}.ctxmenu small{padding:4px 8px 2px}
 .notepop.inside{position:absolute}
+/* The comment stays open while typing, even when the card it came from has moved. */
+@media (max-width:1023px){
+  .notepop,.notepop.inside{position:fixed;inset:var(--view-top,0px) 0 auto!important;margin:8px auto;max-width:min(340px,calc(100vw - 16px));max-height:calc(var(--view-h,100dvh) - 16px);overflow:auto;overflow-wrap:anywhere}
+  .notepop>*{flex-shrink:0}
+  .notepop .row{flex-wrap:wrap}
+}
 
 /* ── v2 polish ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
    Motion here only ever moves transform, opacity, colours and shadows, on the tokens' times (so "less motion" stills all of it). */

@@ -364,6 +364,82 @@ async function paper() {
   return p;
 }
 
+test('Focus, a blocked entry window and a typed calendar comment fit after a fold', async () => {
+  const p = await phone();
+  const menuItem = async label => {
+    await p.waitForSelector('.pop [role=menuitem]');
+    const items = await p.$$('.pop [role=menuitem]');
+    for (const item of items) if ((await item.evaluate(b => b.textContent)).startsWith(label)) return item.tap();
+    assert.fail('Missing ' + label);
+  };
+  try {
+    await resize(p, 951, 585);
+    await h.open(p, 'home');
+    await p.waitForSelector('.side .fcnav', { visible: true });
+    await p.tap('.side .fcnav');
+    await p.waitForSelector('[data-fc-close]');
+    await resize(p, 594, 368);
+    await check(p, '.fcpanel', '[data-fc-close]');
+    await p.tap('[data-fc-close]');
+
+    await resize(p, 951, 585);
+    await h.open(p, 'class/c1/grades');
+    await p.evaluate(() => { window.open = () => null; });
+    await p.tap('[data-book-more]');
+    await menuItem('Entry list');
+    await p.waitForSelector('[data-mb-close]');
+    await resize(p, 360, 520);
+    await check(p, '.mbpanel', '[data-mb-task]', '[data-mb-close]');
+    await p.tap('[data-mb-close]');
+
+    await resize(p, 951, 585);
+    await h.open(p, 'calendar/class');
+    await reach(p, '[data-cardmenu=L2]');
+    await p.tap('[data-cardmenu=L2]');
+    await menuItem('Comment for');
+    const input = '[data-ctx=note] textarea';
+    await p.waitForSelector(input);
+    await p.type(input, 'Explain the first line');
+    for (const [w, height] of sizes) {
+      await resize(p, w, height);
+      await check(p, input, '[data-focus=ctx-note-ok]');
+      assert.equal(await p.$eval(input, e => e === document.activeElement && e.value), 'Explain the first line');
+    }
+    assert.deepEqual(p.errors, []);
+  } finally { await p.ctx.close(); }
+});
+
+test('the open roster filter follows the drawer, and a stamp submenu tap places no mark', async () => {
+  const p = await paper();
+  try {
+    await resize(p, 951, 585);
+    await p.tap('[data-lf-open]');
+    await p.waitForSelector('.mk-lfmenu');
+    await p.evaluate(() => document.activeElement.blur()); // Tapping a button need not focus it.
+    await resize(p, 382, 580);
+    await check(p, '.mk-lfmenu', '[data-lf=all]');
+    await p.tap('[data-lf=all]');
+    await p.tap('[data-fstab]');
+    await p.waitForSelector('.mk-row.on', { hidden: true });
+    await p.tap('[data-tool=stamp]');
+    const [x, y] = await p.$eval('.mk-paper canvas[data-page]', e => {
+      const r = e.getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + 60];
+    });
+    await p.touchscreen.tap(x, y);
+    await p.waitForSelector('.mk-menu [data-sub=proof]', { timeout: 5000 });
+    await p.tap('.mk-menu [data-sub=proof]');
+    await p.waitForSelector('.mk-fly [data-mark=sp]', { timeout: 5000 });
+    assert.equal(await p.evaluate(() => window.__mark.state().pages[0].marks().length), 0);
+    await resize(p, 594, 368);
+    await reach(p, '.mk-fly [data-mark=sp]');
+    await p.tap('.mk-fly [data-mark=sp]');
+    await p.waitForSelector('.mk-menu', { hidden: true });
+    assert.equal(await p.evaluate(() => window.__mark.state().pages[0].marks().length), 1);
+    assert.deepEqual(p.errors, []);
+  } finally { await p.ctx.close(); }
+});
+
 test('compact marking keeps the student, paper position and open rubric draft across live folds', async () => {
   const p = await paper();
   try {

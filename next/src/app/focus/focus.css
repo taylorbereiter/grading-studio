@@ -100,7 +100,16 @@ body.fcquiet .side .nav .ct{visibility:hidden}
 .setrow{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:8px 0}
 .setdays{border:0;padding:0;margin:8px 0;display:flex;flex-wrap:wrap;gap:4px 16px}
 .setdays legend{font-size:var(--t1);color:var(--mute);margin-bottom:4px}
-@media (max-width:640px){.fcpanel{left:8px;right:8px;width:auto;bottom:calc(72px + env(safe-area-inset-bottom))}body:has(.shell.folded) .fcpanel{left:8px}}
+@media (max-width:1023px){
+  .fcpanel{--gap-below:16px;bottom:calc(100dvh - var(--view-h,100dvh) - var(--view-top,0px) + var(--gap-below));max-height:calc(var(--view-h,100dvh) - var(--gap-below) - 8px)}
+  .fcpanel>*{flex-shrink:0}
+  :root[data-covered] .fcpanel{--gap-below:8px}
+}
+@media (max-width:800px){
+  .fcpanel{--gap-below:calc(72px + env(safe-area-inset-bottom));left:8px;right:8px;width:auto;max-width:480px}
+  body:has(.shell.folded) .fcpanel{left:8px}
+}
+@media (max-width:800px) and (max-height:430px){.fcpanel{--gap-below:calc(52px + env(safe-area-inset-bottom))}}
 /* Home's look back at the week */
 .wklook{margin-top:24px}
 .wklook .hrow{display:flex;align-items:baseline;justify-content:space-between;gap:12px}

@@ -83,7 +83,7 @@ function draw() {
   const d = ds();
   if (compact()) {
     d.mkfs = 'compact';
-    setPeek('mkpeek' in d || !!q('.mk-list')?.contains(document.activeElement));
+    setPeek('mkpeek' in d || !!q('.mk-list')?.contains(document.activeElement) || !!q('.mk-list .mk-lfmenu'));
   } else if (away() && !pinned) d.mkfs = side();
   else { delete d.mkfs; setPeek(false); delete d.mktools; }
 }

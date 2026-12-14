@@ -84,7 +84,9 @@ function StampMenu() {
   const s = state(), color = COLORS[s.inkColor], on = m.on, u = m.word;
   const recent = (prefs.get(K.RECENT_STAMPS, []) || []).filter(k => K.isSticker(k) || K.isProof(k));
   const item = (key, icon, label, act, extra = {}) => <button type="button" role="menuitem" class="st-item" data-act={act} onClick={() => M.menuDo(act)} {...extra}>{icon && <Icon name={icon} />}<span>{label}</span></button>;
-  const sub = (name, icon, label) => <button type="button" role="menuitem" class={'st-item' + (fly === name ? ' on' : '')} aria-haspopup="menu" aria-expanded={fly === name ? 'true' : 'false'} data-sub={name} onClick={() => setFly(name)} onMouseEnter={() => setFly(name)}>{icon && <Icon name={icon} />}<span>{label}</span><Icon name="chr" size="xs" /></button>;
+  // On small screens the submenu covers its trigger. Opening on the mouseenter synthesized
+  // before a tap would send that very tap to a stamp and place it on the paper.
+  const sub = (name, icon, label) => <button type="button" role="menuitem" class={'st-item' + (fly === name ? ' on' : '')} aria-haspopup="menu" aria-expanded={fly === name ? 'true' : 'false'} data-sub={name} onClick={() => setFly(name)} onMouseEnter={() => innerWidth >= 1024 && setFly(name)}>{icon && <Icon name={icon} />}<span>{label}</span><Icon name="chr" size="xs" /></button>;
   const stamp = (k, cls) => <button type="button" role="menuitem" class={cls} data-mark={k} title={K.stampName(k)} aria-label={K.stampName(k)} onClick={() => M.menuDo('stamp', k)}><Pic k={k} color={color} big={cls === 'st-punc'} />{cls === 'st-proof' && <span>{K.stampName(k)}</span>}</button>;
   const key = e => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (fly) setFly(null); else M.closeMenu(); return; }

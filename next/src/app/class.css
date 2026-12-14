@@ -694,6 +694,7 @@ dialog.dlg:has([data-wl-ask]){width:min(760px,calc(100vw - 32px));margin-top:6vh
 /* Class lookup and grade entry. Keep wide tables in their own scroller and make
    room beside the roster for a student's actions, even with the sidebar open. */
 @media screen and (max-width:1023px){
+  .mbpanel{max-width:calc(100vw - 32px)}
   .classpage{overflow-wrap:anywhere}
   .classpage .ph.clh{gap:10px;margin:0 0 10px;align-items:center}
   .classpage .clh h1{font-size:var(--t5)}
