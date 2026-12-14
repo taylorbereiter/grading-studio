@@ -100,42 +100,115 @@ test('honours HTTP 429 Retry-After and recovers cleanly to direct', async () => 
 
 test('trickle ICE delivers late candidates arriving after initial SDP publish', async () => {
   const D = fakeDrive({ signalLatencyMs: 30 });
-  // Strip embedded a=candidate lines from initial offer/answer SDPs in Drive so the ONLY way
-  // WebRTC can connect is via late-arriving trickle candidates in doc.sig[...].ice.
-  const origHook = D.hook;
-  D.hook = async page => {
-    await origHook(page);
-    const strip = () => {
-      for (const s of D.signals) {
-        try {
-          const doc = JSON.parse(s.body);
-          let changed = false;
-          for (const sig of Object.values(doc.sig || {})) {
-            if (sig && typeof sig.sdp === 'string' && /^a=candidate:/m.test(sig.sdp)) {
-              sig.sdp = sig.sdp.replace(/^a=candidate:.*\r?\n/gm, '');
-              changed = true;
-            }
-          }
-          if (changed) s.body = JSON.stringify(doc);
-        } catch {}
-      }
+  // Deterministically hold back real ICE candidates inside each page until AFTER both sides have
+  // published candidate-free initial SDPs to Drive, then release them so the ONLY way WebRTC can
+  // connect is via late-arriving trickle candidates carried in doc.sig[...].ice and applied with
+  // addIceCandidate.
+  const holdIceInit = () => {
+    const Orig = window.RTCPeerConnection;
+    const pcs = [];
+    window.__releaseIce = () => {
+      for (const h of pcs) h.release();
     };
-    const origPush = D.signalReqLog.push.bind(D.signalReqLog);
-    D.signalReqLog.push = (...args) => { strip(); return origPush(...args); };
+    window.RTCPeerConnection = function (...args) {
+      const pc = new Orig(...args);
+      const listeners = new Set();
+      const held = [];
+      let released = false;
+      const origAdd = pc.addEventListener.bind(pc);
+      const origRemove = pc.removeEventListener.bind(pc);
+      const descProp = Object.getOwnPropertyDescriptor(Orig.prototype, 'localDescription');
+      const stateProp = Object.getOwnPropertyDescriptor(Orig.prototype, 'iceGatheringState');
+
+      Object.defineProperty(pc, 'iceGatheringState', {
+        configurable: true,
+        get() { return released ? stateProp.get.call(this) : 'gathering'; },
+      });
+      Object.defineProperty(pc, 'localDescription', {
+        configurable: true,
+        get() {
+          const d = descProp.get.call(this);
+          if (!d) return d;
+          return { type: d.type, sdp: d.sdp.replace(/^a=candidate:.*\r?\n/gm, '') };
+        },
+      });
+      pc.addEventListener = function (type, fn, opts) {
+        if (type === 'icecandidate' && typeof fn === 'function') { listeners.add(fn); return; }
+        return origAdd(type, fn, opts);
+      };
+      pc.removeEventListener = function (type, fn, opts) {
+        if (type === 'icecandidate' && typeof fn === 'function') { listeners.delete(fn); return; }
+        return origRemove(type, fn, opts);
+      };
+      const emit = ev => {
+        for (const fn of [...listeners]) {
+          try { fn.call(pc, ev); } catch {}
+        }
+      };
+      origAdd('icecandidate', ev => {
+        if (released) emit(ev);
+        else held.push(ev);
+      });
+      pcs.push({
+        release() {
+          if (released) return;
+          released = true;
+          const batch = held.splice(0);
+          for (const ev of batch) emit(ev);
+        },
+      });
+      return pc;
+    };
+    window.RTCPeerConnection.prototype = Orig.prototype;
   };
-  const opts = { iceGatherTimeoutMs: 1, trickleFlushMs: 40, minDriveGapMs: 60, pollNegotiatingMs: 80 };
-  const a = await harness.openDevice(D, { devId: 'd100000000001', linkOpts: opts });
-  const b = await harness.openDevice(D, { devId: 'd200000000002', linkOpts: opts });
+  const opts = { iceGatherTimeoutMs: 40, trickleFlushMs: 40, minDriveGapMs: 60, pollNegotiatingMs: 80 };
+  const a = await harness.openDevice(D, { devId: 'd100000000001', linkOpts: opts, initScript: holdIceInit });
+  const b = await harness.openDevice(D, { devId: 'd200000000002', linkOpts: opts, initScript: holdIceInit });
   try {
     await Promise.all([
       a.page.evaluate(() => window.__link.start()),
       b.page.evaluate(() => window.__link.start()),
+    ]);
+    // Wait until both offer and answer have been published to Drive with no embedded candidates.
+    const deadline = Date.now() + 8000;
+    let initialDoc = null;
+    while (Date.now() < deadline) {
+      const doc = D.signalFile();
+      const sigs = Object.values((doc && doc.sig) || {});
+      if (sigs.some(s => s.kind === 'offer') && sigs.some(s => s.kind === 'answer')) {
+        initialDoc = doc;
+        break;
+      }
+      await new Promise(r => setTimeout(r, 25));
+    }
+    assert.ok(initialDoc, 'initial offer and answer published to Drive');
+    for (const sig of Object.values(initialDoc.sig)) {
+      assert.ok(!/^a=candidate:/m.test(sig.sdp), 'initial SDP has no embedded candidates');
+      assert.deepEqual(sig.ice || [], [], 'no trickle candidates before release');
+    }
+    // Neither side can be direct before ICE candidates are released.
+    const [preA, preB] = await Promise.all([
+      a.page.evaluate(() => window.__link.state()),
+      b.page.evaluate(() => window.__link.state()),
+    ]);
+    assert.notEqual(preA, 'direct', 'device A is not direct without ICE candidates');
+    assert.notEqual(preB, 'direct', 'device B is not direct without ICE candidates');
+
+    // Release the held real ICE candidates after initial SDP publish.
+    await Promise.all([
+      a.page.evaluate(() => window.__releaseIce()),
+      b.page.evaluate(() => window.__releaseIce()),
     ]);
     await Promise.all([waitDirect(a.page, 10000), waitDirect(b.page, 10000)]);
     const [sa, sb] = await Promise.all([
       a.page.evaluate(() => window.__link.stats()),
       b.page.evaluate(() => window.__link.stats()),
     ]);
+    const finalDoc = D.signalFile();
+    for (const sig of Object.values((finalDoc && finalDoc.sig) || {})) {
+      assert.ok(!/^a=candidate:/m.test(sig.sdp), 'SDPs in Drive never carried embedded candidates');
+    }
+    assert.ok(Object.values((finalDoc && finalDoc.sig) || {}).some(s => Array.isArray(s.ice) && s.ice.length > 0), 'trickle candidates were written to doc.sig[...].ice in Drive');
     assert.ok(sa.trickleSent + sb.trickleSent > 0, 'late candidates were trickled through Drive');
     assert.ok(sa.trickleApplied + sb.trickleApplied > 0, 'late candidates were applied via addIceCandidate');
     assert.ok(await a.page.evaluate(() => window.__link.send({ kind: 'viaTrickle' })));

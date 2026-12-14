@@ -761,6 +761,40 @@ test('E1-054 E1-055: a link edited, and links picked from School resources (sear
   await p.close();
 });
 
+test('Add a link focuses the address box synchronously on mount so School resources search keeps focus on a slow frame', async () => {
+  const p = await K.fresh();
+  // Delay requestAnimationFrame by 30 ms (one slow frame) so a post-frame mount useEffect would fire mid-typing and steal focus back to link-url.
+  await p.evaluateOnNewDocument(() => {
+    window.__focusOrder = [];
+    const orig = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = cb => orig(ts => setTimeout(() => cb(ts), 30));
+    document.addEventListener('focusin', e => {
+      const f = e.target && e.target.dataset && e.target.dataset.focus;
+      if (f) window.__focusOrder.push(f);
+    }, true);
+  });
+  await p.evaluate(() => localStorage.setItem('gs.school', JSON.stringify({
+    items: [1, 2, 3, 4, 5, 6, 7].map(i => ({ id: 'k' + i, kind: 'link', name: i === 3 ? 'Poetry archive' : 'School page ' + i, url: 'https://example.org/p' + i, cls: [], group: i === 3 ? 'English' : '' })),
+  })));
+  await K.open(p, 'lesson/L2');
+  await p.click('main [data-focus="add-link"]');
+  await p.waitForSelector('main [data-lkpick]');
+  await p.type('main input[data-focus="lk-q"], main [data-focus="lk-q"] input', 'poetry english');
+  const [searchVal, urlVal, activeFocus, focusOrder] = await p.evaluate(() => [
+    document.querySelector('main input[data-focus="lk-q"], main [data-focus="lk-q"] input').value,
+    document.querySelector('main [data-focus="link-url"]').value,
+    document.activeElement && document.activeElement.dataset && document.activeElement.dataset.focus,
+    window.__focusOrder,
+  ]);
+  assert.equal(searchVal, 'poetry english', 'all typed characters stay in the School resources search box');
+  assert.equal(urlVal, '', 'none of the search typing is stolen by the address box');
+  assert.equal(activeFocus, 'lk-q', 'focus stays in the search box');
+  assert.deepEqual(focusOrder.slice(-3), ['add-link', 'link-url', 'lk-q'], 'address box focused on mount before clicking search');
+  assert.ok(await until(async () => (await p.$$eval('main [data-lkpick]', b => b.map(x => x.dataset.lkpick))).join() === 'k3'), 'the search narrows to k3');
+  assert.deepEqual(p.errors, []);
+  await p.ctx.close();
+});
+
 test('E1-018 E1-019 E1-036 E1-037: the lesson\'s own unit plan link, added with Save or left with Cancel, and its unit\'s link used until then', async () => {
   const p = await K.fresh();
   await p.evaluate(() => new Promise((res, rej) => { const r = indexedDB.open('gs-lessons'); r.onsuccess = () => { const s = r.result.transaction('kv', 'readwrite').objectStore('kv'), q = s.get('units'); q.onsuccess = () => { const u = q.result; u.find(x => x.id === 'U2').atlas = 'https://example.org/unit2'; s.put(u, 'units').onsuccess = () => { r.result.close(); res(); }; }; q.onerror = () => rej(q.error); }; }));
