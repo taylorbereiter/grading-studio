@@ -119,7 +119,10 @@ async function direct(t, D = fakeDrive()) {
     await p.exposeFunction('bridge', message => {
       const event = { from: p, to: devices.find(page => page !== p), message };
       sent.push(event);
-      if (!D.drop) return deliver(event);
+      if (!D.drop) {
+        event.delivery = deliver(event);
+        return event.delivery;
+      }
     });
     await hook(p);
   };
@@ -129,6 +132,8 @@ async function direct(t, D = fakeDrive()) {
 }
 const onDrive = (D, student = 0) => D.file().work[id].s[keys[student]];
 const calls = (D, page, op) => D.calls.filter(x => x.page === page && x.op === op);
+// Wait behind any incoming write already issued by the delivered message.
+const afterWrites = p => p.evaluate(() => navigator.locks.request('gs-save', () => {}));
 const lockSave = p => p.evaluate(() => new Promise(resolve => {
   navigator.locks.request('gs-save', () => new Promise(done => { window.unlock = done; resolve(); }));
 }));
@@ -188,6 +193,10 @@ test('the real link loads only on signed-in marking screens, stays out of the sa
   t.after(() => ctx.close());
   const url = site.url + 'next/', paper = url + '#/mark/' + encodeURIComponent(id);
   const file = replaceTransport('').file;
+  // The deferred startup module runs after Drive's reconnect opportunity.
+  const [laterPath] = Object.entries(require('../../../dist/meta.json').outputs)
+    .find(([, o]) => o.entryPoint === 'next/src/whole/later.js');
+  const later = path.basename(laterPath);
   let loaded = 0;
   await p.setBypassServiceWorker(true);
   await D.hook(p);
@@ -209,7 +218,7 @@ test('the real link loads only on signed-in marking screens, stays out of the sa
     await p.goto(paper);
     await p.waitForFunction(() => window.__mark?.ready && __mark.state().pages[0]?.bmp);
     assert.equal(await p.evaluate(() => !!window.__gsSample?.on), sample);
-    await pause(700);
+    await p.waitForFunction(file => performance.getEntriesByType('resource').some(r => r.name.endsWith('/' + file)), {}, later);
     assert.equal(loaded, 0);
     assert.equal(D.signalReqs, 0);
   }
@@ -233,6 +242,8 @@ test('a late join wakes a lone visible laptop and the first mark arrives directl
   const D = fakeDrive();
   D.real = true;
   D.driveLatencyMs = 200;
+  let observed;
+  D.intercept = c => { if (c.paired) observed = D.signals[0]?.version; };
   const a = await device(t, D);
   await until(() => D.file()?.files?.[id], 'papers listed');
   // Observe the instance the app already started, without starting a
@@ -243,7 +254,7 @@ test('a late join wakes a lone visible laptop and the first mark arrives directl
     document.addEventListener('visibilitychange', () => ++window.visibilityChanges);
   });
   await a.waitForFunction(() => window.linkState() === 'none', { timeout: 35000, polling: 100 });
-  await pause(2600);
+  await until(() => observed && observed === D.signals[0]?.version, 'a combined check saw our last signal', 17500);
   assert.equal(await a.evaluate(() => window.linkState()), 'none', 'a paired check did not wake on our own last signal');
   if (benchmark) { await pause(20000); await requestMinute(t, D, [a], pause); }
   const opened = Date.now(), b = await device(t, D, true);
@@ -276,7 +287,7 @@ for (const real of benchmark ? [true, false] : [true]) {
     D.driveLatencyMs = 200;
     D.idb = withInk(seed.idb, keys[1], paths[1]);
     const { a, b } = await pair(t, D);
-    await measure(t, { a, b, D, until, pick, point, watchInk, pause, id, keys, paths, n: benchmark ? 20 : 1 });
+    await measure(t, { a, b, D, until, pick, point, watchInk, id, keys, paths, n: benchmark ? 20 : 1 });
   });
 }
 
@@ -312,9 +323,10 @@ if (process.env.GS_MARK_BASE) for (const direct of [false, true]) {
 
 test('two visible marking devices check versions, batch saves and fetch a changed revision automatically', async t => {
   const { a, b, D } = await pair(t);
-  await until(() => calls(D, b, 'version').length >= 3, 'visible phone checked');
-  const before = calls(D, b, 'read').length;
-  await pause(2250);
+  const polls = () => calls(D, b, 'version').filter(c => c.paired).length;
+  await until(polls, 'visible phone checked');
+  const before = calls(D, b, 'read').length, count = polls();
+  await until(() => polls() > count, 'phone checked the same revision again');
   assert.equal(calls(D, b, 'read').length, before, 'unchanged version costs no media read');
   D.calls.length = 0;
   await watchInk(b);
@@ -329,8 +341,8 @@ test('two visible marking devices check versions, batch saves and fetch a change
   assert.ok(delay < 5000);
   await b.waitForSelector('[data-live="received"]');
   assert.match(await b.$eval('.mk-live', el => el.title), /Received at .*\d/);
-  const revision = D.etag;
-  await pause(2500);
+  const revision = D.etag, sent = polls();
+  await until(() => polls() > sent, 'next check after taking the ink');
   assert.equal(D.etag, revision, 'taking ink in does not re-upload the work');
   assert.ok(!D.calls.some(c => c.page === b && c.method === 'POST'), 'phone sent no papers');
 });
@@ -367,8 +379,9 @@ test('two different comments on the same student stay separate for the teacher t
   await Promise.all([comment(a, first), comment(b, second)]);
   await until(() => onDrive(D)?.g.comment, 'one device sent its draft');
   const other = onDrive(D).g.comment === first ? b : a;
-  await other.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await pause(300);
+  await observeDrive(other);
+  await refresh(other);
+  await other.waitForFunction(() => drive.S.questions?.asks.length === 1);
   assert.equal(await a.$eval('.mk-cmt', el => el.value), first);
   assert.equal(await b.$eval('.mk-cmt', el => el.value), second);
   await other.evaluate(() => { location.hash = '#/settings/saving'; });
@@ -403,8 +416,9 @@ test('a comment in progress keeps its focus and caret, then takes ink without mo
   });
   await tick(b, 0, 235);
   await until(() => onDrive(D)?.f[paths[0]], 'new ink on Drive');
-  await a.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await pause(500);
+  await observeDrive(a);
+  await refresh(a);
+  await a.evaluate(() => drive.S.busy);
   assert.deepEqual(await a.evaluate(() => {
     const { box } = window.beforeInk;
     return [document.activeElement === box, box.value, box.selectionStart, box.selectionEnd];
@@ -538,7 +552,7 @@ test('leaving with a delayed save keeps both sync and an immediate reopen behind
     await a.evaluate(() => window.dispatchEvent(new Event('focus')));
     await a.evaluate(id => { location.hash = '#/mark/' + encodeURIComponent(id); }, id);
     await a.waitForSelector('.markscreen');
-    await pause(350);
+    await a.waitForFunction(async id => (await navigator.locks.query()).held.filter(l => l.name === 'gs-view-' + id).length === 2, {}, id);
     assert.equal(await a.evaluate(() => __mark.ready), false, 'the reopen did not read the pre-save copy');
     assert.equal(calls(D, a, 'read').length, reads, 'sync is waiting too');
   } finally { await a.evaluate(() => window.unlock()); }
@@ -590,9 +604,10 @@ for (const mode of ['different pages', 'score and comment', 'competing comments'
     else if (conflict) assert.equal(onDrive(D).g.comment, 'Phone note');
     else assert.equal(onDrive(D).g.rubric[0], 3);
     const revision = D.etag;
-    await a.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await observeDrive(a);
+    await refresh(a);
     await until(() => calls(D, a, 'read').some(c => c.revision === revision), 'laptop read the phone change');
-    await pause(180);
+    await a.evaluate(() => drive.S.busy);
     assert.equal(await storedStudent(a), null, 'local work is still at the earlier revision');
     if (pages) {
       await a.mouse.move(...await point(a, 0, 245), { steps: 5 });
@@ -684,6 +699,7 @@ test('without an exposed ETag the first of two racing writers still notices the 
 
 test('signing out while a download is in flight cannot apply the old account’s record', async t => {
   const { a, b, D } = await pair(t);
+  await observeDrive(b);
   let resume, waiting;
   const gate = new Promise(r => { resume = r; });
   D.intercept = call => {
@@ -692,12 +708,12 @@ test('signing out while a download is in flight cannot apply the old account’s
   try {
     await tick(a);
     await until(() => waiting, 'the phone has started a download');
-    await b.evaluate(() => { location.hash = '#/settings/saving'; });
+    await b.evaluate(() => { window.pendingRead = drive.S.busy; location.hash = '#/settings/saving'; });
     await b.waitForSelector('[data-svout]');
     await b.click('[data-svout]');
     await b.waitForSelector('[data-svin]');
   } finally { resume(); }
-  await pause(350);
+  await b.evaluate(() => window.pendingRead);
   await b.evaluate(id => { location.hash = '#/mark/' + encodeURIComponent(id); }, id);
   await b.waitForFunction(() => __mark.ready && __mark.state().pages[0]?.bmp && document.querySelector('.mk-top'));
   assert.equal(await ink(b), 0, 'the signed-out phone did not take the download');
@@ -770,7 +786,8 @@ test('an offline mark and a simultaneous online mark reconcile on reconnect with
   const fromLaptop = () => D.calls.filter(c => c.page === a).length;
   const n = fromLaptop();
   await tick(b, 2);
-  await pause(2250);
+  await until(() => onDrive(D)?.f[paths[0]]?.[2]?.length, 'the phone uploaded while the laptop was offline');
+  await until(() => calls(D, b, 'version').some(c => c.paired), 'the other device continued polling');
   assert.equal(fromLaptop(), n, 'no polling or sending offline');
   assert.equal(onDrive(D).f[paths[0]][2].length, 1);
   assert.equal(onDrive(D).f[paths[0]][0]?.length || 0, 0);
@@ -809,9 +826,10 @@ test('direct ink reaches the other canvas before the local debounce, with the ex
       await p.screenshot({ path: 'out/live-' + name + '.png', clip: { x: 0, y: 0, width: p.viewport().width, height: 175 } });
     }
   }
+  await observeDrive(b);
   await b.evaluate(() => window.setLink('none'));
   assert.equal(await b.$eval('[data-live="received"]', el => el.title), label.split(' · ')[1]);
-  await pause(2000);
+  await until(async () => await driveStatus(b) === 'synced', 'the phone confirmed the uploaded revision');
   assert.equal(D.etag, rev + 1, 'no second upload of the same revision');
 });
 
@@ -876,7 +894,8 @@ test('direct scores, comments, undo and redo do not wait on Drive, and a late me
   const old = sent.at(-1);
   await undo(a);
   await until(async () => !await ink(b), 'undo on phone', 900);
-  await deliver(old); await pause(130);
+  await deliver(old);
+  await afterWrites(b);
   assert.equal(await ink(b), 0);
   await undo(a, true);
   await until(() => ink(b), 'redo on phone', 900);
@@ -910,10 +929,9 @@ test('a malformed, misaddressed or incompatible record cannot replace local ink'
     { ...blank, record: { ...blank.record, f: { [paths[0]]: { 0: null } } } },
     { ...blank, record: { ...blank.record, f: { unknown: { 0: [{ t: 'check', x: 50, y: 50 }] } } } },
   ]) await deliver({ to: b, message: invalid });
-  await pause(250);
+  await until(() => onDrive(D)?.f[paths[0]], 'original ink archived');
   assert.equal(await ink(b), 1);
   assert.deepEqual(await b.evaluate((k, s) => JSON.parse(localStorage.getItem(k)).s[s].v, id, keys[0]), message.v);
-  await until(() => onDrive(D)?.f[paths[0]], 'original ink archived');
   assert.deepEqual(onDrive(D).v, message.v);
 });
 
@@ -940,7 +958,8 @@ test('a direct message mid-stroke waits, then both the complete stroke and the i
   await b.mouse.move(x, y); await b.mouse.down(); await b.mouse.move(x + 45, y + 40, { steps: 8 });
   await tick(a);
   await until(() => sent.length === 1, 'link sent the check', 500);
-  await pause(120);
+  await sent[0].delivery;
+  await afterWrites(b);
   assert.equal(await ink(b), 0, 'stroke remains in progress');
   await b.mouse.move(x + 65, y - 55, { steps: 10 }); await b.mouse.up();
   await until(async () => await ink(b) === 2 && await ink(a) === 2, 'both edits appeared after lifting the pen', 1350);
@@ -1054,7 +1073,8 @@ for (const touch of [false, true]) test('an open margin note keeps its draft and
   await field.evaluate(el => el.setSelectionRange(4, 4));
   await tick(sender);
   await until(() => sent.some(e => e.to === receiver), 'ink sent to the editing device');
-  await pause(200);
+  await sent.find(e => e.to === receiver).delivery;
+  await afterWrites(receiver);
   assert.deepEqual(await field.evaluate(el => [
     !!__mark.state().activeEditor?.note, el.isConnected, el === document.activeElement,
     el.value, el.selectionStart, el.selectionEnd,
@@ -1186,7 +1206,8 @@ test('only the sender writes a normal burst with no exposed ETag', async t => {
   await tick(a, 0, 250);
   await until(async () => await ink(b) === 2, 'both marks arrived directly');
   await until(() => onDrive(D)?.f[paths[0]][0].length === 2, 'sender uploaded the burst');
-  await pause(1300);
+  await observeDrive(b);
+  await b.waitForFunction(() => !drive.S.busy && drive.S.polling.interval === 20000 && Number.isFinite(drive.S.polling.next));
   assert.equal(calls(D, b, 'write').length, 0);
   assert.equal(calls(D, a, 'write').length, 1);
   assert.equal(calls(D, a, 'write')[0].match, undefined);
@@ -1212,7 +1233,7 @@ test('a receipt appears only after the complete incoming copy is stored', async 
   await tick(a);
   await b.waitForFunction(() => !!window.finishWrite);
   try {
-    await pause(100);
+    await b.evaluate(() => new Promise(requestAnimationFrame));
     assert.doesNotMatch(await b.$eval('.mk-live', el => el.title), /Received/);
   } finally { await b.evaluate(() => window.finishWrite()); }
   await until(() => b.$('.mk-live time'), 'receipt after the commit');
@@ -1600,9 +1621,9 @@ test('a manual sync during a quota pause visibly queues a retry and both courier
   assert.equal(await driveStatus(a), 'saving');
   await a.evaluate(() => window.dispatchEvent(new Event('online')));
   assert.equal(await driveStatus(a), 'saving');
-  await pause(1600);
-  assert.equal(D.calls.filter(c => c.at > failedAt + 150).length, 0, 'no handshake or sync requests inside the quota pause');
-  await until(() => calls(D, a, 'read').some(c => c.at >= failedAt + 6950), 'scheduled sync was retried', 8500);
+  await until(() => calls(D, a, 'read').some(c => c.at >= failedAt + 6950), 'scheduled sync was retried', 10000);
+  assert.deepEqual(D.calls.filter(c => c.at > failedAt + 150 && c.at < failedAt + 6950).map(c => c.op), [],
+    'no handshake or sync requests inside the quota pause');
 });
 
 test('a conflict choice during a quota pause applies once when the retry is due', async t => {
@@ -1739,13 +1760,24 @@ test('a lone laptop relies on the combined revision check after negotiation stop
   const D = versionless(); D.real = true;
   D.signalN = 1;
   D.signals = [{ id: 's1', version: 1, body: JSON.stringify({ app: 'Grading Studio live-link', v: 99, peers: {}, sig: {} }) }];
+  // The standalone link's idle probe would run after 15.2 s plus up
+  // to 500 ms jitter. Bring only that timer forward, so any stray probe
+  // would fire well before the app's next combined revision check.
+  const hook = D.hook;
+  D.hook = async p => {
+    await p.evaluateOnNewDocument(() => {
+      const later = window.setTimeout;
+      window.setTimeout = (fn, ms, ...args) => later(fn, ms >= 15200 && ms < 15700 ? 50 : ms, ...args);
+    });
+    await hook(p);
+  };
   const a = await device(t, D);
   await observeLink(a);
   await a.waitForFunction(() => window.linkState() === 'none', { timeout: 35000 });
   const probes = D.signalReqs;
-  await pause(16500);
+  const before = calls(D, a, 'version').length;
+  await until(() => calls(D, a, 'version').slice(before).some(c => c.paired), 'combined check while the link is idle');
   assert.equal(D.signalReqs, probes, 'no separate signaling probe');
-  assert.ok(calls(D, a, 'version').some(c => c.paired));
 });
 
 async function goHome(p) {
@@ -1835,7 +1867,8 @@ for (const linked of [false, true]) {
       const before = calls(D, home, 'read').length;
       syncing = forceSync(home);
       await until(() => calls(D, home, 'read').length > before, 'the deletion was read');
-      await pause(120);
+      await until(async () => await saveWaiting(home) || !(await home.evaluate(() => !!drive.S.busy)),
+        'the deletion reached the save lock or finished checking');
       assert.equal(await hasTomb(home), false, 'a pending edit cannot be deleted');
     } finally {
       publish?.();

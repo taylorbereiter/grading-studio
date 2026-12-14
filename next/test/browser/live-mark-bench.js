@@ -104,7 +104,7 @@ async function score(a, b, value, timeout) {
   return (await b.evaluate(() => window.sawScore)) - start;
 }
 
-async function measure(t, { a, b, D, until, pick, point, watchInk, pause, id, keys, paths, n }) {
+async function measure(t, { a, b, D, until, pick, point, watchInk, id, keys, paths, n }) {
   const direct = D.real, mode = direct ? 'WebRTC' : 'Drive', scores = [], ink = [];
   const timeout = direct ? 1000 : 10000;
   const onDrive = i => D.file()?.work[id]?.s[keys[i]];
@@ -165,12 +165,11 @@ async function measure(t, { a, b, D, until, pick, point, watchInk, pause, id, ke
   const fallback = await add(n, 10000);
   assert.ok(await a.evaluate(() => window.dropped), 'the link dropped at send');
   assert.ok(D.calls.slice(before).some(c => c.page === b && c.op === 'read'), 'Drive supplied the missed record');
-  await pause(2300);
+  await until(live, 'the real channel reconnected after the drop', 30000);
   assert.equal(count(), STROKES + n + 1);
   assert.equal(await onPage(a), count());
   assert.equal(await onPage(b), count(), 'the dropped edit arrived exactly once');
   t.diagnostic('Drop at native send to visible ink via Drive ' + round(fallback) + ' ms');
-  await until(live, 'the real channel reconnected after the drop', 30000);
   const next = await add(n + 1, 1000);
   await until(() => count() === STROKES + n + 2, 'the first edit after reconnect also reached Drive');
   assert.equal(await onPage(b), count(), 'reconnection did not replay the dropped mark');
