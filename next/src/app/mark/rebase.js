@@ -48,6 +48,18 @@ function pageStep(current, incoming, before) {
 function gradeStep(current, incoming, before) {
   for (const k of new Set([...Object.keys(current), ...Object.keys(incoming)])) {
     if (key(current[k]) === key(incoming[k])) continue;
+    if (k === 'rubric' || k === 'atR') {
+      // One tap changes one criterion. Keep the local step's earlier
+      // values for all rows the other device left alone.
+      const rows = k === 'rubric' ? [...(before[k] || [])] : { ...before[k] };
+      for (const i of new Set([...Object.keys(current[k] || {}), ...Object.keys(incoming[k] || {})])) {
+        if ((current[k]?.[i] ?? null) === (incoming[k]?.[i] ?? null)) continue;
+        if (incoming[k]?.[i] != null) rows[i] = incoming[k][i];
+        else delete rows[i];
+      }
+      before[k] = rows;
+      continue;
+    }
     if (k in incoming) before[k] = incoming[k];
     else delete before[k];
   }
@@ -59,13 +71,36 @@ function* backwards(steps) {
     else yield steps[i];
   }
 }
-export function rebase(state, object, page, current, incoming) {
+// A page that is not loaded may have no dimensions available. In that
+// case a rotation step must wait for the normal closed-paper merge.
+export function canRebase(state, file, idx) {
+  if (state.pages.some(p => p.file === file && p.idx === idx && p.W && p.H)) return true;
+  for (const stack of [state.undoStack, state.redoStack]) for (const u of backwards(stack)) {
+    if (u.file === file && u.idx === idx && u.rot !== undefined) return false;
+  }
+  return true;
+}
+export function rebase(state, object, page, current, incoming, turn) {
   const grade = page == null;
   for (const stack of [state.undoStack, state.redoStack]) {
     let old = current, next = incoming;
+    let rot = object.rot?.[page] || 0;
+    let { W, H } = !grade && state.pages?.find(p => p.file === object && p.idx === page) || {};
     for (const step of backwards(stack)) {
       if (grade ? step.grade !== object : step.file !== object || step.idx !== page) continue;
       const before = JSON.parse(step.before);
+      if (!grade && step.rot !== undefined && step.rot !== rot) {
+        // Re-express both sides of the edit in this snapshot's orientation
+        // before comparing marks. Never rotate the live arrays in place.
+        old = JSON.parse(key(old)); next = JSON.parse(key(next));
+        const turns = ((step.rot - rot + 360) % 360) / 90;
+        const dir = turns === 3 ? -1 : 1;
+        for (let n = turns === 3 ? 1 : turns; n > 0; n--) {
+          turn(old, W, H, dir); turn(next, W, H, dir);
+          [W, H] = [H, W];
+        }
+        rot = step.rot;
+      }
       next = grade ? gradeStep(old, next, { ...before }) : pageStep(old, next, before);
       step.before = key(next);
       old = before;

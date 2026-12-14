@@ -7,7 +7,8 @@ import { paperShape, studentShape } from '../../engines/live-merge.js';
 import { devId, savedStamp, live } from '../../shared/tabs.js';
 import { menuAt, onEdit, saveLabel } from './marking.js';
 import { redraw } from './paper.js';
-import { rebase, retain } from './rebase.js';
+import { canRebase, rebase, retain } from './rebase.js';
+import { turnMarks } from '../../engines/gmark.js';
 import { received } from './live-state.js';
 
 const copy = x => JSON.parse(JSON.stringify(x));
@@ -103,6 +104,12 @@ export function prepare(b, prev, data, only) {
     const files = st.files.concat(st.gone || []);
     if (Object.keys(r.f || {}).some(path => !files.some(f => f.path === path))) return;
     if (hashOf([marks(st), st.grade]) !== hashOf([was?.f, grade(was)])) return;
+    for (const file of files) {
+      const next = r.f?.[file.path] || {};
+      for (const k of new Set([...Object.keys(file.marks), ...Object.keys(next)])) {
+        if (hashOf(file.marks[k]) !== hashOf(next[k]) && !canRebase(s, file, +k)) return;
+      }
+    }
     updates.push([st, files, copy(r)]);
   }
   const revisions = revsOf({ s: changes }).s;
@@ -127,7 +134,7 @@ export function prepare(b, prev, data, only) {
           for (const k of new Set([...Object.keys(file.marks), ...Object.keys(incoming)])) {
             const cur = file.marks[k] || [], next = incoming[k] || [];
             if (hashOf(cur) === hashOf(next)) continue;
-            rebase(s, file, +k, cur, next);
+            rebase(s, file, +k, cur, next, turnMarks);
             file.marks[k] = retain(cur, next);
             const pg = s.pages.find(p => p.file === file && p.idx === +k);
             if (pg) pages.add(pg);
