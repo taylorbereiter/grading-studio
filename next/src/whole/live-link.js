@@ -132,6 +132,8 @@ export function createLiveLink(options = {}) {
   const reconnectPeers = new Map();
   // Last offer gen we already answered per peer, so a dropped channel never re-answers a stale offer.
   const answeredOfferGens = new Map();
+  // Pre-gathered standby LAN offer created in parallel with initial Drive discovery.
+  let standbyOffer = null;
   const msgListeners = new Set();
   const stateListeners = new Set();
   let unsubGoogle = null;
@@ -386,7 +388,36 @@ export function createLiveLink(options = {}) {
     }
   }
 
+  function closeStandbyOffer() {
+    if (!standbyOffer) return;
+    const s = standbyOffer;
+    standbyOffer = null;
+    s.cancelled = true;
+    try { s.dc.close(); } catch {}
+    try { s.pc.close(); } catch {}
+  }
+
+  function prepareStandbyOffer() {
+    if (standbyOffer || typeof RTCPeerConnection === 'undefined') return;
+    try {
+      const pc = new RTCPeerConnection({ iceServers: [] });
+      const dc = pc.createDataChannel(CHANNEL_LABEL, { ordered: true });
+      dc.binaryType = 'arraybuffer';
+      const entry = { pc, dc, cancelled: false, ready: null };
+      entry.ready = (async () => {
+        const offer = await pc.createOffer();
+        if (entry.cancelled) return null;
+        await pc.setLocalDescription(offer);
+        await waitIceGather(pc);
+        if (entry.cancelled || !pc.localDescription) return null;
+        return pc.localDescription.sdp;
+      })().catch(() => null);
+      standbyOffer = entry;
+    } catch {}
+  }
+
   function closeAllPeers() {
+    closeStandbyOffer();
     for (const id of [...peers.keys()]) closePeer(id);
   }
 
@@ -521,6 +552,7 @@ export function createLiveLink(options = {}) {
       peer.wasOpen = true;
       peer.state = 'open';
       reconnectPeers.delete(peer.id);
+      closeStandbyOffer();
       if (peer.lanTimer) { clearTimeout(peer.lanTimer); peer.lanTimer = null; }
       recomputeState();
       // Drop to near-zero Drive polling once direct.
@@ -594,10 +626,10 @@ export function createLiveLink(options = {}) {
     });
   }
 
-  function createPeerEntry(peerId, role, useStun) {
+  function createPeerEntry(peerId, role, useStun, existingPc = null) {
     closePeer(peerId);
     const iceServers = useStun && cfg.allowPublicStun ? PUBLIC_STUN_SERVERS : [];
-    const pc = new RTCPeerConnection({ iceServers });
+    const pc = existingPc || new RTCPeerConnection({ iceServers });
     const peer = {
       id: peerId,
       role,
@@ -646,20 +678,27 @@ export function createLiveLink(options = {}) {
 
   async function startOffer(peerId, remoteGen, useStun = false, baseDoc = null, baseVer = null) {
     if (!canSignal()) return;
-    const peer = createPeerEntry(peerId, 'offerer', useStun);
+    const pre = !useStun && standbyOffer ? standbyOffer : null;
+    if (pre) standbyOffer = null;
+    const peer = createPeerEntry(peerId, 'offerer', useStun, pre ? pre.pc : null);
     peer.remoteGen = remoteGen;
     peer.localOfferGen = makeGen();
-    const dc = peer.pc.createDataChannel(CHANNEL_LABEL, { ordered: true });
+    const dc = pre ? pre.dc : peer.pc.createDataChannel(CHANNEL_LABEL, { ordered: true });
     attachChannel(peer, dc);
 
     try {
       // Overlap Drive read with ICE gathering when we don't already have a fresh baseDoc.
       const readP = (!baseDoc && fileId) ? readSignalDoc().catch(() => null) : null;
-      const offer = await peer.pc.createOffer();
-      if (peer.closed) return;
-      await peer.pc.setLocalDescription(offer);
-      await waitIceGather(peer.pc);
-      if (peer.closed || !peer.pc.localDescription) return;
+      if (pre) {
+        await pre.ready;
+        if (peer.closed || !peer.pc.localDescription) return;
+      } else {
+        const offer = await peer.pc.createOffer();
+        if (peer.closed) return;
+        await peer.pc.setLocalDescription(offer);
+        await waitIceGather(peer.pc);
+        if (peer.closed || !peer.pc.localDescription) return;
+      }
       const sdp = peer.pc.localDescription.sdp;
       const sigKey = myId + '>' + peerId;
       let useDoc = baseDoc;
@@ -975,7 +1014,10 @@ export function createLiveLink(options = {}) {
     backoffIdx = 0;
     connectDeadline = nowFn() + cfg.connectWindowMs;
     setState('connecting');
-    if (isVisible()) schedulePoll(0);
+    if (isVisible()) {
+      prepareStandbyOffer();
+      schedulePoll(0);
+    }
   }
 
   function stop() {
