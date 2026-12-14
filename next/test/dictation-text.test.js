@@ -10,7 +10,7 @@ test('English commands, spacing, capitals, literal names and existing punctuatio
     ['check this colon one semicolon two', 'Check this: one; two.'],
     ['use these words open quote good work close quote period', 'Use these words “good work”.'],
     ['this works open bracket mostly close bracket full stop', 'This works (mostly).'],
-    ['good work new line next step new paragraph i agree', 'Good work\nNext step\n\nI agree.'],
+    ['good work new line next step new paragraph i agree', 'Good work\nNext step.\n\nI agree.'],
     ['i agree .  why ?  i agree !', 'I agree. Why? I agree!'],
     ['nice,work.why?', 'Nice, work. Why?'],
     ['the period after the war', 'The period after the war.'],

@@ -1,6 +1,6 @@
 // Each final phrase goes through normal input immediately. Only tentative words stay in the mic.
 import { listen } from './speech.js';
-import { dictate, needsStop } from './dictation-text.js';
+import { dictate, closingMark } from './dictation-text.js';
 import { getLocale, t } from '../i18n/t.js';
 import { toast } from '../ui/overlay.jsx';
 import { suggestion } from './dictation-review.js';
@@ -55,7 +55,7 @@ export function begin(job, done) {
     const [before, after] = context();
     // A pause may only append to our own, still unchanged, final phrase.
     const text = words ? dictate([{ words }], before, after, lang)
-      : last && before.endsWith(last) && needsStop(before, after, lang) ? '.' : '';
+      : last && before.endsWith(last) ? closingMark(before, after, lang) : '';
     if (!text) return;
     const put = () => {
       let inserted = false;

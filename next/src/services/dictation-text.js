@@ -39,7 +39,11 @@ function format(raw, before, lang) {
   if (noGap(lang)) return s;
   if (lang !== 'fr' && lang !== 'es' && /^[“"‘'(\[¿¡]*\p{Lu}/u.test(s) && ends.test(s) && !/[ \t]{2}| [,.]/.test(s)) return s;
   let v = s.replace(/[ \t]+/g, ' ');
-  if (lang === 'en') v = punctuation(v, before).replace(/\bi\b/g, 'I');
+  if (lang === 'en') {
+    v = punctuation(v, before).replace(/\bi\b(?!\.e\.)/g, 'I');
+    // A spoken paragraph break is a stronger signal than a line break (often part of a list).
+    v = v.replace(/\n\n/g, (breaks, i) => closingMark((i ? v.slice(0, i) : before).trimEnd(), '', lang) + breaks);
+  }
   v = v.replace(/[ \t]*\n[ \t]*/g, '\n').replace(/[ \t]+([,.!?;:)\]”])/gu, '$1')
     .replace(/([(\[“])[ \t]+/gu, '$1').replace(/([,;:!?])(?=\p{L})/gu, '$1 ')
     .replace(/(\p{Ll}{2,}\.)(?=\p{Ll})/gu, (dot, _, at, text) => {
@@ -64,10 +68,14 @@ function format(raw, before, lang) {
 }
 
 // A final is a recognition boundary, not a sentence boundary. Only a real pause or Stop can supply a missing period.
-const unfinished = /\b(a|an|the|and|or|but|if|because|for|from|on|at|with|without|of|in|into|to|that|which|where|when|while|although|so|your|their|my|our|this is|you can|you should|could|would|should|than|is|are|was|were|i)\s*$/i;
-export function needsStop(before, after, lang) {
-  return /^en(-|$)/i.test(lang) && !after.trim() && /[\p{L}\d]$/u.test(before) &&
-    (!unfinished.test(before) || /\b(read|carry|go|keep|move) on$/i.test(before));
+const unfinished = /\b(a|an|the|and|or|but|if|because|for|from|on|at|with|without|of|in|into|to|that|which|where|when|while|although|so|your|their|my|our|this is|can|could|would|should|will|might|must|than|is|are|was|were|i)\s*$/i;
+// Use a question mark only for a direct question, never for "explain why..." or "what a...".
+const asks = /^(?:(?:how|why|where|when|what|which|who)\s+(?:can|could|will|would|should|does|do|did|is|are|was|were|has|have)|(?:can|could|will|would|should|does|do|did|is|are|was|were|has|have)\s+(?:you|we|this|that|these|those|it|they|the))\s+\S/i;
+export function closingMark(before, after, lang) {
+  if (!/^en(-|$)/i.test(lang) || after.trim() || !/[\p{L}\d][”’"')\]]*$/u.test(before)) return '';
+  if (unfinished.test(before) && !/\b(read|carry|go|keep|move) on$/i.test(before)) return '';
+  const sentence = before.split(/[.!?][”’"')\]]*\s+|\n+/u).at(-1).trimStart();
+  return asks.test(sentence) ? '?' : '.';
 }
 export function dictate(phrases, before = '', after = '', locale = 'en') {
   const lang = locale.toLowerCase().split('-')[0];
@@ -76,9 +84,8 @@ export function dictate(phrases, before = '', after = '', locale = 'en') {
     let v = format(words, before + out, lang);
     if (!v) continue;
     if (v[0] === '.' && (before + out).trimEnd().endsWith('.')) v = v.slice(1).trimStart();
-    if (v.startsWith('\n') && out && lang === 'en' && /[\p{L}\d]$/u.test(out) && !unfinished.test(out)) out += '.';
     out += gap(before + out, v, lang) + v;
-    if (end && needsStop(out, after, lang)) out += '.';
+    if (end) out += closingMark(before + out, after, lang);
   }
   if (out.endsWith('.') && after.startsWith('.') && !out.endsWith('..')) out = out.slice(0, -1);
   return out + gap(out, after, lang);
