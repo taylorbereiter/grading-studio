@@ -1415,3 +1415,62 @@ html.still .pdflk-play{animation:none}
   :root[data-mkfs=compact] .markscreen[data-tab=mark]:not(.solo) .mk-fstab{top:1px}
   .mk-side .foot{padding-block:2px}
 }
+
+.mk-paper .pop .choices{display:contents}
+/* A Home Screen keyboard moves the visible rectangle without resizing the page.
+   Leave the paper at its reading scale. Only the editor follows that rectangle. */
+@media (max-width:1023px) and (pointer:coarse){
+  /* Colours and saved comments scroll together. The field and footer stay in reach. */
+  .mk-paper .pop{width:min(450px,calc(100vw - 16px))}
+  .mk-paper .pop .choices{display:flex;flex-direction:column;gap:6px;flex:0 1 auto;min-height:0;overflow:auto}
+  .mk-paper .pop .choices>*{flex:none}
+  .mk-paper .pop .choices .chips{max-height:none;overflow:visible}
+  .mk-paper .pop>.chips{flex-shrink:1}
+  .markscreen .mic,.qmned .mic{min-width:36px;min-height:36px}
+  .mk-paper .pop>.row .btn{min-height:36px;padding-inline:8px}
+  .mk-paper .pop>.row [data-a=star]{flex:0 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
+  .mk-paper .pop>.row:last-child{flex-wrap:nowrap}
+  /* Leave the blue stop button and level meter in the card. The listening
+     label would cover the caret or push Done onto another row. */
+  :is(.mk-paper .pop,.qmned,.mk-cbox) .mic.on>span:last-child{display:none}
+  /* Keep the text width constant when the microphone changes to Stop. */
+  .mk-cbox .mic.on{padding:0}
+  .mk-cbox .mic.on .lv{display:none}
+  .mk-cbox .mk-cmt{padding-right:50px}
+  /* On the cover, Quick mark's instructions and options used to leave as
+     little as 32px for the answer. Keep both available in their own rows. */
+  dialog.dlg.mk-qm{width:calc(100vw - 16px);height:calc(100dvh - 16px);margin:8px auto}
+  .mk-qm .qmhd{max-height:28dvh;overflow:auto;padding-right:50px}
+  .mk-qm [data-qmclose]{position:absolute;top:6px;right:6px}
+  .mk-qm .qmfoot .qmhint{flex:1 1 0;min-width:0;max-height:44px;overflow:auto}
+  .mk-qm .qmc,.mk-qm .qmned{min-width:0}
+  .mk-qm .qmch,.mk-qm .qmch .qmchr{flex-wrap:wrap}
+  .mk-qm .qmch .qmchr{flex:0 1 auto}
+  .qmned{grid-template-columns:minmax(0,1fr)}
+  .qmned .mute{display:none}
+  :root[data-mark-edit]{--dock:calc(100dvh - var(--view-top) - var(--view-h) + 5px);--room:calc(var(--view-h) - 10px)}
+  :root[data-mark-edit] .shell.marking{inset:0;height:100dvh}
+  :root[data-mark-edit] .markscreen{min-height:0}
+  :root[data-mark-edit] :is(.mk-paper .pop,.mk-paper .ed,.mk-paper .edbar,.qmned,.mk-sbody:focus-within){
+    position:fixed;inset:auto 0 var(--dock)!important;margin:0 auto;z-index:14;
+    width:min(450px,calc(100vw - 12px))!important;max-height:var(--room);overscroll-behavior:contain
+  }
+  :root[data-mark-edit] .mk-paper .pop{gap:5px;padding:6px;overflow:auto;max-height:min(var(--room),max(155px,calc(var(--view-h) - 58px)))}
+  :root[data-mark-edit] .mk-paper .pop>.lbl{display:none}
+  :root[data-mark-edit] :is(.mk-paper .pop,.qmned) textarea{resize:none;min-height:0;height:clamp(42px,calc(var(--view-h)*.3),100px);padding-block:5px;line-height:1.4}
+  :root[data-mark-edit] .mk-paper .ed{bottom:calc(var(--dock) + 44px)!important;height:min(120px,calc(var(--room) - 44px))!important;padding:6px;overflow:auto;background:var(--s)}
+  :root[data-mark-edit] .mk-paper .edbar{transform:none;max-width:calc(100vw - 12px)}
+  :root[data-mark-edit] :is(.qmned,.mk-sbody:focus-within){padding:6px;background:var(--s);box-shadow:var(--sh-r2);border-radius:var(--r3);overflow:auto}
+  :root[data-mark-edit] .qmnedc .sw{width:30px;height:30px}
+  :root[data-mark-edit] .qmnedb,:root[data-mark-edit] .qmnedb .seg{min-width:0;flex-wrap:nowrap}
+  :root[data-mark-edit] .qmnedb .btn{flex:none}
+  :root[data-mark-edit] .mk-sbody:focus-within{height:min(300px,var(--room))}
+  :root[data-mark-edit] .mk-cmt{height:min(112px,calc(var(--room) - 30px));min-height:0;resize:none}
+  :root[data-mark-edit] .mk-tn .tnpage{max-height:min(130px,calc(var(--room) - 68px));padding-block:4px;overflow:auto;margin:4px 0}
+  :root[data-mark-edit] .tned{min-height:2em}
+  :root[data-mark-edit] .mk-tnmic{position:sticky;bottom:0;align-self:flex-start;background:var(--s)}
+}
+@media (min-width:510px) and (max-width:1023px) and (pointer:coarse){
+  :root[data-mark-edit] .qmc .qmned{width:min(560px,calc(100vw - 12px))!important;grid-template-columns:auto 1fr}
+  :root[data-mark-edit] .qmned textarea{grid-column:1/-1}
+}

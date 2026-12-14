@@ -282,11 +282,14 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     // Remember the requested line until the reader scrolls again, even if both pages fit.
     const remember = () => {
       const pos = lastScroll.current;
-      if (pos.w !== el.clientWidth || pos.h !== el.clientHeight || pos.applied === el.scrollTop) return;
+      if (pos.w !== el.clientWidth || pos.h !== el.clientHeight || pos.applied === el.scrollTop || el.closest('[data-mark-edit]')) return;
       pos.top = el.scrollTop; pos.left = el.scrollLeft; pos.applied = null;
     };
     const measure = () => {
       raf = 0;
+      // Keep the old scale and anchor while the editor follows the keyboard. Apply a
+      // fold once, when viewport.js has put the paper back and released the editor.
+      if (el.closest('[data-mark-edit]')) return;
       const cs = getComputedStyle(el), w = el.clientWidth - (parseFloat(cs.paddingLeft) || 18) - (parseFloat(cs.paddingRight) || 18), h = el.clientHeight;
       const pos = lastScroll.current, top = pos.top ?? el.scrollTop, left = pos.left ?? el.scrollLeft;
       if (pos.w && (pos.w !== el.clientWidth || pos.h !== h) && top > 0) {
@@ -303,9 +306,11 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     };
     measure();
     el.addEventListener('scroll', remember);
-    const ro = new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(measure); });
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
+    const ro = new ResizeObserver(schedule), keyboard = new MutationObserver(schedule);
     ro.observe(el);
-    return () => { el.removeEventListener('scroll', remember); ro.disconnect(); if (raf) cancelAnimationFrame(raf); };
+    keyboard.observe(document.documentElement, { attributeFilter: ['data-mark-edit'] });
+    return () => { el.removeEventListener('scroll', remember); ro.disconnect(); keyboard.disconnect(); if (raf) cancelAnimationFrame(raf); };
   }, []);
   // until the effect above has run for a newly opened student, what was got is the last student's
   const fresh = !!was.current && was.current[0] === batch && was.current[1] === cur, gotNow = fresh ? got : null;
