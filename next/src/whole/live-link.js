@@ -1,7 +1,15 @@
 // Direct browser-to-browser WebRTC data channel between a teacher's own signed-in devices.
-// Handshake (offers, answers and ICE candidates) is exchanged through one small file in the
-// teacher's Drive appDataFolder via google-request.js (gsync). No server, no TURN relay,
-// and no modifications to grading-studio-sync.json.
+// Handshake (offers, answers and trickle ICE candidates) is exchanged through one small file
+// in the teacher's private Drive appDataFolder via google-request.js (gsync). No server,
+// no TURN relay, and no modifications to grading-studio-sync.json.
+//
+// Security by construction:
+//   - The handshake file lives in the signed-in Google account's private appDataFolder
+//     (drive.appdata scope). A browser signed in to a different Google account has a
+//     separate appDataFolder and cannot read or write SDP or DTLS fingerprints here.
+//   - Only peers discovered in this account's appDataFolder with valid endpoint IDs
+//     (<devId>:<tabId>), matching protocol version, and verified DTLS fingerprints can
+//     open a channel and deliver messages.
 //
 // Seam for callers:
 //   start()        - begin connecting when signed in and visible
@@ -13,9 +21,10 @@
 
 import { G, GOK, gcid, gAuto, gLive, G_REDIRECT, onGoogle } from './google.js';
 import { gsync } from './google-request.js';
-import { devId } from '../shared/tabs.js';
+import { devId, TAB } from '../shared/tabs.js';
 import { sampleOn } from '../app/sample.js';
 import {
+  WIRE_VERSION,
   DEFAULT_CHUNK_BYTES,
   FRAME_PING,
   FRAME_PONG,
@@ -25,6 +34,8 @@ import {
 } from './live-link-wire.js';
 
 export const SIGNAL_FILE_NAME = 'grading-studio-signal.json';
+export const SIGNAL_VERSION = 1;
+export { WIRE_VERSION };
 
 // Flip to false to disable the Google public STUN fallback and stay strictly LAN-only.
 // Never add TURN relays here.
@@ -33,25 +44,33 @@ export const PUBLIC_STUN_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
 
 const SIGNAL_APP = 'Grading Studio live-link';
 const CHANNEL_LABEL = 'gs-live';
+const ENDPOINT_RE = /^[A-Za-z0-9_-]{2,40}:[A-Za-z0-9_-]{1,20}$/;
 
 const DEFAULTS = {
-  pollNegotiatingMs: 50,
-  pollConnectingMs: 120,
-  pollIdleConnectMs: 500,
-  pollDirectMs: 120000,
+  // Drive request rate limit & ceilings: serialized, non-overlapping, <= 4 req/s per tab.
+  minDriveGapMs: 250,
+  maxReqsPerAttempt: 24,
+  pollNegotiatingMs: 250,
+  pollConnectingMs: 300,
+  pollIdleConnectMs: 800,
+  // Zero Drive polling while direct or hidden.
+  pollDirectMs: 0,
   connectWindowMs: 15000,
   backoffStepsMs: [15000, 30000, 60000, 120000],
-  iceGatherTimeoutMs: 1500,
-  iceGraceMs: 30,
-  lanAttemptTimeoutMs: 4000,
+  // Multi-second ICE gather wait with immediate early exit on 'complete' + trickle for late candidates.
+  iceGatherTimeoutMs: 2500,
+  trickleFlushMs: 250,
+  lanAttemptTimeoutMs: 5000,
   peerActiveMs: 45000,
   signalTtlMs: 60000,
   probeTimeoutMs: 600,
+  // SCTP chunk size negotiated up to 64 KB via pc.sctp.maxMessageSize, conservative 16 KB fallback.
   chunkBytes: 65536,
   fallbackChunkBytes: DEFAULT_CHUNK_BYTES,
-  highWaterBytes: 1024 * 1024,
-  lowWaterBytes: 256 * 1024,
-  maxQueuedFrames: 512,
+  // Strict per-peer memory bound under backpressure.
+  highWaterBytes: 512 * 1024,
+  lowWaterBytes: 128 * 1024,
+  maxQueuedBytes: 2 * 1024 * 1024,
   allowPublicStun: ALLOW_PUBLIC_STUN,
 };
 
@@ -65,18 +84,41 @@ function makeGen() {
   }
 }
 
+function isValidEndpointId(id) {
+  return typeof id === 'string' && ENDPOINT_RE.test(id);
+}
+
+function devOfEndpoint(id) {
+  const i = id.indexOf(':');
+  return i > 0 ? id.slice(0, i) : id;
+}
+
 function emptyDoc() {
-  return { app: SIGNAL_APP, v: 1, peers: {}, sig: {} };
+  return { app: SIGNAL_APP, v: SIGNAL_VERSION, peers: {}, sig: {} };
 }
 
 function normalizeDoc(raw) {
-  if (!raw || typeof raw !== 'object' || raw.app !== SIGNAL_APP) return emptyDoc();
-  return {
-    app: SIGNAL_APP,
-    v: 1,
-    peers: raw.peers && typeof raw.peers === 'object' ? { ...raw.peers } : {},
-    sig: raw.sig && typeof raw.sig === 'object' ? { ...raw.sig } : {},
-  };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { doc: emptyDoc(), corrupt: true, incompatible: false };
+  if (raw.app !== SIGNAL_APP) return { doc: emptyDoc(), corrupt: true, incompatible: false };
+  if (raw.v !== SIGNAL_VERSION) return { doc: emptyDoc(), corrupt: false, incompatible: true };
+  const peers = raw.peers && typeof raw.peers === 'object' && !Array.isArray(raw.peers) ? { ...raw.peers } : {};
+  const sig = raw.sig && typeof raw.sig === 'object' && !Array.isArray(raw.sig) ? { ...raw.sig } : {};
+  return { doc: { app: SIGNAL_APP, v: SIGNAL_VERSION, peers, sig }, corrupt: false, incompatible: false };
+}
+
+function parseRetryAfterMs(headerVal, now, streak) {
+  const fallback = Math.min(60000, 1000 * Math.pow(2, Math.min(streak, 6)));
+  if (!headerVal) return fallback;
+  const trimmed = String(headerVal).trim();
+  if (/^\d+(\.\d+)?$/.test(trimmed)) {
+    const secs = Number(trimmed);
+    if (Number.isFinite(secs) && secs >= 0) return Math.min(120000, Math.max(250, Math.ceil(secs * 1000)));
+  }
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs)) {
+    return Math.min(120000, Math.max(250, dateMs - now));
+  }
+  return fallback;
 }
 
 function toArrayBuffer(data) {
@@ -88,10 +130,15 @@ function toArrayBuffer(data) {
   return Promise.resolve(null);
 }
 
+function isValidSdp(sdp) {
+  return typeof sdp === 'string' && sdp.length >= 16 && sdp.startsWith('v=0');
+}
+
 export function createLiveLink(options = {}) {
   const cfg = { ...DEFAULTS, ...options };
   const request = cfg.gsync || gsync;
   const getDevId = cfg.devId || devId;
+  const getTabId = cfg.tabId || (() => TAB);
   const isSample = cfg.sampleOn || sampleOn;
   const isSignedIn = cfg.isSignedIn || (() => !!G.email);
   const canAuth = cfg.canAuth || (() => GOK && !!gcid());
@@ -108,6 +155,7 @@ export function createLiveLink(options = {}) {
 
   let started = false;
   let curState = 'off';
+  let myDevId = '';
   let myId = '';
   let myGen = '';
   let msgSeq = 0;
@@ -119,15 +167,24 @@ export function createLiveLink(options = {}) {
   let createdByMe = false;
   let writeChain = Promise.resolve();
 
+  // Sequential, rate-capped Drive request gate (never overlaps, <= 4 req/s).
+  let driveChain = Promise.resolve();
+  let lastDriveAt = 0;
+  let retryAfterUntil = 0;
+  let rateLimitStreak = 0;
+  let attemptReqs = 0;
+
   let pollTimer = null;
   let connectDeadline = 0;
+  let directSettleUntil = 0;
+  let sawMultiFile = false;
   let backoffIdx = 0;
   let idlePolls = 0;
   let tickBusy = false;
   let tickQueued = false;
   let lastPresenceAt = 0;
 
-  // peerId -> PeerEntry
+  // peerId (endpointId) -> PeerEntry
   const peers = new Map();
   // Recently dropped peers waiting for fast reconnect without presence clobber.
   const reconnectPeers = new Map();
@@ -145,9 +202,12 @@ export function createLiveLink(options = {}) {
     driveWrites: 0,
     driveLists: 0,
     driveConflicts: 0,
+    driveRateLimits: 0,
     messagesSent: 0,
     messagesReceived: 0,
     messagesDropped: 0,
+    trickleSent: 0,
+    trickleApplied: 0,
   };
 
   function setState(next) {
@@ -165,6 +225,30 @@ export function createLiveLink(options = {}) {
     return false;
   }
 
+  function hasNegotiatingPeer() {
+    for (const p of peers.values()) {
+      if (!p.closed && p.state !== 'open') return true;
+    }
+    return false;
+  }
+
+  function isSettledDirect() {
+    return hasOpenPeer() && !hasNegotiatingPeer() && nowFn() >= directSettleUntil;
+  }
+
+  function enterConnecting() {
+    attemptReqs = 0;
+    backoffIdx = 0;
+    idlePolls = 0;
+    connectDeadline = nowFn() + cfg.connectWindowMs;
+    setState('connecting');
+  }
+
+  function enterNone() {
+    setState('none');
+    backoffIdx = Math.min(backoffIdx + 1, cfg.backoffStepsMs.length - 1);
+  }
+
   function recomputeState() {
     if (!started || !canRun()) {
       setState('off');
@@ -172,19 +256,19 @@ export function createLiveLink(options = {}) {
     }
     if (hasOpenPeer()) {
       backoffIdx = 0;
+      if (isSettledDirect()) {
+        attemptReqs = 0;
+        clearPoll();
+      }
       setState('direct');
       return;
     }
     if (curState === 'direct') {
-      // Lost last direct connection: enter connecting immediately.
-      connectDeadline = nowFn() + cfg.connectWindowMs;
-      backoffIdx = 0;
-      setState('connecting');
+      enterConnecting();
       return;
     }
     if (curState === 'off') {
-      connectDeadline = nowFn() + cfg.connectWindowMs;
-      setState('connecting');
+      enterConnecting();
     }
   }
 
@@ -215,53 +299,94 @@ export function createLiveLink(options = {}) {
   function schedulePoll(delayMs) {
     clearPoll();
     if (!started || !canRun() || !isVisible()) return;
+    if (isSettledDirect() && cfg.pollDirectMs <= 0) return;
+    const now = nowFn();
+    const waitForRate = retryAfterUntil > now ? retryAfterUntil - now : 0;
+    const actualDelay = Math.max(0, delayMs, waitForRate);
     pollTimer = setTimeout(() => {
       pollTimer = null;
       runTick();
-    }, Math.max(0, delayMs));
+    }, actualDelay);
   }
 
   function nextPollDelay() {
-    if (hasOpenPeer()) return cfg.pollDirectMs;
+    if (isSettledDirect()) return cfg.pollDirectMs;
+    if (hasNegotiatingPeer() || reconnectPeers.size > 0) return cfg.pollNegotiatingMs;
     if (curState === 'none') {
       const idx = Math.min(backoffIdx, cfg.backoffStepsMs.length - 1);
       const base = cfg.backoffStepsMs[idx];
       return base + Math.floor(Math.random() * Math.min(2000, base * 0.1));
     }
-    if (createdByMe) return 0;
-    if (peers.size > 0 || reconnectPeers.size > 0) return cfg.pollNegotiatingMs;
-    // Poll fast while actively handshaking; gently relax if no remote peer has appeared yet.
     if (idlePolls <= 4) return cfg.pollConnectingMs;
-    return Math.min(cfg.pollIdleConnectMs, cfg.pollConnectingMs + (idlePolls - 4) * 80);
+    return Math.min(cfg.pollIdleConnectMs, cfg.pollConnectingMs + (idlePolls - 4) * 100);
   }
 
-  // --- Drive signaling file helpers ---
+  // --- Rate-limited, serialized Drive signaling helpers ---
+
+  function driveFetch(url, opt = {}) {
+    const task = async () => {
+      if (!canSignal()) throw Object.assign(new Error('signaling paused'), { why: 'paused' });
+      const now = nowFn();
+      if (retryAfterUntil > now) {
+        throw Object.assign(new Error('rate limited'), { why: 'ratelimit', status: 429 });
+      }
+      if (!hasOpenPeer() && attemptReqs >= cfg.maxReqsPerAttempt) {
+        throw Object.assign(new Error('attempt request ceiling reached'), { why: 'ceiling' });
+      }
+      const gap = cfg.minDriveGapMs - (now - lastDriveAt);
+      if (gap > 0) {
+        await new Promise(r => setTimeout(r, gap));
+        if (!canSignal()) throw Object.assign(new Error('signaling paused'), { why: 'paused' });
+      }
+      lastDriveAt = nowFn();
+      attemptReqs++;
+      try {
+        const res = await request(url, opt, false);
+        rateLimitStreak = 0;
+        return res;
+      } catch (e) {
+        if (e && (e.status === 429 || e.status === 403)) {
+          metrics.driveRateLimits++;
+          rateLimitStreak++;
+          const delay = parseRetryAfterMs(e.retryAfter, nowFn(), rateLimitStreak);
+          retryAfterUntil = Math.max(retryAfterUntil, nowFn() + delay);
+        }
+        throw e;
+      }
+    };
+    const p = driveChain.then(task, task);
+    driveChain = p.catch(() => {});
+    return p;
+  }
 
   async function findSignalFile() {
     metrics.driveLists++;
     const q = encodeURIComponent("name='" + SIGNAL_FILE_NAME + "' and trashed=false");
-    const r = await request(
+    const r = await driveFetch(
       'files?spaces=appDataFolder&orderBy=createdTime&fields=files(id,version)&q=' + q,
       {},
-      false,
     );
     const data = await r.json();
     const list = Array.isArray(data && data.files) ? data.files : [];
     if (!list.length) return null;
-    return { id: list[0].id, ver: list[0].version != null ? String(list[0].version) : null };
+    return { id: list[0].id, ver: list[0].version != null ? String(list[0].version) : null, count: list.length };
   }
 
-  async function readSignalDoc({ forceRelist = false } = {}) {
+  async function readSignalDoc({ forceRelist = false, retry404 = true } = {}) {
     if (!fileId || forceRelist) {
       const found = await findSignalFile();
       if (!found) {
         fileId = null;
         fileVer = null;
-        return { doc: emptyDoc(), ver: null, exists: false };
+        lastDoc = null;
+        return { doc: emptyDoc(), ver: null, exists: false, incompatible: false };
       }
       if (fileId && found.id !== fileId) {
         // Converge to the oldest canonical file when two devices created one at the same instant.
         lastPresenceAt = 0;
+      }
+      if (found.count > 2) {
+        sawMultiFile = true;
       }
       createdByMe = false;
       fileId = found.id;
@@ -269,21 +394,24 @@ export function createLiveLink(options = {}) {
     }
     try {
       metrics.driveReads++;
-      const r = await request('files/' + fileId + '?alt=media', {}, false);
+      const r = await driveFetch('files/' + fileId + '?alt=media', {});
       const etag = r.headers && r.headers.get ? r.headers.get('ETag') : null;
       const v = etag ? etag.replace(/^"|"$/g, '') : fileVer;
       const text = await r.text();
       if (v != null) fileVer = v;
       let parsed = null;
       try { parsed = JSON.parse(text); } catch {}
-      const normalized = normalizeDoc(parsed);
-      lastDoc = normalized;
-      return { doc: normalized, ver: v, exists: true };
+      const { doc, incompatible } = normalizeDoc(parsed);
+      if (!incompatible) lastDoc = doc;
+      return { doc, ver: v, exists: true, incompatible };
     } catch (e) {
       if (e && e.status === 404) {
         fileId = null;
         fileVer = null;
-        return { doc: emptyDoc(), ver: null, exists: false };
+        lastDoc = null;
+        // Re-list once so we adopt a newly recreated canonical file if another peer already created it.
+        if (retry404) return readSignalDoc({ forceRelist: true, retry404: false });
+        return { doc: emptyDoc(), ver: null, exists: false, incompatible: false };
       }
       throw e;
     }
@@ -293,29 +421,40 @@ export function createLiveLink(options = {}) {
     const ttl = cfg.signalTtlMs;
     for (const [id, p] of Object.entries(doc.peers)) {
       if (id === myId) continue;
-      if (!p || typeof p !== 'object' || now - (p.at || 0) > ttl) delete doc.peers[id];
+      if (!p || typeof p !== 'object' || typeof p.at !== 'number' || now - p.at > ttl) {
+        delete doc.peers[id];
+      }
     }
     for (const [k, s] of Object.entries(doc.sig)) {
-      if (!s || typeof s !== 'object' || now - (s.at || 0) > ttl) delete doc.sig[k];
+      if (!s || typeof s !== 'object' || typeof s.at !== 'number' || now - s.at > ttl) {
+        delete doc.sig[k];
+      }
     }
   }
 
-  function updateSignalDoc(mutator, { baseDoc = null, baseVer = null } = {}) {
+  function updateSignalDoc(mutator, { baseDoc = null, baseVer = null, knownMissing = false } = {}) {
     const run = async () => {
       let useBase = baseDoc;
       let useVer = baseVer;
-      for (let attempt = 0; attempt < 4; attempt++) {
+      let useMissing = knownMissing;
+      for (let attempt = 0; attempt < 3; attempt++) {
         const now = nowFn();
-        let doc, ver, exists;
+        let doc, ver, exists, incompatible = false;
         if (useBase && fileId) {
-          doc = normalizeDoc(useBase);
+          ({ doc, incompatible } = normalizeDoc(useBase));
           ver = useVer != null ? useVer : fileVer;
           exists = true;
           useBase = null;
           useVer = null;
+        } else if (useMissing && !fileId) {
+          doc = emptyDoc();
+          ver = null;
+          exists = false;
+          useMissing = false;
         } else {
-          ({ doc, ver, exists } = await readSignalDoc());
+          ({ doc, ver, exists, incompatible } = await readSignalDoc());
         }
+        if (incompatible) return doc;
         pruneDoc(doc, now);
         const changed = mutator(doc, now);
         if (changed === false) return doc;
@@ -323,22 +462,32 @@ export function createLiveLink(options = {}) {
 
         if (exists && fileId) {
           metrics.driveWrites++;
-          const r = await request(
-            'https://www.googleapis.com/upload/drive/v3/files/' + fileId + '?uploadType=media&fields=id,version',
-            { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body },
-            false,
-          );
-          let nextVer = null;
           try {
-            const j = await r.json();
-            if (j && j.version != null) nextVer = String(j.version);
-          } catch {}
-          if (nextVer != null) fileVer = nextVer;
-          lastDoc = doc;
-          if (ver != null && nextVer != null && Number(nextVer) > Number(ver) + 1) {
-            metrics.driveConflicts++;
+            const r = await driveFetch(
+              'https://www.googleapis.com/upload/drive/v3/files/' + fileId + '?uploadType=media&fields=id,version',
+              { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body },
+            );
+            let nextVer = null;
+            try {
+              const j = await r.json();
+              if (j && j.version != null) nextVer = String(j.version);
+            } catch {}
+            if (nextVer != null) fileVer = nextVer;
+            lastDoc = doc;
+            if (ver != null && nextVer != null && Number(nextVer) > Number(ver) + 1) {
+              metrics.driveConflicts++;
+              sawMultiFile = true;
+            }
+            return doc;
+          } catch (e) {
+            if (e && e.status === 404) {
+              fileId = null;
+              fileVer = null;
+              lastDoc = null;
+              continue;
+            }
+            throw e;
           }
-          return doc;
         }
 
         // Create the signal file for the first time.
@@ -346,10 +495,9 @@ export function createLiveLink(options = {}) {
         fd.append('metadata', new Blob([JSON.stringify({ name: SIGNAL_FILE_NAME, parents: ['appDataFolder'] })], { type: 'application/json' }));
         fd.append('file', new Blob([body], { type: 'application/json' }));
         metrics.driveWrites++;
-        const r = await request(
+        const r = await driveFetch(
           'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,version',
           { method: 'POST', body: fd },
-          false,
         );
         const j = await r.json();
         fileId = j.id;
@@ -358,36 +506,14 @@ export function createLiveLink(options = {}) {
         createdByMe = true;
         return doc;
       }
-      throw new Error('live-link signal write conflict');
+      throw new Error('live-link signal write failed');
     };
     const p = writeChain.then(run, run);
     writeChain = p.catch(() => {});
     return p;
   }
 
-  // --- Peer connection & data channel management ---
-
-  function closePeer(peerId) {
-    const p = peers.get(peerId);
-    if (!p) return;
-    peers.delete(peerId);
-    p.closed = true;
-    if (p.lanTimer) { clearTimeout(p.lanTimer); p.lanTimer = null; }
-    if (p.probeTimer) { clearTimeout(p.probeTimer); p.probeTimer = null; }
-    if (p.drainTimer) { clearTimeout(p.drainTimer); p.drainTimer = null; }
-    p.sendQueue.length = 0;
-    p.reassembler.clear();
-    if (p.dc) {
-      p.dc.onopen = p.dc.onclose = p.dc.onerror = p.dc.onmessage = p.dc.onbufferedamountlow = null;
-      try { p.dc.close(); } catch {}
-      p.dc = null;
-    }
-    if (p.pc) {
-      p.pc.oniceconnectionstatechange = p.pc.onconnectionstatechange = p.pc.ondatachannel = p.pc.onicegatheringstatechange = p.pc.onicecandidate = null;
-      try { p.pc.close(); } catch {}
-      p.pc = null;
-    }
-  }
+  // --- Peer connection, trickle ICE & data channel management ---
 
   function closeStandbyOffer() {
     if (!standbyOffer) return;
@@ -404,17 +530,52 @@ export function createLiveLink(options = {}) {
       const pc = new RTCPeerConnection({ iceServers: [] });
       const dc = pc.createDataChannel(CHANNEL_LABEL, { ordered: true });
       dc.binaryType = 'arraybuffer';
-      const entry = { pc, dc, cancelled: false, ready: null };
+      const entry = { pc, dc, cancelled: false, sdpSnapshotted: false, lateIce: [], ready: null };
+      pc.addEventListener('icecandidate', e => {
+        if (entry.cancelled || !e.candidate || !e.candidate.candidate) return;
+        if (!entry.sdpSnapshotted) return;
+        entry.lateIce.push({
+          candidate: e.candidate.candidate,
+          sdpMid: e.candidate.sdpMid,
+          sdpMLineIndex: e.candidate.sdpMLineIndex,
+        });
+      });
       entry.ready = (async () => {
         const offer = await pc.createOffer();
         if (entry.cancelled) return null;
         await pc.setLocalDescription(offer);
         await waitIceGather(pc);
         if (entry.cancelled || !pc.localDescription) return null;
+        entry.sdpSnapshotted = true;
         return pc.localDescription.sdp;
       })().catch(() => null);
       standbyOffer = entry;
     } catch {}
+  }
+
+  function closePeer(peerId) {
+    const p = peers.get(peerId);
+    if (!p) return;
+    peers.delete(peerId);
+    p.closed = true;
+    if (p.lanTimer) { clearTimeout(p.lanTimer); p.lanTimer = null; }
+    if (p.probeTimer) { clearTimeout(p.probeTimer); p.probeTimer = null; }
+    if (p.drainTimer) { clearTimeout(p.drainTimer); p.drainTimer = null; }
+    if (p.trickleTimer) { clearTimeout(p.trickleTimer); p.trickleTimer = null; }
+    p.sendQueue.length = 0;
+    p.queuedBytes = 0;
+    p.pendingTrickle.length = 0;
+    p.reassembler.clear();
+    if (p.dc) {
+      p.dc.onopen = p.dc.onclose = p.dc.onerror = p.dc.onmessage = p.dc.onbufferedamountlow = null;
+      try { p.dc.close(); } catch {}
+      p.dc = null;
+    }
+    if (p.pc) {
+      p.pc.oniceconnectionstatechange = p.pc.onconnectionstatechange = p.pc.ondatachannel = p.pc.onicegatheringstatechange = p.pc.onicecandidate = null;
+      try { p.pc.close(); } catch {}
+      p.pc = null;
+    }
   }
 
   function closeAllPeers() {
@@ -444,11 +605,13 @@ export function createLiveLink(options = {}) {
         return;
       }
       const frame = peer.sendQueue.shift();
+      peer.queuedBytes = Math.max(0, peer.queuedBytes - frame.byteLength);
       try {
         peer.dc.send(frame);
       } catch {
         // Channel broke mid-drain; drop remaining queued frames to avoid partial messages.
         peer.sendQueue.length = 0;
+        peer.queuedBytes = 0;
         handlePeerDrop(peer);
         return;
       }
@@ -461,16 +624,24 @@ export function createLiveLink(options = {}) {
 
   function enqueueFramesForPeer(peer, frames) {
     if (peer.closed || !peer.dc || peer.dc.readyState !== 'open') return false;
-    // Never enqueue a partial message: either all frames fit or drop the whole message.
-    if (peer.sendQueue.length + frames.length > cfg.maxQueuedFrames) {
+    let totalBytes = 0;
+    for (let i = 0; i < frames.length; i++) totalBytes += frames[i].byteLength;
+
+    // Never enqueue a partial message or grow memory beyond maxQueuedBytes.
+    if (peer.queuedBytes + totalBytes > cfg.maxQueuedBytes) {
       metrics.messagesDropped++;
       return false;
     }
-    // Fast path when queue is empty and buffer has headroom.
+
+    // Fast path when queue is empty and SCTP buffer has headroom.
     if (peer.sendQueue.length === 0) {
       let i = 0;
       for (; i < frames.length; i++) {
         if (peer.dc.bufferedAmount > cfg.highWaterBytes) break;
+        if (peer.dc.readyState !== 'open') {
+          handlePeerDrop(peer);
+          return false;
+        }
         try {
           peer.dc.send(frames[i]);
         } catch {
@@ -478,7 +649,10 @@ export function createLiveLink(options = {}) {
           return false;
         }
       }
-      for (; i < frames.length; i++) peer.sendQueue.push(frames[i]);
+      for (; i < frames.length; i++) {
+        peer.sendQueue.push(frames[i]);
+        peer.queuedBytes += frames[i].byteLength;
+      }
       if (peer.sendQueue.length > 0 && !peer.drainTimer) {
         peer.drainTimer = setTimeout(() => {
           peer.drainTimer = null;
@@ -487,7 +661,11 @@ export function createLiveLink(options = {}) {
       }
       return true;
     }
-    for (let i = 0; i < frames.length; i++) peer.sendQueue.push(frames[i]);
+
+    for (let i = 0; i < frames.length; i++) {
+      peer.sendQueue.push(frames[i]);
+      peer.queuedBytes += frames[i].byteLength;
+    }
     drainPeer(peer);
     return true;
   }
@@ -519,17 +697,14 @@ export function createLiveLink(options = {}) {
     recomputeState();
     if (!started || !canRun()) return;
     if (wasOpen) {
-      idlePolls = 0;
-      connectDeadline = nowFn() + cfg.connectWindowMs;
-      backoffIdx = 0;
-      setState('connecting');
+      enterConnecting();
       if (myId < peerId) {
         // Offerer immediately issues a fresh offer (toGen: null) using cached lastDoc to avoid an extra read RTT.
         reconnectPeers.set(peerId, nowFn());
         startOffer(peerId, null, false, lastDoc, fileVer).catch(() => {});
         schedulePoll(cfg.pollNegotiatingMs);
       } else {
-        // Answerer polls immediately for the offerer's fresh offer; falls back to presence refresh if none arrives.
+        // Answerer polls for the offerer's fresh offer; falls back to presence refresh if none arrives.
         reconnectPeers.set(peerId, nowFn());
         lastPresenceAt = nowFn();
         schedulePoll(cfg.pollNegotiatingMs);
@@ -553,11 +728,19 @@ export function createLiveLink(options = {}) {
       peer.wasOpen = true;
       peer.state = 'open';
       reconnectPeers.delete(peer.id);
+      if (peer.trickleTimer) { clearTimeout(peer.trickleTimer); peer.trickleTimer = null; }
+      peer.pendingTrickle.length = 0;
       closeStandbyOffer();
       if (peer.lanTimer) { clearTimeout(peer.lanTimer); peer.lanTimer = null; }
+      if (sawMultiFile && directSettleUntil === 0) {
+        // 3+ simultaneous devices/tabs raced at startup: allow one brief post-open window to pick up late peers, then 0 polling.
+        directSettleUntil = nowFn() + 1500;
+        sawMultiFile = false;
+      }
       recomputeState();
-      // Drop to near-zero Drive polling once direct.
-      schedulePoll(nextPollDelay());
+      // Zero polling once all peers are open and settled (unless caller configured pollDirectMs > 0).
+      if (!isSettledDirect()) schedulePoll(cfg.pollNegotiatingMs);
+      else if (cfg.pollDirectMs > 0) schedulePoll(cfg.pollDirectMs);
     };
 
     dc.onbufferedamountlow = () => {
@@ -603,16 +786,16 @@ export function createLiveLink(options = {}) {
     };
   }
 
-  function waitIceGather(pc, useStun = false) {
+  // Multi-second ICE gather wait with immediate early exit once gathering completes.
+  // Any candidates that still arrive after iceGatherTimeoutMs are published via trickle ICE.
+  function waitIceGather(pc) {
     if (pc.iceGatheringState === 'complete') return Promise.resolve();
     return new Promise(resolve => {
       let done = false;
-      let graceTimer = null;
       const finish = () => {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        if (graceTimer) clearTimeout(graceTimer);
         pc.removeEventListener('icegatheringstatechange', onState);
         pc.removeEventListener('icecandidate', onCand);
         resolve();
@@ -621,17 +804,59 @@ export function createLiveLink(options = {}) {
         if (pc.iceGatheringState === 'complete') finish();
       };
       const onCand = e => {
-        if (!e.candidate) { finish(); return; }
-        const c = e.candidate.candidate || '';
-        const usable = useStun ? c.includes('typ srflx') : c.includes('typ host');
-        if (usable && !graceTimer) {
-          graceTimer = setTimeout(finish, cfg.iceGraceMs);
-        }
+        if (!e.candidate) finish();
       };
       const timer = setTimeout(finish, cfg.iceGatherTimeoutMs);
       pc.addEventListener('icegatheringstatechange', onState);
       pc.addEventListener('icecandidate', onCand);
     });
+  }
+
+  function scheduleTrickleFlush(peer) {
+    if (peer.closed || peer.state === 'open' || !peer.localPublished || !peer.pendingTrickle.length) return;
+    if (peer.trickleTimer) return;
+    peer.trickleTimer = setTimeout(() => {
+      peer.trickleTimer = null;
+      flushTrickle(peer).catch(() => {});
+    }, cfg.trickleFlushMs);
+  }
+
+  async function flushTrickle(peer) {
+    if (peer.closed || peer.state === 'open' || !peer.localPublished || !peer.pendingTrickle.length) return;
+    if (!canSignal()) return;
+    const batch = peer.pendingTrickle.splice(0);
+    const sigKey = myId + '>' + peer.id;
+    const expectGen = peer.role === 'offerer' ? peer.localOfferGen : myGen;
+    try {
+      await updateSignalDoc((doc, now) => {
+        const cur = doc.sig[sigKey];
+        if (!cur || cur.gen !== expectGen) return false;
+        const existing = Array.isArray(cur.ice) ? cur.ice : [];
+        cur.ice = existing.concat(batch);
+        cur.at = now;
+        doc.peers[myId] = { v: SIGNAL_VERSION, dev: myDevId, at: now, gen: myGen };
+        lastPresenceAt = now;
+        return true;
+      }, { baseDoc: lastDoc, baseVer: fileVer });
+      metrics.trickleSent += batch.length;
+    } catch {
+      // Re-queue if still negotiating so a slow candidate isn't lost on a transient error.
+      if (!peer.closed && peer.state !== 'open') {
+        peer.pendingTrickle.unshift(...batch);
+      }
+    }
+  }
+
+  async function applyRemoteIce(peer, iceList) {
+    if (!Array.isArray(iceList) || !peer.remoteApplied || peer.closed || !peer.pc) return;
+    while (peer.appliedIceCount < iceList.length) {
+      const cand = iceList[peer.appliedIceCount++];
+      if (!cand || typeof cand.candidate !== 'string') continue;
+      try {
+        await peer.pc.addIceCandidate(cand);
+        metrics.trickleApplied++;
+      } catch {}
+    }
   }
 
   function createPeerEntry(peerId, role, useStun, existingPc = null) {
@@ -648,17 +873,35 @@ export function createLiveLink(options = {}) {
       wasOpen: false,
       closed: false,
       localOfferGen: '',
+      sdpSnapshotted: false,
+      localPublished: false,
       remoteGen: '',
       remoteOfferGen: '',
       remoteApplied: false,
+      appliedIceCount: 0,
+      pendingTrickle: [],
+      trickleTimer: null,
       reassembler: createReassembler(),
       sendQueue: [],
+      queuedBytes: 0,
       lanTimer: null,
       probeTimer: null,
       probeId: 0,
       drainTimer: null,
     };
     peers.set(peerId, peer);
+
+    // Keep listening for late-arriving Wi-Fi / iPhone mDNS / STUN candidates for trickle ICE.
+    pc.addEventListener('icecandidate', e => {
+      if (peer.closed || peer.state === 'open' || !e.candidate || !e.candidate.candidate) return;
+      if (!peer.sdpSnapshotted) return;
+      peer.pendingTrickle.push({
+        candidate: e.candidate.candidate,
+        sdpMid: e.candidate.sdpMid,
+        sdpMLineIndex: e.candidate.sdpMLineIndex,
+      });
+      if (peer.localPublished) scheduleTrickleFlush(peer);
+    });
 
     const onTransportState = () => {
       if (peer.closed) return;
@@ -695,39 +938,37 @@ export function createLiveLink(options = {}) {
     attachChannel(peer, dc);
 
     try {
-      // Overlap Drive read with ICE gathering when we don't already have a fresh baseDoc.
-      const readP = (!baseDoc && fileId) ? readSignalDoc().catch(() => null) : null;
       if (pre) {
         await pre.ready;
         if (peer.closed || !peer.pc.localDescription) return;
+        if (pre.lateIce.length) peer.pendingTrickle.push(...pre.lateIce.splice(0));
       } else {
         const offer = await peer.pc.createOffer();
         if (peer.closed) return;
         await peer.pc.setLocalDescription(offer);
-        await waitIceGather(peer.pc, useStun);
+        await waitIceGather(peer.pc);
         if (peer.closed || !peer.pc.localDescription) return;
       }
       const sdp = peer.pc.localDescription.sdp;
+      peer.sdpSnapshotted = true;
       const sigKey = myId + '>' + peerId;
-      let useDoc = baseDoc;
-      let useVer = baseVer;
-      if (readP) {
-        const res = await readP;
-        if (res && res.exists) { useDoc = res.doc; useVer = res.ver; }
-      }
       await updateSignalDoc((doc, now) => {
-        doc.peers[myId] = { at: now, gen: myGen };
+        doc.peers[myId] = { v: SIGNAL_VERSION, dev: myDevId, at: now, gen: myGen };
         doc.sig[sigKey] = {
+          v: SIGNAL_VERSION,
           gen: peer.localOfferGen,
           toGen: remoteGen,
           kind: 'offer',
           sdp,
+          ice: [],
           stun: !!useStun,
           at: now,
         };
         lastPresenceAt = now;
         return true;
-      }, { baseDoc: useDoc, baseVer: useVer });
+      }, { baseDoc, baseVer });
+      peer.localPublished = true;
+      if (peer.pendingTrickle.length) scheduleTrickleFlush(peer);
     } catch {
       if (!peer.closed) closePeer(peerId);
     }
@@ -735,8 +976,12 @@ export function createLiveLink(options = {}) {
 
   async function handleIncomingOffer(peerId, off, baseDoc = null, baseVer = null) {
     if (!canSignal()) return;
+    if (!isValidSdp(off.sdp)) return;
     const existing = peers.get(peerId);
-    if (existing && !existing.closed && existing.remoteOfferGen === off.gen) return;
+    if (existing && !existing.closed && existing.remoteOfferGen === off.gen) {
+      await applyRemoteIce(existing, off.ice);
+      return;
+    }
     if (answeredOfferGens.get(peerId) === off.gen) return;
     answeredOfferGens.set(peerId, off.gen);
     const peer = createPeerEntry(peerId, 'answerer', !!off.stun);
@@ -747,38 +992,51 @@ export function createLiveLink(options = {}) {
     try {
       await peer.pc.setRemoteDescription({ type: 'offer', sdp: off.sdp });
       if (peer.closed) return;
+      peer.remoteApplied = true;
+      await applyRemoteIce(peer, off.ice);
       const ans = await peer.pc.createAnswer();
       if (peer.closed) return;
       await peer.pc.setLocalDescription(ans);
-      await waitIceGather(peer.pc, !!off.stun);
+      await waitIceGather(peer.pc);
       if (peer.closed || !peer.pc.localDescription) return;
       const sdp = peer.pc.localDescription.sdp;
+      peer.sdpSnapshotted = true;
       const sigKey = myId + '>' + peerId;
       await updateSignalDoc((doc, now) => {
-        doc.peers[myId] = { at: now, gen: myGen };
+        doc.peers[myId] = { v: SIGNAL_VERSION, dev: myDevId, at: now, gen: myGen };
         doc.sig[sigKey] = {
+          v: SIGNAL_VERSION,
           gen: myGen,
           toGen: off.gen,
           kind: 'answer',
           sdp,
+          ice: [],
           stun: !!off.stun,
           at: now,
         };
         lastPresenceAt = now;
         return true;
       }, { baseDoc, baseVer });
+      peer.localPublished = true;
+      if (peer.pendingTrickle.length) scheduleTrickleFlush(peer);
     } catch {
       if (!peer.closed) closePeer(peerId);
     }
   }
 
   async function handleIncomingAnswer(peerId, ans) {
+    if (!isValidSdp(ans.sdp)) return;
     const peer = peers.get(peerId);
     if (!peer || peer.closed || peer.role !== 'offerer') return;
-    if (ans.toGen !== peer.localOfferGen || peer.remoteApplied) return;
+    if (ans.toGen !== peer.localOfferGen) return;
+    if (peer.remoteApplied) {
+      await applyRemoteIce(peer, ans.ice);
+      return;
+    }
     peer.remoteApplied = true;
     try {
       await peer.pc.setRemoteDescription({ type: 'answer', sdp: ans.sdp });
+      await applyRemoteIce(peer, ans.ice);
       if (!peer.closed && !peer.useStun && cfg.allowPublicStun) {
         peer.lanTimer = setTimeout(() => {
           peer.lanTimer = null;
@@ -800,15 +1058,24 @@ export function createLiveLink(options = {}) {
     let sawActiveRemote = false;
 
     for (const [peerId, info] of Object.entries(doc.peers || {})) {
-      if (peerId === myId || !info || typeof info !== 'object') continue;
-      if (now - (info.at || 0) > cfg.peerActiveMs) continue;
+      if (peerId === myId || !isValidEndpointId(peerId)) continue;
+      if (!info || typeof info !== 'object') continue;
+      if (info.v !== SIGNAL_VERSION) continue;
+      if (typeof info.at !== 'number' || typeof info.gen !== 'string' || !info.gen) continue;
+      if (now - info.at > cfg.peerActiveMs) continue;
+      // Never open a WebRTC peer connection to another tab of the same browser/device.
+      const remoteDev = typeof info.dev === 'string' && info.dev ? info.dev : devOfEndpoint(peerId);
+      if (remoteDev === myDevId) continue;
+
       sawActiveRemote = true;
 
       if (myId < peerId) {
         // We are the deterministic offerer for this pair.
         const existing = peers.get(peerId);
+        const mySig = doc.sig && doc.sig[myId + '>' + peerId];
+        const offerMissing = existing && existing.localPublished && existing.state !== 'open' && (!mySig || mySig.gen !== existing.localOfferGen);
         const remoteRestarted = existing && existing.remoteGen && existing.remoteGen !== info.gen;
-        if (!existing || existing.closed || remoteRestarted) {
+        if (!existing || existing.closed || remoteRestarted || offerMissing) {
           tasks.push(startOffer(peerId, info.gen, false, doc, docVer));
         }
       }
@@ -816,12 +1083,15 @@ export function createLiveLink(options = {}) {
 
     for (const [key, sig] of Object.entries(doc.sig || {})) {
       if (!sig || typeof sig !== 'object') continue;
-      if (now - (sig.at || 0) > cfg.signalTtlMs) continue;
+      if (sig.v !== SIGNAL_VERSION) continue;
+      if (typeof sig.at !== 'number' || now - sig.at > cfg.signalTtlMs) continue;
+      if (typeof sig.gen !== 'string' || !sig.gen) continue;
       const sep = key.indexOf('>');
       if (sep <= 0) continue;
       const fromId = key.slice(0, sep);
       const toId = key.slice(sep + 1);
-      if (toId !== myId || fromId === myId) continue;
+      if (toId !== myId || fromId === myId || !isValidEndpointId(fromId)) continue;
+      if (devOfEndpoint(fromId) === myDevId) continue;
 
       if (sig.kind === 'offer' && fromId < myId) {
         if (!sig.toGen || sig.toGen === myGen) {
@@ -845,10 +1115,13 @@ export function createLiveLink(options = {}) {
     }
     if (!canSignal()) {
       if (!hasOpenPeer() && curState === 'connecting' && nowFn() >= connectDeadline) {
-        setState('none');
+        enterNone();
       }
       return;
     }
+    // Zero polling while direct and settled unless explicitly enabled.
+    if (isSettledDirect() && cfg.pollDirectMs <= 0) return;
+
     if (tickBusy) {
       tickQueued = true;
       return;
@@ -856,9 +1129,13 @@ export function createLiveLink(options = {}) {
     tickBusy = true;
     try {
       const now = nowFn();
-      // If a fast reconnect wait exceeds 1.2s (e.g. remote restarted from scratch), fall back to full presence refresh.
+      // If we are waking from 'none' backoff for a light probe, grant a fresh small request budget.
+      if (curState === 'none' && attemptReqs >= cfg.maxReqsPerAttempt) {
+        attemptReqs = Math.max(0, cfg.maxReqsPerAttempt - 4);
+      }
+      // If a fast reconnect wait exceeds 1.5s (e.g. remote restarted from scratch), fall back to full presence refresh.
       for (const [rid, since] of reconnectPeers) {
-        if (now - since > 1200) {
+        if (now - since > 1500) {
           reconnectPeers.delete(rid);
           myGen = makeGen();
           lastPresenceAt = 0;
@@ -868,59 +1145,86 @@ export function createLiveLink(options = {}) {
       let doc;
       let docVer = null;
       let sawRemote = false;
-      if (needsPresence && !hasOpenPeer()) {
-        doc = await updateSignalDoc((d, t) => {
-          d.peers[myId] = { at: t, gen: myGen };
-          lastPresenceAt = t;
-          return true;
-        });
-        docVer = fileVer;
-        ({ sawActiveRemote: sawRemote } = await processDoc(doc, docVer));
+      let incompatible = false;
+
+      if (curState === 'direct' && !isSettledDirect()) {
+        // Still inside brief post-connect settle window: read-only check for late-converging 3rd peer/tab.
+        const res = await readSignalDoc({ forceRelist: createdByMe });
+        incompatible = res.incompatible;
+        if (!incompatible) {
+          const proc = await processDoc(res.doc, res.ver);
+          sawRemote = proc.sawActiveRemote;
+        }
+      } else if (needsPresence && !hasOpenPeer()) {
+        const res = await readSignalDoc();
+        incompatible = res.incompatible;
+        if (!incompatible) {
+          doc = res.doc;
+          docVer = res.ver;
+          const proc = await processDoc(doc, docVer);
+          sawRemote = proc.sawActiveRemote;
+          const mine = doc.peers && doc.peers[myId];
+          if (!hasOpenPeer() && !proc.wroteSignal && (!mine || mine.gen !== myGen)) {
+            doc = await updateSignalDoc((d, t) => {
+              d.peers[myId] = { v: SIGNAL_VERSION, dev: myDevId, at: t, gen: myGen };
+              lastPresenceAt = t;
+              return true;
+            }, res.exists ? { baseDoc: doc, baseVer: docVer } : { knownMissing: true });
+          }
+        }
       } else {
-        // If we created the file and haven't seen a peer yet, re-list once to converge if both created simultaneously.
         const forceRelist = createdByMe && !hasOpenPeer();
         const res = await readSignalDoc({ forceRelist });
-        doc = res.doc;
-        docVer = res.ver;
-        // Run offer/answer processing first so presence piggybacks on an offer/answer write instead of a separate PATCH.
-        const proc = await processDoc(doc, docVer);
-        sawRemote = proc.sawActiveRemote;
-        const mine = doc.peers && doc.peers[myId];
-        if (!hasOpenPeer() && !proc.wroteSignal && (!mine || mine.gen !== myGen)) {
-          doc = await updateSignalDoc((d, t) => {
-            d.peers[myId] = { at: t, gen: myGen };
-            lastPresenceAt = t;
-            return true;
-          }, { baseDoc: doc, baseVer: docVer });
+        incompatible = res.incompatible;
+        if (!incompatible) {
+          doc = res.doc;
+          docVer = res.ver;
+          const proc = await processDoc(doc, docVer);
+          sawRemote = proc.sawActiveRemote;
+          const mine = doc.peers && doc.peers[myId];
+          if (!hasOpenPeer() && !proc.wroteSignal && (!mine || mine.gen !== myGen)) {
+            doc = await updateSignalDoc((d, t) => {
+              d.peers[myId] = { v: SIGNAL_VERSION, dev: myDevId, at: t, gen: myGen };
+              lastPresenceAt = t;
+              return true;
+            }, res.exists ? { baseDoc: doc, baseVer: docVer } : { knownMissing: true });
+          }
         }
       }
 
-      if (sawRemote || peers.size > 0) idlePolls = 0;
-      else idlePolls++;
+      if (incompatible) {
+        enterNone();
+      } else {
+        if (sawRemote || peers.size > 0) idlePolls = 0;
+        else idlePolls++;
 
-      if (hasOpenPeer()) {
-        recomputeState();
-      } else if (sawRemote && curState === 'none') {
-        // Another device appeared while we were backed off: re-enter connecting right away.
-        connectDeadline = nowFn() + cfg.connectWindowMs;
-        backoffIdx = 0;
-        setState('connecting');
-      } else if (curState === 'connecting' && nowFn() >= connectDeadline) {
-        setState('none');
-        backoffIdx = Math.min(backoffIdx + 1, cfg.backoffStepsMs.length - 1);
-      } else if (curState === 'none') {
-        backoffIdx = Math.min(backoffIdx + 1, cfg.backoffStepsMs.length - 1);
+        if (hasOpenPeer()) {
+          recomputeState();
+        } else if (sawRemote && curState === 'none') {
+          enterConnecting();
+        } else if (curState === 'connecting' && (nowFn() >= connectDeadline || attemptReqs >= cfg.maxReqsPerAttempt)) {
+          enterNone();
+        } else if (curState === 'none') {
+          backoffIdx = Math.min(backoffIdx + 1, cfg.backoffStepsMs.length - 1);
+        }
       }
-    } catch {
-      if (!hasOpenPeer() && curState === 'connecting' && nowFn() >= connectDeadline) {
-        setState('none');
-        backoffIdx = Math.min(backoffIdx + 1, cfg.backoffStepsMs.length - 1);
+    } catch (e) {
+      if (!hasOpenPeer()) {
+        if (e && e.why === 'ceiling') {
+          enterNone();
+        } else if (curState === 'connecting' && nowFn() >= connectDeadline) {
+          enterNone();
+        } else if (curState === 'none') {
+          backoffIdx = Math.min(backoffIdx + 1, cfg.backoffStepsMs.length - 1);
+        }
       }
     } finally {
       tickBusy = false;
       if (tickQueued) {
         tickQueued = false;
-        if (started && canRun()) schedulePoll(0);
+        if (started && canRun() && isVisible() && (!isSettledDirect() || cfg.pollDirectMs > 0)) {
+          schedulePoll(cfg.pollNegotiatingMs);
+        }
       } else if (started && canRun() && isVisible()) {
         schedulePoll(nextPollDelay());
       }
@@ -938,16 +1242,16 @@ export function createLiveLink(options = {}) {
       }
       return;
     }
-    // Reset backoff and reconnect promptly on wake / tab return / network return.
-    backoffIdx = 0;
-    connectDeadline = nowFn() + cfg.connectWindowMs;
+    // Reset attempt budget and backoff so unlocking the phone reconnects promptly.
     lastPresenceAt = 0;
-    setState('connecting');
+    enterConnecting();
+    prepareStandbyOffer();
     schedulePoll(0);
   }
 
   function onHide() {
     clearPoll();
+    closeStandbyOffer();
   }
 
   function onVisibility() {
@@ -989,19 +1293,26 @@ export function createLiveLink(options = {}) {
     if (!canRun()) {
       clearPoll();
       closeAllPeers();
+      reconnectPeers.clear();
+      answeredOfferGens.clear();
       fileId = null;
       fileVer = null;
+      lastDoc = null;
       lastPresenceAt = 0;
+      attemptReqs = 0;
+      retryAfterUntil = 0;
       setState('off');
       return;
     }
     if (curState === 'off') {
-      myId = getDevId();
+      myDevId = getDevId();
+      myId = myDevId + ':' + getTabId();
       myGen = makeGen();
-      connectDeadline = nowFn() + cfg.connectWindowMs;
-      backoffIdx = 0;
-      setState('connecting');
-      schedulePoll(0);
+      enterConnecting();
+      if (isVisible()) {
+        prepareStandbyOffer();
+        schedulePoll(0);
+      }
     }
   }
 
@@ -1016,12 +1327,13 @@ export function createLiveLink(options = {}) {
       setState('off');
       return;
     }
-    myId = getDevId();
+    myDevId = getDevId();
+    myId = myDevId + ':' + getTabId();
     myGen = makeGen();
     lastPresenceAt = 0;
-    backoffIdx = 0;
-    connectDeadline = nowFn() + cfg.connectWindowMs;
-    setState('connecting');
+    retryAfterUntil = 0;
+    rateLimitStreak = 0;
+    enterConnecting();
     if (isVisible()) {
       prepareStandbyOffer();
       schedulePoll(0);
@@ -1040,8 +1352,13 @@ export function createLiveLink(options = {}) {
     fileId = null;
     fileVer = null;
     lastDoc = null;
+    directSettleUntil = 0;
+    sawMultiFile = false;
     createdByMe = false;
     lastPresenceAt = 0;
+    attemptReqs = 0;
+    retryAfterUntil = 0;
+    rateLimitStreak = 0;
     tickQueued = false;
     setState('off');
   }
@@ -1084,17 +1401,27 @@ export function createLiveLink(options = {}) {
   }
 
   function stats() {
+    let queuedBytes = 0;
+    let openPeers = 0;
+    for (const p of peers.values()) {
+      queuedBytes += p.queuedBytes;
+      if (p.dc && p.dc.readyState === 'open') openPeers++;
+    }
     return {
       ...metrics,
       state: curState,
+      myDevId,
       myId,
       myGen,
-      openPeers: [...peers.values()].filter(p => p.dc && p.dc.readyState === 'open').length,
+      openPeers,
       totalPeers: peers.size,
+      attemptReqs,
+      queuedBytes,
+      retryAfterUntil,
     };
   }
 
-  // Test/benchmark helper: drops all open peer connections to exercise recovery.
+  // Test/benchmark helpers (not part of the app's primary 6-function seam).
   function _dropPeers() {
     for (const p of [...peers.values()]) {
       if (p.dc) {
@@ -1107,7 +1434,11 @@ export function createLiveLink(options = {}) {
     }
   }
 
-  return { start, stop, send, onMessage, state, onState, stats, _dropPeers };
+  function _debugPeers() {
+    return peers;
+  }
+
+  return { start, stop, send, onMessage, state, onState, stats, _dropPeers, _debugPeers };
 }
 
 const defaultLink = createLiveLink();

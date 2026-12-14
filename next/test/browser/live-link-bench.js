@@ -51,6 +51,7 @@ async function buildBundle() {
   const entrySrc = `
     export * from ${JSON.stringify(path.join(NEXT, 'src/whole/live-link.js'))};
     export { G, setEmail, signOut, changed as googleChanged } from ${JSON.stringify(path.join(NEXT, 'src/whole/google.js'))};
+    export { start as startLock } from ${JSON.stringify(path.join(NEXT, 'src/shared/lock.js'))};
     export { devId } from ${JSON.stringify(path.join(NEXT, 'src/shared/tabs.js'))};
     export { sampleOn } from ${JSON.stringify(path.join(NEXT, 'src/app/sample.js'))};
   `;
@@ -115,18 +116,22 @@ window.__llReady = true;
   // in headless loopback tests; disable mDNS IP hiding so the two isolated contexts connect locally.
   const browser = await launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
 
-  async function openDevice(D, { signedIn = true, devId = null, sample = false, linkOpts = {} } = {}) {
-    const ctx = await browser.createBrowserContext();
+  async function openPageInContext(ctx, D, { signedIn = true, devId = null, sample = false, linkOpts = {}, initScript = null } = {}) {
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => {
-      if (m.type() === 'error' && !/favicon/.test(m.text())) errors.push(m.text());
+      if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text() + (m.location().url || ''))) errors.push(m.text());
     });
     await page.setBypassServiceWorker(true);
+    if (initScript) await page.evaluateOnNewDocument(initScript);
     await D.hook(page);
     await page.goto(url + 'blank');
-    await page.evaluate((signedInVal, devIdVal) => {
+    await page.evaluate((signedInVal, devIdVal, sampleVal) => {
+      if (sampleVal) {
+        localStorage.setItem('gs.sampleOn', '1');
+        localStorage.setItem('sample:gs.sampleBuilt', '1');
+      }
       if (signedInVal) {
         localStorage.setItem('gs.gEmail', JSON.stringify('teacher@example.com'));
         sessionStorage.setItem('gs.gTok', JSON.stringify({
@@ -136,10 +141,11 @@ window.__llReady = true;
         }));
       }
       if (devIdVal) localStorage.setItem('gsc.dev', devIdVal);
-    }, signedIn, devId);
-    await page.goto(url + 'harness.html' + (sample ? '?sample=1' : ''));
+    }, signedIn, devId, sample);
+    await page.goto(url + 'harness.html');
     await page.waitForFunction(() => window.__llReady === true);
-    await page.evaluate(opts => {
+    await page.evaluate(async opts => {
+      await window.__ll.startLock().catch(() => {});
       window.__states = [];
       window.__inbox = [];
       window.__link = window.__ll.createLiveLink(opts);
@@ -194,6 +200,10 @@ window.__llReady = true;
       ctx,
       page,
       errors,
+      async closePage() {
+        try { await page.evaluate(() => window.__link && window.__link.stop()); } catch {}
+        await page.close();
+      },
       async close() {
         try { await page.evaluate(() => window.__link && window.__link.stop()); } catch {}
         await ctx.close();
@@ -201,12 +211,17 @@ window.__llReady = true;
     };
   }
 
+  async function openDevice(D, opts = {}) {
+    const ctx = await browser.createBrowserContext();
+    return openPageInContext(ctx, D, opts);
+  }
+
   async function close() {
     await browser.close();
     await new Promise(r => { srv.closeAllConnections(); srv.close(r); });
   }
 
-  return { url, browser, openDevice, close };
+  return { url, browser, openDevice, openPageInContext, close };
 }
 
 async function waitDirect(page, timeoutMs = 15000) {
@@ -388,6 +403,8 @@ async function runBenchmark(harness, { connectTrials = 3, reconnectTrials = 3, d
   const reconnectDriveReqs = [];
   let smallRes, mediumRes, largeRes, burstRes;
 
+  let maxConcurrentDrivePerPage = 0;
+
   for (let trial = 0; trial < connectTrials; trial++) {
     const D = fakeDrive({ signalLatencyMs: driveLatencyMs });
     const laptop = await harness.openDevice(D, { devId: 'd100000000001' });
@@ -442,6 +459,9 @@ async function runBenchmark(harness, { connectTrials = 3, reconnectTrials = 3, d
           reconnectDriveReqs.push(D.signalReqs - reqsBefore);
         }
       }
+      if (D.signalMaxConcurrentPerPage > maxConcurrentDrivePerPage) {
+        maxConcurrentDrivePerPage = D.signalMaxConcurrentPerPage;
+      }
       if (laptop.errors.length || phone.errors.length) {
         throw new Error('Page errors: ' + JSON.stringify({ laptop: laptop.errors, phone: phone.errors }));
       }
@@ -463,6 +483,7 @@ async function runBenchmark(harness, { connectTrials = 3, reconnectTrials = 3, d
     reconnect: statsOf(reconnectTimes),
     reconnectTrials: reconnectTimes,
     reconnectDriveReqs,
+    maxConcurrentDrivePerPage,
   };
 }
 

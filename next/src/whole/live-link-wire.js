@@ -1,19 +1,21 @@
 // Binary framing, chunking and reassembly for live-link data channels.
-// Header (10 bytes, big-endian):
-//   [0]    type: 1 = data chunk, 2 = ping, 3 = pong
-//   [1]    flags: 0 = UTF-8 JSON
-//   [2..5] msgId: uint32 (1..0xffffffff)
-//   [6..7] seq: uint16 (0..total-1)
-//   [8..9] total: uint16 (1..65535)
+// Header (11 bytes, big-endian):
+//   [0]     version: WIRE_VERSION (1) — frames with an unknown version are ignored cleanly
+//   [1]     type: 1 = data chunk, 2 = ping, 3 = pong
+//   [2]     flags: 0 = UTF-8 JSON
+//   [3..6]  msgId: uint32 (1..0xffffffff)
+//   [7..8]  seq: uint16 (0..total-1)
+//   [9..10] total: uint16 (1..65535)
 // Every message is delivered whole at most once, or dropped completely.
 
-export const HEADER_BYTES = 10;
+export const WIRE_VERSION = 1;
+export const HEADER_BYTES = 11;
 export const FRAME_DATA = 1;
 export const FRAME_PING = 2;
 export const FRAME_PONG = 3;
 export const FLAG_JSON = 0;
 
-// Conservative WebRTC SCTP chunk size that works across Chrome and Safari/WebKit.
+// Conservative fallback WebRTC SCTP chunk size when sctp.maxMessageSize is unavailable.
 export const DEFAULT_CHUNK_BYTES = 16384;
 
 const enc = new TextEncoder();
@@ -22,11 +24,12 @@ const dec = new TextDecoder();
 export function encodeControl(type, id = 0) {
   const out = new Uint8Array(HEADER_BYTES);
   const dv = new DataView(out.buffer);
-  out[0] = type;
-  out[1] = 0;
-  dv.setUint32(2, id >>> 0, false);
-  dv.setUint16(6, 0, false);
-  dv.setUint16(8, 1, false);
+  out[0] = WIRE_VERSION;
+  out[1] = type;
+  out[2] = 0;
+  dv.setUint32(3, id >>> 0, false);
+  dv.setUint16(7, 0, false);
+  dv.setUint16(9, 1, false);
   return out;
 }
 
@@ -50,11 +53,12 @@ export function encodeMessage(msgId, value, maxFrameBytes = DEFAULT_CHUNK_BYTES)
     const len = end - start;
     const frame = new Uint8Array(HEADER_BYTES + len);
     const dv = new DataView(frame.buffer);
-    frame[0] = FRAME_DATA;
-    frame[1] = FLAG_JSON;
-    dv.setUint32(2, msgId >>> 0, false);
-    dv.setUint16(6, seq, false);
-    dv.setUint16(8, total, false);
+    frame[0] = WIRE_VERSION;
+    frame[1] = FRAME_DATA;
+    frame[2] = FLAG_JSON;
+    dv.setUint32(3, msgId >>> 0, false);
+    dv.setUint16(7, seq, false);
+    dv.setUint16(9, total, false);
     if (len > 0) frame.set(payload.subarray(start, end), HEADER_BYTES);
     frames[seq] = frame;
   }
@@ -63,13 +67,15 @@ export function encodeMessage(msgId, value, maxFrameBytes = DEFAULT_CHUNK_BYTES)
 
 export function decodeHeader(bytes) {
   if (!bytes || bytes.byteLength < HEADER_BYTES) return null;
+  if (bytes[0] !== WIRE_VERSION) return null;
   const dv = new DataView(bytes.buffer, bytes.byteOffset, HEADER_BYTES);
   return {
-    type: bytes[0],
-    flags: bytes[1],
-    msgId: dv.getUint32(2, false),
-    seq: dv.getUint16(6, false),
-    total: dv.getUint16(8, false),
+    version: bytes[0],
+    type: bytes[1],
+    flags: bytes[2],
+    msgId: dv.getUint32(3, false),
+    seq: dv.getUint16(7, false),
+    total: dv.getUint16(9, false),
   };
 }
 

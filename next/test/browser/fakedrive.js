@@ -5,9 +5,25 @@ function fakeDrive(opts = {}) {
     body: null, plan: null, planV: 0, etag: 0, readAt: null, blobs: {}, n: 0, writes: 0, refused: 0, afterRead: null, seq: [],
     signals: [], signalN: 0, signalReads: 0, signalWrites: 0, signalLists: 0, signalVerChecks: 0, signalReqs: 0,
     signalLatencyMs: opts.signalLatencyMs || 0,
+    signalStatusQueue: [],
+    signalMaxConcurrentPerPage: 0,
+    signalReqLog: [],
   };
+  let pageSeq = 0;
   const delaySignal = () => D.signalLatencyMs > 0 ? new Promise(res => setTimeout(res, D.signalLatencyMs)) : Promise.resolve();
   D.hook = async page => {
+    const pageId = ++pageSeq;
+    let inFlight = 0;
+    const trackSignal = async (kind, fn) => {
+      inFlight++;
+      if (inFlight > D.signalMaxConcurrentPerPage) D.signalMaxConcurrentPerPage = inFlight;
+      D.signalReqLog.push({ pageId, kind, at: Date.now() });
+      try {
+        return await fn();
+      } finally {
+        inFlight--;
+      }
+    };
     await page.evaluateOnNewDocument(() => {
       // Google's sign-in script, as far as the app uses it: a key straight away, for whatever was asked
       window.google = { accounts: { oauth2: {
@@ -21,46 +37,63 @@ function fakeDrive(opts = {}) {
       const u = r.url();
       if (!/googleapis\.com|accounts\.google\.com/.test(u)) return r.continue();
       if (/alt=media/.test(u) && /files\/f1/.test(u)) D.reads = (D.reads || 0) + 1;
-      const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE', 'Access-Control-Expose-Headers': 'ETag', 'Access-Control-Max-Age': '600' };
+      const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE', 'Access-Control-Expose-Headers': 'ETag, Retry-After', 'Access-Control-Max-Age': '600' };
       const json = (o, status = 200, h = {}) => r.respond({ status, headers: { ...cors, ...h }, contentType: 'application/json', body: JSON.stringify(o) });
+      const maybeFault = async () => {
+        if (!D.signalStatusQueue.length) return false;
+        const f = D.signalStatusQueue.shift();
+        await delaySignal();
+        const h = f.retryAfter != null ? { 'Retry-After': String(f.retryAfter) } : {};
+        await json({ error: { message: f.message || ('Simulated ' + f.status) } }, f.status, h);
+        return true;
+      };
       if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' });
       if (/\/about\?/.test(u)) return json({ user: { emailAddress: 'teacher@example.com' } });
       if (/drive\/v3\/files\?spaces=appDataFolder/.test(u) && /\.dat/.test(decodeURIComponent(u))) return json({ files: Object.entries(D.blobs).map(([id, b]) => ({ id, name: b.name })) });
       // Live-link signaling file (grading-studio-signal.json) in appDataFolder.
       if (/drive\/v3\/files\?spaces=appDataFolder/.test(u) && /grading-studio-signal\.json/.test(decodeURIComponent(u))) {
-        D.signalReqs++; D.signalLists++;
-        await delaySignal();
-        return json({ files: D.signals.map(s => ({ id: s.id, version: String(s.version) })) });
+        return trackSignal('list', async () => {
+          D.signalReqs++; D.signalLists++;
+          const fault = await maybeFault();
+          if (fault) return fault;
+          await delaySignal();
+          return json({ files: D.signals.map(s => ({ id: s.id, version: String(s.version) })) });
+        });
       }
       const sigMatch = u.match(/drive\/v3\/files\/(s\d+)(\?|$)/);
       if (sigMatch) {
-        const sigId = sigMatch[1], entry = D.signals.find(s => s.id === sigId);
-        D.signalReqs++;
-        if (r.method() === 'DELETE') {
-          await delaySignal();
-          const idx = D.signals.findIndex(s => s.id === sigId);
-          if (idx >= 0) D.signals.splice(idx, 1);
-          return r.respond({ status: 204, headers: cors, body: '' });
-        }
-        if (/upload\/drive\/v3\/files\/s\d+/.test(u) && r.method() === 'PATCH') {
-          const body = r.postData() || await r.fetchPostData();
-          await delaySignal();
-          if (!entry) return json({ error: { message: 'not found' } }, 404);
-          entry.body = body; entry.version++; D.signalWrites++;
-          return json({ id: entry.id, version: String(entry.version) });
-        }
-        if (/fields=id,version/.test(u)) {
-          D.signalVerChecks++;
-          await delaySignal();
-          if (!entry) return json({ error: { message: 'not found' } }, 404);
-          return json({ id: entry.id, version: String(entry.version) });
-        }
-        if (/alt=media/.test(u)) {
-          D.signalReads++;
-          await delaySignal();
-          if (!entry) return json({ error: { message: 'not found' } }, 404);
-          return json(JSON.parse(entry.body), 200, { ETag: '"' + entry.version + '"' });
-        }
+        return trackSignal(r.method(), async () => {
+          const sigId = sigMatch[1], entry = D.signals.find(s => s.id === sigId);
+          D.signalReqs++;
+          const fault = await maybeFault();
+          if (fault) return fault;
+          if (r.method() === 'DELETE') {
+            await delaySignal();
+            const idx = D.signals.findIndex(s => s.id === sigId);
+            if (idx >= 0) D.signals.splice(idx, 1);
+            return r.respond({ status: 204, headers: cors, body: '' });
+          }
+          if (/upload\/drive\/v3\/files\/s\d+/.test(u) && r.method() === 'PATCH') {
+            const body = r.postData() || await r.fetchPostData();
+            await delaySignal();
+            if (!entry) return json({ error: { message: 'not found' } }, 404);
+            entry.body = body; entry.version++; D.signalWrites++;
+            return json({ id: entry.id, version: String(entry.version) });
+          }
+          if (/fields=id,version/.test(u)) {
+            D.signalVerChecks++;
+            await delaySignal();
+            if (!entry) return json({ error: { message: 'not found' } }, 404);
+            return json({ id: entry.id, version: String(entry.version) });
+          }
+          if (/alt=media/.test(u)) {
+            D.signalReads++;
+            await delaySignal();
+            if (!entry) return json({ error: { message: 'not found' } }, 404);
+            return r.respond({ status: 200, headers: { ...cors, ETag: '"' + entry.version + '"' }, contentType: 'application/json', body: String(entry.body) });
+          }
+          return json({ error: { message: 'unsupported signal url: ' + u } }, 404);
+        });
       }
       // the Planner's own file (src/app/drive.js, planSync)
       if (/drive\/v3\/files\?spaces=appDataFolder/.test(u) && /grading-studio-plan/.test(decodeURIComponent(u))) return json({ files: D.plan ? [{ id: 'f2' }] : [] });
@@ -85,13 +118,18 @@ function fakeDrive(opts = {}) {
           D.blobs[id] = { name: dat[1], body }; D.seq.push('pic'); return json({ id });
         }
         if (/grading-studio-signal\.json/.test(t)) {
-          const b = t.split(/\r\n/)[0], parts = t.split(b);
-          const body = parts[2].slice(parts[2].indexOf('\r\n\r\n') + 4, -2);
-          D.signalReqs++; D.signalWrites++;
-          await delaySignal();
-          const entry = { id: 's' + (++D.signalN), body, version: 1 };
-          D.signals.push(entry);
-          return json({ id: entry.id, version: String(entry.version) });
+          return trackSignal('POST', async () => {
+            const b = t.split(/\r\n/)[0], parts = t.split(b);
+            const body = parts[2].slice(parts[2].indexOf('\r\n\r\n') + 4, -2);
+            D.signalReqs++;
+            const fault = await maybeFault();
+            if (fault) return fault;
+            D.signalWrites++;
+            await delaySignal();
+            const entry = { id: 's' + (++D.signalN), body, version: 1 };
+            D.signals.push(entry);
+            return json({ id: entry.id, version: String(entry.version) });
+          });
         }
         if (/grading-studio-plan\.json/.test(t)) { const b = t.split(/\r\n/)[0], parts = t.split(b); D.plan = parts[2].slice(parts[2].indexOf('\r\n\r\n') + 4, -2); D.planV++; D.planMade = (D.planMade || 0) + 1; return json({ id: 'f2' }); }
         const i = t.indexOf('{"app"'), j = t.lastIndexOf('}');

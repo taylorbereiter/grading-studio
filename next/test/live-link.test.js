@@ -71,12 +71,24 @@ test('wire framing: out-of-order reassembly, duplicate suppression and partial e
   assert.equal(rx.pendingCount(), 0);
 });
 
-test('wire framing: control frames and unserialisable inputs', async () => {
+test('wire framing: control frames, unknown versions and unserialisable inputs', async () => {
   const wire = await import('../src/whole/live-link-wire.js');
   const rx = wire.createReassembler();
 
+  assert.equal(wire.WIRE_VERSION, 1);
   assert.deepEqual(rx.push(wire.encodeControl(wire.FRAME_PING, 99)), { kind: 'ping', id: 99 });
   assert.deepEqual(rx.push(wire.encodeControl(wire.FRAME_PONG, 99)), { kind: 'pong', id: 99 });
+
+  // Frames with an unknown protocol version byte must be ignored cleanly.
+  const valid = wire.encodeMessage(55, { ok: true })[0];
+  const future = new Uint8Array(valid);
+  future[0] = wire.WIRE_VERSION + 1;
+  assert.equal(rx.push(future), null);
+  const zeroVer = new Uint8Array(valid);
+  zeroVer[0] = 0;
+  assert.equal(rx.push(zeroVer), null);
+  // Original valid version still delivers cleanly afterwards.
+  assert.deepEqual(rx.push(valid).value, { ok: true });
 
   const cyclic = {};
   cyclic.self = cyclic;
