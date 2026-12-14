@@ -2,7 +2,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { harness } = require('./e2harness.js');
-const { frames, sizes, paper, point, say, choose, selectWords } = require('./mark-touch.js');
+const { frames, still, sizes, paper, point, say, choose, selectWords } = require('./mark-touch.js');
 const h = harness(before, after);
 const note = '.mk-paper .pop ', quick = '.qmned ';
 const tap = async (p, s) => { await p.tap(s); await frames(p); };
@@ -159,6 +159,7 @@ for (const size of [sizes[0], sizes[2]]) {
       const field = '.mk-tn .tned';
       await stays(p, null, () => choose(p, '[data-pmore]', 'Typed notes'));
       await p.waitForSelector(field);
+      await still(p, [field, '[data-tnbank]'], 100);
       await frames(p);
       assert.equal(await focused(p, field), false);
       const chip = () => choose(p, '[data-tnbank]', 'Check this');
