@@ -59,6 +59,26 @@ test('A-044 A-045: My setup’s prompt can be read before it is copied, and a se
   assert.deepEqual(errors, []); await ctx.close();
 });
 
+test('My setup takes a Markdown file (.md) an assistant wrote: the block inside is checked at once, students left out', async () => {
+  const errors = [], ctx = await browser.createBrowserContext(), p = await page(ctx, errors);
+  await p.goto(srv.url + 'blank'); await plant(p, gradingSeed());
+  await p.goto(srv.url + 'next/#/settings/classes');
+  await p.waitForSelector('[data-mysetup] [data-sufile]', { timeout: 30000 });
+  assert.match(await p.$eval('[data-sufilein]', e => e.accept), /\.md\b/);
+  assert.ok(await p.$('[data-sufilehint]'), 'it says which files work');
+  const block = { gradingStudioSetup: 1, classes: [{ name: 'Grade 8 Music', meets: [{ day: 'Tue', start: '10:00', end: '10:50' }], students: ['Made Up Two'] }] };
+  const md = '# My Grading Studio setup\n\nMade with my assistant. Classes meet {most days}.\n\n```json\n' + JSON.stringify(block, null, 2) + '\n```\n';
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-setup-')), 'my-setup.md');
+  fs.writeFileSync(f, md);
+  const [chooser] = await Promise.all([p.waitForFileChooser({ timeout: 10000 }), p.click('[data-sufile]')]);
+  await chooser.accept([f]);
+  await p.waitForSelector('[data-supreview] [data-supart="classes"]', { timeout: 15000 });
+  assert.match(await p.$eval('[data-supart="classes"]', e => e.textContent), /Grade 8 Music/);
+  assert.ok(await p.$('[data-suleft]'), 'its student list is left out');
+  assert.doesNotMatch(await p.$eval('[data-supreview]', e => e.textContent), /Made Up Two/);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
 const move = to => `window.__gsMove = { address: location.origin + '/', movingTo: ${JSON.stringify(to)} };`;
 test('A-046 A-127: while this address is moving, Settings > Saving has its card with Take my work with me, and someone with work is asked once a day', async () => {
   const errors = [], ctx = await browser.createBrowserContext(), p = await page(ctx, errors);
