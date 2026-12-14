@@ -1,5 +1,6 @@
 // A touch editor belongs to the visible part of the paper. The toolbar, student
 // list, marks palette and score panel can all move when the phone turns or folds.
+import { t } from '../../i18n/t.js';
 import { input } from './focus.js';
 
 // Space for one line and a full row of choices side by side, plus the footer.
@@ -20,7 +21,31 @@ function size(el, width, height) {
 }
 function pin(el, x, y) { el.style.setProperty('--edit-at', y + 'px auto auto ' + x + 'px'); }
 
-function place(paper, { el, source, mark }) {
+// Moving the comment card leaves its mark on the paper. The position
+// lives only as long as this editor. Pointer capture ends on release or cancel.
+function addGrip(editor, schedule) {
+  const grip = document.createElement('span');
+  grip.className = 'edgrip';
+  grip.textContent = t('mark.move');
+  grip.title = t('mark.move_box');
+  editor.el.prepend(grip);
+  grip.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    const rect = editor.el.getBoundingClientRect();
+    const dx = e.clientX - rect.left, dy = e.clientY - rect.top, room = editor.room;
+    grip.onpointermove = move => {
+      if (move.pointerId !== e.pointerId) return;
+      editor.moved = { x: move.clientX - dx, y: move.clientY - dy, room };
+      schedule();
+    };
+  };
+  grip.onlostpointercapture = () => { grip.onpointermove = null; };
+}
+
+function place(paper, editor) {
+  const { el, source, mark, moved } = editor;
   const panel = paper.getBoundingClientRect(), view = window.visualViewport;
   const left = panel.left + 4, right = panel.right - 4;
   const typing = paper.closest('[data-mark-edit]');
@@ -32,7 +57,12 @@ function place(paper, { el, source, mark }) {
   const above = spot.top - top > bottom - spot.bottom;
   // A keyboard may cover the actual mark. Move only this scroller, and only
   // enough to reveal it. viewport.js restores the original position on close.
-  if (typing) {
+  // A Move drag also calls place. Reveal on a keyboard or viewport change,
+  // not every time the teacher moves a text box under the same keyboard.
+  const reveal = typing && (top !== editor.viewTop || bottom !== editor.viewBottom);
+  editor.viewTop = typing && top;
+  editor.viewBottom = typing && bottom;
+  if (reveal) {
     const last = bottom - (spot.bottom - spot.top);
     const reserve = Math.min(minimum + gap, Math.max(0, last - top));
     const shift = spot.top - between(spot.top, above ? top + reserve : top, above ? last : last - reserve);
@@ -41,14 +71,17 @@ function place(paper, { el, source, mark }) {
       spot = anchor(source, mark);
     }
   }
-  const space = (above ? spot.top - top : bottom - spot.bottom) - gap;
+  // Keep a strip of paper free to drag into, even if the keyboard has
+  // just opened under a previously full-height card.
+  const space = moved ? Math.min(moved.room, bottom - top - 32) : (above ? spot.top - top : bottom - spot.bottom) - gap;
   const room = Math.min(bottom - top, Math.max(minimum, space));
-  const x = between(spot.left, left, right - width);
-  const beside = h => between(above ? spot.top - h - gap : spot.bottom + gap, top, bottom - h);
+  const x = between(moved?.x ?? spot.left, left, right - width);
+  const beside = h => between(moved?.y ?? (above ? spot.top - h - gap : spot.bottom + gap), top, bottom - h);
   if (!el.matches('.ed')) {
     el.classList.toggle('short', room < 240);
     el.classList.toggle('split', room < 150);
     size(el, width, room);
+    editor.room = room;
     pin(el, x, beside(el.offsetHeight));
     return;
   }
@@ -80,6 +113,7 @@ export function watchEditors(paper) {
   input.place = (el, source, mark) => {
     if (!input.touch || innerWidth >= 1024 || !window.visualViewport) return;
     current = { el, source, mark };
+    if (el.matches('.pop')) addGrip(current, schedule);
     observer.disconnect();
     observer.observe(paper);
     observer.observe(el);
