@@ -235,12 +235,6 @@ export function createLiveLink(options = {}) {
     return { id: list[0].id, ver: list[0].version != null ? String(list[0].version) : null };
   }
 
-  async function fetchVersion(id) {
-    const r = await request('files/' + id + '?fields=id,version', {}, false);
-    const j = await r.json();
-    return j && j.version != null ? String(j.version) : '';
-  }
-
   async function readSignalDoc({ forceRelist = false } = {}) {
     if (!fileId || forceRelist) {
       const found = await findSignalFile();
@@ -251,18 +245,19 @@ export function createLiveLink(options = {}) {
       }
       if (fileId && found.id !== fileId) {
         // Converge to the oldest canonical file when two devices created one at the same instant.
-        createdByMe = false;
         lastPresenceAt = 0;
       }
+      createdByMe = false;
       fileId = found.id;
       if (found.ver != null) fileVer = found.ver;
     }
     try {
-      const v = await fetchVersion(fileId);
       metrics.driveReads++;
       const r = await request('files/' + fileId + '?alt=media', {}, false);
+      const etag = r.headers && r.headers.get ? r.headers.get('ETag') : null;
+      const v = etag ? etag.replace(/^"|"$/g, '') : fileVer;
       const text = await r.text();
-      fileVer = v;
+      if (v != null) fileVer = v;
       let parsed = null;
       try { parsed = JSON.parse(text); } catch {}
       return { doc: normalizeDoc(parsed), ver: v, exists: true };
@@ -287,33 +282,43 @@ export function createLiveLink(options = {}) {
     }
   }
 
-  function updateSignalDoc(mutator) {
+  function updateSignalDoc(mutator, { baseDoc = null, baseVer = null } = {}) {
     const run = async () => {
+      let useBase = baseDoc;
+      let useVer = baseVer;
       for (let attempt = 0; attempt < 4; attempt++) {
         const now = nowFn();
-        const { doc, ver, exists } = await readSignalDoc();
+        let doc, ver, exists;
+        if (useBase && fileId) {
+          doc = normalizeDoc(useBase);
+          ver = useVer != null ? useVer : fileVer;
+          exists = true;
+          useBase = null;
+          useVer = null;
+        } else {
+          ({ doc, ver, exists } = await readSignalDoc());
+        }
         pruneDoc(doc, now);
         const changed = mutator(doc, now);
         if (changed === false) return doc;
         const body = JSON.stringify(doc);
 
         if (exists && fileId) {
-          const latestVer = await fetchVersion(fileId);
-          if (ver != null && latestVer !== ver) {
-            metrics.driveConflicts++;
-            await new Promise(r => setTimeout(r, 30 + Math.random() * 60));
-            continue;
-          }
           metrics.driveWrites++;
           const r = await request(
             'https://www.googleapis.com/upload/drive/v3/files/' + fileId + '?uploadType=media&fields=id,version',
             { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body },
             false,
           );
+          let nextVer = null;
           try {
             const j = await r.json();
-            if (j && j.version != null) fileVer = String(j.version);
+            if (j && j.version != null) nextVer = String(j.version);
           } catch {}
+          if (nextVer != null) fileVer = nextVer;
+          if (ver != null && nextVer != null && Number(nextVer) > Number(ver) + 1) {
+            metrics.driveConflicts++;
+          }
           return doc;
         }
 
@@ -613,7 +618,7 @@ export function createLiveLink(options = {}) {
     return peer;
   }
 
-  async function startOffer(peerId, remoteGen, useStun = false) {
+  async function startOffer(peerId, remoteGen, useStun = false, baseDoc = null, baseVer = null) {
     if (!canSignal()) return;
     const peer = createPeerEntry(peerId, 'offerer', useStun);
     peer.remoteGen = remoteGen;
@@ -641,13 +646,13 @@ export function createLiveLink(options = {}) {
         };
         lastPresenceAt = now;
         return true;
-      });
+      }, { baseDoc, baseVer });
     } catch {
       if (!peer.closed) closePeer(peerId);
     }
   }
 
-  async function handleIncomingOffer(peerId, off) {
+  async function handleIncomingOffer(peerId, off, baseDoc = null, baseVer = null) {
     if (!canSignal()) return;
     const existing = peers.get(peerId);
     if (existing && !existing.closed && existing.remoteOfferGen === off.gen) return;
@@ -678,7 +683,7 @@ export function createLiveLink(options = {}) {
         };
         lastPresenceAt = now;
         return true;
-      });
+      }, { baseDoc, baseVer });
     } catch {
       if (!peer.closed) closePeer(peerId);
     }
@@ -706,7 +711,7 @@ export function createLiveLink(options = {}) {
     }
   }
 
-  async function processDoc(doc) {
+  async function processDoc(doc, docVer = null) {
     const now = nowFn();
     const tasks = [];
     let sawActiveRemote = false;
@@ -721,7 +726,7 @@ export function createLiveLink(options = {}) {
         const existing = peers.get(peerId);
         const remoteRestarted = existing && existing.remoteGen && existing.remoteGen !== info.gen;
         if (!existing || existing.closed || remoteRestarted) {
-          tasks.push(startOffer(peerId, info.gen, false));
+          tasks.push(startOffer(peerId, info.gen, false, doc, docVer));
         }
       }
     }
@@ -737,7 +742,7 @@ export function createLiveLink(options = {}) {
 
       if (sig.kind === 'offer' && fromId < myId) {
         if (!sig.toGen || sig.toGen === myGen) {
-          tasks.push(handleIncomingOffer(fromId, sig));
+          tasks.push(handleIncomingOffer(fromId, sig, doc, docVer));
         }
       } else if (sig.kind === 'answer' && myId < fromId) {
         tasks.push(handleIncomingAnswer(fromId, sig));
@@ -770,17 +775,20 @@ export function createLiveLink(options = {}) {
       const now = nowFn();
       const needsPresence = !lastPresenceAt || now - lastPresenceAt > cfg.peerActiveMs * 0.5;
       let doc;
+      let docVer = null;
       if (needsPresence && !hasOpenPeer()) {
         doc = await updateSignalDoc((d, t) => {
           d.peers[myId] = { at: t, gen: myGen };
           lastPresenceAt = t;
           return true;
         });
+        docVer = fileVer;
       } else {
-        // If we created the file and haven't seen a peer yet, re-list to converge if both created simultaneously.
+        // If we created the file and haven't seen a peer yet, re-list once to converge if both created simultaneously.
         const forceRelist = createdByMe && !hasOpenPeer();
         const res = await readSignalDoc({ forceRelist });
         doc = res.doc;
+        docVer = res.ver;
         // If we switched onto another device's canonical file (or our entry was missing), publish presence now.
         const mine = doc.peers && doc.peers[myId];
         if (!hasOpenPeer() && (!mine || mine.gen !== myGen)) {
@@ -788,11 +796,12 @@ export function createLiveLink(options = {}) {
             d.peers[myId] = { at: t, gen: myGen };
             lastPresenceAt = t;
             return true;
-          });
+          }, { baseDoc: doc, baseVer: docVer });
+          docVer = fileVer;
         }
       }
 
-      const sawRemote = await processDoc(doc);
+      const sawRemote = await processDoc(doc, docVer);
 
       if (hasOpenPeer()) {
         recomputeState();
