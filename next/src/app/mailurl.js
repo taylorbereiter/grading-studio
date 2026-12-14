@@ -1,6 +1,7 @@
 // An Email link as Gmail or Outlook on the web opens it (src/mail.js mailWeb). Nothing here reads either side's saved work: the
 // teacher's choice comes in as way = { app, who }. Used by class/mail.js (her buttons) and mailcatch.js (every other Email link).
-export const phone = () => { try { const k = localStorage.getItem('gs.phone'); if (k === '1' || k === '0') return k === '1'; return Math.min(screen.width, screen.height) < 600 && matchMedia('(pointer: coarse)').matches; } catch { return false; } };
+import { PHONE } from '../shared/phone.js';
+export const phone = () => PHONE;
 // mailto:a@x.org?bcc=…&subject=…&body=… → its parts
 function parts(href) {
   const m = /^mailto:([^?#]*)(?:\?([^#]*))?/i.exec(String(href || '').trim()); if (!m) return null;

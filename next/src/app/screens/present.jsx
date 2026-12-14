@@ -14,6 +14,7 @@ import { h, Fragment } from 'preact';
 import { useState, useLayoutEffect, useEffect, useRef } from 'preact/hooks';
 import { IconButton, Button, Icon, Switch, Sheet, Select, TextInput, toast } from '../../ui/index.js';
 import { changeLesson } from '../../planning/lesson-change.js';
+import { latestTaught, saveTaughtNote, waitsForComputer } from '../../planning/taught-in.js';
 import { saveErrorMessage } from '../plan/save.js';
 import { prSlotNow } from '../../engines/present.js';
 import { rtParse, rtInlineHtml, normTaught } from '../../engines/planner.js';
@@ -89,7 +90,7 @@ function TimerPanel({ tm, onOwn }) {
 const sameSlot = (a, b) => a.classId === b.classId && a.date === b.date;
 function GotTo({ p, lesson, slot, slide, agenda, onClose }) {
   const slots = [...lesson.slots].sort((a, b) => a.date.localeCompare(b.date));
-  const of = lesson.slides.length, find = s => (lesson.taught || []).find(x => sameSlot(x, s));
+  const of = lesson.slides.length, find = s => latestTaught(lesson, s, (lesson.taught || []).find(x => sameSlot(x, s)));
   const [at, setAt] = useState(String(slots.findIndex(s => sameSlot(s, slot))));
   const [sl, setSl] = useState(String(slide)), [note, setNote] = useState(find(slot)?.note || '');
   const [busy, setBusy] = useState(false), pending = useRef(false), [error, setError] = useState('');
@@ -109,8 +110,10 @@ function GotTo({ p, lesson, slot, slide, agenda, onClose }) {
     let committed = false, folderPending = false;
     try {
       const selected = slots[+at];
-      const result = await changeLesson(lesson.id, current => {
+      let wait = waitsForComputer(lesson);
+      const result = !wait && await changeLesson(lesson.id, current => {
         if (!current.slots?.some(s => sameSlot(s, selected))) return;
+        if (waitsForComputer(current)) { wait = true; return; }
         const history = current.taught || [], old = history.find(t => sameSlot(t, selected));
         const savedNote = note === (find(selected)?.note || '') ? old?.note || '' : note;
         const [entry] = normTaught([{ ...selected, of, slide: +sl, note: savedNote, agenda: agenda || old?.agenda, at: Date.now() }]);
@@ -119,6 +122,10 @@ function GotTo({ p, lesson, slot, slide, agenda, onClose }) {
         if (p.folder) current._sync = 1;
         return current;
       }, () => { committed = true; });
+      if (wait) {
+        saveTaughtNote(lesson, selected, +sl, note);
+        onClose(); toast(t('plan.note_waits')); return;
+      }
       if (!result) throw new Error('The scheduled lesson is no longer available');
       folderPending = !!result._sync;
     } catch (e) {

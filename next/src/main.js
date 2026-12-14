@@ -1,6 +1,7 @@
 // The new Grading Studio. The theme is already on (next/index.html sets it before anything is drawn); this asks for the writing
 // lock, draws the shell, and looks for updates. While the sample is open but not made yet, it makes it first (whole/sample-build.js).
 import { h, render } from 'preact';
+import './shared/phone.js';
 import { start } from './shared/lock.js';
 import { applyLook, savedLook } from './services/theme.js';
 import { applySize } from './services/size.js';

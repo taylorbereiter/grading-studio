@@ -1,11 +1,24 @@
 import { taughtIn } from './index.js';
 import { check } from './write.js';
 import { saved } from '../shared/saved.js';
+import { PHONE } from '../shared/phone.js';
+
+// Drive never sends a lite copy back (whole/drive.js planHere). A copy left over on
+// this device, even after a change of phone setting, cannot acknowledge a note.
+const linked = img => typeof img?.src === 'string' && img.src.startsWith('gsblob:');
+export const waitsForComputer = l => PHONE || l._lite || l.slides?.some(s =>
+  linked(s?.img) || (Array.isArray(s?.ctx) && s.ctx.some(linked)));
+const taughtKey = (l, s) => l.id + '|' + s.classId + '|' + s.date;
+export function latestTaught(l, slot, had) {
+  const it = taughtIn.json(null)?.items?.[taughtKey(l, slot)];
+  return it && !it.f && +it.t > (had?.at || 0) ? { slide: it.slide, note: it.x } : had;
+}
 
 // key "<lesson id>|<class id>|<date>", note { slide, of, x (the note), t }. MAY HOLD NAMES.
-export function saveTaughtNote(key, note) {
+export function saveTaughtNote(l, slot, slide, text) {
   check('gsp.taughtIn');
-  const o = readTaughtNotes();
+  const o = readTaughtNotes(), key = taughtKey(l, slot);
+  const note = { slide, of: l.slides.length, x: text.replace(/\s+/g, ' ').trim().slice(0, 300), t: Date.now() };
   o.items = { ...o.items, [key]: note };
   taughtIn.setJson(o);
   saved({ kind: 'pref', id: 'gsp.taughtIn', side: 'planning' });

@@ -3,15 +3,13 @@
 // Read only. Nothing is stored. Class names, colours, times and lesson titles only: no student data is on this side.
 import { setupRecord, lessons as lessonStore, planCopy, planTime } from './index.js';
 import { json } from '../shared/ls.js';
+import { PHONE } from '../shared/phone.js';
 
 export const isoDay = t => { if (!t) return ''; const d = new Date(t); return isNaN(d) ? '' : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 export const dayAt = day => new Date(day + 'T12:00:00');
 export const addDays = (day, n) => { const d = dayAt(day); d.setDate(d.getDate() + n); return isoDay(d); };
 // A phone's screen, not a narrow window on a computer (src/phone.js PHONE, without its ?phone= switch, which only the current app reads).
-export function onPhone() {
-  try { const k = localStorage.getItem('gs.phone'); if (k === '1' || k === '0') return k === '1'; } catch {}
-  try { return Math.min(screen.width, screen.height) < 600 && matchMedia('(pointer: coarse)').matches; } catch { return false; }
-}
+export const onPhone = () => PHONE;
 
 // { classes, semStart, semEnd, daysOff, lessons, ready } or null when there is no timetable.
 let planReq = null;
