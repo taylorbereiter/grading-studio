@@ -43,8 +43,8 @@ export function check(what) {
 // record change makes replaces the saved one, stamped against what the screen opened, and when another window has saved this
 // download since, only what changed here goes in (src/saving.js saveBehind, tabMerge). Without a hold, change works on the newest copy.
 // A write and the read before it are one step for every window of the new app (the "gs-save" lock), so two never interleave.
-export async function saveWork(id, change, { fresh = false, hold = null } = {}) {
-  const left = hold?.left, sent = hold?.published;
+export async function saveWork(id, change, { fresh = false, hold = null, sent } = {}) {
+  const left = hold?.left;
   return oneAtATime(async () => {
     check(id);
     const tomb = (json('gs.tomb', {}) || {})[id];

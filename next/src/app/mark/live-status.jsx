@@ -3,7 +3,6 @@ import { useState, useEffect } from 'preact/hooks';
 import { t, date } from '../../i18n/t.js';
 import { Icon } from '../../ui/index.js';
 import { watchStatus, status } from './live-state.js';
-import '../saving/lines.js';
 
 // Use the space already left in the toolbar. A receipt doesn't move the
 // controls, steal focus or announce every pen stroke to a screen reader.

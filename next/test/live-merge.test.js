@@ -87,3 +87,11 @@ test('a grade undo cannot undo a received comment', () => {
   rebase({ undoStack: [step], redoStack: [] }, student, null, { ...before, points: '8' }, { points: '8', comment: 'Example' });
   assert.deepEqual(JSON.parse(step.before), { points: '', comment: 'Example' });
 });
+
+test('broken grades, vectors and pages cannot stand in for an empty record', () => {
+  assert.ok(live.validStudent(blank()));
+  assert.ok(live.validStudent({ g: { comment: 'Earlier' } }));
+  assert.ok(live.validStudent(edit(null, 'desk', draw(0, 30))));
+  for (const r of [null, { v: { phone: -1 } }, { g: { rubric: {} } }, { f: { draft: { 1: null } } },
+    { f: { draft: { 0: [{ t: 'pen', pts: [[3, null]] }] } } }]) assert.equal(live.validStudent(r), false);
+});

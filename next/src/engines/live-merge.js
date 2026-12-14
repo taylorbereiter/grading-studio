@@ -10,6 +10,21 @@ const vector = r => r?.v || (recHash(r) ? { ['~' + recHash(r)]: 1 } : {});
 export const validVector = v => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 &&
   Object.entries(v).every(([k, n]) => k && !Object.hasOwn(Object.prototype, k) && Number.isSafeInteger(n) && n > 0);
 
+// Check before changing the quick copy or indexing a page on screen.
+// A damaged page is not an erasure. Older Drive records can omit fields
+// which were blank and can predate version vectors.
+const map = x => x && typeof x === 'object' && !Array.isArray(x);
+const point = p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+const mark = m => map(m) && typeof m.t === 'string' && (m.t !== 'pen' || Array.isArray(m.pts) && m.pts.every(point));
+export function validStudent(r) {
+  if (!map(r) || r.v !== undefined && !validVector(r.v)) return false;
+  const g = r.g;
+  if (g !== undefined && (!map(g) || g.rubric !== undefined && !Array.isArray(g.rubric) ||
+      g.comment != null && typeof g.comment !== 'string')) return false;
+  return r.f === undefined || !!map(r.f) && Object.values(r.f).every(pages => map(pages) &&
+    Object.entries(pages).every(([n, marks]) => /^\d+$/.test(n) && Array.isArray(marks) && marks.every(mark)));
+}
+
 // The shared vector must be EXACTLY the intersection. Using an older copy
 // would resurrect a mark both had seen before one device erased it.
 function fork(a, b, base) {

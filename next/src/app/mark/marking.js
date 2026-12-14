@@ -201,7 +201,9 @@ function stampWork(b, data) {
 async function writeWork(b, data) {
   // 'saving' from the moment a write starts until the last one ends with no other due: an earlier write that ends while a change
   // waits its half second, or while a later write is under way, doesn't say saved (saveNowDone waits on it)
-  const seq = ++saveSeq; saveState = 'saving'; data = JSON.parse(JSON.stringify(data));
+  // Keep the revision that belongs to this snapshot. A later edit can
+  // leave on the direct link during the await for the write module.
+  const seq = ++saveSeq, sent = b.published; saveState = 'saving'; data = JSON.parse(JSON.stringify(data));
   try {
     if (leaving) {
       if (!W0?.saveWorkLeaving(b.id, d => Object.assign(d, data), { hold: b })) throw new Error('save');
@@ -210,7 +212,7 @@ async function writeWork(b, data) {
     }
     // the save layer (students/write.js) loads with the first save, so it isn't part of the tools' first load
     const W = W0 = await PARTS.write();
-    const r = await W.saveWork(b.id, d => Object.assign(d, data), { fresh: !!b.fresh, hold: b });
+    const r = await W.saveWork(b.id, d => Object.assign(d, data), { fresh: !!b.fresh, hold: b, sent });
     if (r.superseded && seq !== saveSeq) return;
     if (r.full || r.quick) delete b.fresh;
     if (seq === saveSeq && !saveT) saveState = r.full ? 'saved' : r.quick ? 'partly' : 'not';

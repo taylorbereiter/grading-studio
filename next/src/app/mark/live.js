@@ -9,6 +9,7 @@ import { menuAt, onEdit, saveLabel } from './marking.js';
 import { redraw } from './paper.js';
 import { rebase, retain } from './rebase.js';
 import { received } from './live-state.js';
+import '../saving/lines.js';  // the status wording is needed only once sync is running
 
 const copy = x => JSON.parse(JSON.stringify(x));
 const grade = r => ({ rubric: [], points: '', comment: '', ...r?.g });
@@ -34,6 +35,16 @@ function marks(st) {
   }
   return f;
 }
+// The screen can have a new rubric or different files before the next
+// full save. Never label a new score with the previous rubric's identity.
+function openShape(b, setup) {
+  const groups = b.groups || [];
+  return paperShape({
+    setup, moved: b.moved, removed: b.removed, quiz: b.quiz, carry: b.carry,
+    groups: groups.filter(g => !g.own), groupsOwn: groups.filter(g => g.own),
+    gone: b.goneNow || b.revs.gone,
+  });
+}
 
 // Publish only the changed student, at the same commit point as Undo.
 // Reserve the usual vector now. The local save will compare against it
@@ -55,7 +66,7 @@ export function publish(active, shape, send) {
       const b = active(), s = state();
       if (!b || b !== s.batch || !b.revs || b.behind || b.reopening || b.bad || !live() || savedStamp(b.id) !== b.seen) return;
       const st = b.students[s.cur];
-      if (!st) return;
+      if (!st || openShape(b, s.setup) !== shape()) return;
       const key = st.key, old = b.published?.[key] || b.revs.s[key];
       const r = { h: {}, ...b.lastS?.[key], f: marks(st), g: st.grade };
       if (recHash(r) === (old?.h || '')) return;
@@ -78,12 +89,14 @@ export function publish(active, shape, send) {
 // Prepare and validate EVERY changed student before changing anything.
 // If the teacher started another edit during the last read, start again
 // later. A change of files or rubric waits until the download is closed.
-export function prepare(b, prev, data) {
+export function prepare(b, prev, data, only) {
   if (!ready(b)) return false;
-  if (paperShape(prev) !== paperShape(data)) return;
   const s = state(), updates = [];
+  const shape = paperShape(prev);
+  if (shape !== paperShape(data) || shape !== openShape(b, s.setup)) return;
   const students = new Map(b.students.map(st => [st.key, st]));
-  for (const [k, r] of Object.entries(data.s)) {
+  const changes = only ? { [only]: data.s[only] } : data.s;
+  for (const [k, r] of Object.entries(changes)) {
     const was = prev.s?.[k], st = students.get(k);
     if ((b.revs.s[k]?.h || '') !== recHash(was)) return;
     if (recHash(was) === recHash(r) || !st) continue;
@@ -93,11 +106,14 @@ export function prepare(b, prev, data) {
     if (hashOf([marks(st), st.grade]) !== hashOf([was?.f, grade(was)])) return;
     updates.push([st, files, copy(r)]);
   }
-  const revisions = revsOf(data);
+  const revisions = revsOf({ s: changes }).s;
   return {
     data,
     apply() {
-      b.revs = { ...b.revs, s: revisions.s };
+      // A whole-file merge can also join the vectors of identical
+      // settings. Preserve the screen's normalized setting hashes.
+      b.revs = only ? { ...b.revs, s: { ...b.revs.s, ...revisions } }
+        : { ...b.revs, s: revisions, sv: data.sv, sat: data.sat, pv: data.pv };
       b.keptWork = data;
       b.lastS = data.s;
       const pages = new Set();
