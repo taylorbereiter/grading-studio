@@ -770,7 +770,7 @@ export function createLiveLink(options = {}) {
     }
 
     if (tasks.length) await Promise.all(tasks);
-    return sawActiveRemote;
+    return { sawActiveRemote, wroteSignal: tasks.length > 0 };
   }
 
   async function runTick() {
@@ -804,6 +804,7 @@ export function createLiveLink(options = {}) {
       const needsPresence = !lastPresenceAt || now - lastPresenceAt > cfg.peerActiveMs * 0.5;
       let doc;
       let docVer = null;
+      let sawRemote = false;
       if (needsPresence && !hasOpenPeer()) {
         doc = await updateSignalDoc((d, t) => {
           d.peers[myId] = { at: t, gen: myGen };
@@ -811,25 +812,26 @@ export function createLiveLink(options = {}) {
           return true;
         });
         docVer = fileVer;
+        ({ sawActiveRemote: sawRemote } = await processDoc(doc, docVer));
       } else {
         // If we created the file and haven't seen a peer yet, re-list once to converge if both created simultaneously.
         const forceRelist = createdByMe && !hasOpenPeer();
         const res = await readSignalDoc({ forceRelist });
         doc = res.doc;
         docVer = res.ver;
-        // If we switched onto another device's canonical file (or our entry was missing), publish presence now.
+        // Run offer/answer processing first so presence piggybacks on an offer/answer write instead of a separate PATCH.
+        const proc = await processDoc(doc, docVer);
+        sawRemote = proc.sawActiveRemote;
         const mine = doc.peers && doc.peers[myId];
-        if (!hasOpenPeer() && (!mine || mine.gen !== myGen)) {
+        if (!hasOpenPeer() && !proc.wroteSignal && (!mine || mine.gen !== myGen)) {
           doc = await updateSignalDoc((d, t) => {
             d.peers[myId] = { at: t, gen: myGen };
             lastPresenceAt = t;
             return true;
           }, { baseDoc: doc, baseVer: docVer });
-          docVer = fileVer;
         }
       }
 
-      const sawRemote = await processDoc(doc, docVer);
       if (sawRemote || peers.size > 0) idlePolls = 0;
       else idlePolls++;
 
