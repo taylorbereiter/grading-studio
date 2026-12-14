@@ -4,11 +4,12 @@
 import { h } from 'preact';
 import { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'preact/hooks';
 import CSS from '../../engines/slidecss.js';
-import { engine, tplRevision, onTpl } from '../../planning/engine.js';
+import { engine, tplRevision, onTpl, tplWaiting } from '../../planning/engine.js';
 import { isExample, exampleUrl, loadExample } from './examples.js';
 
 // The current Planner's page sets p{margin:0 0 6px}; slides drawn here need the same, or a short box like the exit ticket's tag clips.
-export const SLIDE_CSS = CSS + '.ls-slide p{margin:0 0 6px}';
+// While a teacher's custom template preview is still loading, hide the built-in .ls-wood layer so slides never flash the default background.
+export const SLIDE_CSS = CSS + '.ls-slide p{margin:0 0 6px}.ls-slide.tpl-wait .ls-wood{display:none}';
 let put = false;
 function sheet() { if (put) return; put = true; const s = document.createElement('style'); s.dataset.slides = ''; s.textContent = SLIDE_CSS; document.head.appendChild(s); }
 const HTML_CACHE = new WeakMap();
@@ -44,12 +45,12 @@ export function Slide({ slide, lesson, plan, width = 320, label, fill, edit, ...
   const shown = useMemo(() => (ex ? { ...slide, img: { ...slide.img, src: exSrc } } : slide), [slide, ex, exSrc]);
   const [tRev, setTRev] = useState(tplRevision);
   useEffect(() => { const off = onTpl(setTRev); setTRev(tplRevision()); return off; }, []);
-  const E = engine(plan), k = width / 1280, rev = tplRevision();
+  const E = engine(plan), k = width / 1280, rev = tplRevision(), wait = tplWaiting();
   const html = useMemo(() => cachedHtml(E, shown, lesson, !!edit, rev), [E, shown, lesson && lesson.look, E.L.defLook || '', rev, tRev, shown && shown.layout === 'title' && !shown.body ? lesson && lesson.slots : null, !!edit, exTick]);
   const inner = useMemo(() => ({ __html: html }), [html]);
   // In view/Present/thumbnail mode, expand overflowing boxes into free space below and step font size down so words never clip.
   useLayoutEffect(() => { if (edit) return; const el = box.current && box.current.querySelector('.ls-slide'); if (el) try { E.slideFit(el, 'show'); } catch {} }, [E, html, edit]);
   return <div class="slidebox" ref={box} style={{ width: width + 'px', height: Math.round(width * 720 / 1280) + 'px' }} role="img" aria-label={label} {...rest}>
-    <div class="ls-slide" data-raw style={{ transform: 'scale(' + k + ')', transformOrigin: '0 0' }} dangerouslySetInnerHTML={inner} />
+    <div class={'ls-slide' + (wait ? ' tpl-wait' : '')} data-raw style={{ transform: 'scale(' + k + ')', transformOrigin: '0 0' }} dangerouslySetInnerHTML={inner} />
   </div>;
 }

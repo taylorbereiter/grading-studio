@@ -54,67 +54,104 @@ test('engine(p) without a template never resolves planpptx.js or fflate', async 
   assert.equal(E.L.setup.classes.length, 0);
 });
 
-test('engine(p) template preview loads asynchronously, notifies subscribers, ignores stale loads, and retries after error', async () => {
-  const mod = await importBundled(`
-    export { engine, tplRevision, onTpl, tplReady } from './planning/engine.js';
-    export const setLoader = fn => { globalThis.__pptxLoader = fn; };
-  `, [{
-    name: 'mock-plan-loader',
-    setup(b) {
-      b.onResolve({ filter: /^\.\/plan\.js$/ }, () => ({ path: 'mock-plan', namespace: 'mp' }));
-      b.onLoad({ filter: /^mock-plan$/, namespace: 'mp' }, () => ({
-        contents: 'export const loadPlanPptx = () => globalThis.__pptxLoader();',
-        loader: 'js',
-      }));
-    },
-  }]);
-
-  const revs = [];
-  const off = mod.onTpl(r => revs.push(r));
+test('engine(p) template preview keeps good background across changes, defers notifications, guards stale loads, and retries boundedly after error', async () => {
+  const origWin = globalThis.window;
+  const listeners = new Map();
+  globalThis.window = {
+    addEventListener: (ev, fn) => { if (!listeners.has(ev)) listeners.set(ev, new Set()); listeners.get(ev).add(fn); },
+    removeEventListener: (ev, fn) => { listeners.get(ev)?.delete(fn); },
+  };
+  const fire = ev => { const fns = [...(listeners.get(ev) || [])]; listeners.get(ev)?.clear(); for (const f of fns) f(); };
   try {
-    let calls = 0;
-    // 1. First load fails -> engine must reset tpl so next call retries.
-    mod.setLoader(async () => { calls++; throw new Error('chunk blocked'); });
-    const planA = { setup: { classes: [], template: 'TPL_A' }, lessons: [], units: [], deflook: '', activities: [] };
-    const E = mod.engine(planA);
-    await mod.tplReady();
-    assert.equal(calls, 1, 'attempted first template load');
-    assert.equal(E.L.tplImg, null, 'tplImg remains null after failure');
+    const mod = await importBundled(`
+      export { engine, tplRevision, onTpl, tplReady, tplPending, tplWaiting } from './planning/engine.js';
+      export const setLoader = fn => { globalThis.__pptxLoader = fn; };
+    `, [{
+      name: 'mock-plan-loader',
+      setup(b) {
+        b.onResolve({ filter: /^\.\/plan\.js$/ }, () => ({ path: 'mock-plan', namespace: 'mp' }));
+        b.onLoad({ filter: /^mock-plan$/, namespace: 'mp' }, () => ({
+          contents: 'export const loadPlanPptx = () => globalThis.__pptxLoader();',
+          loader: 'js',
+        }));
+      },
+    }]);
 
-    // 2. Retry succeeds and publishes revision + tplImg.
-    let resolveSecond;
-    mod.setLoader(() => {
-      calls++;
-      return new Promise(r => { resolveSecond = r; });
-    });
-    const revBeforeRetry = mod.tplRevision();
-    mod.engine(planA);
-    assert.equal(calls, 2, 'retries template load after previous failure');
-    assert.ok(mod.tplRevision() > revBeforeRetry, 'notifies revision immediately when starting new template');
+    const revs = [];
+    const off = mod.onTpl(r => revs.push(r));
+    try {
+      let calls = 0;
+      // 1. First load fails -> engine must NOT notify mid-render, must keep tpl set (no retry on later renders),
+      //    and must stay waiting (hiding default wood) until retry on 'online' or 'hashchange'.
+      mod.setLoader(async () => { calls++; throw new Error('chunk blocked'); });
+      const planA = { setup: { classes: [], template: 'TPL_A' }, lessons: [], units: [], deflook: '', activities: [] };
+      const E = mod.engine(planA);
+      assert.equal(revs.length, 0, 'very first call does not notify subscribers');
+      assert.equal(mod.tplPending(), true, 'pending while initial load runs');
+      assert.equal(mod.tplWaiting(), true, 'waiting hides default background while initial load runs');
+      await mod.tplReady();
+      assert.equal(calls, 1, 'attempted first template load');
+      assert.equal(E.L.tplImg, null, 'tplImg remains null after failure');
+      assert.equal(mod.tplPending(), false, 'pending cleared after failure');
+      assert.equal(mod.tplWaiting(), true, 'still waiting while failed with no image');
+      const revAfterFail = mod.tplRevision();
+      // Subsequent renders (e.g. keystrokes in editor) must NOT retry or bump revision.
+      mod.engine(planA);
+      mod.engine(planA);
+      assert.equal(calls, 1, 'subsequent renders do not retry failed template load');
+      assert.equal(mod.tplRevision(), revAfterFail, 'revision unchanged on failed re-renders');
+      assert.equal(revs.length, 0, 'no notifications fired on failure or re-renders');
 
-    resolveSecond({ tplPreview: async () => { E.L.tplImg = 'blob:tpl-a'; } });
-    await mod.tplReady();
-    assert.equal(E.L.tplImg, 'blob:tpl-a', 'tplImg populated on retry success');
-    assert.ok(revs.length >= 2, 'onTpl subscriber notified after tplPreview finished');
+      // 2. Bounded retry on 'online' succeeds and publishes revision + tplImg.
+      let resolveSecond;
+      mod.setLoader(() => { calls++; return new Promise(r => { resolveSecond = r; }); });
+      fire('online');
+      assert.equal(calls, 2, 'online event triggers one retry');
+      resolveSecond({ tplPreview: async () => { E.L.tplImg = 'blob:tpl-a'; } });
+      await mod.tplReady();
+      await Promise.resolve();
+      assert.equal(E.L.tplImg, 'blob:tpl-a', 'tplImg populated on retry success');
+      assert.equal(mod.tplWaiting(), false, 'no longer waiting once tplImg is ready');
+      assert.equal(revs.length, 1, 'onTpl subscriber notified once after tplPreview finished');
 
-    // 3. Stale load race: start TPL_B, switch to null before TPL_B resolves -> TPL_B must NOT overwrite tplImg or bump rev.
-    let resolveB;
-    mod.setLoader(() => new Promise(r => { resolveB = r; }));
-    const planB = { setup: { classes: [], template: 'TPL_B' }, lessons: [], units: [], deflook: '', activities: [] };
-    mod.engine(planB);
-    const pB = mod.tplReady();
-    const planNone = { setup: { classes: [], template: null }, lessons: [], units: [], deflook: '', activities: [] };
-    mod.engine(planNone);
-    assert.equal(E.L.tplImg, null, 'clearing template clears tplImg immediately');
-    const revAfterClear = mod.tplRevision();
-    let staleRan = false;
-    resolveB({ tplPreview: async () => { staleRan = true; E.L.tplImg = 'blob:stale-b'; } });
-    await pB;
-    assert.equal(staleRan, false, 'stale tplPreview is skipped once template changed');
-    assert.equal(E.L.tplImg, null, 'tplImg stays null');
-    assert.equal(mod.tplRevision(), revAfterClear, 'no spurious notification from stale load');
+      // 3. Changing A -> B keeps good background (blob:tpl-a) until B is ready, then swaps once via microtask.
+      let resolveB;
+      mod.setLoader(() => { calls++; return new Promise(r => { resolveB = r; }); });
+      const planB = { setup: { classes: [], template: 'TPL_B' }, lessons: [], units: [], deflook: '', activities: [] };
+      mod.engine(planB);
+      assert.equal(E.L.tplImg, 'blob:tpl-a', 'good background preserved while new template loads');
+      assert.equal(mod.tplWaiting(), false, 'tplWaiting stays false while keeping previous good background');
+      assert.equal(revs.length, 1, 'no mid-render notify when starting A->B switch');
+      resolveB({ tplPreview: async () => { E.L.tplImg = 'blob:tpl-b'; } });
+      await mod.tplReady();
+      await Promise.resolve();
+      assert.equal(E.L.tplImg, 'blob:tpl-b', 'swapped directly to template B');
+      assert.equal(revs.length, 2, 'notified once when template B became ready');
+
+      // 4. Stale load race + template removal: start C, remove template before C resolves -> immediate null + deferred microtask notify.
+      let resolveC;
+      mod.setLoader(() => new Promise(r => { resolveC = r; }));
+      mod.engine({ setup: { classes: [], template: 'TPL_C' }, lessons: [], units: [], deflook: '', activities: [] });
+      const pC = mod.tplReady();
+      const revsBeforeRemove = revs.length;
+      mod.engine({ setup: { classes: [], template: null }, lessons: [], units: [], deflook: '', activities: [] });
+      assert.equal(E.L.tplImg, null, 'removing template clears tplImg');
+      assert.equal(revs.length, revsBeforeRemove, 'subscriber notification is deferred out of render');
+      await Promise.resolve();
+      assert.equal(revs.length, revsBeforeRemove + 1, 'subscriber notified asynchronously in microtask');
+      const revAfterRemove = mod.tplRevision();
+      let staleRan = false;
+      resolveC({ tplPreview: async () => { staleRan = true; E.L.tplImg = 'blob:stale-c'; } });
+      await pC;
+      await Promise.resolve();
+      assert.equal(staleRan, false, 'stale tplPreview is skipped once template removed');
+      assert.equal(E.L.tplImg, null, 'tplImg stays null');
+      assert.equal(mod.tplRevision(), revAfterRemove, 'no spurious notification from stale load');
+    } finally {
+      off();
+    }
   } finally {
-    off();
+    globalThis.window = origWin;
   }
 });
 

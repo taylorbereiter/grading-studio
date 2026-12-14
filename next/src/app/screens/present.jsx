@@ -28,7 +28,7 @@ import '../plan/present-lines.js';
 import { rosterNamesForPresent } from '../../crossings.js';
 import { nameKey } from '../../planning/plan.js';
 import { Slide, SLIDE_CSS } from '../plan/slide.jsx';
-import { engine } from '../../planning/engine.js';
+import { engine, tplPending, tplReady, onTpl } from '../../planning/engine.js';
 import { exampleUrl, isExample } from '../plan/examples.js';
 import '../plan/lines.js';
 
@@ -160,6 +160,14 @@ function resumeAt(l, slot) {
   return x && x.slide < l.slides.length && x.slide < x.of ? x.slide - 1 : 0;
 }
 export function Session({ p, l, slot, explicitClass, explicitDay, start, onSlide, onClose }) {
+  engine(p);
+  const [tplOk, setTplOk] = useState(() => !tplPending());
+  useEffect(() => {
+    if (tplOk) return;
+    let alive = true;
+    tplReady().then(() => { if (alive) setTplOk(true); });
+    return () => { alive = false; };
+  }, [tplOk]);
   const [progress, setProgress] = useState(null);
   // Keep the deck and its class together if another window edits the lesson while it is on screen.
   const [lesson] = useState(l);
@@ -168,6 +176,7 @@ export function Session({ p, l, slot, explicitClass, explicitDay, start, onSlide
     engine(p);
     return prSlotNow(lesson) || slot;
   });
+  if (!tplOk) return <div class="present" role="dialog" aria-modal="true" aria-busy="true" aria-label={t('plan.presenting', { title: lesson.title })} />;
   if (progress) return <GotTo p={p} {...progress} onClose={onClose} />;
   return <Present p={p} l={lesson} slot={selected} start={start ?? resumeAt(lesson, selected)} className={classOf(p, selected?.classId)?.name || ''}
     onClose={(i, result) => { onSlide(i); if (result) setProgress(result); else onClose(); }} />;
@@ -284,6 +293,8 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
     const fitEl = w.document.getElementById('fit'); if (!fitEl) return;
     const { i: at, blank: off } = st.current, sl = l.slides[at];
     if (off || !sl) { fitEl.innerHTML = ''; return; }
+    engine(p);
+    if (tplPending()) { tplReady().then(() => paint()); return; }
     const ex = sl.img && isExample(sl.img.src) ? sl.img.src : '', shown = ex ? { ...sl, img: { ...sl.img, src: exampleUrl(ex) || '' } } : sl;
     let html = ''; try { html = engine(p).slideHtml(shown, l, false); } catch (e) { console.error(e); }
     const k = Math.min(fitEl.clientWidth / 1280, fitEl.clientHeight / 720);
@@ -292,6 +303,7 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
     try { engine(p).slideFit(fitEl.querySelector('.ls-slide'), 'show'); } catch (e) { console.error(e); }
   }
   useEffect(() => { paint(); }, [i, blank, out]);
+  useEffect(() => onTpl(() => paint()), []);
   // Ending Present leaves a running timer in the corner of the app (plan/ptimer-float.jsx).
   function end() {
     try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch {}

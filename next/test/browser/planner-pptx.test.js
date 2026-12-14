@@ -1,16 +1,20 @@
-// Chrome E2E tests for lazy planpptx.js split:
-// 1. Cold Home and Calendar open without fetching planpptx.js or fflate when no custom slide template is set.
-// 2. Cold open directly to Present with a custom .pptx template updates the slide background once async template extraction finishes (R5).
-// 3. Blocking planpptx.js during Calendar "Download this week" aborts the ZIP download and shows the error toast (R6).
+// Chrome E2E tests for lazy planpptx.js split and template-user UX:
+// 1. Cold Home and Calendar load without fetching planpptx.js or fflate when no custom template is set.
+// 2. With a template set and planpptx delayed ~800 ms, no slide ever shows the default wood background, and each shows hers afterwards.
+// 3. Changing the template in Settings never passes through a frame with no background.
+// 4. Present's very first visible slide has her template background even with planpptx delayed ~800 ms.
+// 5. With planpptx failing, typing in the lesson editor does not re-render every slide or log per keystroke, and the background appears once the chunk becomes available.
+// 6. Blocking planpptx.js during Calendar "Download this week" aborts the ZIP download and shows the error toast.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const http = require('http'), fs = require('fs'), path = require('path');
+const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');
 const { zipOf } = require('../../../test/helpers/fixtures.js');
 const onDisk = require('./site-path');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', woff2: 'font/woff2', webp: 'image/webp', png: 'image/png', webmanifest: 'application/manifest+json' };
+let pptxDelayMs = 0;
 function serve() {
   const srv = http.createServer((req, res) => {
     let p = decodeURIComponent(req.url.split('?')[0]);
@@ -19,13 +23,15 @@ function serve() {
     const ok = /^\/(index|planner)\.html$|^\/(sw\.js|version\.json|manifest\.webmanifest)$|^\/icons\/[\w-]+\.png$|^\/lang\/[\w-]+\.js$|^\/next\/(index\.html|sw\.js|version\.json|dist\/[\w-]+\.(js|css|woff2|webp))$/.test(p) || onDisk.extra(p);
     const f = onDisk(p);
     if (!ok || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store' }); res.end(fs.readFileSync(f));
+    const send = () => {
+      res.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      res.end(fs.readFileSync(f));
+    };
+    if (pptxDelayMs > 0 && pptxChunks.some(c => p.endsWith('/' + c))) setTimeout(send, pptxDelayMs);
+    else send();
   });
   return new Promise(r => srv.listen(0, '127.0.0.1', () => { srv.unref(); r({ url: 'http://localhost:' + srv.address().port + '/', close: () => new Promise(d => { srv.closeAllConnections(); srv.close(d); }) }); }));
 }
-let browser, srv;
-before(async () => { srv = await serve(); browser = await launch(); });
-after(async () => { await browser.close(); await srv.close(); });
 
 function findChunks(predicate) {
   const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist', 'meta.json'), 'utf8'));
@@ -33,12 +39,78 @@ function findChunks(predicate) {
     .filter(([, o]) => Object.keys(o.inputs || {}).some(predicate))
     .map(([f]) => path.basename(f));
 }
+const pptxChunks = findChunks(i => i.endsWith('next/src/engines/planpptx.js'));
+const fflateChunks = findChunks(i => i.endsWith('node_modules/fflate/esm/browser.js'));
+
+const PNG_A = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const PNG_B = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+function makeTplZip(pngBuf, tag) {
+  return Buffer.from(zipOf({
+    'ppt/presentation.xml': Buffer.from('<p:presentation><!-- ' + tag + ' --></p:presentation>'),
+    'ppt/slideLayouts/slideLayout1.xml': Buffer.from('<p:sldLayout><p:cSld name="Title Slide"/></p:sldLayout>'),
+    'ppt/slideLayouts/slideLayout2.xml': Buffer.from('<p:sldLayout><p:cSld name="Title and Content"/></p:sldLayout>'),
+    'ppt/slideMasters/_rels/slideMaster1.xml.rels': Buffer.from('<Relationships><Relationship Target="../media/bg1.png"/></Relationships>'),
+    'ppt/media/bg1.png': pngBuf,
+  }));
+}
+const TPL_A_ZIP = makeTplZip(PNG_A, 'tpl-a');
+const TPL_B_ZIP = makeTplZip(PNG_B, 'tpl-b');
+const TPL_A_B64 = TPL_A_ZIP.toString('base64');
+
+async function seedLessonWithTemplate(page, b64) {
+  await page.evaluate(async tpl => {
+    localStorage.clear();
+    localStorage.setItem('gs.dataV', '1');
+    await new Promise((resolve, reject) => {
+      const req = indexedDB.open('gs-lessons', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+        if (!db.objectStoreNames.contains('lessons')) db.createObjectStore('lessons', { keyPath: 'id' });
+      };
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result, tx = db.transaction(['kv', 'lessons'], 'readwrite');
+        tx.objectStore('kv').put({
+          classes: [{ id: 'c1', name: 'Science 7', color: '#1F6FB2', meets: [{ dow: 1, start: '09:00', end: '10:00' }] }],
+          daysOff: [],
+          events: [],
+          template: tpl,
+          tplName: 'Deck A',
+        }, 'setup');
+        tx.objectStore('lessons').put({
+          id: 'les-tpl',
+          title: 'Cells and Microscopes',
+          slots: [{ classId: 'c1', date: '2026-10-05' }],
+          slides: [
+            { id: 's1', layout: 'title', title: 'Cells and Microscopes', body: '', fmt: 2 },
+            { id: 's2', layout: 'content', title: 'Parts of a Cell', body: 'Nucleus\nMembrane', fmt: 2 },
+            { id: 's3', layout: 'content', title: 'Exit Ticket', body: 'Name two organelles.', fmt: 2 },
+          ],
+          updated: Date.now(),
+        });
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+  }, b64);
+}
+
+let browser, srv, tmpDir;
+before(async () => {
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-pptx-e2e-'));
+  srv = await serve();
+  browser = await launch();
+});
+after(async () => {
+  pptxDelayMs = 0;
+  await browser.close();
+  await srv.close();
+  try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+});
 
 test('cold Home and Calendar load without requesting planpptx or fflate when no template is set', async () => {
-  const pptxChunks = findChunks(i => i.endsWith('next/src/engines/planpptx.js'));
-  const fflateChunks = findChunks(i => i.endsWith('node_modules/fflate/esm/browser.js'));
   assert.ok(pptxChunks.length >= 1 && fflateChunks.length >= 1, 'planpptx and fflate chunks exist');
-
   const ctx = await browser.createBrowserContext();
   try {
     const page = await ctx.newPage();
@@ -48,7 +120,7 @@ test('cold Home and Calendar load without requesting planpptx or fflate when no 
     page.on('request', req => reqs.push(req.url()));
     await page.setViewport({ width: 1366, height: 900 });
     await page.goto(srv.url + 'blank', { waitUntil: 'domcontentloaded' });
-    await page.evaluate(async () => {
+    await page.evaluate(() => {
       localStorage.clear();
       localStorage.setItem('gs.dataV', '1');
       localStorage.setItem('gs.lib', JSON.stringify({ classes: [{ id: 'c1', name: 'English 9', names: ['Ada Madeup'], units: [] }], loose: { id: '', units: [] }, me: {} }));
@@ -61,10 +133,8 @@ test('cold Home and Calendar load without requesting planpptx or fflate when no 
     await page.waitForSelector('.cal, .ph', { timeout: 20000 });
     await new Promise(r => setTimeout(r, 250));
 
-    const hitPptx = reqs.filter(u => pptxChunks.some(f => u.includes(f)));
-    const hitFflate = reqs.filter(u => fflateChunks.some(f => u.includes(f)));
-    assert.deepEqual(hitPptx, [], 'planpptx chunk must not be fetched on Home/Calendar without a template');
-    assert.deepEqual(hitFflate, [], 'fflate chunk must not be fetched on Home/Calendar without a template');
+    assert.deepEqual(reqs.filter(u => pptxChunks.some(f => u.includes(f))), [], 'planpptx chunk must not be fetched without a template');
+    assert.deepEqual(reqs.filter(u => fflateChunks.some(f => u.includes(f))), [], 'fflate chunk must not be fetched without a template');
     assert.deepEqual(pageErrors, []);
     await page.close();
   } finally {
@@ -72,70 +142,227 @@ test('cold Home and Calendar load without requesting planpptx or fflate when no 
   }
 });
 
-test('Present on a cold load updates slide background when async template extraction finishes', async () => {
+test('delayed planpptx (~800 ms): no slide ever shows the default wood background, and each shows hers afterwards', async () => {
   const ctx = await browser.createBrowserContext();
+  pptxDelayMs = 800;
   try {
-    const page = await ctx.newPage();
-    const pageErrors = [];
-    page.on('pageerror', e => pageErrors.push(e.message));
-    await page.setViewport({ width: 1366, height: 900 });
-    await page.goto(srv.url + 'blank', { waitUntil: 'domcontentloaded' });
-
-    const png1x1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-    const tplZip = zipOf({
-      'ppt/slideMasters/_rels/slideMaster1.xml.rels': Buffer.from('<Relationships><Relationship Target="../media/bg1.png"/></Relationships>'),
-      'ppt/media/bg1.png': png1x1,
-    });
-    const tplB64 = Buffer.from(tplZip).toString('base64');
-
-    await page.evaluate(async b64 => {
-      localStorage.clear();
-      localStorage.setItem('gs.dataV', '1');
-      await new Promise((resolve, reject) => {
-        const req = indexedDB.open('gs-lessons', 1);
-        req.onupgradeneeded = () => {
-          const db = req.result;
-          if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
-          if (!db.objectStoreNames.contains('lessons')) db.createObjectStore('lessons', { keyPath: 'id' });
-        };
-        req.onerror = () => reject(req.error);
-        req.onsuccess = () => {
-          const db = req.result, tx = db.transaction(['kv', 'lessons'], 'readwrite');
-          tx.objectStore('kv').put({
-            classes: [{ id: 'c1', name: 'Science 7', meets: [{ dow: 1, start: '09:00', end: '10:00' }] }],
-            daysOff: [],
-            events: [],
-            template: b64,
-          }, 'setup');
-          tx.objectStore('lessons').put({
-            id: 'les-tpl',
-            title: 'Cells and Microscopes',
-            slots: [{ classId: 'c1', date: '2026-10-05' }],
-            slides: [
-              { id: 's1', layout: 'title', title: 'Cells and Microscopes', body: '', fmt: 2 },
-              { id: 's2', layout: 'content', title: 'Parts of a Cell', body: 'Nucleus\nMembrane', fmt: 2 },
-            ],
-            updated: Date.now(),
-          });
-          tx.oncomplete = () => { db.close(); resolve(); };
-          tx.onerror = () => reject(tx.error);
-        };
-      });
-    }, tplB64);
+    const p1 = await ctx.newPage();
+    await p1.goto(srv.url + 'blank', { waitUntil: 'domcontentloaded' });
+    await seedLessonWithTemplate(p1, TPL_A_B64);
+    await p1.close();
 
     const p2 = await ctx.newPage();
+    const pageErrors = [];
     p2.on('pageerror', e => pageErrors.push(e.message));
     await p2.setViewport({ width: 1366, height: 900 });
-    await p2.goto(srv.url + 'next/#/lesson/les-tpl/present', { waitUntil: 'domcontentloaded' });
+    await p2.evaluateOnNewDocument(() => {
+      window.__obs = { sawDefaultWood: false, sawPlainWait: false, framesChecked: 0 };
+      const sample = () => {
+        const slides = document.querySelectorAll('.ls-slide');
+        if (slides.length) window.__obs.framesChecked++;
+        for (const sl of slides) {
+          const w = sl.querySelector('.ls-wood');
+          if (!w) continue;
+          const disp = getComputedStyle(w).display;
+          const hasBlob = /url\(["']?blob:/.test(w.style.backgroundImage || '');
+          if (disp === 'none' && !hasBlob) window.__obs.sawPlainWait = true;
+          if (disp !== 'none' && !hasBlob) window.__obs.sawDefaultWood = true;
+        }
+      };
+      new MutationObserver(sample).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'] });
+      const loop = () => { sample(); requestAnimationFrame(loop); };
+      requestAnimationFrame(loop);
+    });
 
+    await p2.goto(srv.url + 'next/#/lesson/les-tpl', { waitUntil: 'domcontentloaded' });
     await p2.waitForFunction(() => {
-      const w = document.querySelector('.ls-slide .ls-wood');
-      return !!w && /url\(["']?blob:/.test(w.style.backgroundImage || '');
+      const ws = [...document.querySelectorAll('.ls-slide .ls-wood')];
+      return ws.length >= 2 && ws.every(w => getComputedStyle(w).display !== 'none' && /url\(["']?blob:/.test(w.style.backgroundImage || ''));
     }, { timeout: 20000 });
 
-    const bg = await p2.$eval('.ls-slide .ls-wood', el => el.style.backgroundImage);
-    assert.match(bg, /blob:/, 'Present slide 1 shows extracted template background image: ' + bg);
+    const obs = await p2.evaluate(() => window.__obs);
+    assert.equal(obs.sawDefaultWood, false, 'no slide may ever show the built-in default wood background while planpptx is delayed');
+    assert.equal(obs.sawPlainWait, true, 'slides rendered cleanly with .ls-wood hidden during the 800 ms delay');
     assert.deepEqual(pageErrors, []);
+    await p2.close();
+  } finally {
+    pptxDelayMs = 0;
+    await ctx.close();
+  }
+});
+
+test('changing the template in Settings never passes through a frame with no background', async () => {
+  const ctx = await browser.createBrowserContext();
+  try {
+    const pLesson = await ctx.newPage();
+    const pageErrors = [];
+    pLesson.on('pageerror', e => pageErrors.push(e.message));
+    await pLesson.setViewport({ width: 1366, height: 900 });
+    await pLesson.goto(srv.url + 'blank', { waitUntil: 'domcontentloaded' });
+    await seedLessonWithTemplate(pLesson, TPL_A_B64);
+
+    // Open Lesson and wait until Template A background is painted.
+    await pLesson.goto(srv.url + 'next/#/lesson/les-tpl', { waitUntil: 'domcontentloaded' });
+    await pLesson.waitForFunction(() => {
+      const w = document.querySelector('.ls-slide .ls-wood');
+      return !!w && getComputedStyle(w).display !== 'none' && /url\(["']?blob:/.test(w.style.backgroundImage || '');
+    }, { timeout: 20000 });
+    const bgA = await pLesson.$eval('.ls-slide .ls-wood', el => el.style.backgroundImage);
+
+    // Start observing every mutation and frame on the live Lesson tab before changing template in Settings.
+    await pLesson.evaluate(() => {
+      window.__swap = { sawBlank: false, seenBgs: [] };
+      const check = () => {
+        const ws = [...document.querySelectorAll('.ls-slide .ls-wood')];
+        for (const w of ws) {
+          const disp = getComputedStyle(w).display;
+          const bg = w.style.backgroundImage || '';
+          if (disp === 'none' || !/url\(["']?blob:/.test(bg)) window.__swap.sawBlank = true;
+          else if (!window.__swap.seenBgs.includes(bg)) window.__swap.seenBgs.push(bg);
+        }
+      };
+      new MutationObserver(check).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'] });
+      const tick = () => { check(); requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    });
+
+    // Open Settings > Timetable in a second tab and upload Template B, then Save.
+    const tplBFile = path.join(tmpDir, 'Deck B.pptx');
+    fs.writeFileSync(tplBFile, TPL_B_ZIP);
+    const pSet = await ctx.newPage();
+    pSet.on('pageerror', e => pageErrors.push(e.message));
+    await pSet.setViewport({ width: 1366, height: 900 });
+    await pSet.goto(srv.url + 'next/#/settings/timetable', { waitUntil: 'domcontentloaded' });
+    await pSet.waitForSelector('input[data-tpl]', { timeout: 20000 });
+    await (await pSet.$('input[data-tpl]')).uploadFile(tplBFile);
+    await pSet.waitForFunction(() => /Deck B/.test(document.body.innerText), { timeout: 15000 });
+    await pSet.click('[data-focus="save-timetable"]');
+
+    // Wait for the live Lesson tab to switch to Template B's new blob URL.
+    await pLesson.waitForFunction(oldBg => {
+      const w = document.querySelector('.ls-slide .ls-wood');
+      const bg = w && w.style.backgroundImage || '';
+      return /url\(["']?blob:/.test(bg) && bg !== oldBg;
+    }, { timeout: 20000 }, bgA);
+    await new Promise(r => setTimeout(r, 150));
+
+    const swap = await pLesson.evaluate(() => window.__swap);
+    assert.equal(swap.sawBlank, false, 'changing template in Settings must never pass through a blank/no-background frame');
+    assert.ok(swap.seenBgs.length >= 2, 'saw both Template A and Template B backgrounds: ' + JSON.stringify(swap.seenBgs));
+    assert.deepEqual(pageErrors, []);
+    await pSet.close();
+    await pLesson.close();
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('Present on a cold load with delayed planpptx (~800 ms) shows her template background on its very first visible slide', async () => {
+  const ctx = await browser.createBrowserContext();
+  pptxDelayMs = 800;
+  try {
+    const p1 = await ctx.newPage();
+    await p1.goto(srv.url + 'blank', { waitUntil: 'domcontentloaded' });
+    await seedLessonWithTemplate(p1, TPL_A_B64);
+    await p1.close();
+
+    const p2 = await ctx.newPage();
+    const pageErrors = [];
+    p2.on('pageerror', e => pageErrors.push(e.message));
+    await p2.setViewport({ width: 1366, height: 900 });
+    await p2.evaluateOnNewDocument(() => {
+      window.__pres = { firstSeenHasBg: null, sawSlideWithoutBg: false };
+      const check = () => {
+        const slides = document.querySelectorAll('.present .ls-slide');
+        for (const sl of slides) {
+          const w = sl.querySelector('.ls-wood');
+          const hasBg = !!w && getComputedStyle(w).display !== 'none' && /url\(["']?blob:/.test(w.style.backgroundImage || '');
+          if (window.__pres.firstSeenHasBg === null) window.__pres.firstSeenHasBg = hasBg;
+          if (!hasBg) window.__pres.sawSlideWithoutBg = true;
+        }
+      };
+      new MutationObserver(check).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'] });
+      const tick = () => { check(); requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    });
+
+    await p2.goto(srv.url + 'next/#/lesson/les-tpl/present', { waitUntil: 'domcontentloaded' });
+    await p2.waitForFunction(() => {
+      const w = document.querySelector('.present .ls-slide .ls-wood');
+      return !!w && getComputedStyle(w).display !== 'none' && /url\(["']?blob:/.test(w.style.backgroundImage || '');
+    }, { timeout: 20000 });
+
+    const pres = await p2.evaluate(() => window.__pres);
+    assert.equal(pres.firstSeenHasBg, true, 'Present very first visible slide must already have the template background');
+    assert.equal(pres.sawSlideWithoutBg, false, 'Present must never render a slide frame without the template background');
+    assert.deepEqual(pageErrors, []);
+    await p2.close();
+  } finally {
+    pptxDelayMs = 0;
+    await ctx.close();
+  }
+});
+
+test('with planpptx failing, typing in the lesson editor does not re-render every slide or log per keystroke, and recovers once available', async () => {
+  const ctx = await browser.createBrowserContext();
+  try {
+    const p1 = await ctx.newPage();
+    await p1.goto(srv.url + 'blank', { waitUntil: 'domcontentloaded' });
+    await seedLessonWithTemplate(p1, TPL_A_B64);
+    await p1.close();
+
+    let blockPptx = true;
+    let pptxAttempts = 0;
+    const p2 = await ctx.newPage();
+    const consoleErrors = [];
+    p2.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });
+    await p2.setRequestInterception(true);
+    p2.on('request', req => {
+      if (pptxChunks.some(f => req.url().includes(f))) {
+        pptxAttempts++;
+        if (blockPptx) req.abort('failed');
+        else req.continue();
+      } else req.continue();
+    });
+    await p2.setViewport({ width: 1366, height: 900 });
+    await p2.goto(srv.url + 'next/#/lesson/les-tpl/edit', { waitUntil: 'domcontentloaded' });
+    await p2.waitForSelector('.ed-form [data-box="title"]', { timeout: 20000 });
+    await p2.waitForSelector('.ed-list [data-slide-i="1"] .ls-slide', { timeout: 20000 });
+    await new Promise(r => setTimeout(r, 300));
+
+    const errorsBefore = consoleErrors.length;
+    const attemptsBefore = pptxAttempts;
+
+    // Watch slide 2 and slide 3 thumbnails for any DOM mutations while typing into slide 1's title.
+    await p2.evaluate(() => {
+      window.__thumbMuts = 0;
+      const targets = [
+        document.querySelector('.ed-list [data-slide-i="1"] .ls-slide'),
+        document.querySelector('.ed-list [data-slide-i="2"] .ls-slide'),
+      ].filter(Boolean);
+      for (const el of targets) {
+        new MutationObserver(() => { window.__thumbMuts++; }).observe(el, { subtree: true, childList: true, attributes: true });
+      }
+    });
+
+    await p2.click('.ed-form [data-box="title"]');
+    await p2.keyboard.type(' Extra', { delay: 40 });
+    await new Promise(r => setTimeout(r, 250));
+
+    const errorsDuringTyping = consoleErrors.length - errorsBefore;
+    const attemptsDuringTyping = pptxAttempts - attemptsBefore;
+    const thumbMuts = await p2.evaluate(() => window.__thumbMuts);
+    assert.equal(attemptsDuringTyping, 0, 'typing in editor must not retry failed planpptx chunk per keystroke');
+    assert.equal(errorsDuringTyping, 0, 'typing in editor must not log console errors per keystroke');
+    assert.equal(thumbMuts, 0, 'typing into slide 1 must not re-render untouched slides 2 and 3');
+
+    // Now chunk becomes available and browser comes back online -> background appears cleanly!
+    blockPptx = false;
+    await p2.evaluate(() => window.dispatchEvent(new Event('online')));
+    await p2.waitForFunction(() => {
+      const ws = [...document.querySelectorAll('.ls-slide .ls-wood')];
+      return ws.length >= 3 && ws.every(w => getComputedStyle(w).display !== 'none' && /url\(["']?blob:/.test(w.style.backgroundImage || ''));
+    }, { timeout: 20000 });
     await p2.close();
   } finally {
     await ctx.close();
@@ -145,9 +372,7 @@ test('Present on a cold load updates slide background when async template extrac
 test('weekly export with PPTX chunk blocked aborts download and shows error toast', async () => {
   const ctx = await browser.createBrowserContext();
   try {
-    const pptxChunk = findChunks(i => i.endsWith('next/src/engines/planpptx.js'));
-    assert.ok(pptxChunk.length >= 1, 'located planpptx chunk in dist/meta.json');
-
+    assert.ok(pptxChunks.length >= 1, 'located planpptx chunk in dist/meta.json');
     const page = await ctx.newPage();
     const pageErrors = [];
     page.on('pageerror', e => pageErrors.push(e.message));
@@ -194,7 +419,7 @@ test('weekly export with PPTX chunk blocked aborts download and shows error toas
     p2.on('pageerror', e => pageErrors.push(e.message));
     await p2.setRequestInterception(true);
     p2.on('request', req => {
-      if (pptxChunk.some(f => req.url().includes(f))) req.abort('failed');
+      if (pptxChunks.some(f => req.url().includes(f))) req.abort('failed');
       else req.continue();
     });
     await p2.setViewport({ width: 1366, height: 900 });
