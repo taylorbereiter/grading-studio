@@ -107,8 +107,11 @@ test('without folder upload or linking, files, ZIPs and manual backups remain av
     await h.open(p, 'settings/saving');
     await p.waitForSelector('[data-svwhere]');
     assert.equal(await p.$('[data-svpick], [data-svhistpick]'), null);
+    await resize(p, 1024, 768);
+    assert.ok(await p.$('[data-svwhere] > p.mute'), 'keep the desktop folder explanation');
     for (const [w, height] of sizes) {
       await resize(p, w, height);
+      assert.equal(await p.$('[data-svwhere] > p.mute'), null);
       await p.$eval('main', e => { e.scrollTop = 0; });
       await check(p, '.setnav [aria-current=page]');
       await reach(p, '[data-svtake]');
