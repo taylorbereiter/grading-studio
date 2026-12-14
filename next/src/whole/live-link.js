@@ -35,7 +35,8 @@ const SIGNAL_APP = 'Grading Studio live-link';
 const CHANNEL_LABEL = 'gs-live';
 
 const DEFAULTS = {
-  pollConnectingMs: 500,
+  pollConnectingMs: 120,
+  pollIdleConnectMs: 500,
   pollDirectMs: 120000,
   connectWindowMs: 15000,
   backoffStepsMs: [15000, 30000, 60000, 120000],
@@ -117,6 +118,7 @@ export function createLiveLink(options = {}) {
   let pollTimer = null;
   let connectDeadline = 0;
   let backoffIdx = 0;
+  let idlePolls = 0;
   let tickBusy = false;
   let tickQueued = false;
   let lastPresenceAt = 0;
@@ -216,7 +218,9 @@ export function createLiveLink(options = {}) {
       const base = cfg.backoffStepsMs[idx];
       return base + Math.floor(Math.random() * Math.min(2000, base * 0.1));
     }
-    return cfg.pollConnectingMs;
+    // Poll fast while actively handshaking; gently relax if no remote peer has appeared yet.
+    if (idlePolls <= 4) return cfg.pollConnectingMs;
+    return Math.min(cfg.pollIdleConnectMs, cfg.pollConnectingMs + (idlePolls - 4) * 80);
   }
 
   // --- Drive signaling file helpers ---
@@ -473,6 +477,7 @@ export function createLiveLink(options = {}) {
       // Rotate epoch so the remote side recognizes a fresh reconnect immediately.
       myGen = makeGen();
       lastPresenceAt = 0;
+      idlePolls = 0;
       connectDeadline = nowFn() + cfg.connectWindowMs;
       backoffIdx = 0;
       setState('connecting');
@@ -802,6 +807,8 @@ export function createLiveLink(options = {}) {
       }
 
       const sawRemote = await processDoc(doc, docVer);
+      if (sawRemote || peers.size > 0) idlePolls = 0;
+      else idlePolls++;
 
       if (hasOpenPeer()) {
         recomputeState();
