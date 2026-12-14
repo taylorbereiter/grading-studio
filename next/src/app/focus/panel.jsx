@@ -4,7 +4,8 @@
 import { h, Fragment } from 'preact';
 import { Button, Icon, IconButton, Select } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
-import { engine as E, focusConf, lessonReady } from '../../students/focus.js';
+import { engine as E } from '../../students/focus.js';
+import { focusConf, lessonReady } from '../../students/focus-write.js';
 import { todoChange } from '../../students/todo.js';
 import { href } from '../router.js';
 import { Start, Goal, Ring, sgText } from './start.jsx';

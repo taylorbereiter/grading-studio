@@ -3,7 +3,7 @@
 // under the brief's 25, adding and taking off sit in the lesson's ⋯ menu (slotItems); a lesson on no class shows + Class itself.
 // Kept as the current Planner keeps them: slots [{ classId, date }] in date order, never the same one twice.
 import { h, Fragment } from 'preact';
-import { useState, useRef, useEffect } from 'preact/hooks';
+import { useState, useRef, useEffect, useLayoutEffect } from 'preact/hooks';
 import { Button, IconButton, Icon, Select, TextInput, Sheet, Menu, toast } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { toneOf } from '../colors.js';
@@ -157,7 +157,8 @@ function schoolLinks(E) {
 }
 export function LinkForm({ p, l, was, save, onClose }) {
   const E = engine(p), form = useRef(), [q, setQ] = useState(''), [u0, setU] = useState(was ? was.url : ''), [n0, setN] = useState(was ? was.name : ''), list = was ? [] : schoolLinks(E);
-  useEffect(() => { const b = form.current && form.current.querySelector('input'); if (b) b.focus(); }, []);
+  // Focused synchronously on mount (a layout effect, not a later one) so clicking Search before the next frame never loses focus back to the address box.
+  useLayoutEffect(() => { const b = form.current && form.current.querySelector('input'); if (b && !form.current.contains(document.activeElement)) b.focus(); }, []);
   const has = url => (l.links || []).some(x => x.url === url && (!was || x.id !== was.id));
   const keep = () => {
     const box = form.current ? [...form.current.querySelectorAll('input')] : [], u = E.lkUrl(box[0] ? box[0].value : ''), name = (box[1] ? box[1].value : '').trim().slice(0, 120);
