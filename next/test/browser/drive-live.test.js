@@ -85,6 +85,41 @@ async function tick(p, page = 0, x) {
   await p.mouse.click(...pt);
   return start;
 }
+async function ink(p, page = 0, student = 0) {
+  return p.evaluate((i, n) => __mark.state().batch.students[i].files[0].marks[n]?.length || 0, student, page);
+}
+async function comment(p, text) {
+  await p.focus('.mk-cmt');
+  await p.keyboard.type(text);
+  await p.keyboard.press('Escape');
+}
+async function undo(p, redo = false) {
+  await p.keyboard.down('Control');
+  if (redo) await p.keyboard.down('Shift');
+  await p.keyboard.press('z');
+  if (redo) await p.keyboard.up('Shift');
+  await p.keyboard.up('Control');
+}
+async function pick(p, i) {
+  await p.evaluate(i => document.querySelector('.mk-row[data-st="' + i + '"]').click(), i);
+  await p.waitForFunction(i => __mark.ready && __mark.state().cur === i && __mark.state().pages[0]?.bmp, {}, i);
+}
+async function watchInk(p, page = 0, x = 160) {
+  await p.evaluate((n, x) => {
+    const pg = __mark.state().pages[n], c = pg.canvas, ctx = c.getContext('2d'), k = c.width / (pg.W + pg.side);
+    const box = () => ctx.getImageData((x - 18) * k, 342 * k, 36 * k, 36 * k).data;
+    const old = box();
+    window.sawInk = 0;
+    function frame() {
+      if (pg.marks().length && box().some((v, i) => v !== old[i])) {
+        window.sawInk = performance.timeOrigin + performance.now();
+        return;
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }, page, x);
+}
 
 test('two visible marking devices check versions, batch saves and fetch a changed revision automatically', async t => {
   const { a, b, D } = await pair(t);
@@ -93,13 +128,120 @@ test('two visible marking devices check versions, batch saves and fetch a change
   await pause(2250);
   assert.equal(calls(D, b, 'read').length, before, 'unchanged version costs no media read');
   D.calls.length = 0;
+  await watchInk(b);
   const start = await tick(a);
   await tick(a, 0, 260);
   await until(() => onDrive(D)?.f[paths[0]]?.[0]?.length === 2, 'both marks sent', 4000);
   assert.equal(calls(D, a, 'write').length, 1);
   await until(() => calls(D, b, 'read').length, 'other device noticed the upload', 3000);
-  t.diagnostic('Edit to automatic download ' + (Date.now() - start) + ' ms');
+  await until(async () => await ink(b) === 2 && await b.evaluate(() => !!window.sawInk), 'both marks visible on the open paper', 1800);
+  const delay = Math.round(await b.evaluate(() => window.sawInk) - start);
+  t.diagnostic('Drive edit to visible ink ' + delay + ' ms');
+  assert.ok(delay < 5000);
+  const revision = D.etag;
+  await pause(2500);
+  assert.equal(D.etag, revision, 'taking ink in does not re-upload the work');
   assert.ok(!D.calls.some(c => c.page === b && c.method === 'POST'), 'phone sent no papers');
+});
+
+test('simultaneous marks on different pages of one paper converge and undo leaves the other device’s mark', async t => {
+  const { a, b, D } = await pair(t);
+  await Promise.all([tick(a), tick(b, 2)]);
+  const both = () => onDrive(D)?.f[paths[0]]?.[0]?.length && onDrive(D)?.f[paths[0]]?.[2]?.length;
+  await until(both, 'both pages on Drive');
+  await until(async () => await ink(a, 2) && await ink(b), 'both devices received the other page');
+  await undo(a);
+  await until(async () => !await ink(a) && await ink(a, 2), 'undo removed just the local mark');
+  await until(async () => !await ink(b) && await ink(b, 2), 'undo reached the other paper');
+  await undo(a, true);
+  await until(both, 'redo restored both pages on Drive');
+});
+
+test('incoming ink on the same page survives local undo and an incoming change during redo', async t => {
+  const { a, b } = await pair(t);
+  await Promise.all([tick(a, 0, 150), tick(b, 0, 320)]);
+  await until(async () => await ink(a) === 2 && await ink(b) === 2, 'both checks on the same page');
+  await undo(a);
+  await until(async () => await ink(a) === 1 && await ink(b) === 1, 'local undo on both devices');
+  assert.ok(await a.evaluate(() => __mark.state().pages[0].marks()[0].x > 300));
+  await tick(b, 0, 410);
+  await until(async () => await ink(a) === 2, 'another remote mark');
+  await undo(a, true);
+  assert.equal(await ink(a), 3, 'redo kept both remote marks');
+});
+
+test('two different comments on the same student stay separate for the teacher to choose', async t => {
+  const { a, b, D } = await pair(t);
+  const first = 'First draft', second = 'Another draft';
+  await Promise.all([comment(a, first), comment(b, second)]);
+  await until(() => onDrive(D)?.g.comment, 'one device sent its draft');
+  const other = onDrive(D).g.comment === first ? b : a;
+  await other.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await pause(300);
+  assert.equal(await a.$eval('.mk-cmt', el => el.value), first);
+  assert.equal(await b.$eval('.mk-cmt', el => el.value), second);
+  await other.evaluate(() => { location.hash = '#/settings/saving'; });
+  await other.waitForSelector('[data-svdrivedecide]', { timeout: 6000 });
+  await other.click('[data-svdrivedecide]');
+  await other.waitForSelector('.cf-row');
+  assert.equal(await other.$$eval('.cf-row', rows => rows.length), 1);
+  const words = await other.$eval('.cf-row', el => el.textContent);
+  assert.ok(words.includes(first) && words.includes(second), 'both versions shown');
+});
+
+test('concurrent edits to different students arrive without changing the selected student', async t => {
+  const { a, b, D } = await pair(t);
+  await pick(b, 1);
+  await Promise.all([tick(a), tick(b)]);
+  await until(() => onDrive(D)?.f[paths[0]] && onDrive(D, 1)?.f[paths[1]], 'both students reached Drive');
+  await until(async () => await ink(b) && await ink(a, 0, 1), 'both students on both devices');
+  assert.deepEqual(await Promise.all([a, b].map(p => p.evaluate(() => __mark.state().cur))), [0, 1]);
+});
+
+test('a comment in progress keeps its focus and caret, then takes ink without moving the paper', async t => {
+  const { a, b, D } = await pair(t);
+  await a.focus('.mk-cmt');
+  await a.keyboard.type('Keep writing');
+  const scroll = await a.evaluate(() => {
+    const s = __mark.state(), box = document.activeElement;
+    box.setSelectionRange(4, 4);
+    const paper = document.querySelector('.mk-paper');
+    paper.scrollTop = 420;
+    window.beforeInk = { paper, canvas: s.pages[0].canvas, zoom: s.zoom, box };
+    return paper.scrollTop;
+  });
+  await tick(b, 0, 235);
+  await until(() => onDrive(D)?.f[paths[0]], 'new ink on Drive');
+  await a.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await pause(500);
+  assert.deepEqual(await a.evaluate(() => {
+    const { box } = window.beforeInk;
+    return [document.activeElement === box, box.value, box.selectionStart, box.selectionEnd];
+  }), [true, 'Keep writing', 4, 4]);
+  assert.equal(await ink(a), 0);
+  await a.keyboard.type(' on'); await a.keyboard.press('Escape');
+  await until(() => ink(a), 'ink after leaving the box');
+  await until(async () => await b.$eval('.mk-cmt', el => el.value) === 'Keep on writing', 'comment on the other device');
+  assert.deepEqual(await a.evaluate(() => {
+    const s = __mark.state(), old = window.beforeInk;
+    return [old.paper.isConnected, s.pages[0].canvas === old.canvas, old.zoom === s.zoom, old.paper.scrollTop, old.box.value];
+  }), [true, true, true, scroll, 'Keep on writing']);
+  assert.equal(onDrive(D).g.comment, 'Keep on writing');
+});
+
+test('a copy using the previous sync can read a new mark and send back a comment', async t => {
+  const D = fakeDrive(), a = await device(t, D);
+  await tick(a);
+  await until(() => onDrive(D)?.f[paths[0]], 'new client saved a mark');
+  const old = await device(t, D, true, true);
+  assert.equal(await old.evaluate(() => __gs.state().batch.students[0].files[0].marks[0].length), 1);
+  await old.evaluate(() => {
+    __gs.state().batch.students[0].grade.comment = 'Earlier client';
+    return __gs.saveNow();
+  });
+  await settle(old); await old.evaluate(() => __gs.syncNow());
+  await until(async () => await a.$eval('.mk-cmt', el => el.value) === 'Earlier client', 'the open new client took the old comment');
+  assert.equal(await ink(a), 1);
 });
 
 test('a competing write between the version check and PATCH makes the writer merge again', async t => {
@@ -117,6 +259,46 @@ test('a competing write between the version check and PATCH makes the writer mer
   await until(() => onDrive(D)?.f[paths[0]]?.[0]?.length, 'writer retried');
   assert.ok(raced.match); assert.equal(D.refused, 1);
   assert.equal(onDrive(D, 1).g.comment, 'A second device');
+  assert.equal(await a.evaluate(() => __mark.state().batch.students[1].grade.comment), 'A second device');
+});
+
+test('an edit started while the receiving save lock is busy cannot be overwritten', async t => {
+  const { a, b, D } = await pair(t);
+  await b.evaluate(() => new Promise(resolve => {
+    navigator.locks.request('gs-save', () => new Promise(done => { window.unlock = done; resolve(); }));
+  }));
+  await tick(a);
+  await until(() => onDrive(D)?.f[paths[0]], 'upload complete');
+  await until(() => b.evaluate(async () => (await navigator.locks.query()).pending.some(l => l.name === 'gs-save')), 'receiver is waiting on the lock');
+  await tick(b, 2);
+  await b.evaluate(() => window.unlock());
+  await until(async () => await ink(b) && await ink(a, 2), 'both edits survived');
+  assert.equal(await ink(b, 2), 1);
+});
+
+test('a failed last-moment local read keeps local work intact and retries the same Drive revision', async t => {
+  const { a, b, D } = await pair(t);
+  await tick(b, 2);
+  await until(() => ink(a, 2), 'the first change reached the laptop');
+  await b.evaluate(id => {
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (key) {
+      if (this.name === 'work' && key === id) {
+        IDBObjectStore.prototype.get = get;
+        window.blocked = true;
+        throw new Error('Cannot read this record');
+      }
+      return get.call(this, key);
+    };
+  }, id);
+  await tick(a);
+  await until(() => b.evaluate(() => window.blocked), 'local read failed');
+  assert.equal(await ink(b), 0);
+  assert.equal(await ink(b, 2), 1);
+  const rev = D.etag;
+  await until(() => ink(b), 'same revision retried after failed local read');
+  assert.equal(await ink(b, 2), 1);
+  assert.equal(D.etag, rev);
 });
 
 test('a failed read after seeing a new version retries the same revision, respecting Retry-After', async t => {
@@ -135,7 +317,7 @@ test('a failed read after seeing a new version retries the same revision, respec
   await until(() => calls(D, b, 'read').some(c => c.at > failedAt), 'same version fetched again');
   const retry = D.calls.find(c => c.page === b && c.at > failedAt);
   assert.ok(retry.at - failedAt >= 5950, 'focus respects server pause');
-  await pause(250);
+  await until(() => ink(b), 'the retried download appeared on the open paper');
   assert.equal(D.etag, rev);
 });
 

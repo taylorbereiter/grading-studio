@@ -26,7 +26,7 @@ export async function addedDates(A, B) {
 }
 // One download's row of a merge. src gives the bytes: papers(id), added(id, k), edit(id, path). hold: the marking screen's note of
 // the download open there ({ id, seen }), so it knows a write was its own window's.
-export async function applyRow(row, src, from, hold) {
+export async function applyRow(row, src, from, hold, current) {
   const { id } = row;
   if (row.kind === 'gone') { if (row.onA) { const tb = tombs(); tb[id] ||= { t: row.t, name: row.name, v: {} }; takeTombs(tb, from); await dropDownload(id, from); } return; }
   if (row.kind === 'askGone' || row.kind === 'onlyA' && !row.toA) return;
@@ -40,7 +40,7 @@ export async function applyRow(row, src, from, hold) {
   for (const k of row.files.dropA) await takeAdded(id + '|' + k, null, from);
   for (const p of row.edits.fromB) { const rec = await src.edit(id, p); if (rec) await takeEdit(id + '|' + p, rec, from); }
   for (const p of row.edits.dropA) await takeEdit(id + '|' + p, null, from);
-  if (row.work && row.toA) { const v = await takeWork(id, row.work, from); if (hold && hold.id === id) hold.seen = v; }
+  if (row.work && row.toA) { const v = await takeWork(id, row.work, from, current); if (hold && hold.id === id) hold.seen = v; }
   if (m && JSON.stringify(m) !== JSON.stringify(row.ma)) await takeMeta(id, m, from);
 }
 // One kept paper's bytes: whole, or put together from its pieces (a big download, "id|file|piece").

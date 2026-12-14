@@ -17,9 +17,10 @@ import { takePlan, savePref } from '../planning/write.js';
 import { setText as lsSet, json as lsJson, textStrict } from '../shared/ls.js';
 import { devId } from '../shared/tabs.js';
 import { onSaved } from '../shared/saved.js';
-import { openHold, flushOpen } from '../app/openwork.js';
+import { flushOpen } from '../app/openwork.js';
 import { sampleOn } from '../app/sample.js';
 import { driveClock } from './drive-clock.js';
+import { activePaper, liveScreen, planLive, applyLive, rememberLive, resetLive, deferLive, waitingLive, marking, paperId, changePaper, afterClosing } from './live-work.js';
 
 const SYNC_NAME = 'grading-studio-sync.json';
 // A phone's screen (src/phone.js PHONE): it sends no papers and makes no copies of big lessons for itself.
@@ -82,7 +83,8 @@ async function planOf() {
 async function once(choice) {
   setState('syncing');
   await import('./papers.js');
-  await flushOpen();
+  const ui = await liveScreen();
+  if (!ui || !ui.editing()) await flushOpen();
   const M = await engine();
   const got = await read(), B = got && got.app === 'Grading Studio sync' ? { work: got.work || {}, meta: got.meta || {}, tomb: got.tomb || {}, added: dvAdded(got.files), edits: {}, lib: got.lib, ls: got.ls || {} } : null;
   // An unreadable Planner file must stop the sync before grading changes
@@ -94,16 +96,40 @@ async function once(choice) {
     B.edits = A.edits;   // Word edits stay on the computer they were made on
     await addedDates(A, B);
     const v0 = S.libVer, original = textStrict('gs.lib');
+    // driveMerge can remap a class id in place. Retain the actual inputs
+    // so even a row opened during a download is checked before the write.
+    const before = A.work;
+    A.work = Object.fromEntries(Object.entries(before).map(([id, w]) => [id, { ...w }]));
+    const live = planLive(A, B);
     const { libm, plan, asks } = M.driveMerge(A, B, libNow(), dev, now, choice && choice.email === G.email ? choice : null);
     if (asks) {
       S.questions = { email: G.email, asks }; setState('not');
       return;
     }
     rows = plan.rows; tomb = plan.tomb;
-    // The download open on screen keeps what's there; it takes what came in the next time round, once it's closed.
-    const hold = openHold(), open = hold && hold.id;
+    // Only a confirmed local commit can advance the checked revision.
+    // A stroke or pending save puts the decision off, never the edit.
+    const hold = activePaper(), open = hold?.id;
+    const paper = rows.find(row => row.id === open);
+    if (live.joined) rows.find(row => row.id === live.id).toB = true;
+    if (paper && (paper.toA || paper.kind === 'gone')) {
+      const applied = await applyLive(hold, paper, live);
+      if (applied === false) {
+        deferLive(hold, () => syncNow(choice));
+        return false;
+      }
+      if (!applied) {
+        // A removed file, changed rubric or other structural edit is
+        // applied by the full row reader after leaving this screen.
+        afterClosing(() => syncNow(choice));
+        if (paper.kind === 'gone') return false;
+      }
+    }
     const came = rows.filter(r => r.kind === 'new' || r.kind === 'gone' && r.onA || r.toA || (r.meta && JSON.stringify(r.meta) !== JSON.stringify(r.ma)));
-    for (const row of came) if (row.id !== open && row.kind !== 'askGone') await applyRow(row, P.source(got.files || {}), 'sync', hold);
+    for (const row of came) if (row.id !== open && row.kind !== 'askGone') {
+      await applyRow(row, P.source(got.files || {}), 'sync', null, prev =>
+        (!prev || row.id !== paperId()) && JSON.stringify(prev) === JSON.stringify(before[row.id] || null));
+    }
     // a library saved while the rows above were written: merged in again, so the copy taken before doesn't write over it
     if (S.libVer !== v0 || original !== textStrict('gs.lib')) {
       const again = M.mergeLib(libNow(), libm.lib, { a: A.work, b: B.work, dev, now });
@@ -151,6 +177,7 @@ async function once(choice) {
     const t = await planSync(out.planT, M);
     if (t !== out.planT) { out.planT = t; await write(JSON.stringify(out)); }
   }
+  rememberLive(out);
   S.questions = null;
   coord('gs.syncAt', now);
   setState('synced');
@@ -161,12 +188,14 @@ async function once(choice) {
 // alone (or a failed download) is never enough to advance it.
 let checked, checking = false, generation = 0;
 const visible = () => GOK && G.email && !sampleOn() && !document.hidden && navigator.onLine !== false;
-const clock = driveClock({ visible, marking: () => /^#\/mark\//.test(location.hash), poll, send: () => syncNow() });
+const clock = driveClock({ visible, marking, poll, send: () => syncNow() });
 function failed(e) {
   console.warn(e);
   const auth = e?.why === 'signin' || e?.why === 'closed';
   setState(auth ? 'signin' : e?.why === 'away' ? 'away' : navigator.onLine === false ? 'offline' : 'not');
-  if (e?.status || e instanceof TypeError) clock.backoff(e?.retryAfter || 0);
+  // A failed final storage read is also an unfinished sync. Retry the
+  // revision even if neither device makes another edit.
+  if (!auth && e?.why !== 'away') clock.backoff(e?.retryAfter || 0);
 }
 async function poll() {
   if (!visible() || checking || S.busy || paused() || !gLive() || !S.file) return;
@@ -182,6 +211,7 @@ async function poll() {
 }
 export function syncNow(choice) {
   if (!G.email || sampleOn()) return Promise.resolve();
+  if (waitingLive() && !choice) return Promise.resolve();
   if (S.busy && choice) return S.busy.then(() => syncNow(choice));
   if (S.busy) { S.again = true; return S.busy; }
   if (navigator.onLine === false) { setState('offline'); return Promise.resolve(); }
@@ -191,7 +221,7 @@ export function syncNow(choice) {
   S.busy = (async () => {
     for (let tries = 1; started === generation; tries++) {
       try {
-        await once(choice);
+        if (await once(choice) === false) return;
         if (started === generation) { checked = S.file?.ver; clock.success(); }
         return;
       } catch (e) {
@@ -222,6 +252,7 @@ const PLAN_NAME = 'grading-studio-plan.json', PLAN_KEYS = ['setup', 'units', 'ba
 const PF = { file: null };
 export function resetSync() {
   ++generation; checked = undefined; clock.reset(); S.again = false;
+  resetLive();
   S.questions = S.file = PF.file = null;
   S.state = '';
 }
@@ -336,6 +367,13 @@ export function startDrive() {
     syncNow();
   };
   const leave = () => { G.quiet = true; clock.stop(); if (clock.pending() && G.email && gLive() && !sampleOn()) syncNow(); };
+  let opened = paperId();
+  window.addEventListener('hashchange', () => {
+    const id = paperId();
+    if (id === opened) return;
+    opened = id;
+    changePaper(() => { if (visible() && gLive()) syncNow(); });
+  });
   for (const k of ['pointerdown', 'keydown', 'wheel', 'hashchange']) window.addEventListener(k, clock.activity, { capture: true, passive: true });
   window.addEventListener('offline', () => { clock.stop(); if (G.email && !sampleOn()) setState('offline'); });
   window.addEventListener('online', back);

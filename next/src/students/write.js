@@ -121,13 +121,14 @@ export function saveWorkLeaving(id, change, { hold = null } = {}) {
   saved({ kind: 'work', id, side: 'students', data, before: prev });
   return true;
 }
-async function writeWork(id, data, M) {
+async function writeWork(id, data, M, incoming) {
   const idx = quickList.json({});
   const qid = id.replace(/^gs\.b\./, '');
   const old = textStrict(id), raw = JSON.stringify(data);
   const put = () => { try { quick.setText(qid, raw); return true; } catch (e) { if (e?.name === 'ReadOnly') throw e; return false; } };
   let ok = put();
   const stamp = tabs.stamp(id, data.t);
+  incoming?.(stamp);
   const current = () => tabs.savedStamp(id) === stamp && textStrict(id) === (ok ? raw : old);
   // A list row is not proof that the full copy includes a final edit. Verify
   // the actual durable record and re-read the quick copy AFTER the await.
@@ -150,7 +151,7 @@ async function writeWork(id, data, M) {
   let full = true;
   try {
     await work.put(data, id);
-    await metaAfter(id, data, M);
+    await metaAfter(id, data, M, incoming);
   } catch (e) { if (e && e.name === 'ReadOnly') throw e; console.error(e); full = false; }
   if (!current()) return { quick: ok, full, superseded: true };
   if (full && !ok) quick.remove(qid);
@@ -159,15 +160,44 @@ async function writeWork(id, data, M) {
 }
 
 // The download's row after its work was written (src/app/kept.js keepWork, metaFor): its counts from the work.
-async function metaAfter(id, data, M) {
+async function metaAfter(id, data, M, incoming) {
   const m0 = await meta.get(id), m = { ...(m0 || { id }), t: data.t }, students = (m0 && m0.n || 0) + (m0 && m0.joined || 0);
   m.n = students;
   delete m.fb; delete m.sent; delete m.sentT; delete m.joined; Object.assign(m, M.workCounts(data));
   if (m.joined) m.n = students - m.joined;
   delete m.ret; if (!(data.returned && data.returned.ok)) delete m.back;
   // the papers this save finished count toward today, and toward a focus session running (src/app/kept.js keepWork: fcSeen, fcGain)
-  try { await (await counter()).workCounted(id, m0, m); } catch (e) { console.error(e); }
+  if (!incoming) try { await (await counter()).workCounted(id, m0, m); } catch (e) { console.error(e); }
   await meta.put(m, id);
+}
+
+// An open paper taking a change from another device. Its revisions are
+// already stamped. Decide from the newest copy UNDER the ordinary save
+// lock. Publish the new screen and window stamp synchronously with the
+// quick copy, before another edit (even a closing tab's save) can run.
+export function receiveWork(hold, decide) {
+  const { id } = hold;
+  return oneAtATime(async () => {
+    const M = await merge(), prev = await newestWork(id);
+    check(id);
+    if (!prev) throw new CannotSave('missing', id);
+    if (deleted.json({})?.[id] || tabs.forgotSince(id, hold.opened)) throw new CannotSave('forgotten', id);
+    if (hold.behind || hold.bad || tabs.savedStamp(id) !== hold.seen) return false;
+    const change = decide(prev);
+    if (!change) return change;
+    const { data, apply, retry } = change;
+    data.t = Math.max(+prev.t + 1 || 0, data.t || Date.now());
+    const left = hold.left;
+    const r = await writeWork(id, data, M, stamp => {
+      hold.seen = stamp;
+      apply();
+    });
+    if (r.superseded || hold.left !== left) return false;
+    hold.seen = tabs.savedStamp(id);
+    if (!r.full) { retry(); throw new CannotSave('incoming', id); }
+    saved({ kind: 'work', id, side: 'students', from: 'sync', data, before: prev });
+    return true;
+  });
 }
 // One download's work put back as it was in an earlier copy (src/safe.js gbPut): a change made now on this computer, stamped to come
 // after everything the other copies have seen, so the folder and another window take it and never undo it. Its stamps from then are
@@ -419,9 +449,16 @@ export function saveWatchCodes(map) { check('gs.wlCodes'); watchCodes.setJson(ma
    syncOnce). Each write is what the current app writes for the same row, and says so with from: 'sync' (or 'folder'), so the copy
    it came from isn't sent the same thing straight back as news. */
 // A download's merged marks and scores: the full copy, the other windows told (this one too: hold.seen), the quick copy dropped.
-export async function takeWork(id, data, from = 'sync') {
+export async function takeWork(id, data, from = 'sync', current) {
+  if (current) return oneAtATime(async () => {
+    const prev = await newestWork(id);
+    if (!current(prev)) throw Object.assign(new Error('Changed while syncing'), { status: 412 });
+    return takeWork(id, data, from);
+  });
   check(id);
+  const before = textStrict(id);
   await work.put(data, id);
+  if (textStrict(id) !== before) throw Object.assign(new Error('Saved while closing'), { status: 412 });
   const st = tabs.stamp(id, data.t);
   quick.remove(id.replace(/^gs\.b\./, ''));
   const idx = quickList.json({}) || {}; if (id in idx) { delete idx[id]; quickList.setJson(idx); }
