@@ -12,11 +12,14 @@ import { onSaved } from '../../shared/saved.js';
 import './lines.js';
 import { toast } from '../../ui/index.js';
 import { micFor } from './dictate.js';
+import { dragFocus, input, refocus } from './focus.js';
+
+// The same inks appear in the toolbar, the Stamp menu and the on-paper editors.
+const colors = { red: 'mark.c_red', blue: 'mark.c_blue', green: 'mark.c_green', purple: 'mark.c_purple', black: 'mark.c_black', yellow: 'mark.c_yellow', pink: 'mark.c_pink' };
+export const colorName = k => colors[k] ? t(colors[k]) : k;
 
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 const button = (cls, attrs, text) => { const b = el('button', cls, { type: 'button', ...attrs }); if (text != null) b.textContent = text; return b; };
-const COLOR_NAME = { red: () => t('mark.c_red'), blue: () => t('mark.c_blue'), green: () => t('mark.c_green'), purple: () => t('mark.c_purple'), black: () => t('mark.c_black'), yellow: () => t('mark.c_yellow'), pink: () => t('mark.c_pink') };
-const colorName = k => (COLOR_NAME[k] ? COLOR_NAME[k]() : k);
 const r1 = v => Math.round(v * 10) / 10, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* a text box on the page */
@@ -41,23 +44,23 @@ export function editText(pg, m, isNew) {
     size.textContent = m.size; full.classList.toggle('on', !m.bw);
     for (const b of sws) { const on = TEXT_COLORS[b.dataset.tc] === m.color; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   };
-  pg.wrap.append(ta, hd, bar); fit(); ta.focus();
+  pg.wrap.append(ta, hd, bar); fit(); ta.focus({ preventScroll: input.touch });
   if (!isNew) K.snap(pg);
   ta.addEventListener('input', fit);
   hd.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation(); hd.setPointerCapture(e.pointerId);
     const r = pg.canvas.getBoundingClientRect();
     const mv = ev => { delete m.bwFull; m.bw = r1(clamp((ev.clientX - r.left) / pg.s - m.x, 24, pg.W - m.x - 6)); fit(); };
-    const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); ta.focus(); };
+    const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); refocus(ta); };
     hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
   });
-  bar.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (e.target.closest('[data-grip]')) K.gripDrag(e, bar, pg, m, fit, ta); });
+  bar.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (e.target.closest('[data-grip]')) K.gripDrag(e, bar, pg, m, fit, dragFocus(ta)); });
   bar.addEventListener('click', e => {
     const z = e.target.closest('[data-sz]'), disp = state().disp;
     if (z) { m.size = clamp(m.size + 2 * z.dataset.sz, 8, 40); disp.tsize = m.size; prefs.set('gs.disp', disp); }   // the next new box uses this size too
     if (e.target.closest('[data-full]')) delete m.bw;
     const tc = e.target.closest('[data-tc]'); if (tc) m.color = TEXT_COLORS[tc.dataset.tc];   // this box only; the pen keeps its own color
-    fit(); ta.focus();
+    fit(); refocus(ta);
   });
   ta.addEventListener('keydown', e => {
     if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229)) { e.preventDefault(); K.commitEditors(); }   // Enter finishes, Shift Enter is a new line
@@ -85,11 +88,11 @@ export function openNote(pg, m, isNew) {
   const ta = el('textarea', '', { placeholder: t('mark.comment_ph'), 'aria-label': t('mark.comment'), 'data-raw': '' }); ta.value = m.text;
   const inkRow = el('div', 'row ncol'); const inkL = el('span', 'lbl'); inkL.textContent = t('mark.color'); inkRow.append(inkL);
   for (const [k, v] of Object.entries(NOTE_COLORS)) inkRow.append(button('nsw', { 'data-nc': k, style: 'background:' + v, 'aria-pressed': v === m.color, title: colorName(k), 'aria-label': t('mark.comment_in', { c: colorName(k) }) }));
-  const rows = [lbl, ta, inkRow];
+  const rows = el('div', 'choices'); rows.append(inkRow);
   if (m.hl) {
     const hlRow = el('div', 'row ncol'); const hlL = el('span', 'lbl'); hlL.textContent = t('mark.highlight'); hlRow.append(hlL);
     for (const [k, v] of Object.entries(HL)) hlRow.append(button('nsw sq', { 'data-nh': k, style: 'background:' + v, 'aria-pressed': v === (m.hc || HL.yellow), title: colorName(k), 'aria-label': t('mark.highlight_in', { c: colorName(k) }) }));
-    rows.push(hlRow);
+    rows.append(hlRow);
   }
   const bankL = el('div', 'lbl', { 'data-bank': '' }); bankL.textContent = t('mark.saved_comments');
   const chips = el('div', 'chips');
@@ -97,7 +100,7 @@ export function openNote(pg, m, isNew) {
   foot.append(button('btn', { 'data-a': 'star', title: t('mark.save_reuse_tip') }, t('mark.save_reuse')), mic, el('span', 'sp'));
   if (!isNew) foot.append(button('btn', { 'data-a': 'del' }, t('mark.delete')));
   foot.append(button('btn primary', { 'data-a': 'ok' }, t('mark.done')));
-  pop.append(...rows, bankL, chips, foot);
+  rows.append(bankL, chips); pop.append(lbl, ta, rows, foot);
   // Its color can change at any time, new or old: shown on the paper straight away, kept with Done, put back on Escape.
   const was = { color: m.color, hc: m.hc, ly: m.ly };
   loadBank(); const bank = () => state().bank;
@@ -115,7 +118,7 @@ export function openNote(pg, m, isNew) {
   const y0 = Math.max(0, P.top - R.top) + 8, y1 = P.bottom - R.top - ph - 8;
   let y = sy + 12; if (y > y1 && top0 - ph - 12 >= y0) y = top0 - ph - 12;   // above the spot when there's no room below
   pop.style.left = clamp(sx + 12, x0, Math.max(x0, x1)) + 'px'; pop.style.top = clamp(y, y0, Math.max(y0, y1)) + 'px';
-  ta.focus({ preventScroll: true });
+  refocus(ta, { preventScroll: true });
   if (isNew) { pg.pending = m; K.redrawAll(); }
   const close = save => {
     mic.stop(); pop.remove(); use({ activeEditor: null });
@@ -129,7 +132,7 @@ export function openNote(pg, m, isNew) {
     if (text === m.text && i >= 0 && !recolored) { K.redrawAll(); return; }
     K.snap(pg); m.text = text; m.color = now.color; for (const k of ['hc', 'ly']) if (now[k] !== undefined) m[k] = now[k]; if (i < 0) a.push(m); K.changed(pg);
   };
-  use({ activeEditor: { commit: () => close(true), note: true, m, pg, ta } });
+  use({ activeEditor: { commit: () => close(true), note: true, m, pg, ta: dragFocus(ta) } });
   pop.addEventListener('pointerdown', e => e.stopPropagation());
   pop.addEventListener('keydown', e => {
     e.stopPropagation();
@@ -142,13 +145,13 @@ export function openNote(pg, m, isNew) {
       if (nc) m.color = NOTE_COLORS[nc.dataset.nc]; else m.hc = HL[nh.dataset.nh];
       for (const b of pop.querySelectorAll('[data-nc]')) b.setAttribute('aria-pressed', NOTE_COLORS[b.dataset.nc] === m.color);
       for (const b of pop.querySelectorAll('[data-nh]')) b.setAttribute('aria-pressed', HL[b.dataset.nh] === (m.hc || HL.yellow));
-      K.redrawAll(); ta.focus({ preventScroll: true }); return;
+      K.redrawAll(); refocus(ta, { preventScroll: true }); return;
     }
     const x = e.target.closest('[data-x]');
-    // the × goes with its chip: the box keeps the keyboard, so Esc and Enter still close it
-    if (x) { const gone = bank()[+x.dataset.x]; ta.focus({ preventScroll: true }); keepBank(t('mark.bank_remove'), l => l.filter(c => c !== gone), drawChips); return; }
+    // Keep Esc and Enter working after a mouse click on the ×. A touch leaves focus alone.
+    if (x) { const gone = bank()[+x.dataset.x]; refocus(ta, { preventScroll: true }); keepBank(t('mark.bank_remove'), l => l.filter(c => c !== gone), drawChips); return; }
     const ch = e.target.closest('.chip');
-    if (ch) { const txt = bank()[+ch.dataset.i]; ta.value = ta.value.trim() ? ta.value.trim() + ' ' + txt : txt; ta.focus(); return; }
+    if (ch) { const txt = bank()[+ch.dataset.i]; ta.value = ta.value.trim() ? ta.value.trim() + ' ' + txt : txt; refocus(ta); return; }
     const b = e.target.closest('[data-a]'); if (!b) return;
     if (b.dataset.a === 'star') {
       const txt = ta.value.trim(); if (!txt) return;

@@ -34,7 +34,7 @@
  "dictate.start": "Dictar",
  "dictate.stop": "Dejar de dictar",
  "dictate.listening": "Escuchando",
- "dictate.failed": "El dictado se ha detenido. Comprueba que el navegador puede usar el micrófono.",
+ "dictate.failed": "El dictado se detuvo. Puedes usar el micrófono del teclado.",
  "file.from_computer": "Desde este ordenador",
  "file.from_drive_pick": "Desde Google Drive",
  "file.link": "Enlace",

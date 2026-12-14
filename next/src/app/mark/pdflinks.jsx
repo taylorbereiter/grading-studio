@@ -328,7 +328,7 @@ export function copyLink(url) {
 }
 
 // Clickable link overlay rendered inside .pg over the PDF page (leaving the comments margin untouched).
-export function PageLinks({ pg }) {
+export function PageLinks({ pg, stamping }) {
   const [, bump] = useState(0);
   const rot = D.rotOf(pg.file, pg.idx);
   useEffect(() => {
@@ -340,8 +340,15 @@ export function PageLinks({ pg }) {
   const list = pg.links;
   if (!list || !list.length || !pg.W || !pg.H) return null;
   const pageFrac = (pg.W / (pg.W + pg.side)) * 100;
-  const down = (e, lk) => {
+  const menu = e => {
+    if (!pg.canvas || !pg.s) return;
+    const r = pg.canvas.getBoundingClientRect(), x = (e.clientX - r.left) / pg.s, y = (e.clientY - r.top) / pg.s;
+    if (state().openStampMenu) { e.preventDefault(); e.stopPropagation(); K.commitEditors(); state().openStampMenu(pg, x, y, e.clientX, e.clientY); }
+  };
+  const down = e => {
     if (e.button !== 0) return;
+    // Stamp sits over Select. A tap here must still reach Open link and Copy link.
+    if (stamping && (e.pointerType === 'touch' || e.pointerType === 'pen')) return menu(e);
     // In Select mode without Ctrl/Cmd, if a teacher mark sits on top of this link, let the teacher pick their mark instead of opening the URL.
     if (!(e.ctrlKey || e.metaKey) && state().tool === 'select' && pg.canvas && pg.s) {
       const r = pg.canvas.getBoundingClientRect(), x = (e.clientX - r.left) / pg.s, y = (e.clientY - r.top) / pg.s;
@@ -354,13 +361,12 @@ export function PageLinks({ pg }) {
     {list.map((lk, i) => <a key={i} class="pg-link" href={lk.url} target="_blank" rel="noopener noreferrer" data-pdflink={lk.url}
       title={lk.url} aria-label={t('mark.m_open_link') + ': ' + lk.host}
       style={{ left: (lk.x / pg.W * 100) + '%', top: (lk.y / pg.H * 100) + '%', width: (lk.w / pg.W * 100) + '%', height: (lk.h / pg.H * 100) + '%' }}
-      onPointerDown={e => down(e, lk)}
-      onClick={e => { if (e.defaultPrevented) return; e.stopPropagation(); }}
-      onContextMenu={e => {
-        if (!pg.canvas || !pg.s) return;
-        const r = pg.canvas.getBoundingClientRect(), x = (e.clientX - r.left) / pg.s, y = (e.clientY - r.top) / pg.s;
-        if (state().openStampMenu) { e.preventDefault(); e.stopPropagation(); K.commitEditors(); state().openStampMenu(pg, x, y, e.clientX, e.clientY); }
-      }} />)}
+      onPointerDown={down}
+      onClick={e => {
+        if (stamping && (e.pointerType === 'touch' || e.pointerType === 'pen')) e.preventDefault();
+        if (!e.defaultPrevented) e.stopPropagation();
+      }}
+      onContextMenu={menu} />)}
   </div>;
 }
 
