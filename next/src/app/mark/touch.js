@@ -10,7 +10,7 @@
 // the function that takes it all away again.
 import { prefs } from '../../students/prefs.js';
 import { input, keepTyping } from './focus.js';
-import { watchEditors } from './editor-view.js';
+import { gripDragged, watchEditors } from './editor-view.js';
 
 // The report can finish checking files between a touch and its click. Start
 // tracking on the marking screen, before the report module itself has loaded.
@@ -108,8 +108,9 @@ export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) 
   const down = e => {
     cancelAnimationFrame(tch.glide);
     // A drag to highlight words can suppress the next compatibility mouse
-    // click. Remember only a fresh finger press inside the comment field.
-    tch.field = e.isPrimary && e.pointerType === 'touch' && e.target.matches('.pop.on-paper textarea') ? e : null;
+    // click. Remember only a fresh finger press inside the open card.
+    tch.press = e.isPrimary && e.pointerType === 'touch' && e.target.closest('.pop.on-paper') ? e : null;
+    tch.tap = null;
     if (e.pointerType === 'pen') {
       // Her hand often lands a moment before the pencil does. Whatever it began (a line, or moving the page) stops here.
       if (!penSeen) { penSeen = true; prefs.set('gs.penSeen', true); }
@@ -136,6 +137,9 @@ export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) 
     }
   };
   const move = e => {
+    // Returning to the starting point after a drag is still a drag.
+    const press = tch.press;
+    if (press?.pointerId === e.pointerId && press.target.closest('.edgrip') && gripDragged(press, e)) tch.press = null;
     const f = tch.f.get(e.pointerId); if (!f) return;
     if (!tch.mode) {
       if (tch.pan && selecting() && Math.hypot(e.clientX - f.x, e.clientY - f.y) > 8) {
@@ -153,11 +157,18 @@ export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) 
     if (tch.mode === 'two' && tch.f.size === 2 && tch.d0 > 20) { const k = dist() / tch.d0; if (Math.abs(k - 1) > 0.04 || zoom() !== tch.z0) setZoom(tch.z0 * k); }
   };
   const up = e => {
-    const press = tch.field;
-    tch.field = null;
-    if (press && e.type === 'pointerup' && e.pointerId === press.pointerId && e.target === press.target &&
-        Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) <= 8 && document.activeElement !== e.target)
-      e.target.focus({ preventScroll: true });
+    const press = tch.press;
+    tch.press = null;
+    // The grip captures the pointer even when the press began on its label.
+    const grip = press?.target.closest('.edgrip');
+    if (press && e.type === 'pointerup' && e.pointerId === press.pointerId &&
+        (grip ? grip.contains(e.target) && !gripDragged(press, e) :
+          e.target === press.target && Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) <= 8)) {
+      if (e.target.matches('textarea') && document.activeElement !== e.target) e.target.focus({ preventScroll: true });
+      const action = e.target.closest('button,.chip');
+      if (action?.matches('.edgrip,.mic,.chip,[data-a=ok],[data-a=star]') && e.timeStamp - press.timeStamp < 500 &&
+          action.contains(document.elementFromPoint(e.clientX, e.clientY))) tch.tap = action;
+    }
     if (e.pointerType === 'pen') { penDown = Math.max(0, penDown - 1); penUpAt = performance.now(); return; }
     if (!tch.f.delete(e.pointerId)) return;
     if (tch.mode === 'one' && e.type === 'pointerup' && e.timeStamp - tch.last < 80) glide();
@@ -174,6 +185,11 @@ export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) 
   // A menu or an editor can appear under the finger before the compatibility
   // click. A lift must not choose a stamp, insert a saved comment or start typing.
   const release = e => {
+    // A fresh tap gets one action even when the browser drops its click.
+    // Only replace a click when we can cancel the browser's own.
+    const tap = tch.tap;
+    tch.tap = null;
+    if (e.cancelable && !e.defaultPrevented && tap?.contains(e.target)) { e.preventDefault(); tap.click(); }
     if (e.cancelable && e.target.matches('canvas,.pg-link') && document.querySelector('.mk-menu,.mk-paper .pop,.mk-paper .ed')) e.preventDefault();
   };
   P.addEventListener('contextmenu', context, true);
