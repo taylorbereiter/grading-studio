@@ -30,7 +30,6 @@ function size(pg, s) {
 // once the fold or pinch has settled. Copy the old image before letting it go.
 function prepare(pg, goal) {
   const c = pg.canvas;
-  pg.setBad?.(false);
   stopPage(pg);
   if (pg.coverKey !== goal.covers || (goal.covers && !pg.covers)) pg.covers = null;
   pg.coverKey = goal.covers;
@@ -71,6 +70,8 @@ async function paint(pg, goal) {
     pg.bmp = bmp; pg._bk = goal.key;
     pg.target = pg._task = null;
     D.draw(pg);
+    // Keep the message in place while a scroll or fold retries a failed page.
+    pg.setBad?.(false);
   } catch (e) {
     if (live() && e?.name !== 'RenderingCancelledException') {
       // Leave only this sheet blank. Never fall back to the uncovered PDF.

@@ -290,30 +290,51 @@ function observeFailures() {
 for (const source of ['PDF render', 'cover lookup']) {
   test('a failed ' + source + ' leaves only that page blank, logs the error and keeps names hidden', () => visit('2', async (p, errors) => {
     await manualCover(p);
+    await saved(p);
     await p.evaluate(observeFailures);
     await p.evaluate(watchCovers);
     await p.evaluate(source => {
       const { page } = __mark.state().pages[0];
-      const fail = () => Promise.reject(new Error('intentional page fault'));
-      if (source === 'PDF render') page.render = () => ({ promise: fail(), cancel() {} });
-      else {
-        page.getTextContent = fail;
-        localStorage.setItem('gs.nameFind', 'true');
-        dispatchEvent(new StorageEvent('storage', { key: 'gs.nameFind' }));
-      }
+      const key = source === 'PDF render' ? 'render' : 'getTextContent', original = page[key];
+      window.attempts = 0;
+      window.restorePage = () => { page[key] = original; };
+      page[key] = () => {
+        attempts++;
+        const promise = new Promise((_, reject) => setTimeout(() => reject(new Error('intentional page fault')), 120));
+        return key === 'render' ? { promise, cancel() {} } : promise;
+      };
+      localStorage.setItem('gs.nameFind', 'true');
+      dispatchEvent(new StorageEvent('storage', { key: 'gs.nameFind' }));
     }, source);
-    if (source === 'PDF render') await resize(p, sequence[1]);
-    await p.waitForSelector('.pg [role=status]', { timeout: 5000 });
-    await frames(p);
+    const status = await p.waitForSelector('.pg [role=status]', { timeout: 5000 });
+    await sleep(5000); // Neither the status update nor releasing the canvas should start a retry.
+    assert.equal(await p.evaluate(() => attempts), 1);
+    assert.equal(errors.length, 1);
+    assert.ok((await p.evaluate(() => coverPixels())).every(([a]) => a === 17));
+    const r = await (await p.$('.mk-paper')).boundingBox();
+    await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+    for (const deltaY of [1600, -1600]) {
+      const before = await p.evaluate(() => attempts);
+      await p.mouse.wheel({ deltaY });
+      await p.waitForFunction(n => attempts > n && !__mark.state().pages[0].wanted, { timeout: 5000 }, before);
+      if (deltaY > 0) await shown(p, 1);
+      await frames(p);
+      // Reusing the same line means no flash of an empty sheet during a retry.
+      assert.ok(await status.evaluate(el => el.isConnected));
+    }
     assert.deepEqual(await p.evaluate(() => {
       const pg = __mark.state().pages[0];
-      return [!!pg.bmp, !!pg.target, !!pg._task, pg.canvas.width, pg.canvas.height, rejected];
-    }), [false, false, false, 0, 0, []]);
-    assert.ok((await p.evaluate(() => coverPixels(true))).every(([a]) => a === 17));
-    assert.ok(errors.length && errors.every(s => s.includes('intentional page fault')), JSON.stringify(errors));
+      return [!!pg.bmp, !!pg.target, !!pg._task, pg.canvas.width, pg.canvas.height, rejected, coverPixels()];
+    }), [false, false, false, 0, 0, [], []]);
+    assert.equal(errors.length, await p.evaluate(() => attempts));
+    assert.ok(errors.every(s => s.includes('intentional page fault')), JSON.stringify(errors));
+    await p.evaluate(() => restorePage());
     errors.length = 0;
-    await p.evaluate(() => __mark.state().pages[1].canvas.scrollIntoView({ block: 'center' }));
-    await shown(p, 1);
+    await resize(p, sequence[1]);
+    await shown(p, 0);
+    await frames(p);
+    assert.deepEqual(await p.evaluate(() => coverPixels(true)), [[17, 255]]);
+    assert.equal(await p.$('.pg [role=status]'), null);
     assert.equal(await p.$('body > main[role=alert]'), null);
   }));
 }
