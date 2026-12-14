@@ -214,7 +214,11 @@ test('margin and Word comments commit the same formatted text through Done', asy
   });
   await p.mouse.click(x, y);
   const use = async s => {
+    const position = () => p.$eval(s, e => [e.offsetHeight, e.querySelector('textarea').offsetTop, e.querySelector('[data-a="ok"]').offsetTop]);
+    const initial = await position();
     await openMic(p, s + ' .mic');
+    await p.evaluate(() => rec.say('a long interim phrase to check the position of the controls', false));
+    assert.deepEqual(await position(), initial, 'tentative words leave Done and the line being edited in place');
     await p.evaluate(() => { rec.say('why question mark show me'); rec.onend(); });
     assert.equal(await p.$eval(s + ' textarea', e => e.value), 'Why? Show me.');
     await p.click(s + ' [data-a="ok"]');
@@ -270,8 +274,10 @@ for (const [width, height] of [[382, 580], [669, 867]]) {
     await p.waitForSelector(overall);
     await p.$eval(overall, b => b.scrollIntoView({ block: 'center' }));
     await reach(p, overall, '.mk-cmt');
+    const heightBefore = await p.$eval('.mk-cmt', e => e.offsetHeight);
     await openMic(p, overall, true);
     await p.evaluate(() => rec.say('good start', false));
+    assert.equal(await p.$eval('.mk-cmt', e => e.offsetHeight), heightBefore);
     await reach(p, overall, '.mk-cmt');
     assert.ok(await p.$eval('.mk-cbox .dictation-preview', e => {
       const a = e.getBoundingClientRect(), b = e.parentElement.querySelector('textarea').getBoundingClientRect();
@@ -285,12 +291,29 @@ for (const [width, height] of [[382, 580], [669, 867]]) {
     const mic = '.ed-notes .mic';
     await p.$eval(mic, b => b.scrollIntoView({ block: 'center' }));
     await reach(p, mic, '.ed-notes textarea');
+    const notesHeight = await p.$eval('.ed-notes textarea', e => e.offsetHeight);
     await openMic(p, mic, true);
+    await p.evaluate(() => rec.say('the next words are provisional and should stay inside the editor', false));
+    assert.equal(await p.$eval('.ed-notes textarea', e => e.offsetHeight), notesHeight);
     await reach(p, mic, '.ed-notes textarea');
     await p.evaluate(() => { rec.say('discuss the example'); rec.onend(); });
     assert.ok(await until(async () => (await k.lessonInDb(p, 'L3'))?.slides[0].notes === 'Discuss the example.'));
   });
 }
+
+test('unfocused slide text saves spoken paragraph breaks and undoes the session as one edit', async t => {
+  const p = await paper(t), k = kit(); k.srv = srv;
+  const lessons = structuredClone(LESSONS);
+  lessons.find(l => l.id === 'L3').slides[2].body = 'First idea.';
+  await p.goto(srv.url + 'blank'); await plantPlan(p, { lessons });
+  await k.edit(p, 'L3', 2);
+  await openMic(p, 'main .rtfield:has([data-box="body"]) .mic');
+  await p.evaluate(() => { rec.say('show the data new paragraph discuss'); rec.say('the trend'); rec.onend(); });
+  const body = async () => (await k.lessonInDb(p, 'L3'))?.slides[2].body;
+  assert.ok(await until(async () => await body() === 'First idea. Show the data.\n\nDiscuss the trend.'), await body());
+  await p.keyboard.down('Control'); await p.keyboard.press('z'); await p.keyboard.up('Control');
+  assert.ok(await until(async () => await body() === 'First idea.'), await body());
+});
 
 for (const exit of ['next student', 'close editor', 'route change', 'pagehide']) {
   test('confirmed phrases survive ' + exit + ' while still listening', async t => {

@@ -52,7 +52,7 @@ export function CommandBar() {
 
 /* ---------- dictation ---------- */
 // Keep the button cheap. The recognition and editing code loads on the first press.
-export function Mic({ target, onInsert, onListening }) {
+export function Mic({ target, onInsert }) {
   const [on, setOn] = useState(false), live = useRef(), selection = useRef();
   useEffect(() => () => { live.current?.cancel?.(); live.current = null; }, []);
   if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) return null;
@@ -62,16 +62,16 @@ export function Mic({ target, onInsert, onListening }) {
     const job = live.current = { el, button, onInsert, value: el.value, a: el.selectionStart, b: el.selectionEnd, range: selection.current };
     const done = err => {
       if (live.current !== job) return;
-      live.current = null; setOn(false); onListening?.(false);
+      live.current = null; setOn(false);
       if (err) toast(t('dictate.failed'));
     };
-    setOn(true); onListening?.(true);
+    setOn(true);
     try {
       const m = await import('../services/dictation.js');
       if (live.current === job) m.begin(job, done);
     } catch { done(true); }
   };
-  const stop = () => { if (live.current?.stop) live.current.stop(); else { live.current = null; setOn(false); onListening?.(false); } };
+  const stop = () => { if (live.current?.stop) live.current.stop(); else { live.current = null; setOn(false); } };
   return <button type="button" class={'mic' + (on ? ' on' : '')} aria-pressed={String(on)} aria-label={on ? t('dictate.stop') : t('dictate.start')} onPointerDown={() => { const s = getSelection(); selection.current = s?.rangeCount && s.getRangeAt(0).cloneRange(); }} onClick={on ? stop : start}>
     <span class="mi0"><Icon name={on ? 'stop' : 'mic'} size="xs" /></span>
     {on && <><span class="lv" aria-hidden="true"><i /><i /><i /><i /></span><span>{t('dictate.listening')}</span></>}
@@ -79,11 +79,11 @@ export function Mic({ target, onInsert, onListening }) {
 }
 // The long text box. Every one has dictation (where the browser can listen); words go in where the cursor is.
 export function TextBox({ label, hint, value, onInput, rows = 4, dictate = true, ...rest }) {
-  const id = useId(), ta = useRef(), [listening, setListening] = useState(false);
+  const id = useId(), ta = useRef();
   return <Field label={label} hint={hint} id={id}>
-    <span class={'dfield' + (listening ? ' listening' : '')}>
+    <span class="dfield">
       <textarea id={id} ref={ta} class="input" rows={rows} value={value} onInput={e => onInput && onInput(e.currentTarget.value, e.dictated)} aria-describedby={hint ? id + '-h' : undefined} {...rest} />
-      {dictate && <Mic target={() => ta.current} onListening={setListening} />}</span>
+      {dictate && <Mic target={() => ta.current} />}</span>
   </Field>;
 }
 

@@ -3,6 +3,41 @@ import { listen } from './speech.js';
 import { dictate, closingMark, pauseMark } from './dictation-text.js';
 import { getLocale } from '../i18n/t.js';
 
+function lineAt(el, node) {
+  while (node && node !== el && node.parentNode !== el) node = node.parentNode;
+  return node?.matches?.('p,div,li') ? node : el;
+}
+
+// The slide and typed-notes serializers read one top-level element per line and ignore inline br tags.
+// Split the current line at the insertion point, retaining any styled text after the caret.
+function insertRange(el, range, text) {
+  range.deleteContents();
+  const lines = text.split('\n');
+  let block = lineAt(el, range.startContainer);
+  const structured = block !== el && block.matches('.rt,.tnp') && lines.length > 1;
+  let suffix;
+  if (structured) {
+    const rest = range.cloneRange();
+    rest.setEnd(block, block.childNodes.length);
+    suffix = rest.extractContents();
+  }
+  for (const [i, line] of lines.entries()) {
+    if (i && structured) {
+      const next = document.createElement('div');
+      next.className = block.matches('.tnp') ? 'tnp' : 'rt rt-p l0';
+      block.after(next); block = next;
+      range.setStart(block, 0); range.collapse(true);
+    } else if (i) {
+      const br = document.createElement('br');
+      range.insertNode(br); range.setStartAfter(br); range.collapse(true);
+    }
+    const tail = document.createTextNode(line);
+    range.insertNode(tail); range.setStartAfter(tail); range.collapse(true);
+    if (structured && !block.textContent && !block.querySelector('br')) block.append(document.createElement('br'));
+  }
+  if (suffix) block.append(suffix);
+}
+
 let current;
 export function begin(job, done) {
   current?.finish();
@@ -17,6 +52,8 @@ export function begin(job, done) {
       range = document.createRange();
       range.selectNodeContents(el.lastElementChild?.matches('p,div,li') ? el.lastElementChild : el);
       range.collapse(false);
+      const line = range.endContainer;
+      if (line.lastChild?.nodeName === 'BR' && !line.textContent) { range.setStartBefore(line.lastChild); range.collapse(true); }
     }
   }
   const output = document.createElement('span');
@@ -24,6 +61,19 @@ export function begin(job, done) {
   output.className = 'dictation-preview';
   output.dataset.raw = '';
   const preview = button.closest('.dfield') || button.closest('.pop')?.querySelector('.lbl') || button;
+  const field = preview.classList.contains('dfield');
+  const maxHeight = el.style.maxHeight;
+  const show = mid => {
+    if (!mid) {
+      output.textContent = ''; output.remove();
+      if (field) el.style.maxHeight = maxHeight;
+      return;
+    }
+    if (field && !output.isConnected) el.style.maxHeight = el.getBoundingClientRect().height + 'px';
+    output.textContent = mid;
+    if (!output.isConnected) preview.appendChild(output);
+    output.scrollLeft = output.scrollWidth;
+  };
   const valid = () => button.isConnected && el.isConnected && !el.disabled && !el.readOnly;
 
   // Rebase our own caret after a hand edit. Never restore an earlier copy of the box.
@@ -42,9 +92,9 @@ export function begin(job, done) {
   const context = () => {
     if (plain) return [el.value.slice(0, job.a), el.value.slice(job.b)];
     const part = document.createRange();
-    part.selectNodeContents(el); part.setEnd(range.startContainer, range.startOffset);
+    part.selectNodeContents(lineAt(el, range.startContainer)); part.setEnd(range.startContainer, range.startOffset);
     const before = part.toString();
-    part.selectNodeContents(el); part.setStart(range.endContainer, range.endOffset);
+    part.selectNodeContents(lineAt(el, range.endContainer)); part.setStart(range.endContainer, range.endOffset);
     return [before, part.toString()];
   };
   const insert = words => {
@@ -55,9 +105,10 @@ export function begin(job, done) {
     const ours = last && before.endsWith(last);
     const mark = paused && ours && words ? pauseMark(before, after, words, lang) : '';
     paused = false;
-    const text = words ? mark + dictate([{ words }], before + mark, after, lang)
+    let text = words ? mark + dictate([{ words }], before + mark, after, lang)
       : ours ? closingMark(before, after, lang) : '';
     if (!text) return;
+    if (el.tagName === 'INPUT') text = text.replace(/\n+/g, ' ');
     const put = () => {
       let inserted = false;
       const tag = e => { e.dictated = session; inserted = true; };
@@ -68,32 +119,25 @@ export function begin(job, done) {
           if (/^[.,!?;:]/.test(text)) job.a -= before.match(/[ \t]*$/)[0].length;
           // Native undo where the browser already owns the right selection. Never focus to insert.
           if (!changed && el.matches(':focus') && el.selectionStart === job.a && el.selectionEnd === job.b)
-            document.execCommand('insertText', false, text);
+            document.execCommand?.('insertText', false, text);
           if (!inserted) el.setRangeText(text, job.a, job.b, changed ? 'preserve' : 'end');
           job.value = el.value;
           job.a = job.b = Math.max(0, job.value.length - after.length - (text.endsWith(' ') ? 1 : 0));
           if (!changed) el.setSelectionRange(job.a, job.a);
         } else {
           const sel = getSelection();
-          if (!changed && el.matches(':focus')) {
+          if (!changed && el.matches(':focus') && !(text.includes('\n') && el.matches('.rtbox,.tned'))) {
             sel.removeAllRanges(); sel.addRange(range);
-            document.execCommand('insertText', false, text);
+            document.execCommand?.('insertText', false, text);
             if (inserted && sel.rangeCount) range = sel.getRangeAt(0).cloneRange();
           }
           if (!inserted) {
-            range.deleteContents();
-            const fragment = document.createDocumentFragment();
-            for (const [i, line] of text.split('\n').entries()) {
-              if (i) fragment.append(document.createElement('br'));
-              fragment.append(line);
-            }
-            const tail = fragment.lastChild;
-            range.insertNode(fragment); range.setStartAfter(tail); range.collapse(true);
+            insertRange(el, range, text);
             if (!changed && sel.rangeCount && el.contains(sel.anchorNode)) { sel.removeAllRanges(); sel.addRange(range); }
           }
         }
         if (!inserted) el.dispatchEvent(new Event('input', { bubbles: true }));
-        last = text;
+        last = plain ? text : text.split('\n').at(-1);
       } finally { writing = false; el.removeEventListener('input', tag, true); }
     };
     if (onInsert) onInsert(put); else put();
@@ -102,7 +146,7 @@ export function begin(job, done) {
   const finish = (err, discard = false) => {
     if (ended) return;
     ended = true; current = null;
-    observer?.disconnect(); output.remove();
+    observer?.disconnect(); show();
     document.removeEventListener('pointerdown', outside, true);
     document.removeEventListener('keydown', keys, true);
     window.removeEventListener('pagehide', leave, true);
@@ -137,8 +181,7 @@ export function begin(job, done) {
     mic = listen({ lang, onEnd: finish, onPause: pause, onText: (words, mid) => {
       if (!valid()) return job.cancel();
       if (words.trim()) insert(words);
-      output.textContent = mid;
-      if (mid) { preview.appendChild(output); output.scrollLeft = output.scrollWidth; } else output.remove();
+      show(mid);
     } });
     if (!mic) finish(true);
   } catch { finish(true); }
