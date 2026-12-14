@@ -1656,13 +1656,13 @@ test('scrolling while directly connected does not turn on rapid polling', async 
   const { a, b, D } = await direct(t);
   const devices = [[a, 'laptop'], [b, 'phone']];
   const snapshot = p => p.evaluate(() => ({ ...drive.S.polling, now: performance.now() }));
-  await Promise.all(devices.map(async ([p]) => {
+  await Promise.all(devices.map(async ([p, name]) => {
     await observeDrive(p);
     // Even a direct link owes a startup list. Wait for its reply and
     // the next ordinary check to be scheduled before counting anything.
+    await until(() => calls(D, p, 'version').some(c => c.paired), name + ' made its first poll', 25000);
     await p.waitForFunction(() => !drive.S.busy && drive.S.polling.interval === 20000 &&
       Number.isFinite(drive.S.polling.next) && document.querySelector('[data-live=direct]'));
-    assert.ok(calls(D, p, 'version').some(c => c.paired), 'startup list completed');
   }));
   await a.mouse.move(...await point(a));
   await a.evaluate(() => {
