@@ -1,0 +1,1 @@
+var t=typeof screen<"u"&&(()=>{try{let e=localStorage.getItem("gs.phone");return e==="1"||e==="0"?e==="1":Math.min(screen.width,screen.height)<600&&matchMedia("(pointer: coarse)").matches}catch{return!1}})();export{t as a};
