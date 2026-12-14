@@ -68,6 +68,30 @@ test('unknown or stale ancestors, competing scores and edits of an existing mark
   }
 });
 
+test('a remembered copy belongs to one paper, rubric and student and cannot outlive the session', () => {
+  const history = live.liveHistory(), batch = 'fixture', setup = { mode: 'points' };
+  const work = record => ({ setup, s: { fixture: record } });
+  const base = edit(null, 'origin', draw(0, 10));
+  const a = work(edit(base, 'a', draw(0, 20))), b = work(edit(base, 'b', draw(1, 30)));
+  const original = structuredClone([a, b]);
+  const message = { batch, shape: live.paperShape(a), student: 'fixture', record: base };
+  const combine = () => history.combine(batch, a, b);
+  history.remember(batch, { setup, s: {} });
+  history.note({ ...message, student: 'someone else' });
+  history.note({ ...message, shape: live.paperShape({ setup: { mode: 'rubric' } }) });
+  history.note({ ...message, batch: 'another paper' });
+  assert.equal(combine(), undefined, 'only an older whole copy and unrelated messages are known');
+  history.note(message);
+  assert.deepEqual(combine().s.fixture.f.draft, { 0: [mark(10), mark(20)], 1: [mark(30)] });
+  assert.deepEqual([a, b], original, 'the copies used for a later conflict are untouched');
+  history.clear();
+  assert.equal(combine(), undefined);
+  history.remember(batch, work(base));
+  assert.ok(combine(), 'a whole sync can supply the same ancestor');
+  history.remember('another paper', work(base));
+  assert.equal(combine(), undefined);
+});
+
 test('carrying ink through both stacks keeps drawing order, group steps and a remote deletion', () => {
   const file = {}, step = a => ({ file, idx: 0, before: JSON.stringify(a) });
   const [x, y, z, incoming] = [1, 2, 3, 4].map(mark);
@@ -79,6 +103,12 @@ test('carrying ink through both stacks keeps drawing order, group steps and a re
   const moved = step([x, y]), local = mark(9);
   rebase({ undoStack: [moved], redoStack: [] }, file, 0, [x, local], [x]);
   assert.deepEqual(JSON.parse(moved.before), [x], 'undo cannot resurrect a remotely deleted mark');
+});
+
+test('undoing one of two identical stamps keeps the other copy and a new remote mark', () => {
+  const file = {}, step = { file, idx: 0, before: JSON.stringify([mark(10)]) };
+  rebase({ undoStack: [step], redoStack: [] }, file, 0, [mark(10), mark(10)], [mark(10), mark(10), mark(20)]);
+  assert.deepEqual(JSON.parse(step.before), [mark(10), mark(20)]);
 });
 
 test('a grade undo cannot undo a received comment', () => {
