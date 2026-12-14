@@ -16,6 +16,7 @@ import * as X from '../../engines/gex.js';
 import { exampleRecords } from '../../students/index.js';
 import { keepExample, dropExample } from '../../students/write.js';
 import { go } from '../router.js';
+import { exampleWork } from '../openwork.js';
 import { tagsOf, exTags } from './examples.jsx';
 import './lines.js';
 
@@ -71,10 +72,10 @@ export async function keepAnswer(st, q, qi, shut) {
 
 /* Use as an example: the whole paper or part of a page */
 export function useExample(st, redo) { return mount(close => <UseExample st={st} redo={redo} onClose={close} />); }
-// Make again from the paper, from Library > Examples: only while that download is open here, and the student is in it.
+// Check again in case a newer copy arrived while the menu was open.
 export function redoTarget(r) {
   const { batch } = state();
-  if (!batch || r.watch || r.kind === 'answer' || r.kind === 'shot' || r.work !== batch.id || !r.from) return null;
+  if (!batch || r.watch || r.kind === 'answer' || r.kind === 'shot' || r.work !== batch.id || r.work !== exampleWork() || !r.from) return null;
   return batch.students.find(s => s.key === r.from.key) || null;
 }
 

@@ -3,18 +3,12 @@
 // so the box saves them the way it saves typing).
 import { h, render } from 'preact';
 import { Mic } from '../../ui/index.js';
+import { input } from './focus.js';
 
-export function putWords(el, words) {
-  if (!el || !words) return;
-  const v = el.value, a = el.selectionStart ?? v.length, b = el.selectionEnd ?? v.length, before = v.slice(0, a), sp = before && !/\s$/.test(before) ? ' ' : '';
-  el.value = before + sp + words.trim() + v.slice(b);
-  const c = (before + sp + words.trim()).length; el.setSelectionRange(c, c);
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-}
 // A mic for a textarea that isn't drawn by preact: a span holding it, to put beside the box.
 export function micFor(ta) {
   const s = document.createElement('span'); s.className = 'micat';
-  render(h(Mic, { onText: w => { putWords(ta, w); ta.focus(); } }), s);
+  render(h(Mic, { target: () => ta, onInsert: put => { put(); if (!input.micTouch) ta.focus(); } }), s);
   s.stop = () => render(null, s);   // the box closing stops listening
   return s;
 }

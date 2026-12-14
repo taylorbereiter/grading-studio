@@ -12,7 +12,7 @@ export function onUndoChange(f) { told.add(f); return () => told.delete(f); }
 // label: a line already translated ("Score changed"), shown in the toast and the command bar.
 export function record({ label, undo, redo, group }) {
   const top = past[past.length - 1];
-  if (group && top && top.group === group && Date.now() - top.at < 800) { top.redo = redo || top.redo; top.at = Date.now(); tell(); return top; }   // typing in one box is one step
+  if (group && top && top.group === group && (group.dictation || Date.now() - top.at < 800)) { top.redo = redo || top.redo; top.at = Date.now(); tell(); return top; }   // typing in one box is one step
   const e = { label, undo, redo, group, at: Date.now() };
   past.push(e); if (past.length > LIMIT) past.shift();
   future.length = 0; tell(); return e;

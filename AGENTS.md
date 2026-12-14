@@ -17,7 +17,7 @@ Grading Studio is an in-browser grading tool and lesson Planner for teachers. Ev
 
 1. **No student data, ever.** No real student papers, names, scores or comments in code, tests, docs, commits or PRs. Tests use made-up students generated in code.
 2. **Public repo: no personal info.** No real names, school email addresses, timetables or a teacher's setup file. Check every push.
-3. **Branch and PR.** `main` is protected and needs the **All checks** result from a `pull_request` run (`.github/workflows/checks.yml`; checks take 15 to 30 minutes). Before pushing run `npm run check` and `npm run saved-work` (for `next/`, also `npm run next:check`). Merge only when checks show no new failures compared with `main`.
+3. **Branch and PR.** Before pushing, run `npm run saved-work` and, for `next/`, `npm run next:check` plus the change's own browser tests. GitHub runs the full `npm run check` as part of **All checks** on each pull request (`.github/workflows/checks.yml`). Run it locally only when a quick signal on a change to `src/` or `test/` is worth the time. `main` is protected. **All checks** must be green before merging.
 4. **Never preview on github.io.** Browsers keep saved work per address, so a preview there would open the teacher's real work. Use `npm run preview` (http://localhost:4173).
 5. **Never raise a size budget** (route chunks, first load, per-language files). If something cannot fit, stop and ask the owner. Put new UI in lazy parts instead of growing a chunk.
 6. **Eight languages.** Every new or reworded line goes into all eight language files; the language test must stay green.

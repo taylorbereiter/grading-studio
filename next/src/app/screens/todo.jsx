@@ -199,7 +199,7 @@ function Adder({ ctx }) {
   return <form class="tdadder" onSubmit={add} data-td-adder>
     <Icon name="plus" />
     <input ref={box} value={text} onInput={e => { const x = e.currentTarget.value; setText(x); if (!x.trim()) setDrop({}); }} placeholder={t('todo.add_ph')} aria-label={t('todo.add')} maxLength={300} data-td-new />
-    <Mic onText={w => setText(x => (x ? x.replace(/\s*$/, ' ') : '') + w)} /><kbd class="enter">↵</kbd>
+    <Mic target={() => box.current} /><kbd class="enter">↵</kbd>
     {parts.length > 0 && <div class="tdparse" data-td-parse><span class="mute">{t('todo.understood')}</span>{parts}<span class="mute small">{t('todo.take_off')}</span></div>}
   </form>;
 }

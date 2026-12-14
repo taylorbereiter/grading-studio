@@ -6,6 +6,7 @@
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { IconButton, toast } from '../../ui/index.js';
+import { input, refocus } from './focus.js';
 import { t } from '../../i18n/t.js';
 import { calcEval, calcFmt, calcKeyOf, stickerText } from '../../engines/gcalc.js';
 import { maxPoints, percentFor, roundPct, state } from '../../engines/gcore.js';
@@ -22,7 +23,10 @@ export function Calculator({ M, onClose }) {
   const max = maxPoints(), [pts, setPts] = useState(''), [of, setOf] = useState(max ? String(max) : ''), [avg, setAvg] = useState('');
   let v = null, bad = false; try { v = calcEval(src); } catch { bad = !!src.trim(); }
   const keep = h => { setHist(h); prefs.set('gs.calchist', h); };
-  const done = () => { const e = (inp.current ? inp.current.value : src).trim(); let v = null; try { v = calcEval(e); } catch {} if (v == null) return; const a = calcFmt(v); if (e !== a) keep([{ e, v: a }, ...hist].slice(0, 12)); setSrc(a); requestAnimationFrame(() => inp.current && inp.current.select()); };
+  const done = () => { const e = (inp.current ? inp.current.value : src).trim(); let v = null; try { v = calcEval(e); } catch {} if (v == null) return; const a = calcFmt(v); if (e !== a) keep([{ e, v: a }, ...hist].slice(0, 12)); setSrc(a); requestAnimationFrame(() => {
+    const field = inp.current; if (!field) return;
+    if (input.touch) field.setSelectionRange(0, field.value.length); else field.select();
+  }); };
   // a sign right after an answer carries on from it; a number starts over
   const typeIn = c => { const el = inp.current; if (!el) return; el.focus();
     const all = el.value && el.selectionStart === 0 && el.selectionEnd === el.value.length;
@@ -45,7 +49,7 @@ export function Calculator({ M, onClose }) {
     };
     addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true);
   }, []);
-  useEffect(() => { const p = prefs.get('gs.calcpos', null), el = box.current; if (p && el) { el.style.left = Math.max(0, Math.min(innerWidth - 60, p.x)) + 'px'; el.style.top = Math.max(0, Math.min(innerHeight - 40, p.y)) + 'px'; el.style.right = 'auto'; } if (inp.current) inp.current.focus(); }, []);
+  useEffect(() => { const p = prefs.get('gs.calcpos', null), el = box.current; if (p && el) { el.style.left = Math.max(0, Math.min(innerWidth - 60, p.x)) + 'px'; el.style.top = Math.max(0, Math.min(innerHeight - 40, p.y)) + 'px'; el.style.right = 'auto'; } if (inp.current) refocus(inp.current); }, []);
   const drag = e => {
     if (e.target.closest('button')) return;
     const el = box.current, r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
@@ -53,7 +57,7 @@ export function Calculator({ M, onClose }) {
     const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); prefs.set('gs.calcpos', { x: parseInt(el.style.left), y: parseInt(el.style.top) }); };
     addEventListener('pointermove', mv); addEventListener('pointerup', up);
   };
-  const press = c => { if (c === 'C') setSrc(''); else if (c === '⌫') setSrc(s => s.slice(0, -1)); else if (c === '=') done(); else setSrc(s => s + c); if (inp.current) inp.current.focus(); };
+  const press = c => { if (c === 'C') setSrc(''); else if (c === '⌫') setSrc(s => s.slice(0, -1)); else if (c === '=') done(); else setSrc(s => s + c); if (inp.current) refocus(inp.current); };
   const points = state().setup.mode !== 'rubric', paper = state().pages.length > 0;
   const use = () => { if (v == null) return; M.setPoints(calcFmt(v)); M.leftPoints(); toast(t('paper.ca_used', { n: calcFmt(v) })); };
   const stick = () => { if (v == null) return; const a = v; done(); if (points) { M.setPoints(calcFmt(a)); M.leftPoints(); } if (M.stampText(stickerText(a))) toast(t('mark.stamp_where')); };
@@ -78,7 +82,7 @@ export function Calculator({ M, onClose }) {
       <input class="input" value={avg} placeholder={t('paper.ca_avg_ph')} aria-label={t('paper.ca_avg_h')} autocomplete="off" onInput={e => setAvg(e.currentTarget.value)} data-calcavg />
       {ns.length > 0 && <div class="mute" data-calcavgout>{t('paper.ca_avg_say', { a: calcFmt(sum / ns.length), s: calcFmt(sum), n: ns.length })}</div>}</div>
     <div class="cpsec"><div class="dl">{t('paper.ca_hist_h')}</div>
-      {hist.length ? <>{hist.map(x => <button type="button" class="cphi" onClick={() => { setSrc(x.v); if (inp.current) inp.current.focus(); }}><span data-raw>{x.e}</span><b>{x.v}</b></button>)}
+      {hist.length ? <>{hist.map(x => <button type="button" class="cphi" onClick={() => { setSrc(x.v); if (inp.current) refocus(inp.current); }}><span data-raw>{x.e}</span><b>{x.v}</b></button>)}
         <button type="button" class="link" onClick={() => keep([])} data-calcclear>{t('paper.ca_hist_clear')}</button></> : <p class="mute">{t('paper.ca_hist_none')}</p>}</div>
   </div>;
 }

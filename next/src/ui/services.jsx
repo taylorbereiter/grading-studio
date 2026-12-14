@@ -6,43 +6,47 @@ import { Icon, ICONS } from './icons.js';
 import { Button, IconButton, Field, Avatar } from './controls.jsx';
 import { Menu } from './popups.jsx';
 import { toast } from './overlay.jsx';
-import { t, num, date, getLocale } from '../i18n/t.js';
+import { t, num, date } from '../i18n/t.js';
 import { list as shortcutList, onShortcutsChange } from '../services/shortcuts.js';
-import { hasSpeech, listen } from '../services/speech.js';
 import { copyText } from '../services/clipboard.js';
 import { fileValue, filesFrom, accepts, isImage, isValue } from '../services/files.js';
 import * as undo from '../services/undo.js';
 import { LOOKS, SWATCH } from './looks.js';
 
 /* ---------- dictation ---------- */
-// The mic. Drawn only where the browser can listen. onText(words) gets each finished piece.
-export function Mic({ onText, onListening }) {
-  const [on, setOn] = useState(false), h1 = useRef(null);
-  useEffect(() => () => h1.current && h1.current.stop(), []);
-  if (!hasSpeech()) return null;
-  const stop = () => { if (h1.current) h1.current.stop(); h1.current = null; setOn(false); onListening && onListening(false); };
-  const start = () => {
-    h1.current = listen({ lang: getLocale(), onText: fin => { if (fin) onText(fin); }, onEnd: err => { if (h1.current || err) { h1.current = null; setOn(false); onListening && onListening(false); if (err && err !== 'aborted' && err !== 'no-speech') toast(t('dictate.failed')); } } });
-    if (h1.current) { setOn(true); onListening && onListening(true); } else toast(t('dictate.failed'));
+// Keep the button cheap. The recognition and editing code loads on the first press.
+export function Mic({ target, onInsert, getRange }) {
+  const [on, setOn] = useState(false), live = useRef(), selection = useRef();
+  useEffect(() => () => { live.current?.cancel?.(); live.current = null; }, []);
+  if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) return null;
+  const start = async e => {
+    const el = target(), button = e.currentTarget;
+    if (!el || live.current) return;
+    const job = live.current = { el, button, onInsert, value: el.value, a: el.selectionStart, b: el.selectionEnd, range: getRange?.(el) || selection.current };
+    const done = err => {
+      if (live.current !== job) return;
+      live.current = null; setOn(false);
+      if (err) toast(t('dictate.failed'));
+    };
+    setOn(true);
+    try {
+      const m = await import('../services/dictation.js');
+      if (live.current === job) m.begin(job, done);
+    } catch { done(true); }
   };
-  return <button type="button" class={'mic' + (on ? ' on' : '')} aria-pressed={String(on)} aria-label={on ? t('dictate.stop') : t('dictate.start')} onClick={on ? stop : start}>
+  const stop = () => { if (live.current?.stop) live.current.stop(); else { live.current = null; setOn(false); } };
+  return <button type="button" class={'mic' + (on ? ' on' : '')} aria-pressed={String(on)} aria-label={on ? t('dictate.stop') : t('dictate.start')} onPointerDown={() => { const s = getSelection(); selection.current = s?.rangeCount && s.getRangeAt(0).cloneRange(); }} onClick={on ? stop : start}>
     <span class="mi0"><Icon name={on ? 'stop' : 'mic'} size="xs" /></span>
     {on && <><span class="lv" aria-hidden="true"><i /><i /><i /><i /></span><span>{t('dictate.listening')}</span></>}
   </button>;
 }
 // The long text box. Every one has dictation (where the browser can listen); words go in where the cursor is.
 export function TextBox({ label, hint, value, onInput, rows = 4, dictate = true, ...rest }) {
-  const id = useId(), ta = useRef(), [listening, setListening] = useState(false);
-  const put = words => {
-    const el = ta.current, v = el.value, a = el.selectionStart ?? v.length, b = el.selectionEnd ?? v.length;
-    const before = v.slice(0, a), sp = before && !/\s$/.test(before) ? ' ' : '';
-    const next = before + sp + words.trim() + v.slice(b); onInput && onInput(next);
-    requestAnimationFrame(() => { const c = (before + sp + words.trim()).length; el.setSelectionRange(c, c); });
-  };
+  const id = useId(), ta = useRef();
   return <Field label={label} hint={hint} id={id}>
-    <span class={'dfield' + (listening ? ' listening' : '')}>
-      <textarea id={id} ref={ta} class="input" rows={rows} value={value} onInput={e => onInput && onInput(e.currentTarget.value)} aria-describedby={hint ? id + '-h' : undefined} {...rest} />
-      {dictate && <Mic onText={put} onListening={setListening} />}</span>
+    <span class="dfield">
+      <textarea id={id} ref={ta} class="input" rows={rows} value={value} onInput={e => onInput && onInput(e.currentTarget.value, e.dictated)} aria-describedby={hint ? id + '-h' : undefined} {...rest} />
+      {dictate && <Mic target={() => ta.current} />}</span>
   </Field>;
 }
 
