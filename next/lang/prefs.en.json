@@ -452,5 +452,6 @@
  "prefs.ai_all": "Assistants and their links…",
  "prefs.su_see": "Read it first",
  "prefs.su_see_h": "The prompt for your assistant",
- "prefs.su_file": "Choose a file…"
+ "prefs.su_file": "Choose a file…",
+ "prefs.su_file_hint": "A Markdown file (.md), a .json file or a .txt file works, as long as the setup block is inside it."
 }

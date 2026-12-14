@@ -379,3 +379,30 @@ test('the Planner side panel width can travel in My setup without changing its t
     assert.deepEqual(await panel(), { open: true, tab: 'books', w: 560 }, 'undo preserves a later resize');
   } finally { await close(); }
 });
+
+// A teacher may choose a Markdown file (.md) instead of pasting: an onboarding assistant writes notes and headings around the one
+// setup block. Whatever surrounds the block, the same block is read, and students in it are still left out.
+test('a Markdown file with notes, other code and the setup block in a fence gives the same setup as the bare block', async () => {
+  const { page, close } = await openApp(browser, { seed: used() });
+  const block = { gradingStudioSetup: 1, classes: [{ name: 'Grade 7 Art', course: 'Art 7', meets: [{ day: 'Mon', start: '08:30', end: '09:20' }], students: ['Made Up One'] }],
+    terms: [{ name: 'Term 1', start: '2026-08-17', end: '2026-10-30' }], comments: ['Use the ``` fence {like this}.'] };
+  const json = JSON.stringify(block, null, 2);
+  const docs = {
+    fenced: '---\ntitle: My setup\ntags: {a: b}\n---\n# My Grading Studio setup\n\nClasses meet {most days}. Here is an example:\n\n```js\nconst x = { a: 1 };\n```\n\n## The setup\n\n```json\n' + json + '\n```\n\nThat is all {really}.\n',
+    tilde: '﻿# Setup\r\n\r\nNotes {with braces}.\r\n\r\n~~~json\r\n' + json.replace(/\n/g, '\r\n') + '\r\n~~~\r\n',
+    info: '# Setup\n\n```json {1,3} title="setup"\n' + json + '\n```\n',
+    bare: 'Notes first {see below}.\n\n' + json + '\n\nNotes after {done}.',
+  };
+  const out = await page.evaluate(d => { const G = window.__gs, o = {}; for (const k in d) { const r = G.stpParse(d[k]); o[k] = r.err ? { err: r.err } : G.stpRead(r.j); } return o; }, docs);
+  const want = await page.evaluate(t => window.__gs.stpRead(window.__gs.stpParse(t).j), json);
+  for (const k in docs) {
+    assert.equal(out[k].err, undefined, k + ' reads');
+    assert.deepEqual(out[k], want, k + ' gives the same setup');
+  }
+  assert.ok(want.left.length > 0, 'its students are left out');
+  assert.doesNotMatch(JSON.stringify(want.classes), /Made Up One/);
+  const none = await page.evaluate(() => window.__gs.stpParse('# Classes\n\n| Class | Days |\n|---|---|\n| Grade 7 Art | Mon |\n'));
+  assert.ok(none.err, 'a Markdown file with no setup block says so');
+  assert.deepEqual(page.errors, []);
+  await close();
+});

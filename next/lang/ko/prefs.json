@@ -452,5 +452,6 @@
  "prefs.ai_all": "어시스턴트와 링크…",
  "prefs.su_see": "먼저 읽기",
  "prefs.su_see_h": "어시스턴트에게 줄 프롬프트",
- "prefs.su_file": "파일 선택…"
+ "prefs.su_file": "파일 선택…",
+ "prefs.su_file_hint": "설정 블록이 들어 있다면 마크다운 파일(.md), .json 파일, .txt 파일 모두 쓸 수 있어요."
 }
