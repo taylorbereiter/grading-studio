@@ -409,6 +409,7 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
       <p class="mute">{t('mark.n_of', { n: cur + 1, of: batch.students.length })}{file ? <>, <span data-raw>{file.name}</span></> : ''}</p>{PM && <PM.Sent st={st} />}</div>
       {PM && M && <PM.PaperMore st={st} cur={cur} onSolo={solo ? null : onSolo} onSetup={onSetup} />}
       {onFold && <IconButton icon="chr" size="sm" label={t('mark.panel_fold')} kbd="]" onClick={onFold} />}</div>
+    <div class="mk-report-slot" />
     {fm ? <><h3 class="mk-h">{t('mark.fb_head')}</h3>
       <p class="mute">{t('mark.fb_text')} {PM && M && <PM.ChangeType />}</p>
       <div class="mk-fb"><Button aria-pressed={gr.fb ? 'true' : 'false'} icon={gr.fb ? 'check' : undefined} disabled={off} onClick={() => M.setFb(!gr.fb)} kbd="F" data-fb>{t(gr.fb ? 'mark.fb_done' : 'mark.fb_mark')}</Button>
@@ -726,7 +727,7 @@ export default function MarkScreen({ route, classes }) {
       </div>
       {Calc && MK && <Calc M={MK.M} onClose={() => setCalc(null)} />}
       {CV && cvDlg && cvDlg.k === 'anon' && <CV.AnonDialog ctx={cvCtx} onClose={() => setCvDlg(null)} onCheck={i => setCvDlg({ k: 'check', start: i, back: 'anon' })} />}
-      {rep && <rep.OpenedBar key={w.batch.id} onList={() => setRepList(true)} />}
+      {rep && <rep.OpenedBar key={w.batch.id} folded={noR} onList={() => setRepList(true)} />}
       {FU && carried && <FU.CarryBox onClose={() => setCarried(false)} />}
       {rep && repList && <rep.OpenedList onClose={() => setRepList(false)} onGo={pick} />}</>}
   </div>;

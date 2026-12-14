@@ -206,7 +206,10 @@ test('a grade changed by a different computer in an open folder survives a local
   assert.deepEqual(await grade(), { who, local: 19, remote: 19 });
 });
 
-test('a damaged library in a linked folder is never treated as an empty one', async t => {
+test('a damaged library in a linked folder is never treated as an empty one', t => damagedLibrary(t, false));
+test('a damaged library in a linked folder is reported even when the check finishes as the card appears', t => damagedLibrary(t, true));
+
+async function damagedLibrary(t, duringMount) {
   const p = await open();
   t.after(() => p.close());
   await p.goto(srv.url + 'next/#/settings/saving');
@@ -219,14 +222,38 @@ test('a damaged library in a linked folder is never treated as an empty one', as
     await w.write(JSON.stringify({ ls: { 'gs.lib': '{"classes":[' } })); await w.close();
     return localStorage.getItem('gs.lib');
   });
-  await p.goto(srv.url + 'next/#/settings/saving');
+  if (duringMount) await p.evaluateOnNewDocument(() => {
+    // Resume checks permission before reading. Trouble checks again after the damaged read.
+    // Deliver that real answer between the card's first render and its after-paint subscription.
+    const proto = FileSystemHandle.prototype, query = proto.queryPermission;
+    let resumed = false;
+    proto.queryPermission = async function (...args) {
+      const result = await query.apply(this, args);
+      if (!resumed) { resumed = true; return result; }
+      proto.queryPermission = query;
+      await new Promise(resolve => {
+        const mounted = new MutationObserver(() => {
+          const card = document.querySelector('[data-svsay]');
+          if (card) { mounted.disconnect(); window.stateAtMount = card.dataset.svsay; resolve(); }
+        });
+        mounted.observe(document, { childList: true, subtree: true });
+        location.hash = '/settings/saving';
+      });
+      return result;
+    };
+  });
+  await p.goto(srv.url + (duringMount ? 'next/#/settings/display' : 'next/#/settings/saving'));
   assert.ok(await until(async () => (await say(p)) === 'lost'));
+  if (duringMount) {
+    assert.equal(await p.evaluate(() => window.stateAtMount), 'saving');
+    assert.equal(await p.$eval('[data-savewarn]', e => e.dataset.savewarn), 'lost');
+  }
   assert.equal(await p.evaluate(() => localStorage.getItem('gs.lib')), saved);
   assert.equal(await p.evaluate(async () => {
     const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Mine')).getDirectoryHandle('Grading Studio');
     return JSON.parse(await (await (await dir.getFileHandle('library.json')).getFile()).text()).ls['gs.lib'];
   }), '{"classes":[');
-});
+}
 
 test('changed in both places: both are shown, nothing is chosen without her, and her pick is kept', async () => {
   const p = await open();
