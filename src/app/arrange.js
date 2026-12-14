@@ -268,6 +268,17 @@ async function renderPage(pg) {
 }
 // part: just this box of the page (in points) is drawn again, which keeps a pen stroke quick on a large page.
 function draw(pg, live, part) {
+  // A hover, lighting change or live stroke can ask for a partial redraw
+  // before a turned page's name covers are ready. Hide the entire sheet.
+  if (anonOn() && !pg.covers) {
+    const c = pg.canvas;
+    if (c && c.width && c.height) {
+      const ctx = c.getContext('2d');
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    }
+    return;
+  }
   if (!pg.bmp) return;
   const c = pg.canvas, ctx = c.getContext('2d'), k = c.width / (pg.W + pg.side);
   ctx.setTransform(1, 0, 0, 1, 0, 0);

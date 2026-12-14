@@ -260,6 +260,17 @@ function fileSeq(st) {
 const seqSig = (st, it) => it.f ? it.f.kind + (it.f.rubric ? 'R' : '') + (it.f.added ? 'A' : '') : 'doc' + (it.d.pages.length && (fileByPath(st, it.d.pages[0][0]) || {}).added ? 'A' : '') + ((fileByPath(st, (it.d.pages[0] || [])[0]) || {}).virtual ? 'R' : '');
 // src/app/arrange.js
 function draw(pg, live, part) {
+  // A hover, lighting change or live stroke can ask for a partial redraw
+  // before a turned page's name covers are ready. Hide the entire sheet.
+  if (anonOn() && !pg.covers) {
+    const c = pg.canvas;
+    if (c && c.width && c.height) {
+      const ctx = c.getContext('2d');
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    }
+    return;
+  }
   if (!pg.bmp) return;
   const c = pg.canvas, ctx = c.getContext('2d'), k = c.width / (pg.W + pg.side);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -431,6 +442,7 @@ function lightAuto(pg) {
   const b = pg.bmp, s = Math.min(1, 400 / b.width), c = document.createElement('canvas'); c.width = Math.round(b.width * s); c.height = Math.round(b.height * s);
   const x = c.getContext('2d'); x.drawImage(b, 0, 0, c.width, c.height);
   const d = x.getImageData(0, 0, c.width, c.height).data, h = new Uint32Array(256); let n = 0;
+  c.width = c.height = 0;
   for (let i = 0; i < d.length; i += 4) { h[Math.round(d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11)]++; n++; }
   const pct = p => { let a = 0; for (let v = 0; v < 256; v++) { a += h[v]; if (a >= n * p) return v / 255; } return 1; };
   const lo = pct(.002), hi = pct(.5);   // the darkest writing, and the paper
@@ -641,12 +653,14 @@ function drawHls(ctx, hls) {
   if (hls.length === 1) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; fillHl(ctx, hls[0]); ctx.restore(); return; }
   const cw = ctx.canvas.width, ch = ctx.canvas.height;
   if (!hlSheet) hlSheet = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(cw, ch) : document.createElement('canvas');
-  if (hlSheet.width !== cw || hlSheet.height !== ch) { hlSheet.width = cw; hlSheet.height = ch; }
+  // Don't briefly allocate a square with both long edges when turning a page.
+  if (hlSheet.width !== cw || hlSheet.height !== ch) { hlSheet.width = hlSheet.height = 0; hlSheet.width = cw; hlSheet.height = ch; }
   const hc = hlSheet.getContext('2d');
   hc.setTransform(1, 0, 0, 1, 0, 0); hc.clearRect(0, 0, cw, ch);
   hc.setTransform(ctx.getTransform());
   for (const m of hls) fillHl(hc, m);
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(hlSheet, 0, 0); ctx.restore();
+  if (!ctx.canvas.isConnected) hlSheet.width = hlSheet.height = 0;
 }
 // src/marking.js
 function loadLines(pg) {
@@ -938,5 +952,5 @@ const tnMine = (st, L) => (Array.isArray(L) ? L.filter(x => !tnHidden(x, st)) : 
 const tnBackOn = () => setup.tnBack !== false;
 // src/typednotes.js
 function tnOut(st) { return tnBackOn() && tnHas(st); }
-export { FONT, AT_END, drawMarks, layoutNotes, textLayout, wrapText, bboxOf, sideFor, sideScreen, drawStamp, stampBox, strokePath, drawHls, stickersReady, STICKERS, lightLut, lightCanvas, draw, marksMine, loadLines, anonOn, shownName, viewBytes, impHas, fileSeq, layoutOf, docIn, docAuto, fileByPath, viewable, vpRot, vpDraw, skewXf, rotOf, skewOf, defaultLayout, seqSig, pageLit, setPageLit, lightLive, lightAuto, lightFor, lightOpts, lightKey, pageOwnL, setPageOwnL, LIGHT0, lightOn };
+export { FONT, AT_END, drawMarks, layoutNotes, textLayout, wrapText, bboxOf, sideFor, sideScreen, drawStamp, stampBox, strokePath, drawHls, hlSheet, stickersReady, STICKERS, lightLut, lightCanvas, draw, marksMine, loadLines, anonOn, shownName, viewBytes, impHas, fileSeq, layoutOf, docIn, docAuto, fileByPath, viewable, vpRot, vpDraw, skewXf, rotOf, skewOf, defaultLayout, seqSig, pageLit, setPageLit, lightLive, lightAuto, lightFor, lightOpts, lightKey, pageOwnL, setPageOwnL, LIGHT0, lightOn };
 export { nameFold, rosterMatch, batchClass, WORD_RX, lostPages, one, stampHidden, tnHasG, noteRunY, anonOrder, hasPress, PRESS_MAX, textGrips, canResize, cornerPt, isSticker, isScoreStamp, stickerAspect, measureCtx, rgb, docMarked, docAdded, scrub, scrubMarks, lightForPage, isLatin, rawWords, namesNow, ownNames, coverRx, stampScore, tnMine, tnOut, nameWords, SORT_STOP, madeFromWord, AT_START, ID_RX, latinRx, anyRx, wordOk, bounded, alt, runAlts, latinParts, initialAlts, altsRx, FILE_SEP, tnHas, tnHidden, tnBackOn, anonRx, classById, classOfNames, infoHits, wordAlts, textItems, HL_WORD_RX, quizLabel, qzAnsLab };

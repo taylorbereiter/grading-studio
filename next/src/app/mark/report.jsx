@@ -60,6 +60,11 @@ export function OpenedBar({ onList, folded }) {
         setSlot(score.querySelector('.mk-report-slot'));
       }
     };
+    if (!window.ResizeObserver) {
+      addEventListener('resize', fit);
+      fit();
+      return () => removeEventListener('resize', fit);
+    }
     const observer = new ResizeObserver(fit);
     observer.observe(paper); observer.observe(score); observer.observe(el);
     fit();

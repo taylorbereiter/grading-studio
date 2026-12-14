@@ -283,6 +283,7 @@
  },
  "paper.cc_took": "Cobertura removida. {key} a coloca de volta.",
  "paper.cc_cant": "Não foi possível mostrar esta página.",
+ "paper.cc_skip": "Pular este trabalho",
  "paper.cc_all": "Todos {n}",
  "paper.cc_todo": "Não conferidos {n}",
  "paper.cc_flagged": "Marcados {n}",

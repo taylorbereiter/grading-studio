@@ -13,6 +13,8 @@ import { fileShown } from '../../engines/gfiles.js';
 import { prefs } from '../../students/prefs.js';
 import { t } from '../../i18n/t.js';
 import * as C from './change.js';
+import { drawPreview } from './previews.js';
+import { displayScale, releaseCanvas } from './canvas.js';
 import './setup-lines.js';
 
 const SIZES = [90, 130, 190];
@@ -25,17 +27,20 @@ async function thumbFor(st, path, p, extra) {
   if (thumbCache.has(k)) return thumbCache.get(k);
   const doc = state().docMap.get(path); if (!doc) return '';
   const page = await doc.getPage(p + 1), at = sc => page.getViewport({ scale: sc, rotation: ((page.rotate || 0) + r) % 360 });
-  const vp = at(180 / at(1).width), c = document.createElement('canvas');
-  c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
-  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-  await page.render({ canvasContext: ctx, viewport: vp, transform: D.skewXf(f, p, vp), annotationMode: state().pdfjsLib.AnnotationMode.ENABLE }).promise;
-  const u = c.toDataURL('image/jpeg', 0.7);
-  thumbCache.set(k, u);
-  return u;
+  const { width, height } = at(1), vp = at(displayScale(width, height, 180 / width, 500_000));
+  const c = document.createElement('canvas');
+  try {
+    c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: ctx, viewport: vp, transform: D.skewXf(f, p, vp), annotationMode: state().pdfjsLib.AnnotationMode.ENABLE }).promise;
+    const u = c.toDataURL('image/jpeg', 0.7);
+    thumbCache.set(k, u);
+    return u;
+  } finally { releaseCanvas(c); }
 }
 function Thumb({ st, it, turn }) {
   const [src, setSrc] = useState('');
-  useEffect(() => { let live = true; thumbFor(st, it[0], it[1], 90 * turn).then(u => { if (live) setSrc(u); }, () => {}); return () => { live = false; }; }, [it, turn]);
+  useEffect(() => { let live = true; drawPreview(() => live && thumbFor(st, it[0], it[1], 90 * turn)).then(u => { if (live) setSrc(u); }, () => {}); return () => { live = false; }; }, [it, turn]);
   return src ? <img src={src} alt="" draggable={false} /> : <span class="ph" />;
 }
 // The page big, on a double-click (bigPage).
@@ -45,10 +50,15 @@ function Big({ st, it, turn, onClose }) {
     if (D.anonOn()) return;
     const f = D.fileByPath(st, it[0]), doc = state().docMap.get(it[0]); if (!doc) return;
     const page = await doc.getPage(it[1] + 1), r = (D.rotOf(f, it[1]) + 90 * turn) % 360, at = sc => page.getViewport({ scale: sc, rotation: ((page.rotate || 0) + r) % 360 });
-    const vp = at(1400 / at(1).width), c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
-    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-    await page.render({ canvasContext: ctx, viewport: vp, transform: D.skewXf(f, it[1], vp) }).promise;
-    if (live) setSrc(c.toDataURL('image/jpeg', 0.85));
+    if (!live) return;
+    const { width, height } = at(1), vp = at(displayScale(width, height, 1400 / width, 4_000_000));
+    const c = document.createElement('canvas');
+    try {
+      c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp, transform: D.skewXf(f, it[1], vp) }).promise;
+      if (live) setSrc(c.toDataURL('image/jpeg', 0.85));
+    } finally { releaseCanvas(c); }
   })().catch(e => console.error(e)); return () => { live = false; }; }, [it]);
   return <div class="arr-big" onClick={onClose} role="presentation">{src ? <img src={src} alt={t('setup.a_page', { n: it[1] + 1 })} /> : <div class="loading" aria-busy="true" />}</div>;
 }

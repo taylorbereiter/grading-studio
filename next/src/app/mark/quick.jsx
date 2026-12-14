@@ -19,6 +19,8 @@ import { exampleRecords } from '../../students/index.js';
 import { onSaved } from '../../shared/saved.js';
 import { assistant } from '../../services/assistant.js';
 import { libs } from './paper.js';
+import { releaseCanvas } from './canvas.js';
+import { drawPreview, previewWidth, previewRequest } from './previews.js';
 import { t } from '../../i18n/t.js';
 import * as C from './change.js';
 import { PARTS } from '../router.js';
@@ -90,7 +92,7 @@ function Card({ i, q, qi, view, ver, focus, onNote, noteOpen, onPeek, onCopy, ke
   const st = state().batch.students[i], v = Z.quizMarks(st)[q.id], pts = ptsOf(q), scale = Z.qzByPts(q);
   const [crop, setCrop] = useState(undefined), img = useRef(), drag = useRef(null), el = useRef();
   const ck = Z.qzCropKey(st, q);
-  useEffect(() => { let live = true; Z.qzCrop(st, q).then(c => { if (live) setCrop(c); }, e => { console.error(e); if (live) setCrop(null); }); return () => { live = false; }; }, [ck]);
+  useEffect(() => { let live = true; Z.qzCrop(st, q, previewWidth).then(c => { if (live) setCrop(c); }, e => { console.error(e); if (live) setCrop(null); }); return () => { live = false; }; }, [ck]);
   useEffect(() => { if (focus && el.current) el.current.focus({ preventScroll: false }); }, [focus]);
   const state_ = v == null ? '' : v >= pts ? ' right' : v <= 0 ? ' wrong' : ' some';
   const down = e => {
@@ -181,13 +183,17 @@ function Peek({ st, q, qi, onClose }) {
   const box = useRef(), [none, setNone] = useState(false), [dims, setDims] = useState(null);
   useEffect(() => {
     let live = true, c = null;
-    Z.qzPage(st, q.n, 1400).then(pg => {
-      if (!live) { if (pg) pg.c.width = 0; return; }
+    const request = previewRequest();
+    drawPreview(async () => {
+      const size = await Z.qzPageSize(st, q.n);
+      if (live && size) return Z.qzPage(st, q.n, previewWidth(size, 1400), request);
+    }).then(pg => {
+      if (!live) return releaseCanvas(pg?.c);
       if (!pg) return setNone(true);
       const L = lightForPage(st, pg.f, pg.p); if (L) lightCanvas(pg.c.getContext('2d'), pg.c.width, pg.c.height, L);
       c = pg.c; c.className = 'qmpkimg'; box.current.querySelector('.qbcv').replaceChildren(c); setDims({ W: pg.W, H: pg.H });
-    }, e => { console.error(e); if (live) setNone(true); });
-    return () => { live = false; if (c) { c.width = 0; c.remove(); } };
+    }, e => { if (live) { console.error(e); setNone(true); } });
+    return () => { live = false; if (!c) request.cancel(); releaseCanvas(c); c?.remove(); };
   }, []);
   const [dx, dy] = Z.qzShift(st, q.n), s = dims ? Z.qzSpot(st, q, dims) : null;
   useEffect(() => { const b = box.current && box.current.querySelector('.qmpkbox'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'center' }); }, [dims]);

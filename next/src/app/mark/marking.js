@@ -4,13 +4,13 @@
 // (mark/editors.js), and where a save goes. The lifted saveNow builds the same record the current app builds and hands it to
 // writeWork, which saves it through students/write.js saveWork: the only way the new app writes a download's work.
 import { saveFailed, saveWorked, guardExit } from '../saving/trouble.js';
+import { displayScale, releaseCanvas } from './canvas.js';
 import * as K from '../../engines/gmark.js';
 import { use, state, COLORS, setCheckInk, rowSteps, rowTop, roundPct, pointsFor, gradeOf, totalInk } from '../../engines/gcore.js';
 import { bboxOf, stampBox, drawStamp } from '../../engines/gdraw.js';
 import { prefs } from '../../students/prefs.js';
 import { PARTS } from '../router.js';
 import { editText, openNote } from './editors.js';
-import { renderPage } from './paper.js';
 import * as undoList from '../../services/undo.js';
 import { t } from '../../i18n/t.js';
 import { toast as uiToast } from '../../ui/index.js';
@@ -291,7 +291,7 @@ export function startMarking({ toast, openStudent }) {
     renderTools: tell, renderList: tell, renderGrade: tell,
     toast: engineSay,   // the lifted code's own words are the current app's; the screen says what it needs in its own lines
     openStudent: i => openStudent && openStudent(i),
-    renderPage: pg => pg.canvas && renderPage(pg, pg.s),
+    renderPage: pg => pg.refresh?.(),
     editText, openNote,
     setTool: chooseTool, openStampMenu: openMenu, endOnce,
     placeScore, stopScorePlace: stopPlace,
@@ -382,7 +382,7 @@ function startPlace(text, extra = {}) {
     const pg = state().pages.find(q => q.canvas === e.target);
     if (!pg || !pg.s) { gh.hidden = true; return; }
     const m = { t: 'stamp', k: 'score', x: 0, y: 0, color: totalInk(), text, ...extra }; m.size = K.newStampSize(m.k);
-    const b = stampBox(m), dpr = window.devicePixelRatio || 1, k = pg.s;
+    const b = stampBox(m), k = pg.s, dpr = displayScale(b.w, b.h, k * (devicePixelRatio || 1), 450_000) / k;
     gh.width = Math.ceil(b.w * k * dpr) + 2; gh.height = Math.ceil(b.h * k * dpr) + 2;
     gh.style.width = gh.width / dpr + 'px'; gh.style.height = gh.height / dpr + 'px';
     gh.style.left = (e.clientX - gh.width / dpr / 2) + 'px'; gh.style.top = (e.clientY - gh.height / dpr / 2) + 'px';
@@ -392,7 +392,7 @@ function startPlace(text, extra = {}) {
   const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stopPlace(); } };
   const away = e => { if (!state().pages.some(q => q.canvas === e.target)) stopPlace(); };
   document.addEventListener('pointermove', move, true); document.addEventListener('keydown', key, true); document.addEventListener('pointerdown', away, true);
-  placing = { text, extra, stop: () => { document.removeEventListener('pointermove', move, true); document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', away, true); gh.remove(); } };
+  placing = { text, extra, stop: () => { document.removeEventListener('pointermove', move, true); document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', away, true); releaseCanvas(gh); gh.remove(); } };
   use({ scorePlacing: placing }); tell();
 }
 function stopPlace() { if (placing) { placing.stop(); placing = null; use({ scorePlacing: null }); tell(); } }

@@ -80,4 +80,4 @@ function exScoreOn(c, text) {
   ctx.fillText(text, c.width - s, s * 0.8);
   ctx.restore();
 }
-export { exAnswerPic, exItems, exScoreText, exScoreMarks, exScoreOn, exScoreTop, exJpg, coverRx, exWho, exFrom, exTitleNow };
+export { exAnswerPic, exCovers, exItems, exScoreText, exScoreMarks, exScoreOn, exScoreTop, exJpg, coverRx, exWho, exFrom, exTitleNow };

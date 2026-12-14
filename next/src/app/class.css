@@ -577,7 +577,7 @@ button.seat[data-n]:hover{border-color:var(--acc)}
 .esuse{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px}
 .espv{display:flex;flex-direction:column;gap:12px;max-height:62vh;overflow:auto;padding-right:4px}
 .espv img{max-width:100%;border:1px solid var(--line);border-radius:var(--r2)}
-.espg{position:relative;touch-action:none}
+.espg{position:relative;touch-action:none;flex:none}
 .espg>span{position:absolute;right:6px;bottom:6px;background:var(--s);padding:0 4px;border-radius:var(--r1)}
 .espg canvas{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:var(--r2);background:#fff}
 .espg canvas{cursor:crosshair}.escrop.cover{border:0;background:rgba(17,17,17,.75)}.estags{display:flex;flex-wrap:wrap;gap:6px}

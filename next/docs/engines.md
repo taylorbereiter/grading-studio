@@ -378,6 +378,7 @@ name). The Planner lift stays unscoped, so its output is unchanged.
   that tries to change state anywhere but gcore stops the build (a second DENY besides `GRADING_DENY`).
 - `engines/gdraw.js`: drawing a page and its marks (`draw`, `drawMarks`, `drawStamp`, `layoutNotes`, stickers, lighting, page turns).
   Stickers come from `engines/stickers.js`, which imports `src/stickers/*.webp` as files.
+  [Paper display](paper-display.md) explains which pages have pixels, the display allowance and how to repeat a fold test.
 - `engines/gopen.js`: reopening a kept download (`paperGet`, `groupRaw`, `makeFile`, `batchIdOf`, `restore`, `rosterSort`,
   `loadAdded`, `loadEdits`, `loadRefs`, `newestWork`, the rubric choice). `intake` itself mixes screens and steps, so it is not
   lifted whole: `app/mark/open.js` `openKept(id)` runs the lifted steps in intake's order for a kept download.

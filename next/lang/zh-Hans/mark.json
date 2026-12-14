@@ -1,4 +1,7 @@
 {
+ "mark.live_connected": "已连接另一台设备",
+ "mark.live_received": "上次接收于 {time}",
+ "mark.live_close": "关闭这份作业以完成同步",
  "mark.tabs": "批改步骤",
  "mark.mark": "批改",
  "mark.grades": "成绩",

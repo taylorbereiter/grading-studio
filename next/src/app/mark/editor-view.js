@@ -127,18 +127,18 @@ export function watchEditors(paper) {
   let current, frame;
   const update = () => {
     frame = 0;
-    if (!current?.el.isConnected) { observer.disconnect(); current = null; return; }
+    if (!current?.el.isConnected) { observer?.disconnect(); current = null; return; }
     if (innerWidth < 1024) place(paper, current);
   };
   const schedule = () => { if (current && !frame) frame = requestAnimationFrame(update); };
-  const observer = new ResizeObserver(schedule);
+  const observer = window.ResizeObserver && new ResizeObserver(schedule);
   input.place = (el, source, mark) => {
     if (!input.touch || innerWidth >= 1024 || !window.visualViewport) return;
     current = { el, source, mark };
     if (el.matches('.pop')) addGrip(current, schedule);
-    observer.disconnect();
-    observer.observe(paper);
-    observer.observe(el);
+    observer?.disconnect();
+    observer?.observe(paper);
+    observer?.observe(el);
     place(paper, current);
     return schedule;
   };
@@ -148,7 +148,7 @@ export function watchEditors(paper) {
   return () => {
     delete input.place;
     cancelAnimationFrame(frame);
-    observer.disconnect();
+    observer?.disconnect();
     paper.removeEventListener('scroll', schedule);
     window.visualViewport?.removeEventListener('resize', schedule);
     window.visualViewport?.removeEventListener('scroll', schedule);

@@ -831,6 +831,50 @@ test('direct ink reaches the other canvas before the local debounce, with the ex
   assert.equal(D.etag, rev + 1, 'no second upload of the same revision');
 });
 
+test('incoming ink keeps names hidden on the open page and on a page redrawn after a fold', async t => {
+  const D = fakeDrive();
+  D.idb = structuredClone(seed.idb);
+  const work = D.idb['grading-studio-keep'].stores.work[0][1];
+  work.anon = { on: true, order: keys };
+  work.share = { codes: {}, boxes: Object.fromEntries([0, 2].map(n => [paths[0] + '|' + n, [[.6, .1, .1, .1]]])) };
+  const { a, b, sent } = await direct(t, D);
+  // Both the first composite and every display frame must have the box.
+  // A released canvas owns no pixels until that page is visible again.
+  await b.evaluate(() => {
+    const proto = CanvasRenderingContext2D.prototype, draw = proto.drawImage;
+    window.samples = [[], [], []];
+    function read(pg) {
+      const { canvas: c, idx, W, side } = pg;
+      if (idx === 1 || !c?.width || !pg.bmp) return;
+      const value = c.getContext('2d').getImageData(.65 * W * c.width / (W + side), .15 * c.height, 1, 1).data[0];
+      if (samples[idx].at(-1) !== value) samples[idx].push(value);
+    }
+    proto.drawImage = function (...args) {
+      draw.apply(this, args);
+      const pg = __mark.state().pages.find(p => p.canvas === this.canvas);
+      if (pg) queueMicrotask(() => read(pg));
+    };
+    function frame() { __mark.state().pages.forEach(read); requestAnimationFrame(frame); }
+    frame();
+  });
+  await watchInk(b);
+  await tick(a);
+  await b.waitForFunction(() => window.sawInk, { timeout: 5000 });
+  await b.setViewport({ width: 382, height: 580, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  await b.waitForFunction(() => !__mark.state().pages[2].canvas.width, { timeout: 5000 });
+  await tick(a, 2);
+  await until(() => ink(b, 2), 'ink arrived while the third page was released');
+  assert.ok(sent.length >= 2);
+  await b.evaluate(() => __mark.state().pages[2].canvas.scrollIntoView({ block: 'center' }));
+  await b.waitForFunction(() => {
+    const pg = __mark.state().pages[2], c = pg.canvas, k = c.width / (pg.W + pg.side);
+    if (!pg.bmp || !k || !samples[2].length) return false;
+    const data = c.getContext('2d').getImageData(142 * k, 342 * k, 36 * k, 36 * k).data;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 1] - data[i] > 40) return true;
+  }, { timeout: 5000 });
+  assert.deepEqual(await b.evaluate(() => samples), [[17], [], [17]]);
+});
+
 test('the connected toolbar keeps its controls reachable across phone folds and turns', async t => {
   const { a, b } = await direct(t);
   await tick(a);
