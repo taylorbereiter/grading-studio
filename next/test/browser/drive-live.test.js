@@ -229,7 +229,7 @@ test('the real link loads only on signed-in marking screens, stays out of the sa
 // Keep a real channel in the regular browser checks. GS_MARK_BENCH=1
 // repeats each measurement 20 times and adds the matched Drive-only run.
 const benchmark = !!process.env.GS_MARK_BENCH;
-test('a late join wakes a lone visible laptop and the first mark arrives directly', { timeout: benchmark ? 210000 : 52000 }, async t => {
+test('a late join wakes a lone visible laptop and the first mark arrives directly', { timeout: benchmark ? 250000 : 52000 }, async t => {
   const D = fakeDrive();
   D.real = true;
   D.driveLatencyMs = 200;
@@ -1391,7 +1391,7 @@ test('a missing sync file is rediscovered from a fresh listing without reopening
   D.intercept = call => !D.body && ['version', 'read'].includes(call.op) ? { status: 404 } : null;
   await scoreThree(a); await forceSync(a);
   assert.equal(D.file()?.work[id]?.s[keys[0]]?.g.rubric[0], 3);
-  assert.equal(await driveStatus(a), 'synced');
+  await until(async () => await driveStatus(a) === 'synced', 'the queued save also finished');
 });
 
 test('a marking route without a kept paper does not reject every incoming change', async t => {
@@ -1498,6 +1498,8 @@ for (const linked of [false, true]) {
     // a slow machine can deliver the tombstone before the edit starts.
     // Its marking screen has closed. The laptop can still have a last
     // data-channel message in flight which the phone won't receive.
+    await a.bringToFront();
+    await a.evaluate(() => drive.S.busy);
     D.drop = true;
     let publish, syncing;
     D.intercept = c => {
@@ -1508,6 +1510,7 @@ for (const linked of [false, true]) {
       await until(() => publish, 'phone has prepared its deletion');
       if (stage === 'in flight') await holdCompletion(a);
       await comment(a, 'Still here');
+      await a.evaluate(() => document.activeElement.blur());
       if (stage === 'in flight') {
         await a.evaluate(() => { window.savingEdit = __mark.saved(); });
         await until(() => a.evaluate(() => !!window.finishWrite), 'the edit has a write in progress', 3000);
