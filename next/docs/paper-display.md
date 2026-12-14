@@ -25,6 +25,10 @@ This is a target for the app's display canvases. It does not measure total graph
 
 ## Name covers on a returning paper
 
+The display key includes the current student, name-finding preference, boxes and dismissed automatic covers for this file and page. It reads those values from the record itself. Editing a box in **Check the covers**, **Share** or **Use as an example** changes the same key, including after undo. Clearing the covers for a turn or straighten cancels the draw and releases its pictures immediately, even during a fold. A failed page or cover lookup leaves that sheet blank with a message. A failed cover preview can be skipped without approving it.
+
+The shared drawing function also refuses to draw page content while names are hidden and the covers are unknown. This applies to pointer and lighting updates and to ink arriving from another device. The live sync test samples the cover through an incoming mark on the visible page, then receives another mark on a released page and checks both the cover and the ink when the page returns.
+
 The anonymous marking test opens two papers in a known order. While the second paper is selected, it draws a new cover in Check the covers and chooses **Use my last box on every paper**. It returns to the first paper and checks both the original and new positions after adding, moving and removing a box. A blue pen line identifies the first frame with actual content. The test checks the pixels after each draw and on animation frames through a fold.
 
 The class-screen window in `screens/present.jsx` renders slides. Examples use previously saved pictures in `class/examples.jsx`. A later change to a name cover cannot change a picture already saved. Assistant papers in `engines/gshare.js` and covered anchor papers in `engines/gexport.js` read the source and current boxes through `sharePage`. Ordinary files for returning to students and grade spreadsheets can contain names even when names are hidden on the marking screen.
