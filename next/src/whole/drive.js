@@ -17,7 +17,8 @@ import { takeLibrary, takeTombs } from '../students/write.js';
 import { lessons, kv, setupRecord, planTime, taughtIn, planCopy, planSeen, planBig } from '../planning/index.js';
 import { takePlan, savePref } from '../planning/write.js';
 import { setText as lsSet, json as lsJson, textStrict } from '../shared/ls.js';
-import { devId } from '../shared/tabs.js';
+import { devId, savedStamp } from '../shared/tabs.js';
+import { viewLock } from '../shared/paper-lock.js';
 import { onSaved } from '../shared/saved.js';
 import { flushOpen, openWork, closingWork } from '../app/openwork.js';
 import { sampleOn } from '../app/sample.js';
@@ -146,7 +147,8 @@ async function once(choice, check) {
   if (closingWork()) await flushOpen();
   const A = await localState(), dev = devId(), now = Date.now();
   check();
-  let rows = [], tomb = A.tomb, deferred;
+  let rows = [], tomb = A.tomb;
+  const deferred = new Set(), waiting = new Map();
   if (B) {
     B.edits = A.edits;   // Word edits stay on the computer they were made on
     await addedDates(A, B);
@@ -176,19 +178,28 @@ async function once(choice, check) {
         // Leave just this download as it is on BOTH devices. Continue
         // with the rest of the library and Planner. Never advance the
         // common copy or acknowledge an unfinished revision.
-        deferred = open;
+        deferred.add(open);
         if (hold !== activePaper()) S.again = true;
         else if (applied === false) deferLive(hold, () => syncNow(choice));
         else afterClosing(() => syncNow(choice));
       }
     }
     const came = rows.filter(r => r.kind === 'new' || r.kind === 'gone' && r.onA || r.toA || (r.meta && JSON.stringify(r.meta) !== JSON.stringify(r.ma)));
+    const expected = { ...A.tomb };
     for (const row of came) if (row.id !== open && row.kind !== 'askGone') {
-      await applyRow(row, P.source(got.files || {}), 'sync', null, prev => {
+      const gone = row.kind === 'gone', id = row.id;
+      const stamp = gone && savedStamp(id);
+      if (gone) row.tomb = tomb[id];
+      const applied = await applyRow(row, P.source(got.files || {}), 'sync', null, prev => {
         check();
-        return row.id !== openWork() && JSON.stringify(prev) === JSON.stringify(before[row.id] || null);
+        return id !== openWork() && JSON.stringify(prev) === JSON.stringify(before[id] || null) &&
+          JSON.stringify(deleted.json({})?.[id]) === JSON.stringify(A.tomb[id]);
       });
       check();
+      if (applied === false) {
+        deferred.add(id);
+        waiting.set(id, stamp);
+      } else if (gone) expected[id] = tomb[id];
     }
     // a library saved while the rows above were written: merged in again, so the copy taken before doesn't write over it
     if (S.libVer !== v0 || original !== textStrict('gs.lib')) {
@@ -198,8 +209,13 @@ async function once(choice, check) {
     }
     if (libm.toA) takeLibrary(libm.lib);
     const here = { ...tomb };
-    if (deferred && !A.tomb[deferred]) delete here[deferred];
-    if (JSON.stringify(deleted.json({}) || {}) !== JSON.stringify(here)) takeTombs(here);
+    for (const id of deferred) {
+      if (A.tomb[id]) here[id] = A.tomb[id];
+      else delete here[id];
+    }
+    const local = JSON.stringify(deleted.json({}) || {});
+    if (local !== JSON.stringify(expected)) throw Object.assign(new Error('Downloads changed'), { status: 412 });
+    if (local !== JSON.stringify(here)) takeTombs(here);
     if (got.plan && JSON.stringify(got.plan) !== JSON.stringify(planCopy.json(null))) savePref('gs.planCopy', got.plan);
     for (const [k, v] of Object.entries(M.mergeLs(carryLs(), B.ls, k => Object.keys(here).some(id => k.includes(id))))) takeLs(k, v);
     if (got.pt) { const m = M.planTimeMerge(planTime.json(null), got.pt); if (m.toA) takeLs('gsp.planTime', JSON.stringify(m.out)); }
@@ -210,7 +226,7 @@ async function once(choice, check) {
   const ids = new Set([...Object.keys(A.work), ...Object.keys(A.meta), ...rows.map(r => r.id)]);
   for (const id of ids) {
     if (tomb[id]) continue;
-    if (id === deferred) {
+    if (deferred.has(id)) {
       if (got.work[id]) out.work[id] = got.work[id];
       if (got.meta[id]) out.meta[id] = got.meta[id];
       continue;
@@ -247,11 +263,12 @@ async function once(choice, check) {
     if (t !== out.planT) { out.planT = t; await write(JSON.stringify(out), check); }
   }
   check();
-  if (!deferred) rememberLive(out);
+  elsewhere = waiting;
+  if (!deferred.has(paperId())) rememberLive(out);
   startLive(enabled, liveEvents);  // this sync may itself have renewed the key
   S.questions = null;
-  if (!deferred && receipt === unconfirmed) unconfirmed = null;
-  if (deferred || clock.pending() || unconfirmed != null) {
+  if (!deferred.size && receipt === unconfirmed) unconfirmed = null;
+  if (deferred.size || clock.pending() || unconfirmed != null) {
     setState('saving');
     return false;
   }
@@ -263,6 +280,15 @@ async function once(choice, check) {
 // The revision we have actually reconciled. Reading a new version number
 // alone (or a failed download) is never enough to advance it.
 let checked, parked, signalSeen, unconfirmed, lostUntil = 0, checking = false, generation = 0;
+let elsewhere = new Map();
+async function otherWindowChanged() {
+  if (!elsewhere.size) return false;
+  const { held } = await navigator.locks.query();
+  for (const [id, stamp] of elsewhere) {
+    if (stamp !== savedStamp(id) || !held.some(lock => lock.name === viewLock(id))) return true;
+  }
+  return false;
+}
 const visible = () => GOK && G.email && !sampleOn() && !document.hidden && navigator.onLine !== false;
 // Take one initial reading of both versions even on a very fast link.
 const settled = () => !!signalSeen && direct() && performance.now() >= lostUntil;
@@ -291,6 +317,7 @@ async function poll() {
   checking = true;
   try {
     const { version: v, signal } = await checkFiles();
+    const retry = await otherWindowChanged();
     if (started !== generation || !visible()) return;
     if (signal !== undefined) {
       // The initial listing commonly contains our own offer. The link
@@ -303,7 +330,7 @@ async function poll() {
       signalSeen = signal;
     }
     if (unconfirmed != null && settled() && performance.now() - unconfirmed < 5000) clock.watch();
-    else if (v !== checked && v !== parked || unconfirmed != null) { clock.activity(); syncNow(); }
+    else if (v !== checked && v !== parked || unconfirmed != null || retry) { clock.activity(); syncNow(); }
     else clock.watch();
   } catch (e) {
     if (started !== generation) return;
@@ -362,6 +389,7 @@ const PLAN_NAME = 'grading-studio-plan.json', PLAN_KEYS = ['setup', 'units', 'ba
 const PF = { file: null };
 export function resetSync() {
   ++generation; checked = parked = signalSeen = unconfirmed = undefined; lostUntil = 0; clock.reset(); resetQuota(); S.again = false;
+  elsewhere.clear();
   resetLive();
   S.questions = S.file = PF.file = null;
   S.state = '';

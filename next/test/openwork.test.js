@@ -46,14 +46,16 @@ test('an earlier save or teardown cannot release a new screen, even for the same
 });
 
 test('a completed write reporting failure cannot release the hold or let a sync read', async () => {
-  let stored = false;
-  const leave = work.setOpenWork({ id: 'draft' }, async () => stored);
+  let stored = false, unlocked = 0;
+  const leave = work.setOpenWork({ id: 'draft' }, async () => stored, () => ++unlocked);
   await assert.rejects(leave(), /not saved/);
   assert.equal(work.openWork(), 'draft');
   await assert.rejects(work.flushOpen(), /not saved/);
+  assert.equal(unlocked, 0, 'a sibling tab still cannot delete the unsaved work');
   stored = true;
   await work.flushOpen();
   assert.equal(work.openWork(), null);
+  assert.equal(unlocked, 1);
 });
 
 test('a rejected final save leaves a retryable hold and cannot let a reader past', async () => {

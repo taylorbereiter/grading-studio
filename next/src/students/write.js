@@ -87,7 +87,7 @@ export async function saveWork(id, change, { fresh = false, hold = null, sent } 
 }
 // The read and write of a save as one step across this browser's windows of the new app. Windows of the current app don't ask;
 // the stamps and the merge above keep their work, as they always have between two of its own windows.
-const oneAtATime = fn => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) ? navigator.locks.request('gs-save', fn) : fn();
+export const oneAtATime = fn => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) ? navigator.locks.request('gs-save', fn) : fn();
 // A direct message may have left before this save's half-second wait.
 // Use that exact revision, including for an undo back to blank. Stamping
 // identical ink again would create a false fork with the peer's next edit.
@@ -465,48 +465,6 @@ export function saveWatchCodes(map) { check('gs.wlCodes'); watchCodes.setJson(ma
 /* what a merge takes in from elsewhere: the Drive sync file or a linked folder (src/folder.js applyRow, forgetKept; src/app/drive.js
    syncOnce). Each write is what the current app writes for the same row, and says so with from: 'sync' (or 'folder'), so the copy
    it came from isn't sent the same thing straight back as news. */
-// A download's merged marks and scores: the full copy, the other windows told (this one too: hold.seen), the quick copy dropped.
-const changedWork = () => Object.assign(new Error('Changed while syncing'), { status: 412 });
-function checkedWork(id, current, take) {
-  if (!current) return take();
-  return oneAtATime(async () => {
-    const prev = await newestWork(id);
-    if (!current(prev)) throw changedWork();
-    return take();
-  });
-}
-export function takeWork(id, data, from = 'sync', current) {
-  return checkedWork(id, current, () => putIncoming(id, data, from));
-}
-async function putIncoming(id, data, from) {
-  check(id);
-  const before = textStrict(id), stamp = tabs.savedStamp(id);
-  let prior;
-  await writeMany('grading-studio-keep', ['work'], ({ work }) => {
-    const read = work.get(id);
-    read.onsuccess = () => { prior = read.result; };
-    work.put(data, id);
-  });
-  if (textStrict(id) !== before || tabs.savedStamp(id) !== stamp) {
-    // A closing window can only make a quick copy, without the lock.
-    // Undo our put before retrying: a fast remote clock could otherwise
-    // make it win over that last edit. Never roll back a third writer.
-    await writeMany('grading-studio-keep', ['work'], ({ work }) => {
-      const read = work.get(id);
-      read.onsuccess = () => {
-        if (JSON.stringify(read.result) !== JSON.stringify(data)) return;
-        if (prior === undefined) work.delete(id);
-        else work.put(prior, id);
-      };
-    });
-    throw changedWork();
-  }
-  const st = tabs.stamp(id, data.t);
-  quick.remove(id.replace(/^gs\.b\./, ''));
-  const idx = quickList.json({}) || {}; if (id in idx) { delete idx[id]; quickList.setJson(idx); }
-  saved({ kind: 'work', id, side: 'students', from, data });
-  return st;
-}
 export async function takeMeta(id, m, from = 'sync') { check(id); await meta.put(m, id); saved({ kind: 'papers', id, side: 'students', from }); }
 export async function takePapers(id, rec, from = 'sync') { check(id); await putPapers(id, rec); saved({ kind: 'papers', id, side: 'students', from }); }
 export async function takeAdded(key, rec, from = 'sync') { const id = key.split('|')[0]; check(id); if (rec) await added.put(rec, key); else await added.del(key); saved({ kind: 'added', id, side: 'students', from }); }

@@ -1163,6 +1163,20 @@ test('only the sender writes a normal burst with no exposed ETag', async t => {
   assert.equal(calls(D, a, 'write')[0].match, undefined);
 });
 
+test('a direct receipt reaches Drive if the sender disappears before uploading', async t => {
+  const { a, b, D } = await direct(t, versionless());
+  D.calls.length = 0;
+  await tick(a);
+  await until(() => ink(b), 'the laptop sent the mark directly', 900);
+  await a.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
+  await a.close();
+  await b.evaluate(() => window.setLink('none'));
+  await until(() => onDrive(D)?.f[paths[0]][0].length, 'the surviving phone made the mark durable', 7500);
+  assert.equal(calls(D, a, 'write').length, 0);
+  assert.equal(calls(D, b, 'write').length, 1);
+  assert.equal(await ink(b), 1);
+});
+
 test('a receipt appears only after the complete incoming copy is stored', async t => {
   const { a, b } = await direct(t);
   await holdCompletion(b);
@@ -1473,30 +1487,42 @@ for (const linked of [false, true]) {
     return pairOfDevices;
   };
   for (const stage of ['debounce', 'in flight']) test('deleting on the phone during a laptop save (' + stage + ') restores both copies ' + how, async t => {
-    const { a, b, D } = await openPair(t);
+    const { a, b, D, sent } = await openPair(t);
     // An independent Home tab is syncing while the laptop is grading.
     const home = await a.browserContext().newPage();
     await home.setBypassServiceWorker(true);
     await D.hook(home); await home.goto(site.url + 'next/#/home');
     await until(() => calls(D, home, 'read').length, 'second laptop tab signed in');
     await observeDrive(home); await home.evaluate(() => drive.S.busy);
-    await a.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
-    await forgetPaper(b, D);
-    let syncing;
+    // Stop the phone at its upload so neither a background check nor
+    // a slow machine can deliver the tombstone before the edit starts.
+    // Its marking screen has closed. The laptop can still have a last
+    // data-channel message in flight which the phone won't receive.
+    D.drop = true;
+    let publish, syncing;
+    D.intercept = c => {
+      if (c.page === b && c.op === 'write' && !publish) return new Promise(r => { publish = r; });
+    };
+    const forgetting = forgetPaper(b, D);
     try {
+      await until(() => publish, 'phone has prepared its deletion');
       if (stage === 'in flight') await holdCompletion(a);
       await comment(a, 'Still here');
       if (stage === 'in flight') {
         await a.evaluate(() => { window.savingEdit = __mark.saved(); });
-        await a.waitForFunction(() => !!window.finishWrite, { timeout: 3000 });
+        await until(() => a.evaluate(() => !!window.finishWrite), 'the edit has a write in progress', 3000);
       } else assert.equal(await storedStudent(a), null, 'debounce is still running');
+      if (linked) await until(() => sent.some(e => e.from === a), 'edit offered to the last known link', 400);
+      publish(); await forgetting;
       const before = calls(D, home, 'read').length;
       syncing = forceSync(home);
       await until(() => calls(D, home, 'read').length > before, 'the deletion was read');
       await pause(120);
       assert.equal(await hasTomb(home), false, 'a pending edit cannot be deleted');
     } finally {
+      publish?.();
       if (stage === 'in flight') await a.evaluate(() => window.finishWrite?.()).catch(() => {});
+      await forgetting;
       await syncing;
     }
     await until(async () => (await storedStudent(home))?.g.comment === 'Still here', 'laptop saved');

@@ -7,9 +7,9 @@ export const openHold = () => current?.batch || null;
 export const openWork = () => openHold()?.id || null;
 export const closingWork = () => !!current?.closing;
 
-export function setOpenWork(batch, save) {
+export function setOpenWork(batch, save, unlock) {
   last = null;
-  const screen = current = batch && { batch, save };
+  const screen = current = batch && { batch, save, unlock };
   if (!screen) return;
   return async () => {
     if (current !== screen) return;
@@ -36,6 +36,7 @@ export async function flushOpen() {
   try {
     finishing = save(screen);
     await finishing;
+    screen.unlock?.();
     if (current !== screen) return;
     const { id, seen, opened } = screen.batch;
     last = { id, seen, opened };

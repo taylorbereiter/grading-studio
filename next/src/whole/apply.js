@@ -2,7 +2,8 @@
 // reading of the browser's copy, the same order of writes. Only the writes go through the grading side's own functions
 // (students/write.js take*), so every window hears of them and the copy they came from isn't sent them again as news.
 import { work, meta, edits, added, quick, deleted, papers } from '../students/index.js';
-import { takeWork, takeMeta, takePapers, takeAdded, takeEdit, takeTombs, dropDownload } from '../students/write.js';
+import { takeMeta, takePapers, takeAdded, takeEdit } from '../students/write.js';
+import { takeWork, takeGone } from '../students/incoming.js';
 
 const newer = (a, b) => !a ? b || null : !b ? a : (b.t || 0) > (a.t || 0) ? b : a;
 export const tombs = () => deleted.json({}) || {};
@@ -28,7 +29,10 @@ export async function addedDates(A, B) {
 // the download open there ({ id, seen }), so it knows a write was its own window's.
 export async function applyRow(row, src, from, hold, current) {
   const { id } = row;
-  if (row.kind === 'gone') { if (row.onA) { const tb = tombs(); tb[id] ||= { t: row.t, name: row.name, v: {} }; takeTombs(tb, from); await dropDownload(id, from); } return; }
+  if (row.kind === 'gone') {
+    if (row.onA) return takeGone(id, row.tomb || tombs()[id] || { t: row.t, name: row.name, v: {} }, from, current);
+    return;
+  }
   if (row.kind === 'askGone' || row.kind === 'onlyA' && !row.toA) return;
   let m = row.meta;
   if (!(row.ma && row.ma.papers)) {
