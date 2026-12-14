@@ -13,7 +13,7 @@ import { useRef, useLayoutEffect, useState, useId } from 'preact/hooks';
 import { Mic } from '../../ui/services.jsx';
 import { t } from '../../i18n/t.js';
 import * as T from '../../engines/plantools.js';
-import { RT_COLORS } from '../../engines/planner.js';
+import { RT_COLORS } from '../../engines/planbase.js';
 import './edit-lines.js';
 
 const COLOR_LINE = { red: 'edit.color_red', orange: 'edit.color_orange', green: 'edit.color_green', blue: 'edit.color_blue', purple: 'edit.color_purple', gray: 'edit.color_gray' };

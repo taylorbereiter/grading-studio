@@ -2,7 +2,7 @@
 // lesson: its note waits in gsp.taughtIn ({ items: { '<lesson>|<class>|<date>': { slide, of, x, t, f } } }) and is put on the lesson
 // here, on a computer, when the app opens and when another window or the sync changes it, unless a note for that class and day was
 // written here later. Once put on (or passed over) it is marked f: 1, so a note removed here stays removed.
-import { normTaught } from '../engines/planner.js';
+import { normTaught } from '../engines/planbase.js';
 import { changeLesson } from './lesson-change.js';
 import { PHONE } from '../shared/phone.js';
 import { readTaughtNotes, foldedTaught, waitsForComputer } from './taught-in.js';

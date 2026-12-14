@@ -1,6 +1,6 @@
 // MADE BY next/build.js FROM src/planner/activities.js (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
-import { normSlide, lid } from './planner.js';
+import { normSlide, lid } from './planbase.js';
 
 // src/planner/activities.js
 const PARTS = { warmup: 'Warm-up', activity: 'Activity', review: 'Review' };
