@@ -12,6 +12,27 @@ import { prefs } from '../../students/prefs.js';
 import { input, keepTyping } from './focus.js';
 import { watchEditors } from './editor-view.js';
 
+// The report can finish checking files between a touch and its click. Start
+// tracking on the marking screen, before the report module itself has loaded.
+const presses = new Set();
+let releaseFrame, pendingReport;
+export function updateReport(change) {
+  if (presses.size || releaseFrame) pendingReport = change;
+  else change();
+}
+function lift(e) {
+  if (e.type === 'blur') presses.clear();
+  else if (!presses.delete(e.pointerId)) return;
+  if (presses.size || releaseFrame) return;
+  // The compatibility click still needs the original target after pointerup.
+  releaseFrame = requestAnimationFrame(() => {
+    releaseFrame = 0;
+    if (presses.size) return;
+    const change = pendingReport; pendingReport = null;
+    change?.();
+  });
+}
+
 // A touch on an editor control leaves the keyboard as it is. Cancel only the
 // default focus transfer, including the compatibility mousedown after a tap.
 // Mouse and keyboard activation on the very same device keep their normal route.
@@ -25,13 +46,23 @@ export function listenForInput() {
   const start = e => {
     input.touch = e.pointerType === 'touch' || e.pointerType === 'pen';
     if (e.target.closest?.('.mic')) input.micTouch = input.touch;
-    if (e.type === 'pointerdown') keep(e);
+    if (e.type === 'pointerdown') {
+      if (input.touch) presses.add(e.pointerId);
+      keep(e);
+    }
   };
   document.addEventListener('pointerdown', start, true);
+  document.addEventListener('pointerup', lift, true);
+  document.addEventListener('pointercancel', lift, true);
+  window.addEventListener('blur', lift);
   document.addEventListener('keydown', start, true);
   document.addEventListener('mousedown', keep, true);
   return () => {
     document.removeEventListener('pointerdown', start, true);
+    document.removeEventListener('pointerup', lift, true);
+    document.removeEventListener('pointercancel', lift, true);
+    window.removeEventListener('blur', lift);
+    cancelAnimationFrame(releaseFrame); releaseFrame = 0; presses.clear(); pendingReport = null;
     document.removeEventListener('keydown', start, true);
     document.removeEventListener('mousedown', keep, true);
   };

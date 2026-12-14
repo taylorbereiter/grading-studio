@@ -8,6 +8,34 @@ const frames = p => p.evaluate(async () => {
   await document.fonts.ready;
   for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
 });
+async function still(p, selectors, afterMs = 100) {
+  await p.evaluate((sels, minMs) => new Promise((resolve, reject) => {
+    const t0 = performance.now(), limit = t0 + 4000;
+    let prev = null, same = 0;
+    const snap = () => {
+      const out = [];
+      for (const s of sels) {
+        const e = document.querySelector(s);
+        if (!e) return null;
+        const r = e.getBoundingClientRect();
+        out.push([Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(','));
+      }
+      return out.join('|');
+    };
+    const step = () => {
+      const now = performance.now();
+      if (now > limit) return reject(new Error('Layout did not settle for ' + sels.join(', ')));
+      if (now - t0 >= minMs) {
+        const cur = snap();
+        same = cur && cur === prev ? same + 1 : 0;
+        prev = cur;
+        if (same >= 3) return resolve();
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }), selectors, afterMs);
+}
 async function resize(p, [width, height]) {
   await p.setViewport({ width, height, isMobile: true, hasTouch: true });
   await frames(p);
@@ -65,7 +93,13 @@ async function paper(h, size, quiz = false, zoom = 1) {
   if (size) await resize(p, size);
   await h.open(p, 'mark/' + encodeURIComponent(id));
   await p.waitForFunction(() => window.__mark?.ready && window.__mark.read && document.querySelector('canvas[data-page]'));
-  if (await p.$('[data-repx]')) await p.click('[data-repx]');
+  // Only the class download has missing papers. The single quiz has no report.
+  // File checks finish independently of drawing the canvas.
+  if (!quiz) {
+    await p.waitForSelector('[data-repx]', { visible: true });
+    if (size) await p.tap('[data-repx]'); else await p.click('[data-repx]');
+    await p.waitForSelector('.mk-opened', { hidden: true });
+  }
   await p.waitForSelector(quiz ? '[data-quicktop]' : '[data-wnote]');
   await frames(p);
   return p;
@@ -105,4 +139,4 @@ async function selectWords(p, f = .5) {
     const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
   }, f);
 }
-module.exports = { frames, sizes, resize, keyboard, simulate, paper, point, say, choose, selectWords };
+module.exports = { frames, still, sizes, resize, keyboard, simulate, paper, point, say, choose, selectWords };

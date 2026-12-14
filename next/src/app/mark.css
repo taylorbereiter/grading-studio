@@ -379,6 +379,8 @@ dialog.dlg:has(.mk-cc) footer .cc-hint{font-size:var(--t2);max-width:46%}
 /* What opened (src/intake.js #openRep) */
 .mk-opened{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:30;display:flex;gap:10px;align-items:center;max-width:min(720px,calc(100vw - 32px));padding:10px 12px 10px 16px;background:var(--s);color:var(--ink);border:1px solid var(--line-2);border-radius:var(--r3);box-shadow:var(--sh-r2);font-size:var(--t2)}
 .mk-opened .grow{flex:1}
+.mk-report-slot:empty{display:none}
+.mk-report-slot .mk-opened{max-height:none}
 .mk-oplist details{margin-top:10px}.mk-oplist summary{cursor:pointer;font-weight:600}.mk-oplist ul{margin:4px 0;padding-left:20px}.mk-oplist .xchk{margin:0}
 .mk-lhead .link{margin-left:auto}
 .mk-paper .dpage.ftext{white-space:pre-wrap}
