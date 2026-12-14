@@ -609,6 +609,30 @@ function writeGrading() {
     const may = uses ? declared.filter(n => !made[n] || uses.includes(made[n])) : declared;
     let out = lift({ files: 'grading', scoped: true, roots, deny: GRADING_DENY, ignore: GRADING_LOCAL.filter(n => !real.includes(n)), given: [...may, ...given], header: '', preamble: '' });
     out = engineWords(file, out);
+    if (file === 'gmark') {
+      // The direct link and a full save must describe the same student.
+      // Lift saveNow's own serializer once, including scan and import rules.
+      const loop = '  for (const st of batch.students) {\n', key = 'data.s[st.key] = ';
+      const start = out.indexOf(loop, out.indexOf('function saveNow(')), end = out.indexOf('  }\n  data.scan = scanSave();', start);
+      const student = out.slice(start + loop.length, end);
+      if (start < 0 || end < 0 || student.split(key).length !== 2) throw new Error('lift: student save changed');
+      out = out.slice(0, start) + loop + '    const r = studentRecord(st); if (r) data.s[st.key] = r;\n' + out.slice(end)
+        + '\nfunction studentRecord(st) {\n' + student.replace(key, 'return ').replace(/^  /gm, '') + '}\n';
+      (needs[file] ||= new Set()).add('studentRecord');
+    }
+    if (file === 'gnotes') {
+      // actStep swaps its callbacks on redo. Give both directions the
+      // same mutable snapshot so incoming lines can be rebased on either
+      // stack without changing the typed-notes editor or stored record.
+      const before = 'const before = JSON.stringify(st.grade.tn || null); let after = before;';
+      const step = "const u = actStep(() => { after = JSON.stringify(st.grade.tn || null); put(before); }, () => put(after), 'typed notes');";
+      if (!out.includes(before) || !out.includes(step)) throw new Error('lift: typed notes undo changed');
+      out = out.replace('  ' + before + '\n', '').replace(step, [
+        'const swap = () => { const next = JSON.stringify(st.grade.tn || null); put(swap.before); swap.before = next; };',
+        'swap.before = JSON.stringify(st.grade.tn || null); swap.notes = st;',
+        "const u = actStep(swap, swap, 'typed notes');",
+      ].join('\n  '));
+    }
     const own = [...out.matchAll(/^(?:async )?function\*? ?(\w+)|^(?:const|let|var) (\w+)/gm)].map(m => m[1] || m[2]);
     // const a = 1, b = 2 on one line declares b too (as lift.js reads it), so a later module imports b instead of declaring the line again
     const { depthOf } = require('./tools/lift.js');

@@ -1,4 +1,7 @@
 {
+ "saving.live_connected": "Device connected",
+ "saving.live_received": "Received at {time}",
+ "saving.live_close": "Close this paper to finish syncing",
  "saving.where_h": "Where your work is saved",
  "saving.w_sample": "Sample, kept only while you look around",
  "saving.w_sample_tip": "Nothing here is your own work. Leave the sample and it is cleared",
