@@ -243,6 +243,42 @@ test('margin and Word comments commit the same formatted text through Done', asy
   await p.evaluate(() => window.__mark.saved());
 });
 
+test('a box language overrides the interface, with only an already available local pack', async t => {
+  const p = await paper(t);
+  await p.evaluate(() => {
+    const C = window.SpeechRecognition;
+    Object.assign(C.prototype, { processLocally: false, quality: 'command', unspokenPunctuation: false });
+    window.checked = []; window.downloads = 0;
+    C.available = opts => { checked.push(opts); return opts.quality ? 'unavailable' : 'available'; };
+    C.install = () => { downloads++; };
+    document.querySelector('.mk-cmt').lang = 'fr-FR';
+  });
+  await openMic(p, overall);
+  const opts = await p.evaluate(() => {
+    rec.say('bravo! pourquoi?'); rec.onend();
+    return [rec.lang, rec.processLocally, rec.unspokenPunctuation, rec.quality, checked, downloads];
+  });
+  assert.deepEqual(opts, ['fr-FR', true, true, 'command', [
+    { langs: ['fr-FR'], processLocally: true, quality: 'dictation' },
+    { langs: ['fr-FR'], processLocally: true }
+  ], 0]);
+  assert.equal(await comment(p), 'Bravo\u00a0! Pourquoi\u00a0?');
+});
+
+test('a to-do with the native selection active can undo dictated text through the browser', async t => {
+  const p = await paper(t);
+  await p.goto(srv.url + 'next/#/todo');
+  await p.waitForSelector('[data-td-new]');
+  await p.type('[data-td-new]', 'Prepare.');
+  await openMic(p, '[data-td-adder] .mic');
+  await p.click('[data-td-new]');
+  await p.keyboard.press('End');
+  await p.evaluate(() => { rec.say('add dates full stop'); rec.onend(); });
+  assert.equal(await p.$eval('[data-td-new]', e => e.value), 'Prepare. Add dates.');
+  await p.keyboard.down('Control'); await p.keyboard.press('z'); await p.keyboard.up('Control');
+  assert.equal(await p.$eval('[data-td-new]', e => e.value), 'Prepare.');
+});
+
 test('a failed start and an error followed by end each give just one keyboard fallback', async t => {
   const p = await paper(t);
   await openMic(p, overall);
