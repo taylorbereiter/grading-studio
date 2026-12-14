@@ -90,9 +90,10 @@ async function qzPage(st, n, wide = 1600, preview) {
   if (!f) return null;
   await workerReady;
   const js = await qzDoc(f), page = await js.getPage(p + 1), v1 = vpRot(f, p, page, 1);
-  // Only answer cards and the on-screen preview use this. A copied answer
-  // (qzAnswerPic) still renders from the original at its full scale.
-  const k = Math.min(wide / v1.width, 4096 / v1.height, Math.sqrt(4_000_000 / (v1.width * v1.height)));
+  // Only the new app's answer cards supply a width function. Classic and
+  // the automatic bubble reader always get their original pixel width.
+  const width = typeof wide === 'function' ? wide({ W: v1.width, H: v1.height }, 1600) : wide;
+  const k = width / v1.width;
   const c = document.createElement('canvas'); c.width = Math.ceil(v1.width * k); c.height = Math.ceil(v1.height * k);
   try {
     const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
@@ -113,12 +114,12 @@ function qzRect(st, q) {
   return { x: x0, y: y0, w: Math.max(0.001, x1 - x0), h: Math.max(0.001, y1 - y0) };
 }
 // The pictures of every box on one page of one student, made together so the page is drawn once. One page at a time, in order.
-function qzCut(st, n) {
+function qzCut(st, n, widthForPage) {
   const run = qzQueue.then(async () => {
     const want = batch.quiz.qs.filter(q => q.n === n && !qzCrops.has(qzCropKey(st, q)));
     if (!want.length) return;
     let pg;
-    try { pg = await qzPage(st, n); } catch (e) { console.error(e); return; }
+    try { pg = await qzPage(st, n, widthForPage); } catch (e) { console.error(e); return; }
     if (!pg) return;
     try {
       const L = lightForPage(st, pg.f, pg.p);
@@ -138,9 +139,9 @@ function qzCut(st, n) {
   return run;
 }
 // The picture of one answer and the part of the page it shows, or null when the page isn't in their scan.
-async function qzCrop(st, q) {
+async function qzCrop(st, q, widthForPage) {
   const k = qzCropKey(st, q);
-  if (!qzCrops.has(k)) await qzCut(st, q.n);
+  if (!qzCrops.has(k)) await qzCut(st, q.n, widthForPage);
   return qzCrops.get(k) || null;
 }
 async function qzPageSize(st, n) {

@@ -10,6 +10,7 @@ import { shownName, viewable } from '../../engines/gdraw.js';
 import * as Z from '../../engines/gquiz.js';
 import * as K from '../../engines/gqmake.js';
 import { libs } from './paper.js';
+import { previewWidth } from './previews.js';
 import { t } from '../../i18n/t.js';
 import * as C from './change.js';
 import './lines.js';
@@ -67,7 +68,7 @@ export function QuizLook({ onClose, onAgain }) {
   const [pick, setPick] = useState(() => look.map(l => { const ms = l.q.auto.t === 'ms'; return ms ? (l.guess ? l.guess.split('') : []) : l.guess ? [l.guess] : []; }));
   const [pics, setPics] = useState({}), [busy, setBusy] = useState(false);
   const p = useModal(true, onClose);
-  useEffect(() => { let live = true; (async () => { await libs(); for (const [k, l] of look.entries()) { try { const c = await Z.qzCrop(l.st, l.q); if (!live) return; if (c) setPics(x => ({ ...x, [k]: c.url })); } catch {} } })(); return () => { live = false; }; }, []);
+  useEffect(() => { let live = true; (async () => { await libs(); for (const [k, l] of look.entries()) { try { const c = await Z.qzCrop(l.st, l.q, previewWidth); if (!live) return; if (c) setPics(x => ({ ...x, [k]: c.url })); } catch {} } })(); return () => { live = false; }; }, []);
   const choose = (k, x) => setPick(all => all.map((on, j) => { if (j !== k) return on; const ms = look[k].q.auto.t === 'ms'; if (ms && x !== '-') { const o = on.filter(y => y !== '-'); return o.includes(x) ? o.filter(y => y !== x) : [...o, x]; } return [x]; }));
   const save = async () => {
     setBusy(true);

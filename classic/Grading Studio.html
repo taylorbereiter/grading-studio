@@ -23209,7 +23209,8 @@ const f = path && fileByPath(st, path);
 if (!f) return null;
 await workerReady;
 const js = await qzDoc(f), page = await js.getPage(p + 1), v1 = vpRot(f, p, page, 1);
-const k = Math.min(wide / v1.width, 4096 / v1.height, Math.sqrt(4_000_000 / (v1.width * v1.height)));
+const width = typeof wide === 'function' ? wide({ W: v1.width, H: v1.height }, 1600) : wide;
+const k = width / v1.width;
 const c = document.createElement('canvas'); c.width = Math.ceil(v1.width * k); c.height = Math.ceil(v1.height * k);
 try {
 const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
@@ -23227,12 +23228,12 @@ const x0 = clamp(Math.min(q.x + dx - QZ_PAD, s.x - ex), 0, 1), y0 = clamp(Math.m
 const x1 = clamp(Math.max(q.x + dx + q.w + QZ_PAD, s.x + ex), 0, 1), y1 = clamp(Math.max(q.y + dy + q.h + QZ_PAD, s.y + ey), 0, 1);
 return { x: x0, y: y0, w: Math.max(0.001, x1 - x0), h: Math.max(0.001, y1 - y0) };
 }
-function qzCut(st, n) {
+function qzCut(st, n, widthForPage) {
 const run = qzQueue.then(async () => {
 const want = batch.quiz.qs.filter(q => q.n === n && !qzCrops.has(qzCropKey(st, q)));
 if (!want.length) return;
 let pg;
-try { pg = await qzPage(st, n); } catch (e) { console.error(e); return; }
+try { pg = await qzPage(st, n, widthForPage); } catch (e) { console.error(e); return; }
 if (!pg) return;
 try {
 const L = lightForPage(st, pg.f, pg.p);
@@ -23251,9 +23252,9 @@ if (blob) qzCrops.set(qzCropKey(st, q), { url: URL.createObjectURL(blob), r });
 qzQueue = run.catch(() => {});
 return run;
 }
-async function qzCrop(st, q) {
+async function qzCrop(st, q, widthForPage) {
 const k = qzCropKey(st, q);
-if (!qzCrops.has(k)) await qzCut(st, q.n);
+if (!qzCrops.has(k)) await qzCut(st, q.n, widthForPage);
 return qzCrops.get(k) || null;
 }
 async function qzPageSize(st, n) {

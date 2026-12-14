@@ -3,7 +3,8 @@
 import { displayScale, releaseCanvas } from './canvas.js';
 
 export function previewWidth({ W, H }, width, limit = 4_000_000) {
-  return Math.max(1, Math.floor(W * displayScale(W, H, width / W, limit)));
+  const k = displayScale(W, H, width / W, limit);
+  return k === width / W ? width : Math.max(1, Math.floor(W * k));
 }
 
 // A preview may have left the screen while getPage was still resolving.

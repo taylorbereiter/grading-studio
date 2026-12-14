@@ -13,18 +13,18 @@ import { startWhole } from './whole/index.js';
 import { t, setMode } from './i18n/t.js';
 import { loadLanguage } from './app/language.js';
 
-// Stop further updates to a broken tree. Report the original error to the
-// browser just as we do for exceptions outside rendering.
+// Only a broken component tree needs a replacement. Errors in events or
+// asynchronous work must leave the teacher's screen and drafts alone.
 class App extends Component {
-  componentDidCatch(error) { this.setState({ failed: true }); reportError(error); }
+  componentDidCatch(error) { this.setState({ failed: true }); recover(); reportError(error); }
   render() { return !this.state.failed && h(Shell); }
 }
 
 // Independent of the failed tree. Keep the browser's error reporting and
 // never reload on our own.
 let failed = false;
-function recover(e) {
-  if (failed || /^ResizeObserver loop/.test(e.message)) return;
+function recover() {
+  if (failed) return;
   failed = true;
   const main = document.createElement('main'), button = document.createElement('button');
   main.setAttribute('role', 'alert');
@@ -35,8 +35,6 @@ function recover(e) {
   document.body.replaceChildren(main);
   button.focus();
 }
-addEventListener('error', recover);
-addEventListener('unhandledrejection', recover);
 
 // ?keys=1 shows every line as its key, so a check can find words that did not come through t() (next/test/browser/shell.test.js).
 if (/[?&]keys=1(&|$)/.test(location.search)) setMode('keys');

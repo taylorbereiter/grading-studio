@@ -401,41 +401,69 @@ test('the Grade sheet reads a score sticker on an undrawn page and can box that 
   assert.ok(peak <= 24_000_000, peak);
 }));
 
-for (const kind of ['render', 'error', 'rejection']) {
-  test('an unexpected ' + kind + ' stays visible to tests and offers one manual reload at the same address', () => visit('2', async (p, errors) => {
-    const url = p.url(), fail = 'intentional fold failure';
-    const before = await p.evaluate(() => localStorage.getItem(__mark.state().batch.id));
-    assert.ok(before && JSON.parse(before).s, 'the saved work used for comparison is present');
-    if (kind === 'render') {
-      await p.evaluate(msg => {
-        const pg = __mark.state().pages[0], out = pg.out;
-        Object.defineProperty(pg, 'out', { configurable: true, get() {
-          Object.defineProperty(pg, 'out', { configurable: true, value: out, writable: true });
-          throw new Error(msg);
-        } });
-      }, fail);
-      await resize(p, sequence[1]);
-    } else if (kind === 'error') await p.evaluate(msg => { setTimeout(() => { throw new Error(msg); }); }, fail);
-    // A promise created in DevTools' evaluation context can be hidden from
-    // the document's unhandledrejection listener. Use a page script.
-    else await p.addScriptTag({ content: 'setTimeout(() => Promise.reject(new Error(' + JSON.stringify(fail) + ')))' });
-    const control = 'body > main[role=alert] button';
+test('a render failure focuses one manual reload button and never reloads on its own', () => visit('2', async (p, errors) => {
+  const url = p.url(), fail = 'intentional fold failure', control = 'body > main[role=alert] button';
+  const id = await p.evaluate(() => __mark.state().batch.id);
+  const before = await p.evaluate(key => localStorage.getItem(key), id);
+  assert.ok(before && JSON.parse(before).s, 'the saved work used for comparison is present');
+  let loads = 0;
+  p.on('framenavigated', f => { if (f === p.mainFrame()) loads++; });
+  // Throw in the page component's render. Repeat just after a manual reload
+  // to prove that a second failure cannot start an automatic reload loop.
+  for (let i = 0; i < 2; i++) {
+    await p.evaluate(msg => {
+      const pg = __mark.state().pages[0], out = pg.out;
+      Object.defineProperty(pg, 'out', { configurable: true, get() {
+        Object.defineProperty(pg, 'out', { configurable: true, value: out, writable: true });
+        throw new Error(msg);
+      } });
+    }, fail);
+    await resize(p, sequence[1 - i]);
     await p.waitForSelector(control, { visible: true, timeout: 2500 });
-    if (kind === 'render') await capture(p, 'recovery');
+    await sleep(350);
+    if (!i) await capture(p, 'recovery');
     assert.equal(await p.$$eval(control, a => a.length), 1);
+    assert.equal(await p.$eval(control, b => b === document.activeElement), true);
+    assert.equal(p.url(), url); assert.equal(loads, i);
     assert.ok(errors.length && errors.every(s => s.includes(fail)), JSON.stringify(errors));
     errors.length = 0;
-    assert.equal(await p.evaluate(() => localStorage.getItem(__mark.state().batch.id)), before);
-    let loads = 0;
-    p.on('framenavigated', f => { if (f === p.mainFrame()) loads++; });
-    await p.evaluateOnNewDocument(msg => {
-      addEventListener('load', () => { setTimeout(() => { throw new Error(msg); }, 180); });
-    }, fail);
-    await Promise.all([p.waitForNavigation(), p.tap(control)]);
-    await p.waitForSelector(control, { visible: true, timeout: 4000 });
-    await sleep(350);
-    assert.equal(p.url(), url); assert.equal(loads, 1);
-    assert.ok(errors.length && errors.every(s => s.includes(fail)), JSON.stringify(errors));
+    assert.equal(await p.evaluate(key => localStorage.getItem(key), id), before);
+    if (!i) {
+      await Promise.all([p.waitForNavigation(), p.tap(control)]);
+      await p.waitForFunction(() => window.__mark?.ready && __mark.read);
+      await shown(p, 0);
+    }
+  }
+}));
+
+for (const kind of ['cancelled picker', 'event handler error']) {
+  test('an unhandled ' + kind + ' leaves the open comment and its draft usable', () => visit('2', async (p, errors) => {
+    await p.tap('.mk-tools [data-tool=note]');
+    const q = await point(p, .45, 'Essay.pdf|0');
+    await p.touchscreen.tap(q.x, q.y);
+    const box = '.mk-paper .pop textarea', text = 'A careful reading';
+    await p.tap(box); await p.keyboard.sendCharacter(text);
+    await p.$eval(box, f => { window.draft = f; });
+    // The native picker cannot be driven from headless Chrome. Reject in the
+    // document (not DevTools) so this goes through a real unhandledrejection.
+    const cancel = kind === 'cancelled picker';
+    await p.addScriptTag({ content: cancel ? `
+      addEventListener('unhandledrejection', e => window.observed = e.reason.name, { once: true });
+      Promise.reject(new DOMException('intentional picker cancellation', 'AbortError'));
+    ` : `
+      addEventListener('error', e => window.observed = e.error.name, { once: true });
+      const button = document.createElement('button');
+      button.addEventListener('click', () => { throw new Error('intentional handler error'); });
+      button.click();
+    ` });
+    await p.waitForFunction(() => window.observed, { timeout: 2500 });
+    await frames(p);
+    assert.equal(await p.evaluate(() => observed), cancel ? 'AbortError' : 'Error');
+    assert.equal(await p.$('body > main[role=alert]'), null);
+    assert.deepEqual(await p.evaluate(() => [draft.isConnected, document.activeElement === draft, draft.value]), [true, true, text]);
+    await p.keyboard.sendCharacter('!');
+    assert.equal(await p.$eval(box, f => f.value), text + '!');
+    assert.ok(errors.length && errors.every(s => /intentional|AbortError/.test(s)), JSON.stringify(errors));
     errors.length = 0;
   }));
 }

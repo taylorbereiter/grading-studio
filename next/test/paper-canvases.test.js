@@ -28,3 +28,30 @@ test('discarding a preview before or after the PDF task starts cancels it and fr
     assert.deepEqual(canvas, { width: 0, height: 0 });
   }
 });
+
+test('Quick mark limits only display pictures, preserving Classic and automatic reading even on a long scan', async () => {
+  const { previewWidth } = await import('../src/app/mark/previews.js');
+  const { declarations } = require('../tools/lift');
+  const { runInNewContext } = require('node:vm');
+  // Run the shared page renderer with a stub PDF and the actual page sizes.
+  const fn = declarations(['src/quiz.js']).get('qzPage').lines.join('\n');
+  for (const [width, height] of [[612, 2448], [210 * 72 / 25.4, 297 * 72 / 25.4], [595.28, 841.89], [612, 792]]) {
+    const page = { render: () => ({ promise: Promise.resolve() }), cleanup() {} };
+    const qzPage = runInNewContext(fn + '\nqzPage', {
+      quizPages: () => [['sample', 0]], fileByPath: () => ({}), workerReady: Promise.resolve(),
+      qzDoc: () => ({ getPage: () => page }), vpRot: () => ({ width, height }), vpDraw: () => ({}),
+      document: { createElement: () => ({ getContext: () => ({ fillRect() {} }) }) },
+      pdfjsLib: { AnnotationMode: {} }, qzSize: new Map(),
+    });
+    const size = async wide => {
+      const { c } = await qzPage({}, 0, wide);
+      return [c.width, c.height];
+    };
+    const original = w => [Math.ceil(width * (w / width)), Math.ceil(height * (w / width))];
+    assert.deepEqual(await size(1224), original(1224), 'automatic bubble reader');
+    assert.deepEqual(await size(), original(1600), 'Classic answer cards');
+    const [w, h] = await size(previewWidth);
+    if (height < 1000) assert.deepEqual([w, h], original(1600), 'ordinary cards keep their full detail');
+    else assert.ok(w * h <= 4_000_000 && h <= 4096 && w > 0);
+  }
+});

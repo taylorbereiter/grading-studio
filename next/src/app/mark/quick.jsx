@@ -92,7 +92,7 @@ function Card({ i, q, qi, view, ver, focus, onNote, noteOpen, onPeek, onCopy, ke
   const st = state().batch.students[i], v = Z.quizMarks(st)[q.id], pts = ptsOf(q), scale = Z.qzByPts(q);
   const [crop, setCrop] = useState(undefined), img = useRef(), drag = useRef(null), el = useRef();
   const ck = Z.qzCropKey(st, q);
-  useEffect(() => { let live = true; Z.qzCrop(st, q).then(c => { if (live) setCrop(c); }, e => { console.error(e); if (live) setCrop(null); }); return () => { live = false; }; }, [ck]);
+  useEffect(() => { let live = true; Z.qzCrop(st, q, previewWidth).then(c => { if (live) setCrop(c); }, e => { console.error(e); if (live) setCrop(null); }); return () => { live = false; }; }, [ck]);
   useEffect(() => { if (focus && el.current) el.current.focus({ preventScroll: false }); }, [focus]);
   const state_ = v == null ? '' : v >= pts ? ' right' : v <= 0 ? ' wrong' : ' some';
   const down = e => {
