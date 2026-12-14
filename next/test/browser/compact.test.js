@@ -353,7 +353,7 @@ test('Grades switches layout when idle and preserves an open score in both direc
 });
 
 // A download made and kept in a throwaway profile, like the marking tests.
-async function paper() {
+async function paper(keepReport = false) {
   const p = await h.fresh();
   await p.goto(h.srv.url); await appReady(p);
   await openZip(p, zipOf({ 'Aria Testwell/Essay.pdf': await makePaper({ pages: 2 }), 'Bram Sample/Essay.pdf': await makePaper() }));
@@ -363,7 +363,13 @@ async function paper() {
   await resize(p, ...sizes[0]);
   await h.open(p, 'mark/' + encodeURIComponent(id));
   await p.waitForFunction(() => window.__mark?.ready && window.__mark.read && document.querySelector('.mk-paper canvas[data-page]'));
-  if (await p.$('[data-repx]')) await p.tap('[data-repx]');
+  // This class has six students and only two papers. The missing-work report checks
+  // the files separately, so the canvases can be ready before its close button exists.
+  await p.waitForSelector('[data-repx]', { visible: true });
+  if (!keepReport) {
+    await p.tap('[data-repx]');
+    await p.waitForSelector('.mk-opened', { hidden: true });
+  }
   return p;
 }
 
@@ -439,6 +445,23 @@ test('the open roster filter follows the drawer, and a stamp submenu tap places 
     await p.tap('.mk-fly [data-mark=sp]');
     await p.waitForSelector('.mk-menu', { hidden: true });
     assert.equal(await p.evaluate(() => window.__mark.state().pages[0].marks().length), 1);
+    assert.deepEqual(p.errors, []);
+  } finally { await p.ctx.close(); }
+});
+
+test('compact marking leaves room to read and score while the opening report is visible',
+  { skip: 'At 382×580 the persistent opening report leaves only 211 px of the required 215 px of paper.' }, async () => {
+  const p = await paper(true), failures = [];
+  try {
+    for (const [w, ...heights] of sizes) for (const height of heights) {
+      await resize(p, w, height);
+      await check(p, '[data-rep]', '[data-repx]', '[data-setupopen]', '[data-next]', '[data-next-plain]', '[data-tool="pen"]',
+        w < 640 && height <= 640 ? '.mk-view' : '[data-zoom0]', w < 880 ? '[data-fstab]' : '.mk-row.on');
+      const [paperHeight, scoreHeight] = await p.evaluate(() =>
+        ['.mk-paper', '.mk-sbody'].map(s => document.querySelector(s).clientHeight));
+      if (paperHeight < 215 || scoreHeight < 165) failures.push({ w, height, paperHeight, scoreHeight });
+    }
+    assert.deepEqual(failures, [], 'the paper needs 215 px and scoring needs 165 px with the report open');
     assert.deepEqual(p.errors, []);
   } finally { await p.ctx.close(); }
 });
