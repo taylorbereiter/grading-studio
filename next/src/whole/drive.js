@@ -283,7 +283,7 @@ async function once(choice, check) {
 }
 // The revision we have actually reconciled. Reading a new version number
 // alone (or a failed download) is never enough to advance it.
-let checked, parked, signalSeen, unconfirmed, lostUntil = 0, checking = false, generation = 0;
+let checked, parked, signalSeen, unconfirmed, pendingChoice, lostUntil = 0, checking = false, generation = 0;
 let elsewhere = new Map();
 async function otherWindowChanged() {
   if (!elsewhere.size) return false;
@@ -347,6 +347,10 @@ export function syncNow(choice) {
   if (!G.email || sampleOn()) return Promise.resolve();
   if (S.busy && choice) return S.busy.then(() => syncNow(choice));
   if (S.busy) { S.again = true; return S.busy; }
+  // A manual decision can arrive while the quota timer is running.
+  // Keep it for this account until a merge rechecks the exact questions.
+  if (choice?.email === G.email) pendingChoice = choice;
+  choice = pendingChoice;
   if (navigator.onLine === false) { setState('offline'); return Promise.resolve(); }
   if (clock.waiting()) { setState('saving'); clock.watch(); return Promise.resolve(); }
   clock.start();
@@ -359,6 +363,7 @@ export function syncNow(choice) {
       try {
         const complete = await once(choice, check);
         if (started === generation) {
+          pendingChoice = undefined;
           if (complete === false) parked = S.file?.ver;
           else { checked = S.file?.ver; parked = undefined; }
           clock.success();
@@ -392,7 +397,7 @@ export async function signIn() {
 const PLAN_NAME = 'grading-studio-plan.json', PLAN_KEYS = ['setup', 'units', 'bank', 'activities', 'words', 'deflook'], PLAN_BIG = 2e6;
 const PF = { file: null };
 export function resetSync() {
-  ++generation; checked = parked = signalSeen = unconfirmed = undefined; lostUntil = 0; clock.reset(); resetQuota(); S.again = false;
+  ++generation; checked = parked = signalSeen = unconfirmed = pendingChoice = undefined; lostUntil = 0; clock.reset(); resetQuota(); S.again = false;
   elsewhere.clear();
   resetLive();
   S.questions = S.file = PF.file = null;

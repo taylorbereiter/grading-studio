@@ -1538,6 +1538,32 @@ test('a manual sync during a quota pause visibly queues a retry and both courier
   await until(() => calls(D, a, 'read').some(c => c.at >= failedAt + 6950), 'scheduled sync was retried', 8500);
 });
 
+test('a conflict choice during a quota pause applies once when the retry is due', async t => {
+  const D = versionless(), a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'ready to edit');
+  await observeDrive(a);
+  await comment(a, 'Laptop draft');
+  await a.evaluate(() => __mark.saved());
+  phoneChange(D, w => { w.s[keys[0]] = phoneRecord('Phone draft'); });
+  await forceSync(a);
+  assert.equal(await a.evaluate(() => drive.S.questions?.asks.length), 1);
+  let blocked;
+  D.intercept = call => {
+    if (call.op === 'read' && !blocked) { blocked = true; return { status: 429 }; }
+  };
+  await forceSync(a);
+  assert.ok(blocked);
+  await a.evaluate(() => {
+    const { asks, email } = drive.S.questions, q = asks[0];
+    return drive.syncNow({ email, asks, picked: { [q.id + '|' + q.key]: 'b' } });
+  });
+  assert.equal(await driveStatus(a), 'saving');
+  await until(async () => ['not', 'synced'].includes(await driveStatus(a)), 'retry completed', 9000);
+  assert.equal(await a.evaluate(() => drive.S.questions), null, 'the same question did not return');
+  assert.equal((await storedStudent(a)).g.comment, 'Phone draft');
+  assert.equal(onDrive(D).g.comment, 'Phone draft');
+});
+
 test('scrolling while directly connected does not turn on rapid polling', async t => {
   const { a, b, D } = await direct(t);
   D.calls.length = 0;
