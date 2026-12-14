@@ -155,3 +155,19 @@ test('undoing a page turn carries the other device’s ink into the original pag
   assert.deepEqual(JSON.parse(step.before), [{ t: 'check', x: 160, y: 360 }]);
   assert.equal(remote.x, 440, 'the record on the wire was untouched');
 });
+
+test('undo or redo of a straighten waits for closing, even on a page with dimensions', async () => {
+  const { canRebase } = await import('../src/app/mark/rebase.js');
+  const file = { skew: { 0: 3 } };
+  for (const stack of ['undoStack', 'redoStack']) {
+    const state = { undoStack: [], redoStack: [], pages: [{ file, idx: 0, W: 800, H: 600 }] };
+    const step = { file, idx: 0, rot: 0, skew: 0, before: '[]' };
+    state[stack].push({ group: [step] });
+    assert.equal(canRebase(state, file, 0), false);
+    assert.equal(canRebase(state, file, 1), true);
+    step.skew = 3;
+    assert.equal(canRebase(state, file, 0), true, 'a plain turn still rebases');
+    state.pages = [];
+    assert.equal(canRebase(state, file, 0), false);
+  }
+});

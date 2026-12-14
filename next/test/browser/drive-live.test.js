@@ -1418,6 +1418,43 @@ test('a structural change waits for closing without advancing the successful syn
   await until(async () => await driveStatus(a) === 'synced', 'complete after closing');
 });
 
+test('undoing and redoing a page turn repositions incoming pen, highlight, margin note and text', async t => {
+  const D = versionless(), a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'ready to turn');
+  await observeDrive(a);
+  const H = await a.evaluate(() => __mark.state().pages[0].H);
+  await a.waitForSelector('.mk-paper [data-rot="1"]');
+  await a.$eval('.mk-paper [data-rot="1"]', el => el.click());
+  await a.waitForFunction(h => __mark.ready && __mark.state().pages[0]?.W === h, {}, H);
+  await a.evaluate(() => __mark.saved());
+  await forceSync(a);
+  const colour = '#225599';
+  const marks = [
+    { t: 'pen', pts: [[111, 80, .5], [133, 90, .6]], color: colour, w: 2 },
+    { t: 'hl', x: 160, y: 160, w: 50, h: 20, color: colour },
+    { t: 'note', ax: 175, ay: 260, text: 'Remote note' },
+    { t: 'text', x: 310, y: 310, text: 'Remote text', size: 12, color: colour },
+  ];
+  phoneChange(D, w => {
+    const r = w.s[keys[0]];
+    assert.equal(r.r[paths[0]][0], 90);
+    r.f = { [paths[0]]: { 0: marks } };
+    r.v.mobile = r.at = Date.now();
+  });
+  await forceSync(a);
+  const current = () => a.evaluate(() => __mark.state().batch.students[0].files[0].marks[0]);
+  assert.deepEqual(await current(), marks);
+  await undo(a);
+  const [pen, hl, note, text] = await current();
+  assert.deepEqual(pen.pts, [[80, H - 111, .5], [90, H - 133, .6]]);
+  assert.deepEqual([hl.x, hl.y, hl.w, hl.h], [160, H - 210, 20, 50]);
+  assert.deepEqual([note.ax, note.ay], [260, H - 175]);
+  assert.equal(text.text, 'Remote text');
+  assert.notEqual(text.x, 310);
+  await undo(a, true);
+  assert.deepEqual(await current(), marks);
+});
+
 test('a link receipt cannot turn a later undo into a deletion of the other device’s typed notes', async t => {
   const { a, b } = await direct(t);
   await a.waitForSelector('[data-pmore]'); await a.click('[data-pmore]');

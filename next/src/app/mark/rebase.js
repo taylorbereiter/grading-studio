@@ -71,12 +71,13 @@ function* backwards(steps) {
     else yield steps[i];
   }
 }
-// A page that is not loaded may have no dimensions available. In that
-// case a rotation step must wait for the normal closed-paper merge.
+// A turn needs known page dimensions. Straightening also moves ink
+// through a non-right angle. Leave it to the closed-paper merge.
 export function canRebase(state, file, idx) {
-  if (state.pages.some(p => p.file === file && p.idx === idx && p.W && p.H)) return true;
+  const loaded = state.pages.some(p => p.file === file && p.idx === idx && p.W && p.H);
   for (const stack of [state.undoStack, state.redoStack]) for (const u of backwards(stack)) {
-    if (u.file === file && u.idx === idx && u.rot !== undefined) return false;
+    if (u.file !== file || u.idx !== idx || u.rot === undefined) continue;
+    if (!loaded || (u.skew || 0) !== (file.skew?.[idx] || 0)) return false;
   }
   return true;
 }
