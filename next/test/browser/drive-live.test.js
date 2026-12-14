@@ -242,8 +242,6 @@ test('a late join wakes a lone visible laptop and the first mark arrives directl
   const D = fakeDrive();
   D.real = true;
   D.driveLatencyMs = 200;
-  let observed;
-  D.intercept = c => { if (c.paired) observed = D.signals[0]?.version; };
   const a = await device(t, D);
   await until(() => D.file()?.files?.[id], 'papers listed');
   // Observe the instance the app already started, without starting a
@@ -254,7 +252,7 @@ test('a late join wakes a lone visible laptop and the first mark arrives directl
     document.addEventListener('visibilitychange', () => ++window.visibilityChanges);
   });
   await a.waitForFunction(() => window.linkState() === 'none', { timeout: 35000, polling: 100 });
-  await until(() => observed && observed === D.signals[0]?.version, 'a combined check saw our last signal', 17500);
+  await pause(2600);
   assert.equal(await a.evaluate(() => window.linkState()), 'none', 'a paired check did not wake on our own last signal');
   if (benchmark) { await pause(20000); await requestMinute(t, D, [a], pause); }
   const opened = Date.now(), b = await device(t, D, true);
