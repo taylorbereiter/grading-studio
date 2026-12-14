@@ -1109,6 +1109,21 @@ for (const event of ['pagehide', 'beforeunload']) test('returning from ' + event
   assert.equal(await a.$eval('[data-save]', el => el.dataset.save), 'saved');
 });
 
+test('a cancelled beforeunload promotes its quick copy without any focus or visibility event', async t => {
+  const D = versionless(), a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'ready to edit');
+  await a.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    window.returns = 0;
+    for (const event of ['focus', 'pageshow', 'visibilitychange']) window.addEventListener(event, () => window.returns++);
+  });
+  await scoreThree(a);
+  await a.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  assert.equal(await storedStudent(a), null, 'not yet in IndexedDB');
+  await until(async () => (await storedStudent(a))?.g.rubric[0] === 3, 'the return timer promoted the score', 2500);
+  assert.equal(await a.evaluate(() => window.returns), 0);
+});
+
 test('a busy paper cannot block another assignment or a manual sync', async t => {
   const D = versionless(); addSecondAssignment(D);
   const a = await device(t, D);
