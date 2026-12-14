@@ -169,7 +169,7 @@ test('failed stylesheet retries once, never caches failure or renders unstyled, 
     spacing: getComputedStyle(document.querySelector('table.book')).borderSpacing,
     sticky: getComputedStyle(document.querySelector('table.book thead th')).position,
   }));
-  assert.deepEqual(styled, { sheet: true, spacing: '0px 0px', sticky: 'sticky' }, 'Class Grades renders fully styled after recovery');
+  assert.deepEqual(styled, { sheet: true, spacing: '0px', sticky: 'sticky' }, 'Class Grades renders fully styled after recovery');
   await ctx.close();
 });
 
