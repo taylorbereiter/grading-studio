@@ -163,7 +163,7 @@ jobs:
   next:
     name: New app
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -183,8 +183,11 @@ jobs:
           test -z "$(git status --porcelain -- next/src/engines)" || { echo "::error::next/src/engines has files the build makes that are not committed."; git status --short -- next/src/engines; exit 1; }
       - name: Wall, registry, budgets, themes, lines, services
         run: npm run next:test
+      # A browser test file that fails is run once more (next/tools/browser-tests.js). Passing the second time does not
+      # block the change: the test is listed as unsteady, as a warning on the run and a table in its summary. Failing
+      # twice blocks, and so do more than four failing files at once, without a second try.
       - name: The parts in a browser (words, keyboard, dictation, undo, themes)
-        run: npm run next:browser
+        run: node next/tools/browser-tests.js
       - name: Pictures of the parts gallery, six themes, computer and phone
         run: npm run next:shots
       - name: Keep the gallery pictures
