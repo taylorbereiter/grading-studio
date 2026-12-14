@@ -1,0 +1,86 @@
+const { test, before } = require('node:test');
+const assert = require('node:assert/strict');
+let listen;
+before(async () => { ({ listen } = await import('../src/services/speech.js')); });
+
+function fake(extra = {}) {
+  const text = [], ends = [];
+  let r;
+  global.window = { webkitSpeechRecognition: class {
+    constructor() { r = this; if (extra.available) Object.assign(this, { processLocally: false, quality: 'command', unspokenPunctuation: false }); }
+    start() { this.started = true; }
+    stop() { this.onend(); }
+    abort() { this.aborted = true; this.onend(); }
+  } };
+  Object.assign(window.webkitSpeechRecognition, extra);
+  const mic = listen({ lang: 'en-US', onText: (...a) => text.push(a), onEnd: e => ends.push(e) });
+  const send = (resultIndex, ...results) => r.onresult({ resultIndex, results: results.map(([transcript, isFinal = false]) => ({ 0: { transcript }, isFinal })) });
+  return { mic, r, send, text, ends };
+}
+
+test('a revised interim tail keeps its unchanged beginning and a final is emitted only once', () => {
+  const { mic, send, text } = fake();
+  send(0, ['we'], [' can']);
+  send(1, ['we'], [' could']);
+  send(0, ['we could', true], [' compare']);
+  send(1, ['we could', true]);
+  send(1, ['we could', true], [' compare', true], [' this', true]);
+  mic.stop();
+  assert.deepEqual(text, [['', 'we can'], ['', 'we could'], ['we could', ' compare'], ['', ''], [' compare this', '']]);
+});
+test('a recognition error followed by end closes the mic exactly once', () => {
+  const { r, ends } = fake();
+  r.onerror({ error: 'not-allowed' });
+  r.onend();
+  assert.deepEqual(ends, ['not-allowed']);
+});
+const tick = () => new Promise(resolve => setImmediate(resolve));
+test('only use an available pack, without requesting one', async () => {
+  for (const status of ['available', 'downloadable', 'downloading', 'unavailable', 'reject', 'throw']) {
+    let request, installs = 0;
+    const { r, mic } = fake({ available(o) {
+      request = o;
+      if (status === 'throw') throw Error();
+      if (status === 'reject') return Promise.reject(Error());
+      return Promise.resolve(status);
+    }, install() { installs++; } });
+    await tick();
+    assert.deepEqual(request, { langs: ['en-US'], processLocally: true, quality: 'dictation' });
+    assert.equal(r.started, true);
+    assert.equal(r.processLocally, status === 'available');
+    assert.equal(r.unspokenPunctuation, r.processLocally);
+    assert.equal(r.quality, r.processLocally ? 'dictation' : 'command');
+    assert.equal(installs, 0);
+    mic.stop();
+  }
+});
+test('a stalled check falls back, and a stopped pending mic never starts', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const extra = { available: () => new Promise(() => {}) };
+  const a = fake(extra), b = fake(extra);
+  b.mic.stop();
+  t.mock.timers.tick(400); await tick();
+  assert.equal(a.r.started, true);
+  assert.equal(a.r.processLocally, false);
+  assert.ok(!b.r.started);
+  a.mic.stop();
+});
+test('no audio, or audio with no results, times out and shuts down once', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const audio of [false, true]) {
+    const { r, ends } = fake();
+    if (audio) r.onaudiostart();
+    t.mock.timers.tick(audio ? 16000 : 9000);
+    assert.equal(r.aborted, true);
+    assert.deepEqual(ends, ['no-speech']);
+  }
+});
+test('stop accepts one last result and ignores late events', () => {
+  const { r, mic, send, text, ends } = fake();
+  r.stop = () => {};
+  mic.stop();
+  send(0, ['done', true]); r.onend();
+  send(1, ['done', true], ['late', true]); r.onend();
+  assert.deepEqual(text, [['done', '']]);
+  assert.deepEqual(ends, [null]);
+});
