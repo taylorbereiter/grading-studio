@@ -43,6 +43,16 @@ test('a test that fails twice blocks, even beside an unsteady one', () => {
   assert.match(r.summary, /is really broken/);
 });
 
+test('the parts share the files between them: each file is in exactly one part', () => {
+  // steady, steady, broken: part 1/2 takes the first and third, part 2/2 the second
+  const one = run(['steady', 'steady', 'broken'], ['--part', '1/2']), two = run(['steady', 'steady', 'broken'], ['--part', '2/2']);
+  assert.equal(one.code, 1, one.text);
+  assert.match(one.text, /1 of 2 files failed/);
+  assert.equal(two.code, 0, two.text);
+  assert.match(two.text, /all 1 files passed/);
+  assert.equal(run(['steady'], ['--part', '3/2']).code, 2);
+});
+
 test('more failing files than the limit block at once, with no second try', () => {
   const r = run(['unsteady', 'broken'], ['--max', '1']);
   assert.equal(r.code, 1, r.text);

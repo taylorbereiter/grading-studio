@@ -5,7 +5,7 @@
 //                            table in its summary), so it still gets looked at: some unsteady tests are real faults
 //   fails twice              blocked, as before
 //   many files fail          blocked without a second try: that is a broken change, not a slow computer
-// node next/tools/browser-tests.js [--max 4] [file ...]     (no files: every next/test/browser/*.test.js)
+// node next/tools/browser-tests.js [--max 4] [--part 2/3] [file ...]     (no files: every next/test/browser/*.test.js)
 const fs = require('fs'), os = require('os'), path = require('path');
 const { spawnSync } = require('child_process');
 
@@ -15,7 +15,17 @@ let max = 4;
 const at = args.indexOf('--max');
 if (at >= 0) { max = Number(args[at + 1]); args.splice(at, 2); }
 if (!Number.isInteger(max) || max < 0) { console.error('--max takes a whole number'); process.exit(2); }
-const files = args.length ? args.map(f => path.resolve(f)) : fs.readdirSync(DIR).filter(f => f.endsWith('.test.js')).sort().map(f => path.join(DIR, f));
+// --part 2/3: every third file, starting with the second, so three computers can share the files between them. Taking
+// them in turn spreads the long families (mark-*, drive-*) across the parts.
+let part = null;
+const pt = args.indexOf('--part');
+if (pt >= 0) {
+  const m = /^(\d+)\/(\d+)$/.exec(args[pt + 1] || ''); args.splice(pt, 2);
+  if (!m || +m[1] < 1 || +m[1] > +m[2]) { console.error('--part takes a share such as 2/3'); process.exit(2); }
+  part = [+m[1], +m[2]];
+}
+let files = args.length ? args.map(f => path.resolve(f)) : fs.readdirSync(DIR).filter(f => f.endsWith('.test.js')).sort().map(f => path.join(DIR, f));
+if (part) files = files.filter((f, i) => i % part[1] === part[0] - 1);
 if (!files.length) { console.error('No browser test files found.'); process.exit(2); }
 
 const shown = f => path.relative(ROOT, f).split(path.sep).join('/');
