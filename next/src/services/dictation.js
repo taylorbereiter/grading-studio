@@ -131,7 +131,13 @@ export function begin(job, done) {
     finally { el.removeEventListener('input', input); done(err); }
   };
   const leave = () => finish();
-  const outside = e => { if (!button.contains(e.target) && !el.contains(e.target)) leave(); };
+  const outside = e => {
+    if (button.contains(e.target) || el.contains(e.target)) return;
+    // Saved comments can be added during dictation without firing input. insert() rechecks the actual value.
+    if (button.closest('.pop')?.querySelector('.chips')?.contains(e.target) ||
+      button.closest('.mk-cbox')?.nextElementSibling?.matches('.mk-cbank') && e.target.closest('.mk-cbank')) return;
+    leave();
+  };
   const keys = e => {
     if (e.isComposing) return;
     if (e.key === 'Escape') finish(null, true);

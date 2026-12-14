@@ -72,6 +72,27 @@ test('dictation: the comment for the student, a to-do and a student\'s notes eac
   await ctx.close();
 });
 
+test('one Library undo restores a student note after separate saves', async t => {
+  const p = await paper(t);
+  await p.goto(srv.url + 'next/#/class/c1/people/1');
+  await p.waitForSelector('[data-stu-note]');
+  const saved = v => p.waitForFunction(w => Object.values(JSON.parse(localStorage.getItem('gs.lib')).classes[0].info || {}).some(i => i?.note === w), {}, v);
+  await p.type('[data-stu-note]', 'Original.');
+  await saved('Original.');
+  await openMic(p, '.sp-sec .sp-h .mic');
+  await p.evaluate(() => rec.say('compare'));
+  await saved('Original. Compare');
+  await p.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 5000;
+    rec.say('the examples');
+    rec.onend();
+  });
+  await saved('Original. Compare the examples.');
+  await p.keyboard.down('Control'); await p.keyboard.press('z'); await p.keyboard.up('Control');
+  await saved('Original.');
+});
+
 function controlled() {
   window.SpeechRecognition = window.webkitSpeechRecognition = class {
     start() { window.rec = this; this.finals = []; }
@@ -152,6 +173,21 @@ test('stored caret, selection, simultaneous edits, and keyboard dictation', asyn
   });
   assert.equal(await comment(p), 'My  exact words, already set!');
   assert.equal(await p.$eval('.mk-cmt', e => e.selectionStart), 5);
+});
+
+test('a saved comment inserted between phrases is kept', async t => {
+  const p = await paper(t);
+  await p.evaluate(() => {
+    localStorage.setItem('gs.bank', JSON.stringify(['Look again.']));
+    dispatchEvent(new StorageEvent('storage', { key: 'gs.bank' }));
+  });
+  await p.waitForSelector('[data-cbank]');
+  await openMic(p, overall);
+  await p.evaluate(() => rec.say('good work full stop'));
+  await p.click('[data-cbank]');
+  await p.waitForFunction(() => document.querySelector('.mk-cmt').value === 'Good work. Look again.');
+  await p.evaluate(() => { rec.say('compare both'); rec.onend(); });
+  assert.equal(await comment(p), 'Good work. Look again. Compare both.');
 });
 
 test('margin and Word comments commit the same formatted text through Done', async t => {
