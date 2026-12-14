@@ -246,15 +246,20 @@ const GRADING = [
     // the marks' colours
     'COLORS', 'HL', 'NOTE_COLORS', 'TEXT_COLORS', 'PTS_AMBER', 'QZ_GOLD', 'ptsColor', 'totalInk', 'setCheckInk',
   ]],
+  ['ganon', [
+    // hiding student names and matching them against the class roster (src/app/anon.js, src/names.js, src/people.js, src/app/screens.js):
+    // reads the single batch/lib state from gcore.js so drawing and Grades/Insights/Return always agree without loading the drawing engine.
+    'anonOn', 'anonOrder', 'shownName', 'anonRx', 'coverRx', 'namesNow', 'scrub', 'scrubMarks', 'batchClass', 'rosterMatch', 'WORD_RX',
+  ], '', [], ['gcore']],
   ['gdraw', [
     // drawing marks on a page, shared by the screen and the export (src/app/draw.js, marking.js, stamps.js, lighting.js)
     'FONT', 'AT_END', 'drawMarks', 'layoutNotes', 'textLayout', 'wrapText', 'bboxOf', 'sideFor', 'sideScreen', 'drawStamp', 'stampBox', 'strokePath', 'drawHls', 'hlSheet',
-    'stickersReady', 'STICKERS', 'lightLut', 'lightCanvas', 'draw', 'marksMine', 'loadLines', 'anonOn', 'shownName', 'viewBytes', 'impHas', 'fileSeq', 'layoutOf', 'docIn', 'docAuto', 'fileByPath', 'viewable', 'vpRot', 'vpDraw', 'skewXf', 'rotOf', 'skewOf',
+    'stickersReady', 'STICKERS', 'lightLut', 'lightCanvas', 'draw', 'marksMine', 'loadLines', 'viewBytes', 'impHas', 'fileSeq', 'layoutOf', 'docIn', 'docAuto', 'fileByPath', 'viewable', 'vpRot', 'vpDraw', 'skewXf', 'rotOf', 'skewOf',
     // Arrange pages (src/app/arrange.js, files.js, lighting.js): the paper as turned in, how files line up, which pages lighting touches
     'defaultLayout', 'seqSig', 'pageLit', 'setPageLit', 'lightLive',
     // Lighting (src/app/lighting.js): the download's and each page's own, and Auto fix
     'lightAuto', 'lightFor', 'lightOpts', 'lightKey', 'pageOwnL', 'setPageOwnL', 'LIGHT0', 'lightOn',
-  ], "import STICKER_SRC from './stickers.js';\n", ['STICKER_SRC']],
+  ], "import STICKER_SRC from './stickers.js';\nexport * from './ganon.js';\n", ['STICKER_SRC']],
   ['gkey', [
     // the mark key's wording (src/stamps.js): proofreading and punctuation marks and what each means, for Settings > Marking, which so
     // doesn't load the marking engine, and for the marking engine
@@ -283,7 +288,7 @@ const GRADING = [
     'canResize', 'setHlMode', 'hlMode', 'hlBarClick', 'critStampOf', 'scoreStampText', 'stampOwner', 'newStampSize', 'fmNow',
     // one undo step for several students' grades (src/anchors.js setAnchor: a level moved from one paper to another)
     'groupStep', 'gradeStep',
-  ], "// a focus session on these papers with shortest first on picks the next paper (src/gradeplan.js gpShortNext): the new app has the plan\nconst gpReady = true;\n// the session as it runs (src/focus.js fcRun): a planning key the students side reads but never writes (shared/keys.js)\nconst fcRun = () => { try { const r = JSON.parse(localStorage.getItem('gsp.focusRun') || 'null'); return r && r.st ? r : null; } catch { return null; } };\n", ['gpReady', 'fcRun'], ['gcore', 'gdraw', 'gkey']],
+  ], "// a focus session on these papers with shortest first on picks the next paper (src/gradeplan.js gpShortNext): the new app has the plan\nconst gpReady = true;\n// the session as it runs (src/focus.js fcRun): a planning key the students side reads but never writes (shared/keys.js)\nconst fcRun = () => { try { const r = JSON.parse(localStorage.getItem('gsp.focusRun') || 'null'); return r && r.st ? r : null; } catch { return null; } };\n", ['gpReady', 'fcRun'], ['gcore', 'ganon', 'gdraw', 'gkey']],
   ['gexport', [
     // what goes back to students (src/app/export.js, src/feedback.js, src/exportreport.js, src/anchors.js): which files, their names,
     // each paper with its marks baked in, the feedback page; the grades read off the papers and the grade sheet (src/app/gradesheet.js);
@@ -301,13 +306,13 @@ const GRADING = [
     'sheetRows', 'appScored', 'appShots', 'rowGraded', 'splitReads', 'readKey', 'readingDoubt', 'quietReads', 'paperScore', 'rivalReads', 'paperBytes', 'fileIn',
     // a paper's pages drawn as an assistant or the same-score view sees them (src/app/claude.js sharePage, shareDocs)
     'sharePage', 'shareDocs', 'classCommon', 'nameFreeText', 'shareOpts', 'nameFindOn',
-  ], "// the Grade sheet's choices, which the current app keeps in module variables: read and set from the Grades tab\nexport function sheetSet(o) { if ('all' in o) sheetAll = !!o.all; if ('found' in o) sheetFound = !!o.found; if ('out' in o) sheetShowOut = !!o.out; }\nexport const sheetNow = () => ({ all: sheetAll, found: sheetFound, out: sheetShowOut });\n", [], ['gcore', 'gdraw', 'gopen'], ['num', 'inside']],
+  ], "// the Grade sheet's choices, which the current app keeps in module variables: read and set from the Grades tab\nexport function sheetSet(o) { if ('all' in o) sheetAll = !!o.all; if ('found' in o) sheetFound = !!o.found; if ('out' in o) sheetShowOut = !!o.out; }\nexport const sheetNow = () => ({ all: sheetAll, found: sheetFound, out: sheetShowOut });\n", [], ['gcore', 'ganon', 'gdraw', 'gopen'], ['num', 'inside']],
   ['greport', [
     // the opening report (src/intake.js openingFacts, checkStack): what opened, what didn't and why, who has nothing, and anything odd
     'openingFacts', 'checkStack', 'checkFile', 'repHead', 'zipSay', 'troubleOf', 'troubleText', 'hash', 'textOf',
     // files sorted to students by the names in their file names (src/app/bringin.js sortGuess, guessAmong: Bring in files, Match files to a roster)
     'sortGuess', 'guessAmong', 'nameWords',
-  ], '', ['drop'], ['gcore', 'gdraw', 'gopen'], ['num', 'inside']],   // drop: only ever rtfText's own counter here
+  ], '', ['drop'], ['gcore', 'ganon', 'gdraw', 'gopen'], ['num', 'inside']],   // drop: only ever rtfText's own counter here
   ['gfiles', [
     // a student's files changed on the marking screen (src/app/kept.js addFiles, src/app/replace.js, src/app/bringin.js bringIn):
     // what a file added, removed, brought back or replaced does to the student, and how files are sorted to students by name
@@ -319,7 +324,7 @@ const GRADING = [
     'scanLook', 'scanDarken', 'spView', 'spXf', 'scanSplitSays', 'scanHint', 'scanHintsAll', 'scanBytes', 'spRange', 'spWho', 'spAll', 'spLight', 'splitIntoNames', 'rosterMatch', 'splitInk', 'scanRescans',
     // the strip above a scanned page (src/scans.js scanNote): Turn it, Straighten, Put back, Fix the lighting
     'scanTurn', 'scanStraighten', 'scanLight', 'scanLightBack', 'scanAsks',
-  ], '', [], ['gcore', 'gdraw', 'gopen', 'greport'], ['num', 'inside']],
+  ], '', [], ['gcore', 'ganon', 'gdraw', 'gopen', 'greport'], ['num', 'inside']],
   ['gmedia', [
     // video and audio papers (src/video.js, src/app/media.js, src/app/readings.js): links and how they play, a kept video's id, a video
     // turned for one filmed sideways, transcripts read from what she pastes or made in this browser by the speech engine, notes pages
@@ -328,7 +333,7 @@ const GRADING = [
     'notesPdf', 'npRows', 'npFileName', 'isNotes', 'notesFileOf', 'NP_TAIL', 'vidBytes', 'sameVideo',
     // clips: a part of a video to show the class, two times and a label kept in batch.clips (src/video.js clipStrip, clipShow)
     'clipSecs', 'clipFrame', 'clipSpan', 'clipsOf', 'clipFile',
-  ], '', [], ['gcore', 'gdraw']],
+  ], '', [], ['gcore', 'ganon', 'gdraw']],
   ['gnotes', [
     // typed notes (src/typednotes.js): the page she types on, drawn from the blocks and read back by walking it, the bar, the margin's
     // times and marks, Enter, a paste read from an inert copy, each change one undo step; and the Timer's clock for a talk given live
@@ -350,13 +355,13 @@ export const tnGetSt = () => tnSt;
 export const tnQuietSet = v => { tnQuiet = v; };
 export const tnIsQuiet = () => tnQuiet;
 export const tnRngSet = r => { tnRng = r; };
-`, ['tnHost', 'tnEd', 'tnNow'], ['gcore', 'gdraw', 'gmark', 'gmedia']],
+`, ['tnHost', 'tnEd', 'tnNow'], ['gcore', 'ganon', 'gdraw', 'gmark', 'gmedia']],
   ['ggroup', [
     // group work (src/groups.js): partners put together on one paper, left again, the way a group is graded (one grade, a group score
     // adjusted for one partner, or own scores with shared notes), each change put back whole by its snapshot; and a scan's shared pages
     'groupAdd', 'groupSync', 'groupLeave', 'groupSetOwn', 'groupSnapOf', 'groupMates', 'groupNames', 'groupFromSplit', 'splitMates', 'shareCopies', 'groupPaper',
     'adjReset', 'adjName', 'adjSay',
-  ], '', [], ['gcore', 'gdraw', 'gmark']],
+  ], '', [], ['gcore', 'ganon', 'gdraw', 'gmark']],
   ['gcalc', [
     // the calculator (src/app/calc.js): its own small reader of sums (no eval), the keys it takes, and the words on a score sticker
     'calcEval', 'calcFmt', 'calcKeyOf', 'stickerText',
@@ -365,7 +370,7 @@ export const tnRngSet = r => { tnRng = r; };
     // a screenshot (src/snip.js): one page drawn fresh from its file with name covers painted in, the area's rectangle, and the
     // picture put on the clipboard (or saved where the browser can't copy pictures); the layer and the area picture are the screen's
     'snipPage', 'snipRect', 'copyPicture', 'canvasPng', 'nameFindOn', 'fileRx',
-  ], '', [], ['gcore', 'gdraw']],
+  ], '', [], ['gcore', 'ganon', 'gdraw']],
   ['gword', [
     // a Word paper on the marking screen (src/app/word.js, src/wordnotes.js): drawn from its own XML, typed in, cells shaded, boxes
     // ticked, comments named Teacher added and taken off, and the file written back; the screen around it is the new app's
@@ -375,14 +380,14 @@ export const tnRngSet = r => { tnRng = r; };
     // scoring on her own Word rubric (src/app/wordrubric.js): the boxes read as a rubric, the score they give, the Total line written in
     'rubricModel', 'rubricScore', 'isShaded', 'RUB_HL', 'fillTotalBlank', 'wordLineHers', 'rubricToGrade', 'wordScoreGone', 'scaleDiffers',
     'wordTabOn', 'tryOfFile', 'liftStatus', 'ownGrade', 'hasOwnScore', 'wordFound', 'wordTableRead', 'readKey', 'rubricKey',
-  ], '', [], ['gcore', 'gdraw'], ['num', 'inside']],
+  ], '', [], ['gcore', 'ganon', 'gdraw'], ['num', 'inside']],
   ['gsetup', [
     // Rubric setup (src/rubrics.js, src/goals.js, src/rubricup.js): what each score means kept tidy, the learning goals a row can be
     // tagged with, and rows read out of a rubric she brings in (Word or PDF); the dialog and its one undo step are the new app's
     'tidyLevels', 'levelIn', 'goalList', 'goalById', 'goalName', 'goalsTidy', 'ruFromWord', 'ruFromPdf', 'rubricRowsInto',
     // an IB MYP class's task (src/ib.js): the class's criteria, the ones this task assesses, and its levels in the list and on a stamp
     'classWay', 'ibCrit', 'IB_TOP', 'ibTaskClass', 'ibTaskLevels', 'ibListSay', 'ibStampText',
-  ], '', [], ['gcore', 'gdraw', 'gword']],
+  ], '', [], ['gcore', 'ganon', 'gdraw', 'gword']],
   ['ginsight', [
     // Insights > Consistency (src/insight.js): whether her scores drifted as she went, read the same way, rubric row by row, and
     // the papers that share a score; the chart, the list and the side-by-side pages are the new app's
@@ -391,20 +396,20 @@ export const tnRngSet = r => { tnRng = r; };
     'histLoad', 'histFind', 'histHas', 'pastScore', 'workTime',
     // Only this student's Other work (src/people.js classWork, read in mark/solowork.jsx): the kept downloads, their class, the roster match
     'earlierWork', 'hasWork', 'pastClass', 'rosterPairs', 'nameFit', 'nameNear',
-  ], '', [], ['gcore', 'gdraw', 'gopen', 'gexport'], ['average']],
+  ], '', [], ['gcore', 'ganon', 'gdraw', 'gopen', 'gexport'], ['average']],
   ['gnames', [
     // hiding names while marking and Check the covers (src/app/anon.js, src/app/claude.js checkCovers, src/insight.js cover*, src/names.js):
     // the shuffled order, which papers she has looked at, her own cover boxes and the ones she took off, and what the name search found;
     // the switch, the dialog and the page she boxes on are the new app's, and saving goes through the marking screen
     'anonShuffle', 'coverList', 'coverOk', 'coverMark', 'coverAgain', 'coverName', 'coverFirst', 'coverLine', 'boxKey', 'shareState', 'sameSpot',
     'findNames', 'nameFlag', 'nameFlagged', 'namesLooking', 'wordNoName', 'stillCounting', 'ensureCounts', 'anonCovers',
-  ], '', [], ['gcore', 'gdraw', 'gopen', 'greport', 'gexport']],
+  ], '', [], ['gcore', 'ganon', 'gdraw', 'gopen', 'greport', 'gexport']],
   ['gshare', [
     // Share with your assistant (src/app/claude.js makeSharePackage, parseFeedback; src/marksout.js; src/insight.js SHARE_ASK): the ZIP of
     // papers as pictures under random codes with names covered, the Marks only file, and reading the reply back by code. The dialog
     // is the new app's (app/mark/share.jsx); the assistant's name comes from the screen (aiSay, handed in with use)
     'makeSharePackage', 'parseFeedback', 'codeOf', 'marksFileText', 'makeMarksFile', 'marksOpts', 'marksEmpty', 'SHARE_ASK', 'MARKS_ASK', 'shareDocs',
-  ], '', [], ['gcore', 'gdraw', 'gopen', 'greport', 'gexport', 'gnames']],
+  ], '', [], ['gcore', 'ganon', 'gdraw', 'gopen', 'greport', 'gexport', 'gnames']],
   ['gquiz', [
     // Quick mark (src/quiz.js, src/ib.js ibQz*): a paper quiz's boxes, each answer cut from its page, the marks given on the paper
     // and the total stamped; the boxes editor, the cards and their keys are the new app's
@@ -684,7 +689,7 @@ function writeGrading() {
 // build stops when the source no longer has it, so a change there can't leave words in English unnoticed.
 const ENGINE_TR = {
   // a paper while names are hidden, and a student's second paper in Check the covers
-  gdraw: [["anonOn() ? 'Paper ' + (anonPos(i) + 1) : st.key", "anonOn() ? tr('Paper ' + (anonPos(i) + 1)) : st.key"]],
+  ganon: [["anonOn() ? 'Paper ' + (anonPos(i) + 1) : st.key", "anonOn() ? tr('Paper ' + (anonPos(i) + 1)) : st.key"]],
   gnames: [["(k ? ' (paper ' + (k + 1) + ')' : '')", "(k ? ' ' + tr('(paper ' + (k + 1) + ')') : '')"]],
   // Past work beside this one: a download whose name is gone
   ginsight: [["m.name || 'An earlier download'", "m.name || tr('An earlier download')"]],

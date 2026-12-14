@@ -8,7 +8,7 @@ import { Button, IconButton, Checkbox, Segmented, Icon, Progress, Card, EmptySta
 import { copyText } from '../../services/clipboard.js';
 import { t } from '../../i18n/t.js';
 import { state, fmtNum, fmtPct, maxPoints, gradeOf } from '../../engines/gcore.js';
-import { shownName, anonOn, namesNow } from '../../engines/gdraw.js';
+import { shownName, anonOn, namesNow } from '../../engines/ganon.js';
 import { library } from '../../students/index.js';
 import { classLink } from '../../students/classlink.js';
 import '../mark/top-lines.js';

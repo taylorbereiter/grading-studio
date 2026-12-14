@@ -3,7 +3,8 @@
 // the papers' documents are let go once the answers being cut from them are done, so a cut under way isn't cancelled
 export const qzLetGo = () => qzQueue.then(() => qzClose());
 import { batch, cur, setup, disp, inkColor, CHECK_INK, tr, saveSoon, pdfjsLib, workerReady, renderList, renderGrade, store, fmtNum, COLORS, PTS_AMBER, QZ_GOLD, NOTE_COLORS, ptsColor, totalInk, noScore, quizOn, quizMarks, quizCount, quizPart, ibSetup } from './gcore.js';
-import { FONT, measureCtx, rotOf, vpRot, skewOf, skewXf, vpDraw, viewable, fileByPath, layoutOf, docIn, docAuto, anonOn, anonOrder, anonRx, lightForPage, lightCanvas, quizLabel, qzAnsLab, viewBytes, stampHidden } from './gdraw.js';
+import { anonOn, anonOrder, anonRx } from './ganon.js';
+import { FONT, measureCtx, rotOf, vpRot, skewOf, skewXf, vpDraw, viewable, fileByPath, layoutOf, docIn, docAuto, lightForPage, lightCanvas, quizLabel, qzAnsLab, viewBytes, stampHidden } from './gdraw.js';
 import { boxKey, tryOfFile, ibStampText } from './gopen.js';
 import { keepOnPage, redrawAll, r1, clamp, touchGrade, liftStatus, stampOwner } from './gmark.js';
 import { shareState, autoCovers, keptCovers, scanClip, IB_TOP, ibCrit } from './gexport.js';

@@ -5,7 +5,8 @@ const gpReady = true;
 // the session as it runs (src/focus.js fcRun): a planning key the students side reads but never writes (shared/keys.js)
 const fcRun = () => { try { const r = JSON.parse(localStorage.getItem('gsp.focusRun') || 'null'); return r && r.st ? r : null; } catch { return null; } };
 import { batch, cur, setup, lib, tool, selected, pages, undoStack, redoStack, disp, inkColor, hlColor, penW, CHECK_INK, once, tr, saveSoon, toast, renderList, renderTools, renderGrade, openStudent, renderPage, gradeMarksChanged, rescanFile, editText, openNote, openStampMenu, placeScore, stopScorePlace, scanNote, refound, endOnce, setTool, groupJust, scorePlacing, activeEditor, writeWork, tabLive, tabForgot, tabLetGo, tabsBehind, saveBehind, stampWork, store, rowTop, maxPoints, gradeOf, xcSay, fmtNum, COLORS, HL, noScore, ibSetup, set } from './gcore.js';
-import { sideScreen, textLayout, noteRunY, bboxOf, rotOf, vpRot, skewOf, draw, anonOn, anonOrder, hasPress, PRESS_MAX, textGrips, canResize, cornerPt, STICKERS, isSticker, isScoreStamp, stickerAspect, stampBox, impHas, one, stampHidden, marksMine } from './gdraw.js';
+import { anonOn, anonOrder, one } from './ganon.js';
+import { sideScreen, textLayout, noteRunY, bboxOf, rotOf, vpRot, skewOf, draw, hasPress, PRESS_MAX, textGrips, canResize, cornerPt, STICKERS, isSticker, isScoreStamp, stickerAspect, stampBox, impHas, stampHidden, marksMine } from './gdraw.js';
 import { PROOF, PUNCT, MARK_KEY, markLabel0 } from './gkey.js';
 
 // src/app/keep.js

@@ -1,7 +1,8 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import { batch, cur, pdfjsLib, toast, store } from './gcore.js';
-import { measureCtx, drawMarks, vpRot, skewOf, skewXf, vpDraw, scrubMarks, nameFold, anonRx, lightForPage, lightCanvas, SORT_STOP, AT_START, ID_RX, latinRx, isLatin, anyRx, rawWords, wordOk, bounded, alt, runAlts, latinParts, initialAlts, altsRx, namesNow, ownNames, one, marksMine, AT_END, FILE_SEP } from './gdraw.js';
+import { scrubMarks, nameFold, anonRx, SORT_STOP, AT_START, ID_RX, latinRx, isLatin, anyRx, rawWords, wordOk, bounded, alt, runAlts, latinParts, initialAlts, altsRx, namesNow, ownNames, one, AT_END, FILE_SEP } from './ganon.js';
+import { measureCtx, drawMarks, vpRot, skewOf, skewXf, vpDraw, lightForPage, lightCanvas, marksMine } from './gdraw.js';
 
 // src/app/paper.js
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

@@ -1,7 +1,8 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import { batch, pdfjsLib, workerReady, maxPoints, gradeOf, fmtNum, COLORS } from './gcore.js';
-import { vpRot, skewXf, vpDraw, viewable, fileByPath, layoutOf, docIn, docAuto, batchClass, lightForPage, lightCanvas, namesNow, coverRx, one } from './gdraw.js';
+import { batchClass, namesNow, coverRx, one } from './ganon.js';
+import { vpRot, skewXf, vpDraw, viewable, fileByPath, layoutOf, docIn, docAuto, lightForPage, lightCanvas } from './gdraw.js';
 import { clamp } from './gmark.js';
 import { autoCovers, ownCovers, keptCovers, isScoreMark, classCommon, shareOpts, people, nameFreeText } from './gexport.js';
 import { QZ_PAD, quizPages, qzDoc, qzShift } from './gquiz.js';
