@@ -24,7 +24,6 @@ export function editText(pg, m, isNew) {
   K.commitEditors();
   pg.editing = m; K.redrawAll();
   const ta = el('textarea', 'ed', { 'aria-label': t('mark.text_box'), 'data-raw': '' }); ta.value = m.text;
-  const s = pg.s;
   const hd = el('div', 'edh', { title: t('mark.wrap_drag') });
   const bar = el('div', 'edbar', { role: 'toolbar', 'aria-label': t('mark.text_box') });
   const grip = el('span', 'edgrip', { 'data-grip': '', title: t('mark.move_box') }); grip.textContent = t('mark.move');
@@ -34,7 +33,7 @@ export function editText(pg, m, isNew) {
   const sws = Object.entries(TEXT_COLORS).map(([k, v]) => { const b = button('edsw', { 'data-tc': k, style: '--c:' + v, title: colorName(k), 'aria-label': t('mark.text_in', { c: colorName(k) }) }); return b; });
   bar.append(grip, smaller, size, bigger, el('span', 'edsep'), full, el('span', 'edsep'), ...sws);
   const fit = () => {
-    const L = textLayout(m, pg.W);
+    const L = textLayout(m, pg.W), s = pg.s;
     Object.assign(ta.style, { left: m.x * s + 'px', top: m.y * s + 'px', fontSize: m.size * s + 'px', color: m.color, width: L.maxW * s + 'px' });
     ta.style.height = '0'; ta.style.height = Math.max(m.size * 1.3 * s, ta.scrollHeight) + 'px';
     Object.assign(hd.style, { left: (m.x + L.maxW) * s + 'px', top: m.y * s + Math.min(ta.offsetHeight / 2, 18) + 'px' });
@@ -48,7 +47,7 @@ export function editText(pg, m, isNew) {
   hd.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation(); hd.setPointerCapture(e.pointerId);
     const r = pg.canvas.getBoundingClientRect();
-    const mv = ev => { delete m.bwFull; m.bw = r1(clamp((ev.clientX - r.left) / s - m.x, 24, pg.W - m.x - 6)); fit(); };
+    const mv = ev => { delete m.bwFull; m.bw = r1(clamp((ev.clientX - r.left) / pg.s - m.x, 24, pg.W - m.x - 6)); fit(); };
     const up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); ta.focus(); };
     hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
   });
@@ -64,7 +63,7 @@ export function editText(pg, m, isNew) {
     if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229)) { e.preventDefault(); K.commitEditors(); }   // Enter finishes, Shift Enter is a new line
     e.stopPropagation();
   });
-  const me = { commit() {
+  const me = { fit, commit() {
     m.text = ta.value.replace(/\s+$/, '');
     ta.remove(); hd.remove(); bar.remove(); pg.editing = null;
     K.keepOnPage(m, pg.W, pg.H);

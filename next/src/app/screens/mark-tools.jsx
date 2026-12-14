@@ -29,8 +29,8 @@ function Tools() {
   const sw = (list, on, pick, label) => <ToolSet class="mk-sw" label={label}>{Object.entries(list).map(([k, v]) =>
     <button type="button" class="sw" style={'background:' + v} aria-pressed={k === on ? 'true' : 'false'} title={COLOR_LINE[k] ? t(COLOR_LINE[k]) : k} aria-label={COLOR_LINE[k] ? t(COLOR_LINE[k]) : k} data-sw={k} onClick={() => pick(k)} />)}</ToolSet>;
   const rv = useRove(true);
-  // a phone shows the papers and the scores, as the current phone layout does: a finger moves the page and never draws
-  useEffect(() => { if (matchMedia('(max-width:760px) and (pointer:coarse)').matches && state().tool !== 'select') M.chooseTool('select'); }, []);
+  // Start in Select on compact touch screens. The tool in hand stays in hand through a resize.
+  useEffect(() => { if (matchMedia('(max-width:1023px) and (pointer:coarse)').matches && state().tool !== 'select') M.chooseTool('select'); }, []);
   return <div class="mk-tools" role="toolbar" aria-label={t('mark.tools')} aria-orientation="vertical" {...rv}>
     {TOOLS.map(([k, icon, key]) => <IconButton icon={icon} label={t(TOOL_LINE[k])} kbd={key.toUpperCase()} aria-pressed={bar === k ? 'true' : 'false'} data-tool={k} onClick={() => M.chooseTool(k)} />)}
     <IconButton icon="stamp" label={t('mark.t_stamp')} aria-pressed={bar === 'stamp' ? 'true' : 'false'} onClick={() => M.setStampTool(bar !== 'stamp')} data-tool="stamp" />
@@ -76,8 +76,9 @@ function StampMenu() {
     el.focus({ preventScroll: true });
     const away = e => { if (!el.contains(e.target) && !(e.target.closest && e.target.closest('.mk-fly'))) M.closeMenu(); };
     // and on a scroll, as src/stamps.js closes it on blur and scroll
-    document.addEventListener('pointerdown', away, true); document.addEventListener('scroll', M.closeMenu, true);
-    return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('scroll', M.closeMenu, true); };
+    const scroll = e => { if (!e.target.closest?.('.mk-menu,.mk-fly')) M.closeMenu(); };
+    document.addEventListener('pointerdown', away, true); document.addEventListener('scroll', scroll, true);
+    return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('scroll', scroll, true); };
   }, [m]);
   if (!m) return null;
   const s = state(), color = COLORS[s.inkColor], on = m.on, u = m.word;

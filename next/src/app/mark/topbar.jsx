@@ -11,7 +11,7 @@
 // something went to her assistant. commands: Find's lines while the assignment is open (A-001, A-004, C-062).
 import { h, Fragment } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
-import { Button, IconButton, Progress, ICONS } from '../../ui/index.js';
+import { Button, IconButton, Icon, Progress, ICONS } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { go } from '../router.js';
 import { register } from '../../services/shortcuts.js';
@@ -71,17 +71,39 @@ const side = () => { const v = prefs.get('gs.fullSide', 'hide'); return SIDES.in
 const ds = () => document.documentElement.dataset;
 const q = s => document.querySelector('.markscreen ' + s);
 let pinned = false, peekT = 0;
-const away = () => fullOn() && side() !== 'show' && innerWidth > 760;
+const compact = () => matchMedia('(max-width: 879px)').matches;
+const away = () => fullOn() && side() !== 'show' && !compact();
+function setPeek(on) {
+  if (on) ds().mkpeek = ''; else delete ds().mkpeek;
+  q('.mk-fstab')?.setAttribute('aria-expanded', String(on));
+}
 // data-mkfs on the page (mark.css): the list away, and with 'all' the tool dock too; data-mkpeek: the list over the paper's edge
-function draw() { const d = ds(); if (away() && !pinned) d.mkfs = side(); else { delete d.mkfs; delete d.mkpeek; delete d.mktools; } }
+// A narrow window borrows the full-screen drawer. Never change the teacher's saved list or panel choices on resize.
+function draw() {
+  const d = ds();
+  if (compact()) {
+    d.mkfs = 'compact';
+    setPeek('mkpeek' in d || !!q('.mk-list')?.contains(document.activeElement));
+  } else if (away() && !pinned) d.mkfs = side();
+  else { delete d.mkfs; setPeek(false); delete d.mktools; }
+}
+export function closeList() {
+  if (!compact()) return;
+  clearTimeout(peekT);
+  if (q('.mk-list')?.contains(document.activeElement)) q('.mk-fstab')?.focus({ preventScroll: true });
+  setPeek(false);
+}
 const held = () => { const l = q('.mk-list'); return !!l && (l.matches(':hover') || l.contains(document.activeElement) || !!l.querySelector('[aria-expanded="true"]')); };
 function peek(on, wait) {
   clearTimeout(peekT);
-  const now = () => { if (!ds().mkfs) return; if (on) { ds().mkpeek = ''; return; } if (held()) return; delete ds().mkpeek; };
+  const now = () => { if (ds().mkfs && (on || !held())) setPeek(on); };
   if (wait) peekT = setTimeout(now, wait); else now();
 }
 // [ in full screen: the list stays beside the paper until full screen ends, or [ again
-export function pin() { if (!away()) return false; pinned = !pinned; draw(); return true; }
+export function pin() {
+  if (compact()) { if ('mkpeek' in ds()) closeList(); else peek(true); return true; }
+  if (!away()) return false; pinned = !pinned; draw(); return true;
+}
 const useFull = () => { const [on, setOn] = useState(fullOn()); useEffect(() => { const f = () => setOn(fullOn()); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []); return on; };
 
 export function FullBtn() {
@@ -95,12 +117,16 @@ export function Full({ fm }) {
     const changed = () => { pinned = false; draw(); };
     const off = register({ id: 'mark-full', keys: 'f', label: 'top.fs_go', when: () => fullCan() && !fm(), run: e => { if (!e.shiftKey) fullToggle(); } });
     // / to find someone: the list comes out first, so its find box can take the keyboard
-    const key = e => { const el = e.target; if (e.key === '/' && ds().mkfs && !(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))) peek(true); };
+    const key = e => {
+      const el = e.target;
+      if (e.key === '/' && ds().mkfs && !(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))) peek(true);
+      if (e.key === 'Escape' && compact() && 'mkpeek' in ds() && !el.closest?.('dialog,.mk-lfmenu,.mk-find')) closeList();
+    };
     const tools = () => q('.mk-tools'), dockHeld = () => { const d = tools(); return !!d && (d.matches(':hover') || d.contains(document.activeElement) || !!d.querySelector('[aria-expanded="true"]')); };
     const dock = (on, wait) => { clearTimeout(dockT); const now = () => { if (on) ds().mktools = ''; else if (!dockHeld()) delete ds().mktools; }; if (wait) dockT = setTimeout(now, wait); else now(); };
     const nearDock = (x, el) => { const m = q('.mk-mid'), d = tools(); if (d && el && d.contains(el)) return true; if (!m) return false; const l = m.getBoundingClientRect().left; return x >= l && x - l < 88; };
     const move = e => {
-      if (!ds().mkfs || e.pointerType !== 'mouse') return;
+      if (!ds().mkfs || compact() || e.pointerType !== 'mouse') return;
       const el = e.target, inList = el && el.closest && el.closest('.mk-list,.mk-fsedge,.mk-fstab');
       // opened from the edge, the list may never have had the pointer come in: moving off it folds it all the same
       if (!('mkpeek' in ds()) || inList) { clearTimeout(foldT); foldT = 0; } else if (!foldT) foldT = setTimeout(() => { foldT = 0; peek(false); }, 450);
@@ -111,10 +137,14 @@ export function Full({ fm }) {
     // a finger: a tap in the dock's margin shows the dock, a tap elsewhere puts it away
     // a finger or a pencil on the paper folds the list that came out over it (src/touch.js, A-115)
     const fold = e => { if (e.pointerType !== 'mouse' && 'mkpeek' in ds() && e.target.closest && e.target.closest('.mk-paper')) peek(false, 60); };
-    const down = e => { fold(e); if (ds().mkfs !== 'all' || e.pointerType === 'mouse' || !e.target.closest || !e.target.closest('.mk-mid') || (tools() && tools().contains(e.target))) return; dock(nearDock(e.clientX) && !('mktools' in ds())); };
+    const down = e => {
+      if (compact() && 'mkpeek' in ds() && !e.target.closest('.mk-fstab,.mk-list,dialog,.pop')) closeList();
+      fold(e); if (ds().mkfs !== 'all' || e.pointerType === 'mouse' || !e.target.closest || !e.target.closest('.mk-mid') || (tools() && tools().contains(e.target))) return;
+      dock(nearDock(e.clientX) && !('mktools' in ds()));
+    };
     // the left edge: a mouse rests there a moment with no button held (not a pen stroke run off the paper); a finger opens it at once
     // (the tab sits on the edge, so resting on it does the same)
-    const edgeIn = e => { clearTimeout(edgeT); if (e.target.closest && e.target.closest('.mk-fsedge,.mk-fstab') && e.pointerType === 'mouse' && !e.buttons) edgeT = setTimeout(() => peek(true), 180); };
+    const edgeIn = e => { clearTimeout(edgeT); if (!compact() && e.target.closest && e.target.closest('.mk-fsedge,.mk-fstab') && e.pointerType === 'mouse' && !e.buttons) edgeT = setTimeout(() => peek(true), 180); };
     const edgeOut = e => { if (e.target.closest && e.target.closest('.mk-fsedge,.mk-fstab')) clearTimeout(edgeT); };
     const focusIn = e => { if (e.target.closest && e.target.closest('.markscreen .mk-list')) peek(true); };
     const focusOut = e => { if (e.target.closest && e.target.closest('.markscreen .mk-list')) peek(false, 200); };
@@ -127,7 +157,7 @@ export function Full({ fm }) {
   }, []);
   return <>
     <div class="mk-fsedge" aria-hidden="true" onPointerDown={e => { if (e.pointerType !== 'mouse') { e.preventDefault(); peek(true); } }} />
-    <button type="button" class="mk-fstab" title={t('top.fs_tab') + ' ( [ )'} aria-label={t('top.fs_tab')} onClick={() => peek(true)} data-fstab><span aria-hidden="true">›</span></button>
+    <button type="button" class="mk-fstab" title={t('top.fs_tab') + ' ( [ )'} aria-label={t('top.fs_tab')} onClick={() => compact() ? pin() : peek(true)} data-fstab><Icon name="people" /><span aria-hidden="true">›</span></button>
     <button type="button" class="mk-rtab" title={t('mark.panel_show') + ' ( ] )'} aria-label={t('mark.panel_show')} onClick={() => { const b = q('[data-panelshow]'); if (b) b.click(); }} data-rtab><span aria-hidden="true">‹</span></button>
   </>;
 }

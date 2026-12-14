@@ -68,8 +68,6 @@
   .mk-side{border-left:0;border-top:1px solid var(--line)}
   .mk-paper{padding:12px 8px 64px}
 }
-/* On a phone, as in the current phone layout: the papers to look at and the scores to give, no pens (mark-tools.jsx picks Select). */
-@media (max-width:760px) and (pointer:coarse){.markscreen .mk-tools{display:none}}
 /* Marks are drawn as text on the canvas, and Chrome lets the page's letter spacing reach it; the current app has none, so neither do the pages. */
 .mk-paper canvas{letter-spacing:normal;font-feature-settings:normal}
 /* The tools down the left of the paper (src/app/panels.js renderTools in the current app). */
@@ -94,7 +92,6 @@
 .mk-paper{margin-left:58px;padding-left:6px;overscroll-behavior:contain}
 :root:has(.markscreen){overscroll-behavior-x:none}
 :root[data-mkfs=all] .mk-paper{margin-left:0;padding-left:64px}
-@media (max-width:760px) and (pointer:coarse){.mk-paper{margin-left:0;padding-left:8px}}
 .mk-paper .pg{position:relative;touch-action:none}
 .mk-paper .pg[data-tool=select] canvas{cursor:default}
 .mk-paper .pg[data-tool=text] canvas{cursor:text}
@@ -1275,3 +1272,103 @@ html.still .pdflk-play{animation:none}
 .markscreen.nor[data-tab=mark]:not(.solo) .mk-rtab{display:flex;align-items:center;justify-content:center;position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:7;width:22px;height:56px;padding:0;border:1px solid var(--line);border-right:0;border-radius:var(--r2) 0 0 var(--r2);background:var(--s);color:var(--mute);font:inherit;cursor:pointer;box-shadow:var(--sh-r)}
 .mk-rtab:hover,.mk-fstab:hover{color:var(--acc-ink);opacity:1}
 @media (pointer:coarse){.markscreen.nor[data-tab=mark]:not(.solo) .mk-rtab,:root[data-mkfs] .markscreen[data-tab=mark]:not(.solo) .mk-fstab{width:32px;height:64px}.mk-lbar .ibtn,.mk-lbar .btn.icon{min-width:44px;min-height:44px}}
+
+/* Keep a usable paper and score area even in a short window. Below three-column width the
+   existing full-screen list opens on demand. Its button sits next to Close in the top bar. */
+.mk-fstab>.i{display:none}
+@media (max-width:1023px){
+  .markscreen{position:relative}
+  .mk-top{gap:6px;padding:4px 8px}
+  .mk-title{flex:1;flex-direction:column;align-items:flex-start;gap:0;font-size:var(--t2)}
+  .mk-title .dot,.mk-top>.grow,.mk-prog .prog,.mk-side .foot kbd{display:none}
+  .mk-title b,.mk-title .asg{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .mk-top .tabs{min-width:0}
+  .mk-top .tabs .tab{flex:1 0 auto;justify-content:center;padding:0 9px;height:40px}
+  .mk-top .mk-save{margin:0;max-width:25%;overflow-wrap:anywhere}
+  .mk-top .mk-save[data-save=saved]{display:none}
+  .mk-acts,.mk-prog{gap:6px}
+  .mk-acts{overflow:auto;scrollbar-width:none;padding:2px}
+  .mk-prog .pg{flex-direction:column;align-items:start;gap:0;font-size:var(--t1)}
+  .mk-top .btn,.mk-row,.mk-side .btn.icon,.mk-zoom button{min-height:42px}
+  .mk-top .btn.icon,.mk-side .btn.icon,.mk-zoom .btn.icon{width:42px;flex:none}
+  .mk-body{grid-template-rows:minmax(0,1fr)}
+  .mk-list,.mk-side{min-width:0}
+  .mk-sbody{gap:10px;padding:10px 12px;overflow-wrap:anywhere}
+  .mk-sbody>*,.mk-list> :not(.mk-rows),.mk-tools>*{flex-shrink:0}
+  .mk-side .who{gap:4px}
+  .mk-side .who h2{font-size:var(--t3)}
+  .mk-side .who p{font-size:var(--t1)}
+  .mk-side .mk-shead,.mk-side .total{flex-wrap:wrap}
+  .mk-side .foot{padding:6px 8px;gap:6px}
+  .mk-side .foot .btn:not(.icon){min-width:0;white-space:normal;height:auto;min-height:44px}
+  .mk-crit{--th:44px}
+  .mk-crits{gap:12px}
+  .mk-zoom{position:static;transform:none;align-self:center;max-width:100%;overflow-x:auto;flex:none;gap:2px;padding:2px 6px;border-radius:var(--r2)}
+  .mk-tools{left:4px;top:4px;padding:2px;max-height:calc(100% - 54px)}
+  .mk-tools .btn.icon{width:42px;min-height:42px}
+  .mk-sw .sw{width:28px;height:28px}
+  .mk-w button{height:36px;width:38px}
+  .mk-paper{margin-left:52px;min-height:0;padding:6px 6px 16px 2px}
+  .mk-paper .fhead{gap:6px;overflow-wrap:anywhere}
+  .mk-light{max-width:calc(100% - 16px);right:8px;top:6px;max-height:calc(100% - 58px)}
+  .mk-paper .pop .row,.mk-opened,.mk-solo,.mk-out .oh{flex-wrap:wrap}
+  .mk-opened,.mk-solo,.mk-menu,.mk-fly,.mk-lfmenu,.mk-lmenu{max-height:calc(var(--view-h,100dvh) - 16px);overflow:auto}
+  .mk-menu>*,.mk-lfmenu>*{flex-shrink:0}
+  .mk-menu .st-item,.mk-lfmenu button{min-height:40px}
+  .mk-menu,.mk-fly,.mk-lfmenu,.mk-lmenu,.mk-calc,.mk-paper .pop{position:fixed;inset:var(--view-top,0px) 0 auto!important;margin:8px auto;max-width:calc(100vw - 16px)}
+  .mk-calc,.mk-paper .pop{max-height:calc(var(--view-h,100dvh) - 16px);overflow:auto}
+  .mk-calc>*,.mk-paper .pop>*,.mk-paper .edbar>*{flex-shrink:0}
+  .mk-paper .edbar{max-width:100%;overflow-x:auto}
+  .mk-paper .edbar button{min-width:34px;min-height:34px}
+  .mk-paper .pop{z-index:12}
+  .mk-paper .pop .btn,.mk-paper .pop .nsw{min-height:34px;min-width:34px}
+  .mk-lfmenu{width:fit-content}
+  .mk-outwrap{padding:14px}
+  .mk-out .of{position:static}
+  .mk-paper.sp-top>.in-sp{position:relative;top:auto}
+}
+@media (max-width:879px){
+  .mk-top{flex-wrap:wrap;row-gap:2px}
+  .mk-top .tabs{order:1;flex-basis:100%}
+  .mk-body,.markscreen.solo .mk-body,:root[data-mkfs] .mk-body{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,40%,310px)}
+  .markscreen.nor .mk-body,.markscreen.nor .mk-body:has(.mk-list.fold){grid-template-columns:minmax(0,1fr)}
+  :root:not([data-mkfs]) .mk-list{display:none}
+  :root[data-mkfs=compact] .markscreen[data-tab=mark]:not(.solo) .mk-title{margin-left:46px}
+  :root[data-mkfs=compact] .markscreen[data-tab=mark]:not(.solo) .mk-fstab{
+    position:absolute;top:6px;left:54px;width:42px;height:42px;transform:none;box-shadow:none;
+    border:0;border-radius:var(--r2);background:var(--s2);color:var(--ink);opacity:1}
+  :root[data-mkpeek] .markscreen[data-tab=mark]:not(.solo) .mk-fstab{color:var(--acc);background:var(--acc-soft)}
+  .mk-fstab>.i{display:block}
+  .mk-fstab>span,:root[data-mkfs] .markscreen[data-tab=mark]:not(.solo) .mk-fsedge,
+  .mk-lbar .btn.icon,.mk-lbar [data-listfold]{display:none}
+  :root[data-mkfs] .mk-body .mk-list{width:min(320px,90vw);max-height:100%;overflow:auto;transition:none}
+  .mk-rows{min-height:64px}
+  .mk-lbar .chip{min-height:38px}
+  .mk-list .mk-lfoot{display:flex}
+  .mk-sbody{padding:8px 10px}
+}
+@media (max-width:559px){
+  .mk-body,.markscreen.solo .mk-body,:root[data-mkfs] .mk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.3fr) minmax(0,1fr)}
+  .markscreen.nor .mk-body{grid-template-rows:minmax(0,1fr)}
+  .mk-top .tabs .tab{padding:0 7px;font-size:var(--t2)}
+  .mk-acts{max-width:54%}
+  .mk-prog [data-fulltop]{display:none}
+  .mk-side{border-top:1px solid var(--line);border-left:none}
+  .mk-side .foot{padding-block:4px}
+  .mk-opened{bottom:8px}
+}
+/* Half-points are too close together to hit reliably on a narrow slider. Keep its keyboard
+   and screen-reader input, and lay out the existing score buttons as full-size touch targets. */
+@media (max-width:1023px) and (pointer:coarse){
+  .mk-crit .strack{height:auto;margin-top:4px}
+  .mk-crit .srange{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
+  .mk-crit .srange:focus-visible+.sticks{outline:2px solid var(--acc)}
+  .mk-crit .sticks{position:static;display:grid;grid-template-columns:repeat(auto-fit,minmax(42px,1fr));gap:2px}
+  .mk-crit .sticks button,.mk-crit .sticks button.half{position:static;transform:none;min-height:42px;text-align:center;font-size:var(--t2);border-radius:var(--r1);background:var(--s2)}
+  .mk-crit .sticks button.half::before{display:none}
+  .mk-crit .sticks button[aria-pressed=true]{background:var(--acc);pointer-events:auto}
+  .mk-side .chip,.mk-lbar .chip{min-height:36px}
+  /* Keep page actions in the annotation margin, clear of the first line. */
+  .mk-paper .pg .rchip{flex-direction:column;top:4px;right:4px;border-radius:var(--r2);max-height:calc(100% - 8px);overflow:auto}
+  .mk-paper .rchip .btn.icon{flex:none;width:38px;height:38px}
+}
