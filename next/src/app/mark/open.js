@@ -11,7 +11,7 @@ import { library, gradingSetup, meta } from '../../students/index.js';
 import { keepPapers, saveLibrary, saveWork, bringBack } from '../../students/write.js';
 import * as K from './carry.js';
 import { PARTS } from '../router.js';
-import { flushOpen } from '../openwork.js';
+import { flushOpen, openHold, UnsavedPaper } from '../openwork.js';
 import { saving } from '../../services/saving.js';
 import { savedStamp } from '../../shared/tabs.js';
 import './lines.js';
@@ -41,8 +41,7 @@ function gradeDefaultApply(lib) {
   Object.assign(DEFAULT_SETUP, d);
 }
 async function begin() {
-  // A quick return may otherwise read the copy from before the last
-  // stroke, or replace the batch while a Word edit is still flushing.
+  // A quick return must wait for the previous screen's final save.
   await flushOpen();
   useStore(prefs);
   const lib = library.json(null) || { classes: [], loose: { id: '', units: [] } };
@@ -96,7 +95,15 @@ async function studentsOf(raw) {
 // question(q): how the screen asks which rubric to use when the card and the saved work disagree (returns 'a', 'b' or null).
 // onStep(n, of): papers coming down from her Google Drive, the first time a download is opened on this device (src/app/drive.js dvPull).
 export async function openKept(id, { question, onStep } = {}) {
-  const lib = await begin();
+  let lib;
+  try { lib = await begin(); }
+  catch (e) {
+    // Export what I have must still open the unsaved paper, even if
+    // neither copy could be written. Do not read a stale copy over it.
+    const { batch, cur, setup, lib } = state();
+    if (e instanceof UnsavedPaper && batch === openHold() && batch?.id === id) return { batch, cur, setup, lib };
+    throw e;
+  }
   let rec = await E.paperGet(id);
   const S = saving();
   if (!rec && S && S.inDrive(id)) { await S.pull(id, onStep); rec = await E.paperGet(id); }

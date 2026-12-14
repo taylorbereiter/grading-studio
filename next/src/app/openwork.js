@@ -13,20 +13,28 @@ export function setOpenWork(batch, save) {
   if (!screen) return;
   return async () => {
     if (current !== screen) return;
-    // Immediately stop live delivery, but keep the id until the final
-    // save finishes. Sync, folder reads and a rapid reopen join that save.
+    // Keep the id until the final save finishes. Sync, folder reads
+    // and a rapid reopen all wait for the same write.
     screen.closing = true;
     await flushOpen();
   };
 }
 
+export class UnsavedPaper extends Error {
+  constructor() { super('Paper not saved'); }
+}
+async function save(screen) {
+  // Marking handles storage errors itself so that Try again remains
+  // available. A fulfilled promise alone does not mean the save worked.
+  if ((await screen.save()) === false) throw new UnsavedPaper();
+}
 export async function flushOpen() {
   while (finishing) await finishing;
   const screen = current;
   if (!screen) return;
-  if (!screen.closing) return screen.save();
+  if (!screen.closing) return save(screen);
   try {
-    finishing = screen.save();
+    finishing = save(screen);
     await finishing;
     if (current !== screen) return;
     const { id, seen, opened } = screen.batch;

@@ -21,7 +21,7 @@ import { onSaved } from '../../shared/saved.js';
 import { shownName, anonOn, anonOrder, quizLabel } from '../../engines/gdraw.js';
 import '../mark/lines.js';
 import { LiveStatus } from '../mark/live-status.jsx';
-import { setOpenWork } from '../openwork.js';
+import { flushOpen, setOpenWork, UnsavedPaper } from '../openwork.js';
 
 const saveOpen = () => (MK ? MK.M.saveNowDone() : Promise.resolve());
 // The checks' way in (next/test/browser/mark.test.js): the open work, drawing one page at a given scale, and waiting for a save.
@@ -524,12 +524,12 @@ export default function MarkScreen({ route, classes }) {
         release = setOpenWork(r.batch, saveOpen); setW(r);
         const k = wantKey.current, at = k ? r.batch.students.findIndex(st => st.key === k) : -1; wantKey.current = null;
         const n = at >= 0 ? at : Math.min(r.cur || 0, r.batch.students.length - 1); setCur(n); if (at >= 0) use({ cur: at }); }, e => { if (e.name !== 'NotKept') console.error(e); if (live) setErr(e); });   // papers not kept here: the page says so, nothing went wrong
-    return () => { live = false; seam.ready = false; release?.().catch(e => console.error(e)); };
+    return () => { live = false; seam.ready = false; release?.().catch(e => { if (!(e instanceof UnsavedPaper)) console.error(e); }); };
   }, [id, again]);
   // other windows: their saves come in when she comes back here, a download forgotten there closes here (mark/windows.js)
   useEffect(() => watchWindows({
     batch: () => (w && state().batch === w.batch ? w.batch : null), cur: () => state().cur,
-    save: saveOpen,
+    save: flushOpen,
     reopen: key => { wantKey.current = key; setAgain(n => n + 1); toast(t('mark.win_reopened')); },
     forgotten: () => { toast(t('mark.win_forgot')); history.length > 1 ? history.back() : go('home'); },
   }), [w]);

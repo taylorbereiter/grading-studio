@@ -5,7 +5,7 @@ let work;
 before(async () => { work = await import('../src/app/openwork.js'); });
 afterEach(() => work.setOpenWork(null));
 
-test('leaving stops live delivery but keeps the hold until the last save resolves', async () => {
+test('leaving keeps the hold until the last save resolves', async () => {
   const paper = { id: 'draft' }, save = Promise.withResolvers();
   let writes = 0, reads = 0;
   const leave = work.setOpenWork(paper, () => { writes++; return save.promise; });
@@ -43,6 +43,17 @@ test('an earlier save or teardown cannot release a new screen, even for the same
     await done();
     assert.equal(work.openWork(), null);
   }
+});
+
+test('a completed write reporting failure cannot release the hold or let a sync read', async () => {
+  let stored = false;
+  const leave = work.setOpenWork({ id: 'draft' }, async () => stored);
+  await assert.rejects(leave(), /not saved/);
+  assert.equal(work.openWork(), 'draft');
+  await assert.rejects(work.flushOpen(), /not saved/);
+  stored = true;
+  await work.flushOpen();
+  assert.equal(work.openWork(), null);
 });
 
 test('a rejected final save leaves a retryable hold and cannot let a reader past', async () => {
