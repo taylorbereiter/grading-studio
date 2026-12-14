@@ -237,8 +237,18 @@ const GRADING_DENY = ['$', 'openDlg', 'closeDlg', 'sayDlg', 'saveLib', 'keepWork
 const GRADING_LOCAL = ['inside', 'num', 'average'];
 // Each module: [file, roots, preamble, given, uses, real]. Later modules may use anything the earlier ones declare. real: names on
 // GRADING_LOCAL that this module's code does use as top-level declarations (the grade sheet's num).
-// The music's moods, by id (shared by gmark and gfocus so fcConf only checks a mood is valid without lifting src/lofi.js).
-const LOFI_MOOD_IDS = "const LOFI_STYLES = ['rain', 'library', 'coffee', 'night', 'tape', 'garden', 'blue', 'quiet'].map(id => ({ id }));";
+// The music's mood ids, derived from src/lofi.js LOFI_STYLES at build time so gmark and gfocus never drift from the source
+// without lifting the Web Audio synth (src/lofi.js). Stops the build if LOFI_STYLES cannot be read.
+function lofiMoodIds() {
+  const src = fs.readFileSync(path.join(ROOT, 'src/lofi.js'), 'utf8');
+  const m = /^const LOFI_STYLES = (\[[\s\S]*?\n\]);/m.exec(src);
+  if (!m) throw new Error('src/lofi.js: LOFI_STYLES not found');
+  const list = new Function('return ' + m[1])();
+  if (!Array.isArray(list) || !list.length || list.some(x => !x || typeof x.id !== 'string' || !x.id))
+    throw new Error('src/lofi.js: LOFI_STYLES ids could not be read');
+  return 'const LOFI_STYLES = [' + list.map(x => "'" + x.id.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'").join(', ') + '].map(id => ({ id }));';
+}
+const LOFI_MOOD_IDS = lofiMoodIds();
 const GRADING = [
   ['gcore', [
     // grade maths (src/app/start.js, grades.js, ib.js, quiz.js)
@@ -294,7 +304,7 @@ const GRADING = [
     'canResize', 'setHlMode', 'hlMode', 'hlBarClick', 'critStampOf', 'scoreStampText', 'stampOwner', 'newStampSize', 'fmNow',
     // one undo step for several students' grades (src/anchors.js setAnchor: a level moved from one paper to another)
     'groupStep', 'gradeStep',
-  ], "// a focus session on these papers with shortest first on picks the next paper (src/gradeplan.js gpShortNext): the new app has the plan\nconst gpReady = true;\n// the session as it runs (src/focus.js fcRun): a planning key the students side reads but never writes (shared/keys.js)\nconst fcRun = () => { try { const r = JSON.parse(localStorage.getItem('gsp.focusRun') || 'null'); return r && r.st ? r : null; } catch { return null; } };\n// The music's moods, by id (same as gfocus): fcConf only checks a mood is one, so marking tools don't carry src/lofi.js.\n" + LOFI_MOOD_IDS + "\n", ['gpReady', 'fcRun', 'LOFI_STYLES'], ['gcore', 'ganon', 'gpaint', 'gkey']],
+  ], "// a focus session on these papers with shortest first on picks the next paper (src/gradeplan.js gpShortNext): the new app has the plan\nconst gpReady = true;\n// the session as it runs (src/focus.js fcRun): a planning key the students side reads but never writes (shared/keys.js)\nconst fcRun = () => { try { const r = JSON.parse(localStorage.getItem('gsp.focusRun') || 'null'); return r && r.st ? r : null; } catch { return null; } };\n// The music's moods, by id (derived from src/lofi.js LOFI_STYLES by next/build.js): fcConf only checks a mood is one, so marking tools don't carry src/lofi.js.\n" + LOFI_MOOD_IDS + "\n", ['gpReady', 'fcRun', 'LOFI_STYLES'], ['gcore', 'ganon', 'gpaint', 'gkey']],
   ['gexport', [
     // what goes back to students (src/app/export.js, src/feedback.js, src/exportreport.js, src/anchors.js): which files, their names,
     // each paper with its marks baked in, the feedback page; the grades read off the papers and the grade sheet (src/app/gradesheet.js);
@@ -554,7 +564,7 @@ const fcChime = () => H.chime(), fcAudioWake = () => H.wake(), tkPageRender = ()
 // changed there keeps them rather than leaving only the timer's
 const ME_OLD = { sys: 'ManageBac', unit: 'Atlas', scale12: true, ai: 'Claude' };
 const me = () => lib.me || ME_OLD, meDrop = (k, v) => { const m = { ...me() }; if (v) m[k] = v; else delete m[k]; lib.me = m; };
-// The music's moods, by id (engines/glofi.js LOFI_STYLES, which next/test/focus.test.js holds this to): fcConf only checks a mood is one.
+// The music's moods, by id (derived from src/lofi.js LOFI_STYLES by next/build.js): fcConf only checks a mood is one.
 ${LOFI_MOOD_IDS}
 const tr = s => s;
 `, ['lib', 'keptMeta', 'keptRead', 'plan', 'LANG_LOCALE', 'store', 'canOpen', 'FC_ON', 'tkReady', 'gpReady', 'batch', 'cur', '$', 'fcRender', 'fcClockDraw', 'fcTitle',

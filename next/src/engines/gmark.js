@@ -4,7 +4,7 @@
 const gpReady = true;
 // the session as it runs (src/focus.js fcRun): a planning key the students side reads but never writes (shared/keys.js)
 const fcRun = () => { try { const r = JSON.parse(localStorage.getItem('gsp.focusRun') || 'null'); return r && r.st ? r : null; } catch { return null; } };
-// The music's moods, by id (same as gfocus): fcConf only checks a mood is one, so marking tools don't carry src/lofi.js.
+// The music's moods, by id (derived from src/lofi.js LOFI_STYLES by next/build.js): fcConf only checks a mood is one, so marking tools don't carry src/lofi.js.
 const LOFI_STYLES = ['rain', 'library', 'coffee', 'night', 'tape', 'garden', 'blue', 'quiet'].map(id => ({ id }));
 import { batch, cur, setup, lib, tool, selected, pages, undoStack, redoStack, disp, inkColor, hlColor, penW, CHECK_INK, once, tr, saveSoon, toast, renderList, renderTools, renderGrade, openStudent, renderPage, gradeMarksChanged, rescanFile, editText, openNote, openStampMenu, placeScore, stopScorePlace, scanNote, refound, endOnce, setTool, groupJust, scorePlacing, activeEditor, writeWork, tabLive, tabForgot, tabLetGo, tabsBehind, saveBehind, stampWork, store, rowTop, maxPoints, gradeOf, xcSay, fmtNum, COLORS, HL, noScore, ibSetup, set } from './gcore.js';
 import { anonOn, anonOrder, one } from './ganon.js';
