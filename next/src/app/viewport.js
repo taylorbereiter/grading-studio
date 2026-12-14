@@ -32,9 +32,13 @@ function measure() {
   // Done can remove the field before the closing animation starts.
   root.toggleAttribute('data-mark-edit', covered && (editing ? !!editor : root.hasAttribute('data-mark-edit')));
   if (covered && editor) {
-    // A fold rewraps the text without an input event. Native caret scrolling
-    // alone can leave the last line below the new bottom edge.
-    if (field.tagName === 'TEXTAREA' && field.selectionStart === field.value.length) field.scrollTop = field.scrollHeight;
+    // Rewrapping can change the height and the last line without an input event.
+    // Read the caret after the paper editor has used the new viewport this frame.
+    if (field.tagName === 'TEXTAREA') requestAnimationFrame(() => {
+      if (document.activeElement !== field || field.selectionStart !== field.value.length) return;
+      // An empty field has no last line yet. A wrapped placeholder must start at the top.
+      field.scrollTop = field.value ? field.scrollHeight : 0;
+    });
     const body = field.closest('.mk-sbody');
     if (body) {
       const r = field.getBoundingClientRect(), b = body.getBoundingClientRect();

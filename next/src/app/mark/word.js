@@ -198,6 +198,7 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
     const H = wdoc.getBoundingClientRect(), N = near.getBoundingClientRect();
     box.style.left = clamp(N.left - H.left, 0, Math.max(0, H.width - box.offsetWidth)) + 'px';
     box.style.top = (N.bottom - H.top + 8) + 'px';
+    input.place?.(box, near);
     refocus(ta, { preventScroll: true });
     let over = false;
     const close = v => { if (over) return; over = true; mic.stop(); box.remove(); done(v); };

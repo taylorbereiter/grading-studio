@@ -35,6 +35,7 @@ export function editText(pg, m, isNew) {
   const full = button('', { 'data-full': '', title: t('mark.page_width_tip') }, t('mark.page_width'));
   const sws = Object.entries(TEXT_COLORS).map(([k, v]) => { const b = button('edsw', { 'data-tc': k, style: '--c:' + v, title: colorName(k), 'aria-label': t('mark.text_in', { c: colorName(k) }) }); return b; });
   bar.append(grip, smaller, size, bigger, el('span', 'edsep'), full, el('span', 'edsep'), ...sws);
+  let reposition;
   const fit = () => {
     const L = textLayout(m, pg.W), s = pg.s;
     Object.assign(ta.style, { left: m.x * s + 'px', top: m.y * s + 'px', fontSize: m.size * s + 'px', color: m.color, width: L.maxW * s + 'px' });
@@ -43,8 +44,9 @@ export function editText(pg, m, isNew) {
     Object.assign(bar.style, { left: m.x * s + 'px', top: m.y * s + 'px' });
     size.textContent = m.size; full.classList.toggle('on', !m.bw);
     for (const b of sws) { const on = TEXT_COLORS[b.dataset.tc] === m.color; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+    reposition?.();
   };
-  pg.wrap.append(ta, hd, bar); fit(); ta.focus({ preventScroll: input.touch });
+  pg.wrap.append(ta, hd, bar); fit(); reposition = input.place?.(ta, pg, m); ta.focus({ preventScroll: input.touch });
   if (!isNew) K.snap(pg);
   ta.addEventListener('input', fit);
   hd.addEventListener('pointerdown', e => {
@@ -118,6 +120,7 @@ export function openNote(pg, m, isNew) {
   const y0 = Math.max(0, P.top - R.top) + 8, y1 = P.bottom - R.top - ph - 8;
   let y = sy + 12; if (y > y1 && top0 - ph - 12 >= y0) y = top0 - ph - 12;   // above the spot when there's no room below
   pop.style.left = clamp(sx + 12, x0, Math.max(x0, x1)) + 'px'; pop.style.top = clamp(y, y0, Math.max(y0, y1)) + 'px';
+  input.place?.(pop, pg, m);
   refocus(ta, { preventScroll: true });
   if (isNew) { pg.pending = m; K.redrawAll(); }
   const close = save => {
