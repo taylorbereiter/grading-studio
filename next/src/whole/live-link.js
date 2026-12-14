@@ -45,7 +45,8 @@ const DEFAULTS = {
   peerActiveMs: 45000,
   signalTtlMs: 60000,
   probeTimeoutMs: 600,
-  chunkBytes: DEFAULT_CHUNK_BYTES,
+  chunkBytes: 65536,
+  fallbackChunkBytes: DEFAULT_CHUNK_BYTES,
   highWaterBytes: 1024 * 1024,
   lowWaterBytes: 256 * 1024,
   maxQueuedFrames: 512,
@@ -386,7 +387,7 @@ export function createLiveLink(options = {}) {
     if (typeof sctpMax === 'number' && sctpMax > 1024) {
       return Math.min(cfg.chunkBytes, sctpMax);
     }
-    return cfg.chunkBytes;
+    return cfg.fallbackChunkBytes;
   }
 
   function drainPeer(peer) {
