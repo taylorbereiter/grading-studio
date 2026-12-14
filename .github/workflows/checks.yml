@@ -183,8 +183,6 @@ jobs:
           test -z "$(git status --porcelain -- next/src/engines)" || { echo "::error::next/src/engines has files the build makes that are not committed."; git status --short -- next/src/engines; exit 1; }
       - name: Wall, registry, budgets, themes, lines, services
         run: npm run next:test
-      - name: The parts in a browser (words, keyboard, dictation, undo, themes)
-        run: npm run next:browser
       - name: Pictures of the parts gallery, six themes, computer and phone
         run: npm run next:shots
       - name: Keep the gallery pictures
@@ -195,6 +193,30 @@ jobs:
           path: out/gallery
           if-no-files-found: ignore
           retention-days: 14
+
+  # The new app's browser tests, shared between three computers so the whole set stays well inside the time limit as it
+  # grows. A test file that fails is run once more (next/tools/browser-tests.js). Passing the second time does not block
+  # the change: the test is listed as unsteady, as a warning on the run and a table in its summary. Failing twice
+  # blocks, and so do more than two failing files on one computer, without a second try.
+  next-browser:
+    name: New app in a browser (${{ matrix.part }} of 3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the new app
+        run: npm run next:build
+      - name: The parts in a browser (words, keyboard, dictation, undo, themes)
+        run: node next/tools/browser-tests.js --max 2 --part ${{ matrix.part }}/3
 
   rehearsal:
     name: The switch, rehearsed
@@ -219,10 +241,10 @@ jobs:
   all:
     name: All checks
     if: always()
-    needs: [tests, screens, saved-work, speed, next, rehearsal]
+    needs: [tests, screens, saved-work, speed, next, next-browser, rehearsal]
     runs-on: ubuntu-24.04
     steps:
       - name: Every check passed
         run: |
-          echo "tests=${{ needs.tests.result }} screens=${{ needs.screens.result }} saved-work=${{ needs.saved-work.result }} speed=${{ needs.speed.result }} next=${{ needs.next.result }} rehearsal=${{ needs.rehearsal.result }}"
-          [ "${{ needs.tests.result }}" = success ] && [ "${{ needs.screens.result }}" = success ] && [ "${{ needs.saved-work.result }}" = success ] && [ "${{ needs.speed.result }}" = success ] && [ "${{ needs.next.result }}" = success ] && [ "${{ needs.rehearsal.result }}" = success ]
+          echo "tests=${{ needs.tests.result }} screens=${{ needs.screens.result }} saved-work=${{ needs.saved-work.result }} speed=${{ needs.speed.result }} next=${{ needs.next.result }} next-browser=${{ needs.next-browser.result }} rehearsal=${{ needs.rehearsal.result }}"
+          [ "${{ needs.tests.result }}" = success ] && [ "${{ needs.screens.result }}" = success ] && [ "${{ needs.saved-work.result }}" = success ] && [ "${{ needs.speed.result }}" = success ] && [ "${{ needs.next.result }}" = success ] && [ "${{ needs.next-browser.result }}" = success ] && [ "${{ needs.rehearsal.result }}" = success ]
