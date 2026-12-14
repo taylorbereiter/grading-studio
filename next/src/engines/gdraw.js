@@ -260,6 +260,17 @@ function fileSeq(st) {
 const seqSig = (st, it) => it.f ? it.f.kind + (it.f.rubric ? 'R' : '') + (it.f.added ? 'A' : '') : 'doc' + (it.d.pages.length && (fileByPath(st, it.d.pages[0][0]) || {}).added ? 'A' : '') + ((fileByPath(st, (it.d.pages[0] || [])[0]) || {}).virtual ? 'R' : '');
 // src/app/arrange.js
 function draw(pg, live, part) {
+  // A hover, lighting change or live stroke can ask for a partial redraw
+  // before a turned page's name covers are ready. Hide the entire sheet.
+  if (anonOn() && !pg.covers) {
+    const c = pg.canvas;
+    if (c && c.width && c.height) {
+      const ctx = c.getContext('2d');
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    }
+    return;
+  }
   if (!pg.bmp) return;
   const c = pg.canvas, ctx = c.getContext('2d'), k = c.width / (pg.W + pg.side);
   ctx.setTransform(1, 0, 0, 1, 0, 0);

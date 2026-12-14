@@ -283,6 +283,7 @@
  },
  "paper.cc_took": "已移除遮蓋。按 {key} 可放回。",
  "paper.cc_cant": "無法顯示這一頁。",
+ "paper.cc_skip": "略過這份作業",
  "paper.cc_all": "全部 {n}",
  "paper.cc_todo": "未檢查 {n}",
  "paper.cc_flagged": "已標記 {n}",

@@ -3,7 +3,7 @@
 import { state } from '../../engines/gcore.js';
 import * as D from '../../engines/gdraw.js';
 import { PARTS } from '../router.js';
-import { releaseBitmap, releasePage, stopPage } from './paper.js';
+import { coverKey, releaseBitmap, releasePage, stopPage } from './paper.js';
 import { displayScale, releaseCanvas } from './canvas.js';
 
 // 5 MP shared by the fronts. Each may also have a PDF bitmap (or its render
@@ -16,8 +16,9 @@ function backing(pg, limit, dpr = window.devicePixelRatio || 1) {
   const w = pg.W + pg.side, h = pg.H;
   const k = displayScale(w, h, pg.s * dpr, limit);
   const width = Math.ceil(w * k), height = Math.ceil(h * k);
-  const key = [width, height, D.rotOf(pg.file, pg.idx), D.skewOf(pg.file, pg.idx), D.anonOn()].join('|');
-  return { k, width, height, key };
+  const covers = coverKey(pg);
+  const key = [width, height, D.rotOf(pg.file, pg.idx), D.skewOf(pg.file, pg.idx), covers].join('|');
+  return { k, width, height, key, covers };
 }
 function size(pg, s) {
   pg.s = s;
@@ -29,8 +30,10 @@ function size(pg, s) {
 // once the fold or pinch has settled. Copy the old image before letting it go.
 function prepare(pg, goal) {
   const c = pg.canvas;
+  pg.setBad?.(false);
   stopPage(pg);
-  if (D.anonOn() && !pg.covers) releaseBitmap(pg);
+  if (pg.coverKey !== goal.covers || (goal.covers && !pg.covers)) pg.covers = null;
+  pg.coverKey = goal.covers;
   releaseCanvas(c);
   c.width = goal.width; c.height = goal.height;
   if (pg.bmp) D.draw(pg);
@@ -44,11 +47,11 @@ function prepare(pg, goal) {
 }
 
 async function paint(pg, goal) {
-  const live = () => pg.wanted === goal && pg.canvas?.isConnected && state().batch && state().pages.includes(pg);
+  const live = () => pg.wanted === goal && pg.canvas?.isConnected && state().batch && state().pages.includes(pg) && goal.covers === coverKey(pg);
   let bmp;
   try {
     if (!live()) return;
-    if (D.anonOn() && !pg.covers) {
+    if (goal.covers && !pg.covers) {
       const C = await PARTS.covers();
       if (!live()) return;
       const covers = await C.pageCovers(pg);
@@ -69,7 +72,12 @@ async function paint(pg, goal) {
     pg.target = pg._task = null;
     D.draw(pg);
   } catch (e) {
-    if (live() && e?.name !== 'RenderingCancelledException') throw e;
+    if (live() && e?.name !== 'RenderingCancelledException') {
+      // Leave only this sheet blank. Never fall back to the uncovered PDF.
+      releasePage(pg);
+      pg.setBad?.(true);
+      console.error(e);
+    }
   } finally {
     if (pg.bmp !== bmp) releaseCanvas(bmp);
     if (pg.wanted === goal) pg.target = pg._task = pg.wanted = null;
@@ -100,6 +108,7 @@ export function paperView() {
     // that canvas under the pointer, even if scrolling takes it out of view.
     for (const pg of active) if (pg.held) left -= pg.canvas.width * pg.canvas.height;
     const shown = [...visible].filter(pg => !hidden && !pg.held && pg.s && pages.includes(pg));
+    left = Math.max(0, left);
     const share = Math.min(PER_PAGE, Math.floor(left / Math.max(1, shown.length)));
     for (const pg of shown) {
       const goal = backing(pg, share);
@@ -119,13 +128,14 @@ export function paperView() {
     const delta = ([pg, g]) => g.width * g.height - pg.canvas.width * pg.canvas.height;
     for (const [pg, goal] of [...goals].sort((a, b) => delta(a) - delta(b))) {
       active.add(pg);
-      if (pg._bk === goal.key || pg.wanted?.key === goal.key) continue;
+      if ((pg._bk === goal.key || pg.wanted?.key === goal.key) && (!goal.covers || pg.covers)) continue;
       prepare(pg, goal);
     }
     for (const pg of goals.keys()) if (pg.wanted && pg.painting !== pg.wanted) waiting.add(pg);
     pump();
   }
-  function mount(pg, canvas) {
+  function mount(pg, canvas, setBad) {
+    pg.setBad = setBad;
     mounted.set(canvas, pg);
     if (!observer) observer = new IntersectionObserver(changes => {
       for (const e of changes) {
@@ -153,7 +163,7 @@ export function paperView() {
       mounted.delete(canvas); visible.delete(pg); active.delete(pg); waiting.delete(pg);
       if (!mounted.size) { clearTimeout(timer); timer = 0; observer.disconnect(); observer = null; }
       releasePage(pg);
-      pg.held = pg.refresh = pg.canvas = pg.wrap = pg.wrapEl = null;
+      pg.held = pg.refresh = pg.canvas = pg.wrap = pg.wrapEl = pg.setBad = null;
       pg.bound = false; pg.s = 0;
     };
   }
@@ -167,7 +177,16 @@ export function paperView() {
     size(pg, s);
     if (!timer && visible.has(pg)) refresh();
   }
-  return { mount, fit, hide(on) { hidden = on; refresh(); } };
+  function sync(on = hidden) {
+    let changed = hidden !== on;
+    hidden = on;
+    for (const pg of active) if (pg.coverKey !== coverKey(pg)) {
+      pg.covers = null;
+      changed = true;
+    }
+    if (changed) refresh();
+  }
+  return { mount, fit, sync };
 }
 
 // The pixel comparison with Classic requests a specific page at its scale.

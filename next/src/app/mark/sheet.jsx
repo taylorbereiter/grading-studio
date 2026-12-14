@@ -10,7 +10,7 @@ import { Button, Checkbox, Dialog, Progress, Segmented, toast } from '../../ui/i
 import { copyText } from '../../services/clipboard.js';
 import { t } from '../../i18n/t.js';
 import { state, use, gradeOf, maxPoints, fmtNum, noScore, ownGrade, refound, pdfjsLib } from '../../engines/gcore.js';
-import { displayScale, releaseCanvas } from './canvas.js';
+import { displayScale, pagePoint, releaseCanvas, validBox } from './canvas.js';
 import { previews, paintPreview, previewRequest } from './previews.js';
 import { shownName, viewable, layoutOf, vpRot, skewXf, drawMarks, marksMine } from '../../engines/gdraw.js';
 import * as K from '../../engines/gmark.js';
@@ -21,7 +21,6 @@ import * as C from './change.js';
 import './paper-lines.js';
 import './setup-lines.js';
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r4 = v => Math.round(v * 10000) / 10000;
 async function copy(text, say) {
   toast(await copyText(text) ? say : t('copy.failed'));
@@ -178,7 +177,7 @@ export function Sheet({ E, onOpen }) {
 // The box is saved in paper coordinates. Its preview resolution is local to
 // this dialog and has no effect on the score reader or the printed sheet.
 async function drawPage(page, f, p, k, limit = 4_000_000, request) {
-  const v1 = vpRot(f, p, page, 1), scale = displayScale(v1.width, v1.height, k * devicePixelRatio, limit);
+  const v1 = vpRot(f, p, page, 1), scale = displayScale(v1.width, v1.height, k * (window.devicePixelRatio || 1), limit);
   const vp = vpRot(f, p, page, scale), c = document.createElement('canvas');
   Object.assign(c.style, { width: v1.width * k + 'px', height: v1.height * k + 'px' });
   const ctx = await paintPreview(c, page, { viewport: vp, transform: skewXf(f, p, vp), annotationMode: pdfjsLib.AnnotationMode.ENABLE }, request);
@@ -199,11 +198,24 @@ function boxer(c, onBox) {
     ctx.fillStyle = 'rgba(31,111,178,.14)'; ctx.fillRect(sel.x * c.width, sel.y * c.height, sel.w * c.width, sel.h * c.height);
     ctx.strokeStyle = '#1F6FB2'; ctx.lineWidth = 2 * dpr; ctx.strokeRect(sel.x * c.width, sel.y * c.height, sel.w * c.width, sel.h * c.height);
   };
-  let d0 = null, sel = null;
-  const rel = e => { const r = c.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)]; };
-  c.onpointerdown = e => { e.preventDefault(); c.setPointerCapture(e.pointerId); d0 = rel(e); sel = null; };
-  c.onpointermove = e => { if (!d0) return; const [x, y] = rel(e); sel = { x: Math.min(x, d0[0]), y: Math.min(y, d0[1]), w: Math.abs(x - d0[0]), h: Math.abs(y - d0[1]) }; paint(sel); };
-  c.onpointerup = () => { if (!d0) return; d0 = null; onBox(sel, paint); };
+  let d0 = null, id;
+  const box = e => {
+    const pt = pagePoint(c, e);
+    if (!pt) return null;
+    const [x, y] = pt;
+    return { x: Math.min(x, d0[0]), y: Math.min(y, d0[1]), w: Math.abs(x - d0[0]), h: Math.abs(y - d0[1]) };
+  };
+  c.onpointerdown = e => {
+    if (d0 || e.button !== 0 || !(d0 = pagePoint(c, e))) return;
+    e.preventDefault(); c.setPointerCapture(id = e.pointerId);
+  };
+  c.onpointermove = e => { if (d0 && e.pointerId === id) { const sel = box(e); if (sel) paint(sel); } };
+  c.onpointerup = c.onpointercancel = c.onlostpointercapture = e => {
+    if (!d0 || e.pointerId !== id) return;
+    const sel = e.type === 'pointerup' && box(e);
+    d0 = null;
+    onBox(sel && validBox([sel.x, sel.y, sel.w, sel.h]) ? sel : null, paint);
+  };
   return paint;
 }
 

@@ -8028,6 +8028,15 @@ pg.bmp = bmp;
 draw(pg);
 }
 function draw(pg, live, part) {
+if (anonOn() && !pg.covers) {
+const c = pg.canvas;
+if (c && c.width && c.height) {
+const ctx = c.getContext('2d');
+ctx.setTransform(1, 0, 0, 1, 0, 0);
+ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+}
+return;
+}
 if (!pg.bmp) return;
 const c = pg.canvas, ctx = c.getContext('2d'), k = c.width / (pg.W + pg.side);
 ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -13066,9 +13075,9 @@ const o = navOrder(), p = o.indexOf(cur) + d;
 if (p >= 0 && p < o.length) openStudent(o[p]);
 }
 const anonRx = st => coverRx(st);
-async function anonCovers(st, pg) {
+async function anonCovers(st, pg, required) {
 try { const vp = vpRot(pg.file, pg.idx, pg.page, 1); return keptCovers(await autoCovers(pg.page, vp, anonRx(st), skewXf(pg.file, pg.idx, vp)), pg.file.path, pg.idx, pg.W, pg.H).concat(ownCovers(pg.file.path, pg.idx, pg.W, pg.H)); }
-catch { return ownCovers(pg.file.path, pg.idx, pg.W, pg.H); }
+catch (e) { if (required) throw e; return ownCovers(pg.file.path, pg.idx, pg.W, pg.H); }
 }
 async function anonPaint(ctx, st, f, p, page, vp, turned) {
 let cs = [];

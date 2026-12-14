@@ -2,6 +2,7 @@
 // The marking screen sizes and draws the pages in paper-view.js.
 import { use, state } from '../../engines/gcore.js';
 import * as D from '../../engines/gdraw.js';
+import { prefs } from '../../students/prefs.js';
 import { PARTS } from '../router.js';
 import { releaseCanvas } from './canvas.js';
 
@@ -14,6 +15,14 @@ export async function libs() {
 function viewWorker() { try { if (!viewW || viewW.destroyed) viewW = new pdfjs.PDFWorker({ name: 'papers' }); return viewW; } catch { return undefined; } }
 
 export const peekPages = st => (cacheHook ? cacheHook.peek(st) : null);
+
+// Derive this from the actual record, including in-place changes, undo and
+// incoming edits. No particular dialog has to remember to bump a version.
+export function coverKey(pg) {
+  if (!D.anonOn()) return '';
+  const { batch, cur } = state(), sh = batch.share, k = pg.file.path + '|' + pg.idx;
+  return JSON.stringify([batch.students[cur]?.key, !!prefs.get('gs.nameFind', false), sh?.boxes?.[k], sh?.off?.[k]]);
+}
 
 export async function buildEntry(st, live, before) {
   await libs();
@@ -41,6 +50,13 @@ export async function buildEntry(st, live, before) {
       if (!page) return;
       const { f, p } = specs[i], vp = D.vpRot(f, p, page, 1);
       const pg = { _id: ++pgSeq, file: f, idx: p, page, W: vp.width, H: vp.height, side: D.sideScreen(vp.width), marks: () => (f.marks[p] ||= []), extra: (f.kami && f.kami[p] && f.kami[p].notes) || [], out: !on,
+        // Even a direct draw from the marking tools must see a stale mask
+        // as unknown. reshape clears covers before it asks for a refresh.
+        get covers() { return this._covers && this.coverKey === coverKey(this) ? this._covers : null; },
+        set covers(list) {
+          this._covers = list;
+          if (!list) { stopPage(this); releaseBitmap(this); releaseCanvas(this.canvas); }
+        },
         // Both the lighting engine and a page turn can replace this copy.
         get adj() { return this._adj; },
         set adj(c) { if (this._adj !== c) releaseCanvas(this._adj); this._adj = c; },
@@ -83,9 +99,7 @@ export function releaseBitmap(pg) {
   pg.bmp = pg.adj = pg.adjSrc = pg._bk = null;
 }
 export function releasePage(pg) {
-  stopPage(pg); releaseBitmap(pg); releaseCanvas(pg.canvas);
-  // Check the covers can change every paper while this one is out of view.
-  // Never show an earlier set of masks from a cached student.
+  // This also cancels any render and releases both pictures synchronously.
   pg.covers = null;
   // The shared highlighter scratch sheet has already been composited.
   releaseCanvas(D.hlSheet);

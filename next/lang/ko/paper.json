@@ -283,6 +283,7 @@
  },
  "paper.cc_took": "가림을 뺐어요. {key}를 누르면 되돌려요.",
  "paper.cc_cant": "이 페이지를 보여 줄 수 없어요.",
+ "paper.cc_skip": "이 답안 건너뛰기",
  "paper.cc_all": "전체 {n}",
  "paper.cc_todo": "미확인 {n}",
  "paper.cc_flagged": "표시됨 {n}",

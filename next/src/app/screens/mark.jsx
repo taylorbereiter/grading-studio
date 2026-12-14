@@ -119,16 +119,19 @@ function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, f
 
 // One page: a canvas drawn by the current app's code at the scale the paper area allows.
 function Page({ pg, room, tall, zoom, FU, PL, view }) {
-  const ref = useRef(null), wrap = useRef(null);
+  const ref = useRef(null), wrap = useRef(null), [bad, setBad] = useState(false);
   useLayoutEffect(() => {
     pg.canvas = ref.current;
     pg.wrapEl = wrap.current; if (MK) MK.M.bind(pg, wrap.current);
-    return view.mount(pg, ref.current);
+    return view.mount(pg, ref.current, setBad);
   }, [pg]);
   useLayoutEffect(() => {
     if (room) view.fit(pg, fitScale(pg, room, tall, (state().disp || {}).fit, zoom));
   }, [pg, room, tall, zoom]);
-  return <>{FU && pg.impTop && <FU.ImpNote pg={pg} />}{FU && <FU.ScanNote pg={pg} />}<div ref={wrap} class={'pg' + (pg.out ? ' out' : '')} data-tool={state().tool}><canvas ref={ref} width="0" height="0" data-page={pg.file.path + '|' + pg.idx} />{PL && <PL.PageLinks pg={pg} stamping={MK?.M.stampTool()} />}{FU && <FU.TurnChip pg={pg} />}{FU && <FU.LightChip pg={pg} />}{FU && <FU.Unskew pg={pg} />}</div></>;
+  return <>{FU && pg.impTop && <FU.ImpNote pg={pg} />}{FU && <FU.ScanNote pg={pg} />}<div ref={wrap} class={'pg' + (pg.out ? ' out' : '')} data-tool={state().tool}>
+    <canvas ref={ref} width="0" height="0" data-page={pg.file.path + '|' + pg.idx} />
+    {bad ? <span role="status" class="mute" style={{ position: 'absolute', inset: '10% 0 auto', textAlign: 'center' }}>{t('mark.page_bad')}</span> : PL && <PL.PageLinks pg={pg} stamping={MK?.M.stampTool()} />}
+    {FU && <FU.TurnChip pg={pg} />}{FU && <FU.LightChip pg={pg} />}{FU && <FU.Unskew pg={pg} />}</div></>;
 }
 
 // The marking tools load as a part of their own (router.js PARTS.marking, screens/mark-tools.jsx) once the paper is open, so
@@ -239,7 +242,14 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
   const st = batch.students[cur], [got, setGot] = useState(() => peekPages(st)), area = useRef(null), [size, setSize] = useState([0, 0]), was = useRef(null);
   const reading = useRef(null), lastScroll = useRef({});
   const [view] = useState(paperView);
-  useLayoutEffect(() => { view.hide(hidden); }, [hidden]);
+  // Saving a cover or applying incoming edits re-renders the screen. Remove
+  // stale pictures before the first frame, including behind a closing dialog.
+  useLayoutEffect(() => { view.sync(!!hidden); });
+  useEffect(() => {
+    const check = e => { if (e.key === 'gs.nameFind') view.sync(); };
+    addEventListener('storage', check);
+    return () => removeEventListener('storage', check);
+  }, [view]);
   useEffect(() => (PL && area.current ? PL.watchMod(area.current) : undefined), [!!PL]);
   useEffect(() => {
     // Cached/prefetched students swap immediately with zero loading-spinner flash; same student after a file change stays steady.
@@ -320,10 +330,10 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     measure();
     el.addEventListener('scroll', remember);
     const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
-    const ro = new ResizeObserver(schedule), keyboard = new MutationObserver(schedule);
-    ro.observe(el);
+    const ro = window.ResizeObserver && new ResizeObserver(schedule), keyboard = new MutationObserver(schedule);
+    if (ro) ro.observe(el); else addEventListener('resize', schedule);
     keyboard.observe(document.documentElement, { attributeFilter: ['data-mark-edit'] });
-    return () => { el.removeEventListener('scroll', remember); ro.disconnect(); keyboard.disconnect(); if (raf) cancelAnimationFrame(raf); };
+    return () => { el.removeEventListener('scroll', remember); ro?.disconnect(); removeEventListener('resize', schedule); keyboard.disconnect(); if (raf) cancelAnimationFrame(raf); };
   }, []);
   // until the effect above has run for a newly opened student, what was got is the last student's
   const fresh = !!was.current && was.current[0] === batch && was.current[1] === cur, gotNow = fresh ? got : null;
@@ -701,7 +711,7 @@ export default function MarkScreen({ route, classes }) {
         <div class="mk-mid" data-view-open={viewOpen ? '' : undefined}>
           {MK && <MK.Tools />}
           <Paper batch={w.batch} cur={cur} zoom={zoom} ver={ver} FU={FU} ctl={spCtl} onSp={setSp} onZoom={zoomTo} onSetup={openSetup} order={order} zoomAnchor={zoomAnchor}
-            hidden={setupDlg?.k === 'qm' || setupDlg?.k === 'qb' || cvDlg?.k === 'check'} />
+            hidden={setupDlg?.k === 'qm' || setupDlg?.k === 'qb' || setupDlg?.k === 'sh' || cvDlg?.k === 'check'} />
           {FU && light && <FU.LightPanel onClose={() => setLight(false)} />}
           <button type="button" class="btn mk-view" aria-label={t('mark.view_tools')} title={t('mark.view_tools')}
             aria-expanded={String(viewOpen)} onClick={() => setViewOpen(!viewOpen)}>{t('mark.zoom', { n: Math.round(zoom * 100) })}</button>

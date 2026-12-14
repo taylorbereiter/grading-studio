@@ -4,6 +4,13 @@ const assert = require('node:assert/strict');
 test('paper display keeps device detail where it fits, including both rounded pixel dimensions', async () => {
   const { displayScale } = await import('../src/app/mark/canvas.js');
   assert.equal(displayScale(760, 792, 1.32, 2_500_000), 1.32);
+  for (const value of [0, -1, NaN, Infinity]) {
+    for (const i of [0, 1, 2, 3]) {
+      const args = [760, 792, 1.32, 2_500_000];
+      args[i] = value;
+      assert.equal(displayScale(...args), 0);
+    }
+  }
   // These fractional sizes can land just above an integer when multiplied
   // back, costing another whole column. Include a long scan and its rotation.
   for (const [w, h] of [[591.25, 841.89], [590.77, 841.89], [612, 792], [144, 6000], [6000, 144]]) {
@@ -14,6 +21,26 @@ test('paper display keeps device detail where it fits, including both rounded pi
       assert.ok(width * height <= budget, [w, h, width, height, budget].join(', '));
     }
   }
+});
+
+test('a collapsed or detached preview cannot produce a saved box', async () => {
+  const { pagePoint, validBox } = await import('../src/app/mark/canvas.js');
+  const bounds = { left: 10, top: 20, width: 100, height: 200 };
+  const c = { width: 300, height: 600, isConnected: true, getBoundingClientRect: () => bounds };
+  const point = () => pagePoint(c, { clientX: 35, clientY: 120 });
+  assert.deepEqual(point(), [0.25, 0.5]);
+  for (const target of [c, bounds]) for (const dim of ['width', 'height']) {
+    const old = target[dim];
+    target[dim] = 0;
+    assert.equal(point(), null);
+    target[dim] = old;
+  }
+  c.isConnected = false;
+  assert.equal(point(), null);
+  for (const box of [[NaN, 0, 1, 1], [0, Infinity, 1, 1], [0, 0, 0, 1], [0, 0, 1, 0]]) {
+    assert.equal(validBox(box), false);
+  }
+  assert.equal(validBox([0, 0, 0.5, 0.5]), true);
 });
 
 test('discarding a preview before or after the PDF task starts cancels it and frees both dimensions', async () => {

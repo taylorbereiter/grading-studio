@@ -13,7 +13,7 @@ import { coverRx, fileByPath, vpRot, sideFor, viewBytes, anonOrder } from '../..
 import * as X from '../../engines/gexport.js';
 import * as N from '../../engines/gnames.js';
 import { libs } from './paper.js';
-import { displayScale } from './canvas.js';
+import { displayScale, pagePoint, validBox } from './canvas.js';
 import { previews } from './previews.js';
 import './paper-lines.js';
 
@@ -33,7 +33,7 @@ export function setAnon(on, ctx) {
 export function shuffle(ctx) { N.anonShuffle(); ctx.M.changedNow(); ctx.open(anonOrder()[0]); toast(t('paper.hn_shuffled')); }
 // The covers on a page of the open paper while names are hidden: typed names found (when finding names is on), Kami boxes with names,
 // and her own boxes (src/app/anon.js anonCovers). paper.js asks before it draws the page, so a name never shows.
-export async function pageCovers(pg) { return N.anonCovers(state().batch.students[state().cur], pg); }
+export async function pageCovers(pg) { return N.anonCovers(state().batch.students[state().cur], pg, true); }
 
 function countLine(all) {
   if (N.stillCounting()) return t('paper.hn_counting');
@@ -84,6 +84,7 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
   const shown = () => { const q = find.trim().toLowerCase(); return list.map((x, i) => i).filter(i => (only === 'all' || (only === 'todo' ? !N.coverOk(list[i].st, list[i].d) : !!flagOf(list[i]))) && (!q || N.coverName(list[i].st, list[i].k).toLowerCase().includes(q))); };
   const go = d => { const p = pos + d; if (p >= list.length) { toast(t('paper.cc_last')); return finish(); } setPos(Math.max(0, p)); };
   const looked = () => {
+    if (preview.current?.failed) { toast(t('paper.cc_cant')); return go(1); }
     if (!preview.current?.ready()) return toast(t('paper.cc_drawing'));
     N.coverMark(list[pos].st, list[pos].d, true); save();
     const n = list.findIndex((x, i) => i > pos && !N.coverOk(x.st, x.d));
@@ -141,32 +142,43 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
     const goneAt = (x, y) => r.gone.find(q => inside(x, y, q));
     const fracOf = q => [q.x / r.W, q.y / r.H, q.w / r.W, q.h / r.H].map(v => Math.round(v * 10000) / 10000);
     const k = N.boxKey(path, p), own = () => N.shareState().boxes[k] || (N.shareState().boxes[k] = []);
-    const fr = e => { const bb = c.getBoundingClientRect(); return [(e.clientX - bb.left) * (r.W + r.side) / bb.width, (e.clientY - bb.top) * r.H / bb.height]; };
-    let d0 = null, sel = null;
+    const fr = e => { const pt = pagePoint(c, e); return pt && [pt[0] * (r.W + r.side), pt[1] * r.H]; };
+    let d0 = null, sel = null, id;
     const paint = () => { g.putImageData(base, 0, 0); if (sel) { g.save(); g.setTransform(scale, 0, 0, scale, 0, 0); g.fillStyle = 'rgba(17,17,17,.75)'; g.fillRect(sel.x, sel.y, sel.w, sel.h); g.restore(); } };
     const onOwn = (x, y) => own().findIndex(q => x >= q[0] * r.W && x <= (q[0] + q[2]) * r.W && y >= q[1] * r.H && y <= (q[1] + q[3]) * r.H);
-    c.onpointerdown = e => { e.preventDefault(); c.setPointerCapture(e.pointerId); base = g.getImageData(0, 0, c.width, c.height); d0 = fr(e); sel = null; };
+    c.onpointerdown = e => {
+      if (d0 || e.button !== 0 || !(d0 = fr(e))) return;
+      e.preventDefault(); c.setPointerCapture(id = e.pointerId);
+      base = g.getImageData(0, 0, c.width, c.height); sel = null;
+    };
     c.onpointermove = e => {
-      const [x, y] = fr(e);
+      const pt = fr(e); if (!pt || (d0 && id !== e.pointerId)) return;
+      const [x, y] = pt;
       if (!d0) { c.style.cursor = onOwn(x, y) >= 0 || autoAt(x, y) || goneAt(x, y) ? 'pointer' : 'crosshair'; return; }
       sel = { x: Math.min(x, d0[0]), y: Math.min(y, d0[1]), w: Math.abs(x - d0[0]), h: Math.abs(y - d0[1]) }; paint();
     };
-    c.onpointercancel = () => { if (d0) { sel = d0 = null; paint(); base = null; } };
-    c.onpointerup = () => {
-      if (!d0) return; const s0 = d0; d0 = null;
+    c.onpointercancel = c.onlostpointercapture = e => {
+      if (d0 && id === e.pointerId) { sel = d0 = null; if (c.width && c.height) paint(); base = null; }
+    };
+    c.onpointerup = e => {
+      if (!d0 || e.pointerId !== id) return;
+      if (!fr(e)) return c.onpointercancel(e);
+      c.onpointermove(e);
+      const s0 = d0; d0 = null;
       if (!sel || sel.w < 4 || sel.h < 3) {
         sel = null; paint(); base = null;
         const [x, y] = s0, hit = onOwn(x, y);
         if (hit >= 0) { own().splice(hit, 1); N.coverMark(st, d, false); save(); return draw(); }
         const offs = (N.shareState().off ||= {}), a = autoAt(x, y);
-        if (a) { const bx = fracOf(a); (offs[k] ||= []).push(bx); undo.current.push({ k, b: bx, i: pos, off: 'took' }); N.coverMark(st, d, false); save(); toast(t('paper.cc_took', { key: ctrl })); return draw(); }
+        if (a) { const bx = fracOf(a); if (!validBox(bx)) return; (offs[k] ||= []).push(bx); undo.current.push({ k, b: bx, i: pos, off: 'took' }); N.coverMark(st, d, false); save(); toast(t('paper.cc_took', { key: ctrl })); return draw(); }
         const gq = goneAt(x, y);
         if (gq) { const l = offs[k] || [], at = l.findIndex(bx => N.sameSpot(gq, bx, r.W, r.H)); if (at >= 0) { const [bx] = l.splice(at, 1); if (!l.length) delete offs[k]; undo.current.push({ k, b: bx, i: pos, off: 'gave' }); } N.coverMark(st, d, false); save(); return draw(); }
         return;
       }
-      base = null;
       const fx = v => Math.round(v * 10000) / 10000;
-      const bx = [fx(clamp(sel.x / r.W, 0, 1)), fx(clamp(sel.y / r.H, 0, 1)), fx(Math.min(sel.w / r.W, 1)), fx(Math.min(sel.h / r.H, 1))];
+      const bx = [fx(clamp(sel.x / r.W, 0, 1)), fx(clamp(sel.y / r.H, 0, 1)), fx(Math.min(sel.w, r.W - sel.x) / r.W), fx(Math.min(sel.h, r.H - sel.y) / r.H)];
+      if (!validBox(bx)) { sel = null; paint(); base = null; return; }
+      base = null;
       own().push(bx); undo.current.push({ k, b: bx, i: pos }); last.current = { b: bx, first: d.pages[0][0] === path && d.pages[0][1] === p, p };
       N.coverMark(st, d, false); save(); redo(); draw();
     };
@@ -179,10 +191,13 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
     host.replaceChildren(); host.scrollTop = 0;
     const js = new Map(), view = previews(), stops = [];
     const failed = () => {
-      if (my !== token.current) return;
-      const m = document.createElement('p'); m.className = 'mute cc-bad'; m.textContent = t('paper.cc_cant'); host.appendChild(m);
+      if (my !== token.current || preview.current.failed) return;
+      preview.current.failed = true;
+      const m = document.createElement('p'); m.className = 'mute cc-bad'; m.textContent = t('paper.cc_cant'); host.prepend(m);
+      redo();
     };
     preview.current = {
+      pos,
       ready: () => stops.length === d.pages.length && view.ready(),
       close() {
         token.current++;
@@ -207,7 +222,7 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
         fit(W); host.appendChild(slot);
         stops.push(view.watch(slot, async (limit, request) => {
           const kk = Math.min(1.6, Math.max(1, host.clientWidth - 40) / (W + side));
-          const scale = displayScale(W + side, H, kk * (devicePixelRatio || 1), limit);
+          const scale = displayScale(W + side, H, kk * (window.devicePixelRatio || 1), limit);
           const r = await X.sharePage(st, f, js.get(path), p, scale, rx, X.shareOpts(st), null, request);
           fit(W + r.side);
           return interactive(r, p, path, st, d, kk, scale);
@@ -226,7 +241,7 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
     <span class="mute cc-hint">{t('paper.cc_hint', { key: ctrl })}</span><span class="grow" />
     {last.current && <Button onClick={every} data-ccevery>{t('paper.cc_every')}</Button>}
     <Button onClick={() => go(-1)} disabled={pos === 0} data-ccback>{t('paper.cc_back')}</Button>
-    <Button variant="primary" onClick={looked} data-ccnext>{t(pos === list.length - 1 ? 'paper.cc_right_done' : 'paper.cc_right')}</Button></>}>
+    <Button variant="primary" onClick={looked} data-ccnext>{t(preview.current?.failed && preview.current.pos === pos ? 'paper.cc_skip' : pos === list.length - 1 ? 'paper.cc_right_done' : 'paper.cc_right')}</Button></>}>
     <div class="mk-cc" data-cc>
       <div class="cc-top"><span class={ok[pos] ? 'cc-state' : 'cc-state stag'} data-ccstate>{t(ok[pos] ? 'paper.cc_ok' : 'paper.cc_not')}</span>
         {ok[pos] && <button type="button" class="link" onClick={() => { N.coverMark(x.st, x.d, false); save(); redo(); }} data-ccundo>{t('paper.cc_unmark')}</button>}

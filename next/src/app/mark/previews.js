@@ -61,11 +61,18 @@ export function previews(pixels = 12_000_000, minSlots = 3) {
       const slot = slots.get(entry.target);
       if (slot) slot.near = entry.isIntersecting;
     }
-    const near = [...slots.values()].filter(s => s.near);
-    const limit = Math.floor(pixels / Math.max(minSlots, near.length));
+    // A drag owns its canvas until pointerup or cancellation. Charge its
+    // existing pixels first, even if a fold has scrolled it out of view.
+    let left = pixels, held = 0, near = 0;
+    for (const s of slots.values()) {
+      if (s.held != null) { left -= s.canvas.width * s.canvas.height; held++; }
+      else if (s.near) near++;
+    }
+    const limit = Math.max(0, Math.floor(Math.min(pixels / minSlots, left / Math.max(1, minSlots - held, near))));
     for (const slot of slots.values()) {
+      if (slot.held != null) continue;
       if (!slot.near || (slot.canvas ? slot.canvas.width * slot.canvas.height : slot.limit) > limit) discard(slot);
-      if (!slot.near || slot.canvas || slot.request) continue;
+      if (!limit || !slot.near || slot.canvas || slot.request) continue;
       slot.limit = limit;
       const request = slot.request = previewRequest();
       drawPreview(async () => {
@@ -90,10 +97,23 @@ export function previews(pixels = 12_000_000, minSlots = 3) {
   function watch(el, draw, failed) {
     observer ||= new IntersectionObserver(update, { root: el.closest('.qbpages,.cc-body,.bxpages,.cs-cols'), rootMargin: '240px 0px' });
     const slot = { el, draw, failed };
+    const hold = e => {
+      if (slot.canvas && (slot.canvas.hasPointerCapture(e.pointerId) || el.hasPointerCapture(e.pointerId))) slot.held = e.pointerId;
+    };
+    const end = e => {
+      if (slot.held !== e.pointerId) return;
+      slot.held = null;
+      update([]);
+    };
+    const ends = ['pointerup', 'pointercancel', 'lostpointercapture'];
+    el.addEventListener('pointerdown', hold);
+    for (const name of ends) el.addEventListener(name, end);
     slots.set(el, slot); observer.observe(el);
     return () => {
-      observer.unobserve(el); discard(slot); slots.delete(el);
-      if (!slots.size) { observer.disconnect(); observer = null; }
+      el.removeEventListener('pointerdown', hold);
+      for (const name of ends) el.removeEventListener(name, end);
+      observer?.unobserve(el); discard(slot); slots.delete(el);
+      if (!slots.size) { observer?.disconnect(); observer = null; }
     };
   }
   return { watch, ready: () => [...slots.values()].every(s => s.near === false || s.canvas) };

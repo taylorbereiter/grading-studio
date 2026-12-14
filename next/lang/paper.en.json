@@ -283,6 +283,7 @@
  },
  "paper.cc_took": "Cover taken off. {key} puts it back.",
  "paper.cc_cant": "This page couldn't be shown.",
+ "paper.cc_skip": "Skip this paper",
  "paper.cc_all": "All {n}",
  "paper.cc_todo": "Not checked {n}",
  "paper.cc_flagged": "Flagged {n}",

@@ -1,1 +1,0 @@
-function M(a,t,e,r){let n=Math.min(e,4096/Math.max(a,t));if(Math.ceil(a*n)*Math.ceil(t*n)<=r)return n;let o=Math.sqrt(r/(a*t));return Math.min(Math.floor(a*o)/a,Math.floor(t*o)/t)*(1-Number.EPSILON)}function f(a){a&&(a.width||a.height)&&(a.width=a.height=0)}export{M as a,f as b};

@@ -158,7 +158,7 @@ function Card({ st, r }) {
         const turn = { rot: f.photoTurn ? { 0: f.photoTurn } : null }, pgs = [];
         let width, fold, observer;
         close = () => {
-          clearTimeout(fold); observer?.disconnect();
+          clearTimeout(fold); observer?.disconnect(); removeEventListener('resize', resized);
           for (const p of pgs) p.stop?.();
           pdf.destroy();
         };
@@ -183,7 +183,7 @@ function Card({ st, r }) {
             const { c, v1, page } = p;
             p.stop?.();
             p.stop = paperPreviews.watch(c, async (limit, request) => {
-              const k = displayScale(v1.width, v1.height, pw / v1.width * devicePixelRatio, limit);
+              const k = displayScale(v1.width, v1.height, pw / v1.width * (window.devicePixelRatio || 1), limit);
               const vp = vpRot(turn, p.i, page, k);
               await paintPreview(c, page, { viewport: vp, annotationMode: pdfjs.AnnotationMode.ENABLE }, request);
               return c;
@@ -191,15 +191,16 @@ function Card({ st, r }) {
           }
         }
         view.current = { apply }; host.replaceChildren(box); setKind('frame'); apply();
-        observer = new ResizeObserver(() => {
+        function resized() {
           clearTimeout(fold);
           fold = setTimeout(() => {
             const at = host.scrollTop / Math.max(1, host.scrollHeight);
             apply();
             host.scrollTop = at * host.scrollHeight;
           }, 120);
-        });
-        observer.observe(host);
+        }
+        if (window.ResizeObserver) { observer = new ResizeObserver(resized); observer.observe(host); }
+        else addEventListener('resize', resized);
       } else if (f.kind === 'media') {
         const v = document.createElement(/\.(mp4|mov|webm|m4v)$/i.test(r.name) ? 'video' : 'audio'), url = URL.createObjectURL(new Blob([data]));
         v.controls = true; v.src = url; v.style.width = '100%';
@@ -240,7 +241,7 @@ function Card({ st, r }) {
   // while it is read, the card already takes the room it will (the bar and grip kept in place unseen, and a PDF or picture the
   // reading's full height), so a card above that finishes drawing doesn't push the one she is reaching for down the screen
   const frame = kind === 'frame' || kind === '', wait = kind === '' ? ' rd-wait' : '', tall = kind === '' && /\.(pdf|png|jpe?g|gif|webp|bmp|heic|heif|tiff?|avif)$/i.test(r.name);
-  return <details class="rd-card" open={open} onToggle={e => { const o = e.currentTarget.open; if (o !== open) { setOpen(o); prefs.set(ok, o); } }} data-rdcard={r.path || 'doc'}>
+  return <details class="rd-card" open={open} onToggle={e => { const o = e.currentTarget.open; if (o !== open) { setOpen(o); prefs.set(ok, o); if (o) view.current?.apply(); } }} data-rdcard={r.path || 'doc'}>
     <summary>{doc ? <span>{t('rd.doc_card', { name: r.doc.name })}</span> : <><span data-raw>{r.name}</span> <span class="mute">· {t(r.for ? 'rd.card_one' : 'rd.card_all')}</span>
       <button type="button" class="link" onClick={hide} data-rdhide>{t(r.for ? 'rd.remove' : 'rd.hide')}</button></>}</summary>
     <div class="rd-body">

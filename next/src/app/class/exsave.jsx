@@ -9,7 +9,7 @@ import { Button, Segmented, Switch, Select, TextInput, Dialog, toast } from '../
 import { t } from '../../i18n/t.js';
 import { state, pdfjsLib, workerReady, quizMarks } from '../../engines/gcore.js';
 import { batchClass, viewBytes, vpRot, sideFor } from '../../engines/gdraw.js';
-import { displayScale } from '../mark/canvas.js';
+import { displayScale, validBox } from '../mark/canvas.js';
 import { paperPreviews } from '../mark/previews.js';
 import { sharePage, shareOpts, classCommon, wordPagesPdf, nameFreeText, shareState, sameSpot } from '../../engines/gexport.js';
 import { boxKey } from '../../engines/gopen.js';
@@ -160,7 +160,9 @@ function UseExample({ st, redo, onClose }) {
   const addCover = (k, b) => {
     const s = shown.current[k], it = items[k]; if (!s) return;
     const TW = s.W + s.side, x0 = Math.min(b.x * TW, s.W) / s.W, x1 = Math.min((b.x + b.w) * TW, s.W) / s.W; if (x1 - x0 < 0.002) return;
-    const sh = shareState(); (sh.boxes[boxKey(it.f.path, it.p)] ||= []).push([R4(x0), b.y, R4(x1 - x0), b.h]); covered();
+    const box = [R4(x0), b.y, R4(x1 - x0), b.h];
+    if (!validBox(box)) return;
+    const sh = shareState(); (sh.boxes[boxKey(it.f.path, it.p)] ||= []).push(box); covered();
   };
   const toggle = (k, fx, fy) => {
     const s = shown.current[k], it = items[k]; if (!s) return;
@@ -168,7 +170,11 @@ function UseExample({ st, redo, onClose }) {
     const inside = q => x >= q.x - 2 && x <= q.x + q.w + 2 && y >= q.y - 2 && y <= q.y + q.h + 2;
     const hit = s.covers.filter(inside).sort((a, b) => a.w * a.h - b.w * b.h)[0];
     if (hit && hit.own) { const own = sh.boxes[key] || [], at = own.findIndex(b => Math.abs(b[0] * s.W - hit.x) < 1 && Math.abs(b[1] * s.H - hit.y) < 1); if (at >= 0) own.splice(at, 1); if (!own.length) delete sh.boxes[key]; }
-    else if (hit) (sh.off ||= {})[key] = [...(sh.off[key] || []), [hit.x / s.W, hit.y / s.H, hit.w / s.W, hit.h / s.H].map(R4)];
+    else if (hit) {
+      const box = [hit.x / s.W, hit.y / s.H, hit.w / s.W, hit.h / s.H].map(R4);
+      if (!validBox(box)) return;
+      (sh.off ||= {})[key] = [...(sh.off[key] || []), box];
+    }
     else { const g = s.gone.find(inside); if (!g) return; const off = (sh.off || {})[key] || [], at = off.findIndex(b => sameSpot(g, b, s.W, s.H)); if (at >= 0) off.splice(at, 1); if (!off.length && sh.off) delete sh.off[key]; }
     covered();
   };

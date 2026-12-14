@@ -283,6 +283,7 @@
  },
  "paper.cc_took": "Recuadro quitado. {key} lo vuelve a poner.",
  "paper.cc_cant": "No se pudo mostrar esta página.",
+ "paper.cc_skip": "Omitir este trabajo",
  "paper.cc_all": "Todos {n}",
  "paper.cc_todo": "Sin revisar {n}",
  "paper.cc_flagged": "Marcados {n}",

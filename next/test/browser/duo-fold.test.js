@@ -176,6 +176,148 @@ test('a class-wide cover, a moved cover and a removed cover are right from the f
   }
 }));
 
+const button = (p, sel) => p.$eval(sel, b => b.click());
+async function menu(p, sel, label) {
+  await p.waitForSelector(sel);
+  await button(p, sel);
+  await p.waitForSelector('.pop [role^=menuitem]');
+  await p.$$eval('.pop [role^=menuitem]', (items, label) => items.find(b => b.textContent.includes(label)).click(), label);
+}
+async function manualCover(p, scan = false) {
+  await p.evaluate(scan => {
+    const { batch, pages } = __mark.state(), f = pages[0].file;
+    batch.share = { codes: {}, boxes: { [f.path + '|0']: [[.6, .1, .1, .1]] } };
+    if (scan) f.sc = { 0: { skew: 1 } };
+  }, scan);
+  await hideNames(p);
+}
+
+test('straightening and undo during a fold cannot redraw a name while the covers are unknown', () => visit('2', async p => {
+  await manualCover(p, true);
+  await p.waitForSelector('[data-sc=skew]');
+  await p.evaluate(watchCovers);
+  for (let i = 0; i < 2; i++) {
+    // Execute the scan action in the first frame at the new scale, inside
+    // the settle timer. The pen tool then requests an immediate redrawAll.
+    await p.evaluate(selector => {
+      const pg = __mark.state().pages[0], old = pg.bmp, s = pg.s;
+      window.afterAction = null;
+      const frame = () => {
+        if (s === pg.s) return requestAnimationFrame(frame);
+        document.querySelector(selector).click();
+        document.querySelector('.mk-tools [data-tool=pen]').click();
+        window.afterAction = [old.width, old.height, !!pg.bmp, !!pg.covers];
+      };
+      requestAnimationFrame(frame);
+    }, i ? '[data-undo]' : '[data-sc=skew]');
+    await resize(p, sequence[1 - i]);
+    await p.waitForFunction(() => window.afterAction, { timeout: 4000 });
+    await shown(p, 0);
+    await frames(p);
+    assert.deepEqual(await p.evaluate(() => afterAction), [0, 0, false, false]);
+    assert.deepEqual(await p.evaluate(stop => coverPixels(stop), !!i), [[17, 255]]);
+  }
+}));
+
+for (const source of ['Share', 'Use as an example']) {
+  test(source + ' updates the open anonymous paper from the first frame on add and removal', () => visit('2', async p => {
+    await hideNames(p);
+    const share = source === 'Share';
+    const sel = share ? '[data-cc] canvas[data-ccpage="0"]' : '[data-espg="0"] canvas';
+    for (const remove of [false, true]) {
+      if (share) {
+        await menu(p, '[data-setupopen]', 'Share with');
+        await p.waitForSelector('dialog[open] [data-check]:not([disabled])', { timeout: 7000 });
+        await button(p, 'dialog[open] [data-check]');
+      } else await menu(p, '[data-fmenu]', source);
+      await p.waitForSelector(sel, { timeout: 7000 });
+      if (share) assert.ok(await p.evaluate(() => __mark.state().pages.every(pg => !pg.canvas.width && !pg.bmp)));
+      const rect = await p.$eval(sel, c => {
+        window.oldPreview = c;
+        return c.getBoundingClientRect().toJSON();
+      });
+      if (remove) await p.mouse.click(rect.x + .65 * rect.width, rect.y + .15 * rect.height);
+      else {
+        await p.mouse.move(rect.x + .60 * rect.width, rect.y + .10 * rect.height);
+        await p.mouse.down();
+        await p.mouse.move(rect.x + .70 * rect.width, rect.y + .20 * rect.height, { steps: 3 });
+        await p.mouse.up();
+      }
+      await p.waitForFunction(s => !oldPreview.isConnected && document.querySelector(s)?.width, { timeout: 5000 }, sel);
+      assert.equal(await p.evaluate(() => {
+        const { batch, pages } = __mark.state();
+        return batch.share.boxes[pages[0].file.path + '|0']?.length || 0;
+      }), remove ? 0 : 1);
+      if (share) {
+        await p.keyboard.press('Escape');
+        await p.waitForSelector('[data-share]');
+      }
+      await p.evaluate(watchCovers);
+      await p.keyboard.press('Escape');
+      await p.waitForFunction(() => !document.querySelector('dialog[open]'), { timeout: 5000 });
+      await shown(p, 0); await frames(p);
+      const expected = [[remove ? 255 : 17, 255]];
+      assert.deepEqual(await p.evaluate(() => coverPixels()), expected);
+      const i = remove ? 1 : 0;
+      await burst(p, sequence[i], sequence[1 - i]); await sleep(350);
+      assert.deepEqual(await p.evaluate(() => coverPixels(true)), expected);
+    }
+  }));
+}
+
+test('Arrange keeps both cached thumbnails and the big picture hidden with Hide names on', () => visit('2', async p => {
+  await p.waitForSelector('[data-arrange]');
+  await button(p, '[data-arrange]');
+  await p.waitForSelector('.mk-arr [data-apg] img');
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !document.querySelector('.mk-arr'));
+  await hideNames(p);
+  await button(p, '[data-arrange]');
+  await p.waitForSelector('.mk-arr [data-apg] .ph');
+  await p.$eval('.mk-arr [data-apg]', b => b.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+  await sleep(300);
+  assert.equal(await p.$('.mk-arr [data-apg] img, .arr-big img'), null);
+}));
+
+// Keep intentional failures visible to Chrome and distinguish console.error
+// from an accidental unhandled rejection or a broken component tree.
+function observeFailures() {
+  window.rejected = [];
+  addEventListener('unhandledrejection', e => rejected.push(String(e.reason)));
+  const log = console.error;
+  console.error = (...args) => log(...args.map(String));
+}
+for (const source of ['PDF render', 'cover lookup']) {
+  test('a failed ' + source + ' leaves only that page blank, logs the error and keeps names hidden', () => visit('2', async (p, errors) => {
+    await manualCover(p);
+    await p.evaluate(observeFailures);
+    await p.evaluate(watchCovers);
+    await p.evaluate(source => {
+      const { page } = __mark.state().pages[0];
+      const fail = () => Promise.reject(new Error('intentional page fault'));
+      if (source === 'PDF render') page.render = () => ({ promise: fail(), cancel() {} });
+      else {
+        page.getTextContent = fail;
+        localStorage.setItem('gs.nameFind', 'true');
+        dispatchEvent(new StorageEvent('storage', { key: 'gs.nameFind' }));
+      }
+    }, source);
+    if (source === 'PDF render') await resize(p, sequence[1]);
+    await p.waitForSelector('.pg [role=status]', { timeout: 5000 });
+    await frames(p);
+    assert.deepEqual(await p.evaluate(() => {
+      const pg = __mark.state().pages[0];
+      return [!!pg.bmp, !!pg.target, !!pg._task, pg.canvas.width, pg.canvas.height, rejected];
+    }), [false, false, false, 0, 0, []]);
+    assert.ok((await p.evaluate(() => coverPixels(true))).every(([a]) => a === 17));
+    assert.ok(errors.length && errors.every(s => s.includes('intentional page fault')), JSON.stringify(errors));
+    errors.length = 0;
+    await p.evaluate(() => __mark.state().pages[1].canvas.scrollIntoView({ block: 'center' }));
+    await shown(p, 1);
+    assert.equal(await p.$('body > main[role=alert]'), null);
+  }));
+}
+
 test('a copied area keeps its current name cover when the paper moves during the copy', () => visit('8', async p => {
   await burst(p, sequence[0], sequence[1]); await sleep(350);
   await hideNames(p);
@@ -305,6 +447,84 @@ for (const kind of ['boxes', 'covers']) {
     assert.deepEqual(await p.evaluate(() => [lastPreview.width, lastPreview.height]), [0, 0]);
   }));
 }
+
+test('a failed cover preview can be skipped without approving an unseen page', () => visit('2', async (p, errors) => {
+  await button(p, '[data-anonsw]');
+  await p.waitForFunction(() => /checked/.test(document.querySelector('[data-hncount]')?.textContent || ''));
+  await p.evaluate(observeFailures);
+  await p.evaluate(() => {
+    const proto = Object.getPrototypeOf(__mark.state().pages[0].page), render = proto.render;
+    proto.render = function (args) {
+      proto.render = render;
+      return { promise: Promise.reject(new Error('intentional preview fault')), cancel() {} };
+    };
+  });
+  await button(p, '[data-hncheck]');
+  await p.waitForSelector('.cc-bad', { timeout: 5000 });
+  assert.match(await p.$eval('[data-ccnext]', b => b.textContent), /Skip this paper/);
+  await button(p, '[data-ccnext]');
+  await p.waitForSelector('[data-ccgo="1"][aria-current]');
+  await p.waitForSelector('canvas[data-ccpage="0"]');
+  assert.match(await p.$eval('[data-ccnext]', b => b.textContent), /Covers look right/);
+  assert.deepEqual(await p.evaluate(() => Object.keys(__mark.state().batch.share.checked || {})), []);
+  assert.deepEqual(await p.evaluate(() => rejected), []);
+  assert.ok(errors.length && errors.every(s => s.includes('intentional preview fault')), JSON.stringify(errors));
+  errors.length = 0;
+}));
+
+for (const kind of ['covers', 'sheet']) {
+  test(kind + ' keeps a captured drag across a fold and saves finite box coordinates on the original page', () => visit(kind, async p => {
+    const sheet = kind === 'sheet', host = sheet ? '.bxpages' : '.cc-body';
+    const canvas = sheet ? 'canvas[data-boxpage="0"]' : 'canvas[data-ccpage="0"]';
+    const last = sheet ? 'canvas[data-boxpage="19"]' : 'canvas[data-ccpage="19"]';
+    if (sheet) {
+      await p.evaluate(() => { location.hash += '/grades/sheet'; });
+      await p.waitForSelector('[data-each]');
+      await button(p, '[data-each]');
+    }
+    await p.waitForSelector(canvas);
+    await p.waitForFunction(sel => document.querySelector(sel).children.length === 20, { timeout: 6000 }, host);
+    const start = await p.$eval(canvas, c => {
+      window.heldBox = c;
+      c.addEventListener('pointerdown', e => { window.heldPointer = e.pointerId; }, { once: true });
+      return c.getBoundingClientRect().toJSON();
+    });
+    await p.mouse.move(start.x + start.width * .3, start.y + start.height * .15);
+    await p.mouse.down();
+    await p.mouse.move(start.x + start.width * .35, start.y + start.height * .2);
+    assert.ok(await p.evaluate(() => heldBox.hasPointerCapture(heldPointer)));
+    await burst(p, sequence[0], sequence[1]);
+    // Force eviction pressure while the original canvas still has capture.
+    await p.$eval(host, el => { el.scrollTop = el.scrollHeight; });
+    await p.waitForSelector(last, { timeout: 5000 });
+    assert.ok(await p.evaluate(() => heldBox.isConnected && heldBox.width && heldBox.hasPointerCapture(heldPointer)));
+    await p.$eval(host, el => { el.scrollTop = 0; });
+    await frames(p);
+    const end = await p.evaluate(() => heldBox.getBoundingClientRect().toJSON());
+    await p.mouse.move(end.x + end.width * .55, end.y + end.height * .28);
+    await p.mouse.up();
+    const box = await p.evaluate(sheet => {
+      const { batch } = __mark.state(), f = batch.students[0].files[0];
+      if (!sheet) return batch.share.boxes[f.path + '|0']?.[0];
+      return f.hand && f.hand.page === 0 && [f.hand.x, f.hand.y, f.hand.w, f.hand.h];
+    }, sheet);
+    assert.ok(Array.isArray(box) && box.every(Number.isFinite), JSON.stringify(box));
+    for (const [i, value] of [.3, .15, .25, .13].entries()) assert.ok(Math.abs(value - box[i]) < .015, JSON.stringify(box));
+    assert.ok(await p.evaluate(() => foldStats().peakPixels <= 24_000_000));
+  }));
+}
+
+test('a PDF reading remains usable without ResizeObserver', () => visit('reading', async p => {
+  const first = '.rd-pages canvas';
+  const width = await p.$eval(first, c => c.getBoundingClientRect().width);
+  await resize(p, sequence[1]);
+  await p.waitForFunction(old => {
+    const c = document.querySelector('.rd-pages canvas');
+    return c?.width && c.getBoundingClientRect().width !== old;
+  }, { timeout: 4500 }, width);
+  await button(p, '[data-rz="+"]');
+  await p.waitForFunction(() => document.querySelector('[data-rz="1"]').textContent === '125%' && document.querySelector('.rd-pages canvas').width);
+}, () => { delete window.ResizeObserver; }));
 
 test('a long attached reading draws only nearby pages and a closed card gives back its pixels', () => visit('reading', async p => {
   const last = '.rd-pages canvas:last-child';
@@ -561,7 +781,7 @@ test('a folded paper keeps the same open comment, caret, keyboard, microphone an
   assert.ok(Math.abs(await pageAt(p, 3) - at) < .02, 'the same line after closing the keyboard');
 }, null));
 
-test('backgrounding keeps the page alive and a fresh renderer reopens the saved paper', () => visit('8', async (p, errors) => {
+test('backgrounding keeps the page alive and a fresh renderer reopens the saved paper', t => visit('8', async (p, errors) => {
   await pick(p, 1);
   await p.tap('.mk-tools [data-tool=pen]');
   const q = await point(p, .5, 'Essay.pdf|3');
@@ -593,14 +813,22 @@ test('backgrounding keeps the page alive and a fresh renderer reopens the saved 
   assert.deepEqual(await p.evaluate(read), before);
   assert.equal(p.url(), address);
 
-  // Unlike a reload, abruptly terminating this isolated renderer doesn't give
-  // beforeunload or pagehide a last chance to save.
-  const crashed = new Promise(resolve => p.once('error', resolve));
+  // A renderer crash is signalled differently across Chrome builds. If no
+  // signal arrives, close the target through CDP without running beforeunload.
+  // Require a different page and check the actual work read from storage.
+  const target = p.target();
+  const stopped = new Promise(resolve => {
+    p.once('error', () => resolve('renderer error'));
+    cdp.once('Inspector.targetCrashed', () => resolve('renderer crash'));
+    p.once('close', () => resolve('target closed'));
+  });
   cdp.send('Page.crash').catch(() => {});
-  const error = await Promise.race([crashed, sleep(4000)]);
-  assert.match(String(error), /crashed/i);
-  await p.close();
+  const signal = await Promise.race([stopped, sleep(2000)]);
+  if (!p.isClosed()) await p.close({ runBeforeUnload: false });
+  assert.ok(p.isClosed() && !ctx.targets().includes(target));
+  t.diagnostic(signal || 'closed through Target.closeTarget');
   const again = await ctx.newPage();
+  assert.notEqual(again.target(), target);
   again.on('pageerror', e => errors.push(String(e)));
   again.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.location().url)) errors.push(m.text()); });
   await resize(again, sequence[0]);

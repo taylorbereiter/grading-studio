@@ -29,9 +29,9 @@ function stepStudent(d) {
 }
 const anonRx = st => coverRx(st);
 // Black boxes (page points) over typed names, Kami boxes with names, and the boxes she drew in Check the covers.
-async function anonCovers(st, pg) {
+async function anonCovers(st, pg, required) {
   try { const vp = vpRot(pg.file, pg.idx, pg.page, 1); return keptCovers(await autoCovers(pg.page, vp, anonRx(st), skewXf(pg.file, pg.idx, vp)), pg.file.path, pg.idx, pg.W, pg.H).concat(ownCovers(pg.file.path, pg.idx, pg.W, pg.H)); }
-  catch { return ownCovers(pg.file.path, pg.idx, pg.W, pg.H); }
+  catch (e) { if (required) throw e; return ownCovers(pg.file.path, pg.idx, pg.W, pg.H); }
 }
 // The same covers on a small or big picture of a page, drawn at vp. turned: a turn she hasn't saved yet.
 async function anonPaint(ctx, st, f, p, page, vp, turned) {
