@@ -54,26 +54,128 @@ test('a long paper keeps full detail on screen, releases distant pages and bound
   await pick(p, 0);
   assert.equal(await p.evaluate(() => __mark.state().pages[0].marks()[0].t), 'pen');
 }));
-test('a cached anonymous paper paints the current covers before it comes back into view', () => visit('8', async p => {
+async function hideNames(p) {
+  // The sample roster also has students with no paper. Use a known order so
+  // the two submitted papers are always first when names are hidden.
+  await p.evaluate(() => {
+    const { batch } = __mark.state();
+    batch.anon = { on: false, order: batch.students.map(s => s.key) };
+  });
   await p.$eval('[data-anonsw]', b => b.click());
   await p.waitForSelector('[data-hnstart]');
   await p.$eval('[data-hnstart]', b => b.click());
-  await p.waitForFunction(() => __mark.state().pages[0]?.covers && __mark.state().pages[0].bmp);
-  const [index, key] = await p.evaluate(() => {
-    const s = __mark.state();
-    return [s.cur, s.pages[0].file.path + '|0'];
-  });
-  await pick(p, 1 - index);
+  await p.waitForFunction(() => __mark.state().pages[0]?.covers && __mark.state().pages[0].bmp, { timeout: 5000 });
+}
+test('a cached anonymous paper paints the current covers before it comes back into view', () => visit('8', async p => {
+  await hideNames(p);
+  const key = await p.evaluate(() => __mark.state().pages[0].file.path + '|0');
+  await pick(p, 1);
   // Check the covers can put a new box in the same place on every paper,
   // including the previous student's cached pages.
   await p.evaluate(key => { __mark.state().batch.share.boxes[key] = [[.6, .6, .1, .1]]; }, key);
-  await pick(p, index);
+  await pick(p, 0);
   const color = await p.evaluate(() => {
     const { canvas, W, side } = __mark.state().pages[0];
     return canvas.getContext('2d').getImageData(canvas.width * .65 * W / (W + side), canvas.height * .65, 1, 1).data[0];
   });
   assert.ok(color < 32, 'the new cover is opaque on the returning page');
 }));
+
+// Observe the very first composite as well as every frame the browser can
+// display. A blank placeholder doesn't count as the paper. The blue pen line
+// on page one identifies real content without relying on any cache flags.
+function watchCovers() {
+  const proto = CanvasRenderingContext2D.prototype, draw = proto.drawImage;
+  const key = __mark.state().batch.students[0].files[0].path + '|0';
+  let frame, samples = [];
+  function read(canvas) {
+    if (!canvas?.isConnected || !canvas.width || canvas.dataset.page !== key) return;
+    const s = __mark.state(), pg = s.pages[0];
+    if (!s.batch.anon?.on || s.cur || pg?.canvas !== canvas) return;
+    const ctx = canvas.getContext('2d'), k = canvas.width / (pg.W + pg.side);
+    const data = ctx.getImageData(72 * k, 120 * k, 110 * k, 16 * k).data;
+    let ink = false;
+    for (let i = 0; i < data.length; i += 4) if (data[i + 2] - data[i] > 50) { ink = true; break; }
+    if (!ink) return;
+    const colors = [.65, .80].map(x => ctx.getImageData(x * pg.W * k, .15 * canvas.height, 1, 1).data[0]);
+    if (samples.at(-1)?.join() !== colors.join()) samples.push(colors);
+  }
+  proto.drawImage = function (...args) {
+    draw.apply(this, args);
+    // draw() paints the PDF, covers and ink synchronously, in that order.
+    if (this.canvas.dataset?.page === key) queueMicrotask(() => read(this.canvas));
+  };
+  function tick() { read(__mark.state().pages[0]?.canvas); frame = requestAnimationFrame(tick); }
+  frame = requestAnimationFrame(tick);
+  window.coverPixels = stop => {
+    if (stop) { cancelAnimationFrame(frame); proto.drawImage = draw; }
+    return samples.splice(0);
+  };
+}
+
+test('a class-wide cover, a moved cover and a removed cover are right from the first frame, including across a fold', t => visit('2', async p => {
+  await hideNames(p);
+  const observed = [], preview = '[data-cc] canvas[data-ccpage="0"]';
+  const click = sel => p.$eval(sel, b => b.click());
+  const picture = async () => {
+    await p.waitForSelector(preview);
+    const c = await p.$(preview);
+    await c.evaluate(el => { window.oldCover = el; });
+    return c.boundingBox();
+  };
+  const changed = () => p.waitForFunction(sel => !oldCover.isConnected && document.querySelector(sel)?.width, { timeout: 6000 }, preview);
+  for (const action of ['add', 'move', 'remove']) {
+    // Leave the first paper in the cache. Reopen Check the covers while the
+    // second paper is selected, then return to anonymous marking.
+    await pick(p, 1);
+    const id = await p.evaluate(() => __mark.state().pages[0]._id);
+    await click('[data-anonsw]');
+    await p.waitForFunction(id => __mark.ready && __mark.state().pages[0]?._id !== id && __mark.state().pages[0]?.bmp, { timeout: 5000 }, id);
+    await click('[data-anonsw]');
+    await p.waitForSelector('[data-hncheck]');
+    await click('[data-hncheck]');
+    await picture();
+    const paper = '[data-ccgo="' + (action === 'add' ? 1 : 0) + '"]';
+    if (!await p.$(paper + '[aria-current]')) { await click(paper); await changed(); }
+    if (action !== 'add') {
+      const r = await picture();
+      await p.mouse.click(r.x + (action === 'move' ? .65 : .80) * r.width, r.y + .15 * r.height);
+      await changed();
+    }
+    if (action !== 'remove') {
+      const r = await picture(), x = action === 'add' ? .65 : .80;
+      await p.mouse.move(r.x + (x - .05) * r.width, r.y + .10 * r.height); await p.mouse.down();
+      await p.mouse.move(r.x + (x + .05) * r.width, r.y + .20 * r.height, { steps: 3 }); await p.mouse.up();
+      await changed();
+      if (action === 'add') {
+        await picture(); await click('[data-ccevery]'); await changed();
+      }
+    }
+    const boxes = await p.evaluate(() => {
+      const { students, share } = __mark.state().batch;
+      return students.slice(0, 2).map(s => (share.boxes[s.files[0].path + '|0'] || []).map(box => Math.round(100 * (box[0] + box[2] / 2))));
+    });
+    assert.deepEqual(boxes, [action === 'remove' ? [] : [action === 'add' ? 65 : 80], [65]], action + ' stored');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('[data-hnstart]');
+    await p.evaluate(watchCovers);
+    await click('[data-hnstart]');
+    await p.waitForFunction(() => __mark.ready && __mark.state().cur === 0 && __mark.state().pages[0]?.bmp);
+    await frames(p);
+    const shown = await p.evaluate(() => coverPixels());
+    await capture(p, 'anonymous-' + action);
+    const from = action === 'move' ? 1 : 0;
+    await burst(p, sequence[from], sequence[1 - from]); await sleep(350);
+    observed.push({ action, shown, folded: await p.evaluate(() => coverPixels(true)) });
+  }
+  t.diagnostic(JSON.stringify(observed));
+  for (const { action, shown, folded } of observed) {
+    const expected = [action === 'add' ? 17 : 255, action === 'move' ? 17 : 255];
+    assert.deepEqual(shown, [expected], action + ' from the first painted frame');
+    assert.deepEqual(folded, [expected], action + ' through the fold');
+  }
+}));
+
 test('lighting, overlapping highlights, text and links survive paging out', () => visit('layers', async p => {
   await p.waitForSelector('[data-pdflink="https://example.com/lesson"]', { timeout: 4000 });
   const before = await p.evaluate(() => {

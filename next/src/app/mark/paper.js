@@ -84,6 +84,9 @@ export function releaseBitmap(pg) {
 }
 export function releasePage(pg) {
   stopPage(pg); releaseBitmap(pg); releaseCanvas(pg.canvas);
+  // Check the covers can change every paper while this one is out of view.
+  // Never show an earlier set of masks from a cached student.
+  pg.covers = null;
   // The shared highlighter scratch sheet has already been composited.
   releaseCanvas(D.hlSheet);
   pg.page.cleanup();

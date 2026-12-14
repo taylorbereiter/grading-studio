@@ -18,7 +18,7 @@ This is a target for the app's display canvases. It does not measure total graph
 ## Working on a page without a picture
 
 - `screens/mark.jsx` (mount and scroll position), `screens/mark-tools.jsx` (binding), `mark/marking.js` (binding, menus, paste and stamp placement), `mark/editors.js`, `mark/pdflinks.jsx`, `mark/snip.jsx` and `engines/gmark.js` (gestures) use the stable element and its CSS bounds. The text lines in `gdraw.loadLines` and the link overlay come from the PDF. The covers and marks are applied again when the picture returns.
-- `engines/gdraw.js` skips drawing a page with no bitmap. `mark/light.jsx` and `engines/gfiles.js` check for a bitmap before sampling. The next paint reads the current settings and marks. The marks live on the file, independently of the display.
+- `engines/gdraw.js` skips drawing a page with no bitmap. `mark/light.jsx` and `engines/gfiles.js` check for a bitmap before sampling. The next paint reads the current settings and marks. A released page also forgets its list of name covers so a new cover applied across the whole class takes effect when that page comes back. The marks and the saved covers live independently of the display.
 - The Grade sheet reads stored marks and PDF text. Manual boxes use page fractions. Return and print in `engines/gexport.js`, screenshots in `engines/gsnip.js`, copied answers in `engines/gquiz.js` and examples in `class/exsave.jsx` render from the source at their own scales. Do not copy pixels from a display canvas for these outputs.
 - Use as an example counts covers from the PDF text and saved boxes on every page, even pages never scrolled into view. Saving a whole page still uses the original scale of up to 1600 pixels across the paper. A crop still uses up to 2400.
 
