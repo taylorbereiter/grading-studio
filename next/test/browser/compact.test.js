@@ -79,6 +79,45 @@ test('Today, To do, class list and supporting pages fit both bar heights, with w
   } finally { await p.ctx.close(); }
 });
 
+test('without folder upload or linking, files, ZIPs and manual backups remain available', async () => {
+  const p = await phone();
+  try {
+    await h.open(p, 'home');
+    await p.tap('[data-hbring]');
+    await p.waitForSelector('[role=menuitem]');
+    assert.ok(await p.$$eval('[role=menuitem] b', all => all.some(b => b.textContent === 'A folder…')),
+      'one-time folder uploads work independently of the directory picker');
+    await p.goto('about:blank');
+    await p.evaluateOnNewDocument(() => { delete HTMLInputElement.prototype.webkitdirectory; });
+    await h.open(p, 'home');
+    await p.tap('[data-hbring]');
+    await p.waitForSelector('[role=menuitem]');
+    const labels = await p.$$eval('[role=menuitem] b', all => all.map(b => b.textContent));
+    assert.ok(labels.includes('Files or a ZIP…'));
+    assert.ok(!labels.includes('A folder…'));
+    await p.tap('[role=menuitem]:last-child');
+    await p.waitForSelector('dialog[open] [data-fof=match]');
+    await check(p, '[data-pf]');
+    assert.equal(await p.$('[data-pd]'), null);
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('dialog[open]', { hidden: true });
+    await h.open(p, 'settings/saving');
+    await p.waitForSelector('[data-svwhere]');
+    assert.equal(await p.$('[data-svpick], [data-svhistpick]'), null);
+    for (const [w, height] of sizes) {
+      await resize(p, w, height);
+      await p.$eval('main', e => { e.scrollTop = 0; });
+      await check(p, '.setnav [aria-current=page]');
+      await reach(p, '[data-svtake]');
+      await reach(p, '[data-svbring]');
+    }
+    await h.open(p, 'settings/ai');
+    await p.waitForSelector('[data-pfolder] .hint');
+    assert.equal(await p.$('[data-pflink]'), null);
+    assert.deepEqual(p.errors, []);
+  } finally { await p.ctx.close(); }
+});
+
 test('a menu, a score sheet and Find stay reachable in short views and above a simulated keyboard', async () => {
   const p = await phone();
   try {

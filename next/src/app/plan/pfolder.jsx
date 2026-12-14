@@ -25,7 +25,7 @@ import './rev-lines.js';
 import './lines.js';
 
 const inSample = () => !!(window.__gsSample && window.__gsSample.on);
-const can = () => 'showDirectoryPicker' in window;
+const can = () => typeof window.showDirectoryPicker === 'function';
 
 // What came in, said once: "2 new, 1 updated from the Planner folder".
 function said(r, quiet) {

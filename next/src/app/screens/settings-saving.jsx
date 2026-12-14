@@ -114,10 +114,10 @@ export function FolderCard() {
     <p class={w.warn ? 'sv-warn' : ''} data-svsay={f.state}>{w.tip ? t('saving.w_line2', { text: w.text, tip: w.tip }) : t('saving.w_line', { text: w.text })}</p>
     {w.act === 'reconnect' && <p><Button variant="primary" onClick={() => S.folderResume()} data-svreconnect>{t('saving.reconnect')}</Button></p>}
     {w.act === 'decide' && <p><Button variant="primary" onClick={() => setAsk('decide')} data-svdecide>{t('saving.decide')}</Button></p>}
-    {!sampleOn() && <>
+    {!sampleOn() && (linked || f.canPick) && <>
       <p class="mute">{linked ? t('saving.f_linked_about') : t('saving.f_about')}{linked && f.root && f.root !== f.name ? ' ' + t('saving.f_inside', { root: f.root, name: f.name }) : ''}</p>
       <div class="row gap">
-        {(linked || f.canPick) && <Button variant={linked ? 'plain' : 'primary'} disabled={busy || !f.canPick} onClick={pick} data-svpick>{t(linked ? 'saving.f_other' : 'saving.f_choose')}</Button>}
+        {f.canPick && <Button variant={linked ? 'plain' : 'primary'} disabled={busy} onClick={pick} data-svpick>{t(linked ? 'saving.f_other' : 'saving.f_choose')}</Button>}
         {linked && <Button variant="quiet" onClick={() => setAsk('stop')} data-svstop>{t('saving.f_stop')}</Button>}
       </div></>}
     {ask === 'stop' && <Dialog open title={t('saving.f_stop_q', { name: f.name })} onClose={() => setAsk(null)}

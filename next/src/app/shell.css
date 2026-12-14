@@ -148,7 +148,7 @@ section.now .empty{padding-bottom:22px}
   .ctable .nm{grid-area:nm}.ctable .nx{grid-area:nx}.ctable .tm{grid-area:tm}
   .now .cd b{font-size:36px}
   .now .acts .btn{flex:1;justify-content:center}
-  .setnav{position:static;flex-direction:row;overflow-x:auto}
+  .setnav{position:relative;top:auto;flex-direction:row;overflow-x:auto}
   .setnav .nav{width:auto;white-space:nowrap}
   .strip{padding:8px 16px;flex-wrap:wrap}
 }
@@ -240,6 +240,11 @@ section.now .empty{padding-bottom:22px}
   .now .day .tm a,.now .day .tatt{display:inline-flex;align-items:center;min-height:32px}
   .ctable .nm,.ctable .nm>span,.hl .tx{min-width:0}
   .fask{flex-wrap:wrap}
+  .setbody,.setnav{min-width:0;overflow-wrap:anywhere}
+  .setbody .seg{flex-wrap:wrap;max-width:100%}
+  .setbody .seg button{white-space:normal;max-width:100%;height:auto;min-height:32px}
+  .setbody .row.gap .btn{white-space:normal;min-height:36px;height:auto;padding-block:5px;max-width:100%}
+  .setnav{max-height:calc(var(--view-h,100dvh) - 96px);overflow:auto}
   .tabover{padding:16px;overflow:auto}
 }
 @media (min-width:560px) and (max-width:1023px){
@@ -261,6 +266,7 @@ section.now .empty{padding-bottom:22px}
 }
 @media (max-width:1023px) and (pointer:coarse){
   .hl .go,.hl .btn.icon{width:40px;height:40px}
+  .setnav .nav{min-height:40px;flex-shrink:0}
   .tb{overflow-wrap:anywhere}
   .ph.hello [data-hg-in],.ph.hello [data-gphone]{display:none}
 }

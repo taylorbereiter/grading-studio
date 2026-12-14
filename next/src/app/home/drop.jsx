@@ -13,7 +13,7 @@ import { Button, Icon, Menu, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { PARTS } from '../router.js';
 import { useSaving } from '../../services/saving.js';
-import { fromDrop, oneFolder, entriesOf } from '../dropped.js';
+import { fromDrop, oneFolder, entriesOf, canUploadFolder } from '../dropped.js';
 
 const files = e => !!e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
 const busyElse = () => !!document.querySelector('dialog[open], [data-welcome]');
@@ -79,7 +79,8 @@ export function HomeBring({ L }) {
   // Google's chooser: papers (many at once), the papers of a folder (whole/pick.js fill, inFolder), or one scan to split
   const dFill = (r, o) => S.driveFill(r.current, { papers: true, ...o }).catch(e => { console.error(e); toast(t('drive.failed')); });
   const dKept = (p, dir) => { drive.current = dir ? { id: dir.id, name: dir.name, kind: 'folder' } : p[0] && { id: p[0].id, name: p[0].name, kind: p.length === 1 && /\.zip$/i.test(p[0].name) ? 'zip' : 'files' }; };
-  const items = [{ label: L.files, icon: 'file', onSelect: () => pick(fl) }, { label: L.folder, icon: 'folder', onSelect: () => pick(fd) },
+  const items = [{ label: L.files, icon: 'file', onSelect: () => pick(fl) },
+    ...(canUploadFolder ? [{ label: L.folder, icon: 'folder', onSelect: () => pick(fd) }] : []),
     ...(g.pickNow ? [{ label: t('file.from_drive_pick'), icon: 'drive', onSelect: () => dFill(fl, { title: t('drive.pick_many'), picked: dKept }) },
       { label: L.dfolder, sub: L.dfolder_sub, icon: 'drive', onSelect: () => dFill(fl, { title: L.dfolder_pick, inFolder: true, picked: dKept }) }] : []),
     { label: L.scan, icon: 'image', onSelect: () => pick(sc) },
