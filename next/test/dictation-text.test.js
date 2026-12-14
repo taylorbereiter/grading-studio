@@ -47,6 +47,15 @@ test('joins both sides of a selection and treats recognition splits and pauses d
   assert.equal(dictate([{ words: 'good work', end: true }, { words: 'read on', end: true }]), 'Good work. Read on.');
   assert.equal(dictate([{ words: 'Good work.' }, { words: ' i agree', end: true }]), 'Good work. I agree.');
 });
+test('automatic stops and inferred questions only apply to English', async () => {
+  const { closingMark, pauseMark } = await import('../src/services/dictation-text.js');
+  for (const lang of ['zh-Hant', 'zh-Hans', 'de', 'fr', 'es', 'pt-BR', 'ko', 'ja', 'it']) {
+    assert.equal(closingMark('Can you add units', '', lang), '');
+    assert.equal(pauseMark('This is clear', '', 'now check the scale', lang), '');
+  }
+  assert.equal(pauseMark('This is clear', ' already', 'now check the scale', 'en-US'), '');
+  assert.equal(closingMark('Can you add units', ' to this', 'en'), '');
+});
 test('locale rules are conservative', () => {
   for (const [lang, words, left, expected] of [
     ['zh-Hans', '好问题', '你好。', '好问题'], ['zh-Hant', '好問題', '你好', '好問題'],

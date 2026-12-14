@@ -48,7 +48,7 @@ const feedback = [
   ['try saying literal comma out loud', 'Try saying comma out loud.'],
   ['check line 3 comma sorry comma line 4', 'Check line 3, sorry, line 4.'],
   ['that is the the word i mean', 'That is the the word I mean.'],
-  ['you need two no three sources', 'You need two no three sources.'],
+  ['you need two no three sources', 'You need two no three sources.', 'self-correction'],
   ['i agree . i like your example !  why ?', 'I agree. I like your example! Why?'],
   ['The 3.5 cm line is clear. What does it represent?', 'The 3.5 cm line is clear. What does it represent?'],
   ['use e.g. to introduce an example', 'Use e.g. to introduce an example.'],
@@ -56,22 +56,78 @@ const feedback = [
   ['check example.org for the original', 'Check example.org for the original.'],
   ['well done. | i agree. | why question mark', 'Well done. I agree. Why?'],
   ['good work | comma | i like the first idea | full stop | try another', 'Good work, I like the first idea. Try another.'],
+  // Pauses are measured separately from Stop. Do not split a clause, a list, a measurement or a hesitation.
+  ['your claim is clear / because you gave two sources', 'Your claim is clear because you gave two sources.'],
+  ['your claim is clear / and easy to follow', 'Your claim is clear and easy to follow.'],
+  ['your claim is clear / but you need another example', 'Your claim is clear but you need another example.'],
+  ['your claim is clear / which helps the reader', 'Your claim is clear which helps the reader.'],
+  ['your claim is clear / so keep that opening', 'Your claim is clear so keep that opening.'],
+  ['your claim is clear / although the ending is rushed', 'Your claim is clear although the ending is rushed.'],
+  ['give me a source / for example a newspaper', 'Give me a source for example a newspaper.'],
+  ['try a / different example', 'Try a different example.'],
+  ['use an / accurate scale', 'Use an accurate scale.'],
+  ['add the / units', 'Add the units.'],
+  ['think about / where the graph starts', 'Think about where the graph starts.'],
+  ['compare your result with / the first prediction', 'Compare your result with the first prediction.'],
+  ['your next step is to / check the calculation', 'Your next step is to check the calculation.'],
+  ['remember that / the two totals must agree', 'Remember that the two totals must agree.'],
+  ['you could / add a reason here', 'You could add a reason here.'],
+  ['you have / made a clear point', 'You have made a clear point.'],
+  ['you should / now add another example', 'You should now add another example.'],
+  ['i think you did / a good job here', 'I think you did a good job here.'],
+  ['i like your / introduction', 'I like your introduction.'],
+  ['check their / second prediction', 'Check their second prediction.'],
+  ["the writer's / choice of words is effective", "The writer's choice of words is effective."],
+  ['this is a really / thoughtful response', 'This is a really thoughtful response.'],
+  ['the total should be / 25', 'The total should be 25.'],
+  ['look at line / 3', 'Look at line 3.'],
+  ['the length is 12 / cm', 'The length is 12 cm.'],
+  ['you need 5 / kilograms', 'You need 5 kilograms.'],
+  ['the example works / now explain the evidence', 'The example works. Now explain the evidence.'],
+  ['the graph is complete / next check the scale', 'The graph is complete. Next check the scale.'],
+  ['how you organised this is really effective', 'How you organised this is really effective.'],
+  ['what a strong opening', 'What a strong opening.'],
+  ['why this matters is not clear yet', 'Why this matters is not clear yet.'],
+  ['ask yourself how this supports your claim', 'Ask yourself how this supports your claim.'],
+  ['i wonder whether the second graph is needed', 'I wonder whether the second graph is needed.'],
+  ['explain why the reaction slows down', 'Explain why the reaction slows down.'],
+  ['do the calculation again', 'Do the calculation again.'],
+  ['what is missing is the date', 'What is missing is the date.'],
+  ['can you add units', 'Can you add units?'],
+  ['what does the second graph show', 'What does the second graph show?'],
+  ['is this your own data', 'Is this your own data?'],
+  ['why does the reaction slow down', 'Why does the reaction slow down?'],
+  // The remaining cases deliberately leave at least one ambiguity for the teacher.
+  ['check the title / the axis labels / and the units', 'Check the title the axis labels and the units.', 'list'],
+  ['the opening is clear / the ending needs support', 'The opening is clear the ending needs support.', 'pause'],
   // No audible boundary or command. Preserve ambiguity instead of guessing where a new sentence or title begins.
-  ['your opening is clear explain the last idea', 'Your opening is clear explain the last idea.'],
-  ['the diagram works i can see the pattern now', 'The diagram works I can see the pattern now.'],
-  ['read open quote the blue tree close quote again', 'Read “the blue tree” again.']
+  ['your opening is clear explain the last idea', 'Your opening is clear explain the last idea.', 'boundary'],
+  ['the diagram works i can see the pattern now', 'The diagram works I can see the pattern now.', 'boundary'],
+  ['read open quote the blue tree close quote again', 'Read “the blue tree” again.', 'title']
 ];
 
-test('teacher feedback enters phrase by phrase, keeping the words and respecting reported pauses', async () => {
-  const { dictate, closingMark } = await import('../src/services/dictation-text.js');
+test('teacher feedback enters phrase by phrase, keeping the words and respecting reported pauses', async t => {
+  const { dictate, closingMark, pauseMark } = await import('../src/services/dictation-text.js');
   const misses = [];
-  for (const [raw, expected] of feedback) {
+  let pauses = 0, breaks = 0, questions = 0, deferred = 0;
+  for (const [raw, expected, issue] of feedback) {
     let actual = '';
-    for (const thought of raw.split(' / ')) {
-      for (const words of thought.split(' | ')) actual += dictate([{ words }], actual);
-      actual += closingMark(actual, '', 'en');
+    for (const [i, thought] of raw.split(' / ').entries()) {
+      for (const [j, words] of thought.split(' | ').entries()) {
+        if (i && !j) {
+          const mark = pauseMark(actual, '', words, 'en');
+          pauses++; if (mark) breaks++;
+          actual += mark;
+        }
+        actual += dictate([{ words }], actual);
+      }
     }
+    const end = closingMark(actual, '', 'en');
+    if (end === '?') questions++;
+    if (issue) deferred++;
+    actual += end;
     if (actual !== expected) misses.push({ raw, actual, expected });
   }
+  t.diagnostic(JSON.stringify({ transcripts: feedback.length, pauses, breaks, questions, deferred }));
   assert.deepEqual(misses, []);
 });

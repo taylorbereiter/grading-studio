@@ -70,12 +70,19 @@ function format(raw, before, lang) {
 // A final is a recognition boundary, not a sentence boundary. Only a real pause or Stop can supply a missing period.
 const unfinished = /\b(a|an|the|and|or|but|if|because|for|from|on|at|with|without|of|in|into|to|that|which|where|when|while|although|so|your|their|my|our|this is|can|could|would|should|will|might|must|than|is|are|was|were|i)\s*$/i;
 // Use a question mark only for a direct question, never for "explain why..." or "what a...".
-const asks = /^(?:(?:how|why|where|when|what|which|who)\s+(?:can|could|will|would|should|does|do|did|is|are|was|were|has|have)|(?:can|could|will|would|should|does|do|did|is|are|was|were|has|have)\s+(?:you|we|this|that|these|those|it|they|the))\s+\S/i;
+const asks = /^(?:(?:how|why|where|when|what|which|who)\s+(?:can|could|will|would|should|does|do|did|is|are|was|were|has|have)\s+(?:you|we|this|that|these|those|it|they|the|your|our)|(?:can|could|will|would|should|does|do|did|is|are|was|were|has|have)\s+(?:you|we|this|that|these|those|it|they))\s+\S/i;
 export function closingMark(before, after, lang) {
   if (!/^en(-|$)/i.test(lang) || after.trim() || !/[\p{L}\d][”’"')\]]*$/u.test(before)) return '';
   if (unfinished.test(before) && !/\b(read|carry|go|keep|move) on$/i.test(before)) return '';
   const sentence = before.split(/[.!?][”’"')\]]*\s+|\n+/u).at(-1).trimStart();
   return asks.test(sentence) ? '?' : '.';
+}
+// Wait for the next final. Silence alone is not enough to split a list or an unfinished thought.
+const nextInstruction = /^(?:now|next|finally|please)\s+(?:add|check|compare|consider|try|read|look|explain|show|give|remember|make|use|take|write|revise|include|tell|review|label|describe|identify|think|expand|connect|justify|support|put|keep|discuss)\b/i;
+export function pauseMark(before, after, words, lang) {
+  if (!nextInstruction.test(words.trimStart()) ||
+      /\b(?:have|has|had|do|does|did|be|being|been|really|very|about|under|over|between|his|her|its|their|our|can|cannot|may|not|just|also|then|still|only|please|now|next)\s*$|['’]s$/i.test(before)) return '';
+  return closingMark(before, after, lang);
 }
 export function dictate(phrases, before = '', after = '', locale = 'en') {
   const lang = locale.toLowerCase().split('-')[0];

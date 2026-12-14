@@ -175,6 +175,18 @@ test('stored caret, selection, simultaneous edits, and keyboard dictation', asyn
   assert.equal(await p.$eval('.mk-cmt', e => e.selectionStart), 5);
 });
 
+test('a pause waits for the next final before deciding whether to end a sentence', async t => {
+  const p = await paper(t);
+  await openMic(p, overall);
+  await p.evaluate(() => { rec.say('your claim is clear'); rec.onspeechend(); });
+  await new Promise(resolve => setTimeout(resolve, 1900));
+  assert.equal(await comment(p), 'Your claim is clear');
+  await p.evaluate(() => { rec.onspeechstart(); rec.say('because you used evidence'); rec.onspeechend(); });
+  await new Promise(resolve => setTimeout(resolve, 1900));
+  await p.evaluate(() => { rec.onspeechstart(); rec.say('now explain the graph'); rec.onend(); });
+  assert.equal(await comment(p), 'Your claim is clear because you used evidence. Now explain the graph.');
+});
+
 test('a saved comment inserted between phrases is kept', async t => {
   const p = await paper(t);
   await p.evaluate(() => {

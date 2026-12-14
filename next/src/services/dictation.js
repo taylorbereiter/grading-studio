@@ -1,6 +1,6 @@
 // Each final phrase goes through normal input immediately. Only tentative words stay in the mic.
 import { listen } from './speech.js';
-import { dictate, closingMark } from './dictation-text.js';
+import { dictate, closingMark, pauseMark } from './dictation-text.js';
 import { getLocale, t } from '../i18n/t.js';
 import { toast } from '../ui/overlay.jsx';
 import { suggestion } from './dictation-review.js';
@@ -12,7 +12,7 @@ export function begin(job, done) {
   const lang = el.lang || el.parentElement?.closest('[lang]:not(html)')?.lang || getLocale();
   const plain = typeof job.value === 'string', session = { dictation: true };
   let range = job.range, ended = false, changed = false, writing = false, observer, mic;
-  let last = '', start, reviewable = true;
+  let last = '', start, reviewable = true, paused = false;
   if (!plain) {
     if (!el.isContentEditable) return done(true);
     if (!range || !el.contains(range.commonAncestorContainer)) {
@@ -53,9 +53,12 @@ export function begin(job, done) {
     if (!valid() || (!plain && !el.contains(range.commonAncestorContainer))) return;
     if (plain && job.value !== el.value) input();
     const [before, after] = context();
-    // A pause may only append to our own, still unchanged, final phrase.
-    const text = words ? dictate([{ words }], before, after, lang)
-      : last && before.endsWith(last) ? closingMark(before, after, lang) : '';
+    // A pause may only append to our own unchanged final phrase, and only with evidence from what follows.
+    const ours = last && before.endsWith(last);
+    const mark = paused && ours && words ? pauseMark(before, after, words, lang) : '';
+    paused = false;
+    const text = words ? mark + dictate([{ words }], before + mark, after, lang)
+      : ours ? closingMark(before, after, lang) : '';
     if (!text) return;
     const put = () => {
       let inserted = false;
@@ -118,7 +121,7 @@ export function begin(job, done) {
       } } });
     });
   };
-  const pause = () => { if (!output.textContent) insert(); };
+  const pause = () => { paused = !output.textContent && !!last; };
   const finish = (err, discard = false) => {
     if (ended) return;
     ended = true; current = null;
