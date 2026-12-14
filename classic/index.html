@@ -35170,24 +35170,41 @@ const stpNum = (v, lo, hi) => { const n = typeof v === 'string' && v.trim() !== 
 const STP_STUDENT = /^(students?|student_?(names|list|data|info)|rosters?|class_?lists?|pupils?|learners?|names|scores?|marks|results|gradebook_?(scores|entries)|seating|seats|attendance_?(records?|days|log)|absences|report_?comments|emails?)$/i;
 const stpCount = v => Array.isArray(v) ? v.length : stpObj(v) ? Object.keys(v).length : v == null || v === '' ? 0 : 1;
 
-/* ---- text to JSON: the block may arrive inside an assistant's reply, in a code fence, with curly quotes ---- */
+/* ---- text to JSON: the block may arrive inside an assistant's reply, in a code fence, with curly quotes, or in a Markdown
+   file (.md) the teacher chose: prose, headings and other code blocks around one fenced block that holds the setup. ---- */
+function stpCloseAt(s, i) {
+  let d = 0, q = false;
+  for (let k = i; k < s.length; k++) {
+    const c = s[k];
+    if (q) { if (c === '\\') k++; else if (c === '"' || c === '\u201d') q = false; continue; }
+    if (c === '"' || c === '\u201c') q = true;
+    else if (c === '{') d++;
+    else if (c === '}' && --d === 0) return k + 1;
+  }
+  return -1;
+}
 function stpParse(text) {
-  text = String(text || '');
+  text = String(text || '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
   if (!text.trim()) return { err: 'Nothing to read yet. Paste the setup text first.' };
   if (text.length > STP_MAX) return { err: 'That is too long to be a setup. A setup is a few pages of text at most.' };
-  const tries = [];
-  for (const m of text.matchAll(/```[a-zA-Z0-9]*\s*\n?([\s\S]*?)```/g)) tries.push(m[1]);
-  const a = text.indexOf('{'), b = text.lastIndexOf('}');
-  if (a >= 0 && b > a) tries.push(text.slice(a, b + 1));
-  const loose = s => s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/,(\s*[}\]])/g, '$1');
+  const tries = [], one = t => { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) tries.push(t.slice(a, b + 1)); };
+  for (const m of text.matchAll(/["\u201c]gradingStudioSetup["\u201d]/g)) {
+    for (let i = text.lastIndexOf('{', m.index), n = 0; i >= 0 && n < 40; i = text.lastIndexOf('{', i - 1), n++) {
+      const e = stpCloseAt(text, i); if (e > m.index) { tries.push(text.slice(i, e)); break; }
+    }
+  }
+  for (const m of text.matchAll(/^[ \t]*(`{3,}|~{3,})[^\n]*\n([\s\S]*?)^[ \t]*\1[ \t]*$/gm)) one(m[2]);
+  for (const m of text.matchAll(/```[a-zA-Z0-9]*\s*\n?([\s\S]*?)```/g)) one(m[1]);
+  one(text);
+  const loose = s => s.replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/,(\s*[}\]])/g, '$1');
   let seen = false;
   for (const t of tries) for (const s of [t, loose(t)]) {
-    let j; try { j = JSON.parse(s.slice(s.indexOf('{'))); } catch { continue; }
+    let j; try { j = JSON.parse(s); } catch { continue; }
     if (!stpObj(j)) continue;
     seen = true;
     if (j.gradingStudioSetup != null) return { j };
   }
-  return { err: seen ? 'That text isn’t a Grading Studio setup: it has no "gradingStudioSetup" line. Ask your assistant for the setup block again, using the prompt above.' : 'No setup found in that text. A setup starts with { and ends with }. If your assistant cut it short, ask it for the whole block again.' };
+  return { err: seen ? 'That text isn\u2019t a Grading Studio setup: it has no "gradingStudioSetup" line. Ask your assistant for the setup block again, using the prompt above.' : 'No setup found in that text. A setup starts with { and ends with }. If your assistant cut it short, ask it for the whole block again.' };
 }
 
 /* ---- JSON to a tidy setup: only what is known is read, and everything is cut to size ---- */
@@ -35787,7 +35804,7 @@ RULES
 2. Start from what you already know about me: this conversation, your memory of earlier ones, and any files or notes I have shared. Do not ask me for something you already know.
 3. Then ask me only for what is missing, two or three questions at a time, in plain words. If I say "skip" or don't know, leave that part out. Every part is optional.
 4. Never invent or guess a date, a time, a weight or a boundary. Leave out what you don't know: the app keeps its own setting for anything missing.
-5. When you have what you need, tell me in a few plain sentences what the setup says and ask if it is right. After I agree, reply with the setup as ONE code block of JSON, with nothing after it.
+5. When you have what you need, tell me in a few plain sentences what the setup says and ask if it is right. After I agree, reply with the setup as ONE code block of JSON, with nothing after it. If you can make files, you may give it instead as a Markdown file (.md) that I upload: any headings and notes you like, and the same ONE code block of JSON, marked json, with no other code block of JSON in the file.
 
 WHAT TO FIND OUT
 - My classes: each one's name as I want to see it, the days and times it meets, and its page in my school's system if I have the link. Give two sections of the same course the same "course" (like "English 12"): they share a lesson deck and are linked, so an assignment and its strong examples can be shared between them.
@@ -35884,7 +35901,7 @@ function stpSetRender(sec) {
     '<ol class="stpsteps"><li><div><b>Copy the prompt and paste it into your assistant.</b><span>Claude, ChatGPT, Gemini or another. It uses what it already knows about your teaching, asks about the rest, and is told to leave students out.</span><p><button class="btn sm primary" data-stpprompt>Copy the prompt</button><button class="btn sm ghost" data-stpsee>Read it first</button></p></div></li>' +
     '<li><div><b>Paste what it gives you here.</b><span>The whole reply is fine. You see what would change before anything does.</span>' +
     '<textarea id="stpText" class="big stptext" spellcheck="false" aria-label="Setup text from your assistant" placeholder="{ &quot;gradingStudioSetup&quot;: 1, … }"></textarea>' +
-    '<p><button class="btn sm primary" data-stpcheck>Check it</button><button class="btn sm" data-stpfile>Choose a file…</button><input type="file" id="stpFile" accept=".json,.txt,application/json,text/plain" hidden><span class="muted stperr" id="stpErr" role="status"></span></p></div></li></ol>' +
+    '<p><button class="btn sm primary" data-stpcheck>Check it</button><button class="btn sm" data-stpfile>Choose a file…</button><input type="file" id="stpFile" accept=".md,.markdown,.json,.txt,text/markdown,application/json,text/plain" hidden><span class="muted stperr" id="stpErr" role="status"></span></p></div></li></ol>' +
     (U ? '<p class="setp stpundo">A setup came in ' + esc(new Date(U.t).toLocaleString(LANG_LOCALE, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '. <button class="link" data-stpundo>Undo it</button></p>' : ''));
   put('#setSetupOut', '<div class="lhead"><h2>Copy my setup out</h2><span class="muted">For a colleague to start from, or for your assistant to change and hand back.</span><span class="sp"></span><button class="btn sm" data-stpcopy>Copy my setup</button><button class="btn sm" data-stpsave>Save as a file</button></div>' +
     '<p class="muted setp">Classes by name, meeting times, the calendar, terms, what a grade is made of, how you grade, saved rubrics, saved comments and learning goals. Never a student’s name, a paper, a score or a comment on a paper.</p>');
