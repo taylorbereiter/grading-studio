@@ -2,7 +2,9 @@
 // - Inserted into <head> at their fixed main cascade position so rule resolution never depends on navigation order.
 // - Retried once on error and never cached as loaded on failure, so a transient blip cannot leave an unstyled screen.
 // - Filenames are content-hashed at build time and listed in version.json, so offline precache and updates stay in lockstep.
-import { CSS_ORDER, LAZY_CSS, CSS_FILES, CHUNK_CSS, PART_CSS } from 'virtual:css-map';
+const { CSS_ORDER, LAZY_CSS, CSS_FILES, CHUNK_CSS, PART_CSS } = typeof __GS_CSS_MAP_JSON__ === 'string'
+  ? JSON.parse(__GS_CSS_MAP_JSON__)
+  : { CSS_ORDER: [], LAZY_CSS: [], CSS_FILES: {}, CHUNK_CSS: {}, PART_CSS: {} };
 
 const loaded = new Map();
 

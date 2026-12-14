@@ -29,8 +29,6 @@ async function importBundled(code) {
     plugins: [{
       name: 'test-virtuals',
       setup(b) {
-        b.onResolve({ filter: /^virtual:css-map$/ }, () => ({ path: 'virtual:css-map', namespace: 'v' }));
-        b.onLoad({ filter: /^virtual:css-map$/, namespace: 'v' }, () => ({ contents: 'export const CSS_ORDER=[],LAZY_CSS=[],CSS_FILES={},CHUNK_CSS={},PART_CSS={};', loader: 'js' }));
         b.onResolve({ filter: /^pdfjs-worker-text$/ }, () => ({ path: 'pdfjs-worker-text', namespace: 'v' }));
         b.onLoad({ filter: /^pdfjs-worker-text$/, namespace: 'v' }, () => ({ contents: 'export default "";', loader: 'js' }));
         b.onResolve({ filter: /^pdfjs-dist(\/.*)?$/ }, () => ({ path: 'pdfjs-dist', namespace: 'v' }));

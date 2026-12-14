@@ -987,13 +987,9 @@ async function build() {
   // so proof and gallery share chunks with main and all four outputs stay in meta.json on the exact same budget population as main.
   const mainEntries = { main: path.join(NEXT, 'src/main.js'), proof: path.join(NEXT, 'src/proof.js'), gallery: path.join(NEXT, 'src/gallery/main.jsx'),
     'parts-css': path.join(NEXT, 'src/ui/parts.css'), 'gallery-css': path.join(NEXT, 'src/gallery/gallery.css'), 'shell-css': path.join(NEXT, 'src/app/shell.css'), 'plan-css': path.join(NEXT, 'src/app/plan.css'), 'mark-css': path.join(NEXT, 'src/app/mark.css'), 'class-css': path.join(NEXT, 'src/app/class.css'), 'todo-css': path.join(NEXT, 'src/app/todo.css'), 'focus-css': path.join(NEXT, 'src/app/focus/focus.css'), 'pages-css': path.join(NEXT, 'src/app/pages.css') };
-  const cssStubPlugin = { name: 'css-stub', setup(b) {
-    b.onResolve({ filter: /^virtual:css-map$/ }, () => ({ path: 'virtual:css-map', namespace: 'cssmap' }));
-    b.onLoad({ filter: /.*/, namespace: 'cssmap' }, () => ({ contents: 'export const CSS_ORDER=[],LAZY_CSS=[],CSS_FILES={},CHUNK_CSS={},PART_CSS={};', loader: 'js' }));
-  } };
   // Pass 1 (in-memory): find the exact set of source modules statically loaded by main.js so we can route lazy chunks'
   // static imports of those modules through one shared hub, collapsing ~40 tiny first-load chunks into ~11 files.
-  const probe = await esbuild.build({ ...sharedOpts, plugins: [...sharedOpts.plugins, cssStubPlugin], entryPoints: mainEntries, splitting: true, chunkNames: 'chunk-[hash]', metafile: true, write: false });
+  const probe = await esbuild.build({ ...sharedOpts, entryPoints: mainEntries, splitting: true, chunkNames: 'chunk-[hash]', metafile: true, write: false });
   // Derive content-hashed filenames for lazy route CSS and fail-closed CHUNK_CSS / PART_CSS maps from the actual module graph.
   const crypto = require('crypto');
   const cssFiles = {};
@@ -1089,15 +1085,7 @@ async function build() {
     return { chunkCss: forEntries(chunksMap), partCss: forEntries(partsMap), baseDom };
   };
   const { chunkCss, partCss, baseDom } = deriveCssMaps();
-  const cssMapSource = 'export const CSS_ORDER=' + JSON.stringify(CSS_ORDER) + ';\n' +
-    'export const LAZY_CSS=' + JSON.stringify(LAZY_CSS) + ';\n' +
-    'export const CSS_FILES=' + JSON.stringify(cssFiles) + ';\n' +
-    'export const CHUNK_CSS=' + JSON.stringify(chunkCss) + ';\n' +
-    'export const PART_CSS=' + JSON.stringify(partCss) + ';\n';
-  const cssMapPlugin = { name: 'css-map', setup(b) {
-    b.onResolve({ filter: /^virtual:css-map$/ }, () => ({ path: 'virtual:css-map', namespace: 'cssmap' }));
-    b.onLoad({ filter: /.*/, namespace: 'cssmap' }, () => ({ contents: cssMapSource, loader: 'js' }));
-  } };
+  const cssMapJson = JSON.stringify({ CSS_ORDER, LAZY_CSS, CSS_FILES: cssFiles, CHUNK_CSS: chunkCss, PART_CSS: partCss });
   const firstFiles = new Set();
   {
     const outs = probe.metafile.outputs, seen = new Set(['dist/main.js']);
@@ -1185,9 +1173,10 @@ async function build() {
     b.onLoad({ filter: /.*/, namespace: 'firsthub' }, () => ({ contents: hubSource, loader: 'js', resolveDir: ROOT }));
   } };
   const mainPlugins = sharedOpts.plugins.filter(p => p.name !== 'ui-barrel');
-  mainPlugins.splice(2, 0, hubPlugin, cssMapPlugin);
+  mainPlugins.splice(2, 0, hubPlugin);
   const r = await esbuild.build({
     ...sharedOpts,
+    define: { ...sharedOpts.define, __GS_CSS_MAP_JSON__: JSON.stringify(cssMapJson) },
     plugins: mainPlugins,
     entryPoints: mainEntries,
     splitting: true, chunkNames: 'chunk-[hash]', metafile: true,

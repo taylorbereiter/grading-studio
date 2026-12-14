@@ -33,15 +33,16 @@ test('lazy route stylesheets are content-hashed, in version.json, and ordered pr
 
 test('css.js inserts sheets in fixed cascade order, retries once on failure, never caches error, and recovers', async () => {
   // Run css.js in a minimal DOM mock so this proves exact runtime state transitions without Chrome.
-  const src = fs.readFileSync(path.join(ROOT, 'next/src/app/css.js'), 'utf8')
-    .replace(/import\s+\{[^}]+\}\s+from\s+'virtual:css-map';/, `
-      const CSS_ORDER = ['tokens', 'parts-css', 'shell-css', 'plan-css', 'mark-css', 'class-css', 'todo-css', 'focus-css', 'pages-css'];
-      const LAZY_CSS = ['plan-css', 'mark-css', 'class-css', 'todo-css'];
-      const CSS_FILES = { 'plan-css': 'plan-css-11111111.css', 'mark-css': 'mark-css-22222222.css', 'class-css': 'class-css-33333333.css', 'todo-css': 'todo-css-44444444.css' };
-      const CHUNK_CSS = { calendar: 1, mark: 2, class: 5 };
-      const PART_CSS = { grades: 4 };
-    `)
-    .replace(/export function /g, 'function ') + '\nmodule.exports = { ensureCss, wrapLoaders };';
+  const mockMap = JSON.stringify({
+    CSS_ORDER: ['tokens', 'parts-css', 'shell-css', 'plan-css', 'mark-css', 'class-css', 'todo-css', 'focus-css', 'pages-css'],
+    LAZY_CSS: ['plan-css', 'mark-css', 'class-css', 'todo-css'],
+    CSS_FILES: { 'plan-css': 'plan-css-11111111.css', 'mark-css': 'mark-css-22222222.css', 'class-css': 'class-css-33333333.css', 'todo-css': 'todo-css-44444444.css' },
+    CHUNK_CSS: { calendar: 1, mark: 2, class: 5 },
+    PART_CSS: { grades: 4 },
+  });
+  const src = `const __GS_CSS_MAP_JSON__ = ${JSON.stringify(mockMap)};\n` +
+    fs.readFileSync(path.join(ROOT, 'next/src/app/css.js'), 'utf8')
+      .replace(/export function /g, 'function ') + '\nmodule.exports = { ensureCss, wrapLoaders };';
 
   const makeLink = (href, name) => ({
     tagName: 'LINK', rel: 'stylesheet', href, dataset: name ? { css: name } : {},
