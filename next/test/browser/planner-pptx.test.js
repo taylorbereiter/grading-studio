@@ -215,7 +215,8 @@ test('changing the template in Settings never passes through a frame with no bac
     }, { timeout: 20000 });
     const bgA = await pLesson.$eval('.ls-slide .ls-wood', el => el.style.backgroundImage);
 
-    // Start observing every mutation and frame on the live Lesson tab before changing template in Settings.
+    // Start observing every DOM mutation on the live Lesson tab before changing template in Settings.
+    // MutationObserver runs even while pLesson is backgrounded behind pSet (unlike rAF, which Chrome pauses on hidden tabs).
     await pLesson.evaluate(() => {
       window.__swap = { sawBlank: false, seenBgs: [] };
       const check = () => {
@@ -227,9 +228,9 @@ test('changing the template in Settings never passes through a frame with no bac
           else if (!window.__swap.seenBgs.includes(bg)) window.__swap.seenBgs.push(bg);
         }
       };
+      window.__swapCheck = check;
+      check();
       new MutationObserver(check).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'] });
-      const tick = () => { check(); requestAnimationFrame(tick); };
-      requestAnimationFrame(tick);
     });
 
     // Open Settings > Timetable in a second tab and upload Template B, then Save.
@@ -245,11 +246,15 @@ test('changing the template in Settings never passes through a frame with no bac
     await pSet.click('[data-focus="save-timetable"]');
 
     // Wait for the live Lesson tab to switch to Template B's new blob URL.
+    // Use interval polling (not default 'raf') because pLesson is hidden while pSet is in front.
     await pLesson.waitForFunction(oldBg => {
       const w = document.querySelector('.ls-slide .ls-wood');
       const bg = w && w.style.backgroundImage || '';
       return /url\(["']?blob:/.test(bg) && bg !== oldBg;
-    }, { timeout: 20000 }, bgA);
+    }, { polling: 100, timeout: 20000 }, bgA);
+    // Bring Lesson back to front and verify painted frames stay non-blank.
+    await pLesson.bringToFront();
+    await pLesson.evaluate(() => new Promise(res => requestAnimationFrame(() => { window.__swapCheck(); requestAnimationFrame(() => { window.__swapCheck(); res(); }); })));
     await new Promise(r => setTimeout(r, 150));
 
     const swap = await pLesson.evaluate(() => window.__swap);
@@ -475,7 +480,7 @@ test('stalled planpptx: pop-out class window shows slide within cap in pending l
     await pop.waitForFunction(() => {
       const sl = document.querySelector('#fit .ls-slide');
       return !!sl && /Cells and Microscopes/i.test(sl.textContent || '');
-    }, { timeout: 2500 });
+    }, { polling: 50, timeout: 2500 });
     const elapsed = Date.now() - tOpen;
     assert.ok(elapsed < 2200, 'pop-out class window showed slide within wait cap (' + elapsed + ' ms)');
 
@@ -496,7 +501,7 @@ test('stalled planpptx: pop-out class window shows slide within cap in pending l
     await pop.waitForFunction(() => {
       const w = document.querySelector('#fit .ls-slide .ls-wood');
       return !!w && getComputedStyle(w).display !== 'none' && /url\(["']?blob:/.test(w.style.backgroundImage || '');
-    }, { timeout: 15000 });
+    }, { polling: 100, timeout: 15000 });
     assert.deepEqual(pageErrors, []);
     await p2.close();
   } finally {
