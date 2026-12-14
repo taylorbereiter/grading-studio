@@ -10,27 +10,33 @@ import { viewLock } from '../shared/paper-lock.js';
 
 // A download's merged marks and scores: the full copy, the other windows told (this one too: hold.seen), the quick copy dropped.
 const changedWork = () => Object.assign(new Error('Changed while syncing'), { status: 412 });
+function watchCopy(id) {
+  const before = textStrict(id), stamp = tabs.savedStamp(id);
+  return () => textStrict(id) === before && tabs.savedStamp(id) === stamp;
+}
 function checkedWork(id, current, take) {
   if (!current) return take();
   return oneAtATime(async () => {
+    // A closing window writes outside gs-save. Its quick copy and
+    // stamp must stay the same from BEFORE the read through the put.
+    const unchanged = watchCopy(id);
     const prev = await newestWork(id);
-    if (!current(prev)) throw changedWork();
-    return take(prev);
+    if (!unchanged() || !current(prev)) throw changedWork();
+    return take(unchanged);
   });
 }
 export function takeWork(id, data, from = 'sync', current) {
-  return checkedWork(id, current, () => putIncoming(id, data, from));
+  return checkedWork(id, current, unchanged => putIncoming(id, data, from, unchanged));
 }
-async function putIncoming(id, data, from) {
+async function putIncoming(id, data, from, unchanged = watchCopy(id)) {
   check(id);
-  const before = textStrict(id), stamp = tabs.savedStamp(id);
   let prior;
   await writeMany('grading-studio-keep', ['work'], ({ work }) => {
     const read = work.get(id);
     read.onsuccess = () => { prior = read.result; };
     work.put(data, id);
   });
-  if (textStrict(id) !== before || tabs.savedStamp(id) !== stamp) {
+  if (!unchanged()) {
     // A closing window can only make a quick copy, without the lock.
     // Undo our put before retrying: a fast remote clock could otherwise
     // make it win over that last edit. Never roll back a third writer.
@@ -57,7 +63,7 @@ async function putIncoming(id, data, from) {
 export async function takeGone(id, tomb, from, current) {
   const locks = globalThis.navigator?.locks;
   if (current && !locks?.request) await tabs.finish();
-  return checkedWork(id, current, prev => {
+  return checkedWork(id, current, unchanged => {
     const remove = () => {
       check(id);
       const tb = deleted.json({}) || {};
@@ -66,10 +72,10 @@ export async function takeGone(id, tomb, from, current) {
       return dropDownload(id, from);
     };
     if (!current || !locks?.request) return remove();
-    const before = textStrict(id), stamp = tabs.savedStamp(id);
-    return locks.request(viewLock(id), { ifAvailable: true }, lock => {
+    return locks.request(viewLock(id), { ifAvailable: true }, async lock => {
       if (!lock) return false;
-      if (textStrict(id) !== before || tabs.savedStamp(id) !== stamp || !current(prev)) throw changedWork();
+      const latest = await newestWork(id);
+      if (!unchanged() || !current(latest)) throw changedWork();
       return remove();
     });
   });
