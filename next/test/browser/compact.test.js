@@ -121,6 +121,73 @@ test('a menu, a score sheet and Find stay reachable in short views and above a s
   } finally { await p.ctx.close(); }
 });
 
+test('the class roster, student actions and every attendance choice are reachable', async () => {
+  const p = await phone();
+  try {
+    for (const [route, button] of [['class/c1', '[data-pick-name]'], ['class/c1/work', '[data-pick-name]'],
+      ['class/c1/people', '[data-roster-find]'], ['class/c1/grades', '[data-book-more]']]) {
+      await h.open(p, route);
+      for (const [w, small, large] of sizes) for (const height of [small, large]) {
+        await resize(p, w, height);
+        await reach(p, button);
+        if (route.endsWith('/people')) {
+          await reach(p, '[data-att-open]');
+          await check(p, '[data-seat-open]', '[data-pss-open]', '[data-stu-menu]');
+        }
+        if (route.endsWith('/grades')) {
+          await check(p, '[data-book-add]');
+          await reach(p, w <= 640 ? '[data-ph-col]' : 'td[data-bked]');
+        }
+      }
+    }
+    await h.open(p, 'class/c1/people/attendance');
+    await p.waitForSelector('[data-att-row]');
+    for (const [w, small] of sizes) {
+      await resize(p, w, small);
+      await reach(p, '[data-att-all]');
+      for (const row of ['first-child', 'last-child']) {
+        const sel = '[data-att-row]:' + row;
+        await reach(p, sel);
+        await check(p, ...['p', 'l', 'a', 'e'].map(k => sel + ' [data-att-s=' + k + ']'));
+      }
+      assert.ok(await p.$$eval('[data-att-s]', bs => bs.every(b => {
+        const r = b.getBoundingClientRect();
+        return r.left >= 0 && r.right <= innerWidth && r.height >= 40;
+      })));
+    }
+    assert.deepEqual(p.errors, []);
+  } finally { await p.ctx.close(); }
+});
+
+test('Grades switches layout when idle and preserves an open score in both directions', async () => {
+  const p = await phone();
+  try {
+    await h.open(p, 'class/c1/grades');
+    const col = '[data-ph-col="i9"]';
+    await reach(p, col);
+    await p.tap(col);
+    await p.waitForSelector('[data-ph-in]');
+    for (const [input, w, height] of [['[data-ph-in]', 951, 585], ['[data-cin]', 382, 580]]) {
+      if (input === '[data-cin]') {
+        const cell = 'td[data-bked="i4"]';
+        await p.waitForSelector(cell);
+        await reach(p, cell);
+        await p.tap(cell);
+        await p.waitForSelector(input);
+      }
+      await p.$eval(input, e => { window.editing = e; e.focus(); e.select(); });
+      await p.keyboard.type('8.5');
+      await resize(p, w, height);
+      assert.ok(await p.$eval(input, e => e === window.editing && e === document.activeElement && e.value === '8.5'));
+      await check(p, input);
+      if (input === '[data-ph-in]') await p.tap('[data-ph-back]');
+      else await p.keyboard.press('Escape');
+    }
+    await p.waitForSelector('[data-phone-scores]');
+    assert.deepEqual(p.errors, []);
+  } finally { await p.ctx.close(); }
+});
+
 // A download made and kept in a throwaway profile, like the marking tests.
 async function paper() {
   const p = await h.fresh();
