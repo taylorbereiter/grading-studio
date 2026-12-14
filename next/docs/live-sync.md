@@ -79,6 +79,15 @@ the download closes. When ready, the receiver updates the existing
 student, rebases both undo stacks and redraws only the affected pages.
 The open viewer, position and zoom stay in place.
 
+The marking screen registers its batch only after opening succeeds.
+Leaving stops delivery to that screen at once. Drive, the linked folder
+and a quick reopen all wait for the same final save. Only the screen
+that registered the batch can release it, even if the same assignment
+has opened again. A later sync writes the closed assignment to storage,
+so the teacher can reopen the updated work without reloading the app.
+Library can still make an example from the last paper until a newer save
+or a deletion makes that copy stale.
+
 ## Reproducing the checks
 
 After `npm run next:build`, run `node --test next/test/browser/drive-live.test.js`.
@@ -103,6 +112,12 @@ To exercise a specific previous build in addition to Classic, set
 `GS_PREVIOUS_SYNC` to its local commit SHA and run the browser file with
 `--test-name-pattern="previous release"`. The test serves the earlier
 build from a git archive in memory, without changing the checkout.
+
+To reproduce the old closed-assignment bug, set `GS_CLOSED_BUILD=6009eff0`
+and run the same file with `--test-name-pattern="a closed paper"`. Both
+devices then run that release. Unset the variable to run the identical
+checks on the current build. The tests read the receiving device’s
+IndexedDB record after a sync and check the reopened screen separately.
 
 Loopback cannot establish whether a particular pair of devices can
 connect. Check the laptop and phone on the same Wi-Fi and on separate

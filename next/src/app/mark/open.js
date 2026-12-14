@@ -11,7 +11,7 @@ import { library, gradingSetup, meta } from '../../students/index.js';
 import { keepPapers, saveLibrary, saveWork, bringBack } from '../../students/write.js';
 import * as K from './carry.js';
 import { PARTS } from '../router.js';
-import { setOpenWork } from '../openwork.js';
+import { flushOpen } from '../openwork.js';
 import { saving } from '../../services/saving.js';
 import { savedStamp } from '../../shared/tabs.js';
 import './lines.js';
@@ -41,6 +41,9 @@ function gradeDefaultApply(lib) {
   Object.assign(DEFAULT_SETUP, d);
 }
 async function begin() {
+  // A quick return may otherwise read the copy from before the last
+  // stroke, or replace the batch while a Word edit is still flushing.
+  await flushOpen();
   useStore(prefs);
   const lib = library.json(null) || { classes: [], loose: { id: '', units: [] } };
   for (const c of lib.classes || []) { c.units ||= []; c.names ||= []; }
@@ -48,7 +51,6 @@ async function begin() {
   // fflate: a download kept as a ZIP is unzipped, and a .doc is told from a Word file, as the current app does
   gradeDefaultApply(lib);
   use({ lib, keptMeta: await keptRows(), setup: setupOver(gradingSetup.json(null)), batch: null, cur: 0, fflate: state().fflate || await PARTS.zip() });
-  setOpenWork(null);
   return lib;
 }
 // The files of a download as intake reads them: ZIPs opened (a ZIP inside a student's folder opens inside that folder), junk left out.
@@ -177,7 +179,6 @@ async function assemble({ raw, label, students, lib, assignment, question, earli
   if (rub.su) setup = setupOver(rub.su);
   delete setup.spot;
   use({ batch, setup, stampWork });
-  setOpenWork(batch.id, batch);
   batch.keptWork = keptWork;
   // no work saved for it yet (papers just brought in): its first save makes the record (students/write.js saveWork fresh)
   if (!keptWork && !prefs.get(bid, null)) batch.fresh = true;

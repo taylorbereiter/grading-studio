@@ -3,7 +3,7 @@
 import { liveHistory, paperShape, validStudent, validVector } from '../engines/live-merge.js';
 import { mergeWork } from '../engines/merge.js';
 import { receiveWork } from '../students/write.js';
-import { openHold } from '../app/openwork.js';
+import { openHold, closingWork } from '../app/openwork.js';
 import { current } from '../app/router.js';
 import { connected, clearStatus } from '../app/mark/live-state.js';
 
@@ -12,7 +12,10 @@ export const paperId = () => { const r = current(); return r.chunk === 'mark' &&
 export const marking = () => !!paperId();
 let screen, pending, timer, onClose, connection, shape;
 export const liveScreen = async () => marking() && (screen ||= await import('../app/mark/live.js'));
-export const activePaper = () => openHold()?.id === paperId() ? openHold() : null;
+export function activePaper() {
+  const b = openHold();
+  return b && !closingWork() && b.id === paperId() ? b : null;
+}
 export function changePaper(resume) {
   const before = onClose || pending?.resume;
   resetLive();
@@ -46,7 +49,7 @@ export function planLive(A, B) {
 }
 export async function applyLive(b, row, live, check) {
   const ui = await liveScreen();
-  if (!ui) return false;
+  if (!ui || b !== activePaper()) return false;
   if (b.id !== live.id || !row.work || row.extra || row.setIn?.length || row.setBoth?.length) return;
   const taken = await receiveWork(b, prev => {
     check();

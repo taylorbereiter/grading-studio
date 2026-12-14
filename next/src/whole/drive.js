@@ -18,7 +18,7 @@ import { takePlan, savePref } from '../planning/write.js';
 import { setText as lsSet, json as lsJson, textStrict } from '../shared/ls.js';
 import { devId } from '../shared/tabs.js';
 import { onSaved } from '../shared/saved.js';
-import { flushOpen } from '../app/openwork.js';
+import { flushOpen, openWork, closingWork } from '../app/openwork.js';
 import { sampleOn } from '../app/sample.js';
 import { driveClock } from './drive-clock.js';
 import {
@@ -121,13 +121,16 @@ async function once(choice, check) {
   startLive(enabled, syncSoon);
   await import('./papers.js');
   const ui = await liveScreen();
-  if (!ui || !ui.editing()) await flushOpen();
+  if (!ui || !activePaper() || !ui.editing()) await flushOpen();
   const M = await engine();
   check();
   const got = await read(check), B = got && got.app === 'Grading Studio sync' ? { work: got.work || {}, meta: got.meta || {}, tomb: got.tomb || {}, added: dvAdded(got.files), edits: {}, lib: got.lib, ls: got.ls || {} } : null;
   // An unreadable Planner file must stop the sync before grading changes
   // this browser, too. Re-read the local lessons when we apply the result.
   const planner = await planBeforeMerge(got && got.planT);
+  // The teacher may have left while Drive was answering. Wait for that
+  // screen's last save before reading local records for a closed merge.
+  if (closingWork()) await flushOpen();
   const A = await localState(), dev = devId(), now = Date.now();
   check();
   let rows = [], tomb = A.tomb;
@@ -170,7 +173,7 @@ async function once(choice, check) {
     for (const row of came) if (row.id !== open && row.kind !== 'askGone') {
       await applyRow(row, P.source(got.files || {}), 'sync', null, prev => {
         check();
-        return (!prev || row.id !== paperId()) && JSON.stringify(prev) === JSON.stringify(before[row.id] || null);
+        return (!prev || row.id !== paperId() && row.id !== openWork()) && JSON.stringify(prev) === JSON.stringify(before[row.id] || null);
       });
       check();
     }
