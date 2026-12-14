@@ -145,6 +145,10 @@ async function once(choice, check) {
   // The teacher may have left while Drive was answering. Wait for that
   // screen's last save before reading local records for a closed merge.
   if (closingWork()) await flushOpen();
+  check();
+  // A save completed by flushOpen is already in the snapshot we are
+  // about to read. Only saves after this point need a follow-up sync.
+  if (clock.pending()) clock.start();
   const A = await localState(), dev = devId(), now = Date.now();
   check();
   let rows = [], tomb = A.tomb;

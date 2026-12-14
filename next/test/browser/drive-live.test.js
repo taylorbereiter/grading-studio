@@ -1336,6 +1336,22 @@ test('a Drive deletion waits for the save lock and restores a newer edit before 
   } finally { await home.evaluate(() => window.unlock()); await syncing; }
 });
 
+test('Sync now acknowledges the edit it flushes before reading local work', async t => {
+  const D = versionless(), a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'ready to edit');
+  await observeDrive(a);
+  const [before, after, status] = await a.evaluate(async selector => {
+    await drive.S.busy;
+    const at = drive.syncAt();
+    document.querySelector(selector).click();
+    await drive.syncNow();
+    return [at, drive.syncAt(), drive.syncState()];
+  }, scoreButton);
+  assert.equal(onDrive(D).g.rubric[0], 3, 'the upload contains the flushed score');
+  assert.equal(status, 'synced', 'no later save needs another round trip');
+  assert.ok(after > before);
+});
+
 test('a later local save and an unfinished paper upload cannot be reported as synced', async t => {
   const D = versionless(), a = await device(t, D);
   await until(() => D.file()?.files?.[id], 'ready to edit');
