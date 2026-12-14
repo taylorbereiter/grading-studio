@@ -2,7 +2,8 @@
 /* eslint-disable */
 import { batch, cur, setup, pages, once, saveSoon, toast, renderList, renderGrade, openStudent, groupJust, groupNoteRefresh, groupBandRefresh, rowTop, maxPoints, gradeOf, xcSay, fmtNum, noScore, ibSetup } from './gcore.js';
 import { shownName, one } from './ganon.js';
-import { viewable, draw, stampHidden, tnHasG, tnMine } from './gdraw.js';
+import { draw, stampHidden } from './gpaint.js';
+import { viewable, tnHasG, tnMine } from './gdraw.js';
 import { gradeSnap, changed, touchGrade, groupOf } from './gmark.js';
 
 // src/app/panels.js

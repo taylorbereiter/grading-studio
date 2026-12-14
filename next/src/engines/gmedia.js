@@ -2,7 +2,7 @@
 /* eslint-disable */
 import { batch, cur, docs, once, tr, PDFLib, store } from './gcore.js';
 import { one } from './ganon.js';
-import { rgb } from './gdraw.js';
+import { rgb } from './gpaint.js';
 
 // src/app/media.js
 const MEDIA_RX = /\.(mp4|mov|m4v|webm|mkv|3gp|mp3|m4a|wav|aac|ogg|oga|opus|flac|weba|aif|aiff|caf|amr)$/i;

@@ -6,7 +6,7 @@ import { IconButton, Icon } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { register } from '../../services/shortcuts.js';
 import { state, COLORS, HL } from '../../engines/gcore.js';
-import { drawStamp, STICKERS } from '../../engines/gdraw.js';
+import { drawStamp, STICKERS } from '../../engines/gpaint.js';
 import * as K from '../../engines/gmark.js';
 import { prefs } from '../../students/prefs.js';
 import * as M from '../mark/marking.js';
