@@ -164,8 +164,12 @@ test('failed stylesheet retries once, never caches failure or renders unstyled, 
   await p.waitForSelector('[data-home="say"]', { timeout: 15000 });
   await p.evaluate(id => { location.hash = '#/class/' + id + '/grades'; }, clsId);
   await p.waitForSelector('.book-wrap', { timeout: 30000 });
-  const bc = await p.$eval('table.book', el => getComputedStyle(el).borderCollapse);
-  assert.equal(bc, 'collapse', 'Class Grades renders fully styled after recovery');
+  const styled = await p.evaluate(() => ({
+    sheet: !!document.head.querySelector('link[data-css="class-css"]')?.sheet,
+    spacing: getComputedStyle(document.querySelector('table.book')).borderSpacing,
+    sticky: getComputedStyle(document.querySelector('table.book thead th')).position,
+  }));
+  assert.deepEqual(styled, { sheet: true, spacing: '0px 0px', sticky: 'sticky' }, 'Class Grades renders fully styled after recovery');
   await ctx.close();
 });
 
