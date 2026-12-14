@@ -1,7 +1,7 @@
 // Updates for the new app: its service worker (next/src/sw.js, copied to sw.js at the root), and the Update now control the sidebar's foot and
 // the phone's More screen show. Nothing here talks to the current app's worker or its messages (gs-state); ours are gsn-*.
 import { useState, useEffect } from 'preact/hooks';
-import { toast } from '../ui/index.js';
+import { toast } from '../ui/overlay.jsx';
 import { t } from '../i18n/t.js';
 import { saveBeforeReload } from './saving/trouble.js';
 
@@ -13,13 +13,26 @@ const set = s => { st = { ...st, ...s }; told.forEach(f => f(st)); };
 const sw = () => navigator.serviceWorker;
 const post = msg => { const c = sw() && sw().controller; if (c) c.postMessage(msg); else if (sw()) sw().ready.then(r => r.active && r.active.postMessage(msg)); };
 const ver = v => (v ? v.version + (v.build ? ' (' + v.build.slice(0, 7) + ')' : '') : '');
-let started = false;
+let started = false, regP = null, bootT = 0;
 // Install as an app (src/safe.js): the browser offers it once the page can be installed; Install in About asks it.
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); set({ install: e }); });
   window.addEventListener('appinstalled', () => set({ install: null, installed: true }));
 }
 export async function installApp() { const e = st.install; if (!e) return false; e.prompt(); try { await e.userChoice; } catch {} set({ install: null }); return true; }
+function ensureSw() {
+  if (regP || !sw() || !/^https?:$/.test(location.protocol)) return regP;
+  if (bootT) { clearTimeout(bootT); bootT = 0; }
+  // Each time the app opens it asks for the state, and for a check: the first visit's worker may not be answering this page yet.
+  const p = sw().register('sw.js', { scope: './' }).then(() => {
+    post({ type: 'gsn-state' }); post({ type: 'gsn-check' });
+  }, e => {
+    console.error(e);
+    if (regP === p) regP = null;
+  });
+  regP = p;
+  return regP;
+}
 export function startUpdates() {
   if (started || !sw() || !/^https?:$/.test(location.protocol)) return; started = true;
   sw().addEventListener('message', e => {
@@ -33,11 +46,24 @@ export function startUpdates() {
     set({ current: ver(s.current), waiting: s.next && (!s.current || s.next.build !== s.current.build) ? ver(s.next) : '', mode: s.mode || 'ask', checked: d.checked || st.checked, stale: !!(s.current && mine && s.current.build !== mine), ...done });
     if (d.applied && applying) location.reload();
   });
-  // Each time the app opens it asks for the state, and for a check: the first visit's worker may not be answering this page yet.
-  sw().register('sw.js', { scope: './' }).then(() => { post({ type: 'gsn-state' }); post({ type: 'gsn-check' }); }, e => console.error(e));
+  // Defer SW registration & precache check until after first paint so the background cache pass doesn't starve cold/warm boot.
+  // Flush immediately if the visit ends or hides early so short visits still register.
+  if (location.hash.includes('settings/about')) ensureSw();
+  else {
+    const onVis = () => { if (document.visibilityState === 'hidden') flush(); };
+    const flush = () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVis);
+      ensureSw();
+    };
+    window.addEventListener('pagehide', flush, { once: true });
+    document.addEventListener('visibilitychange', onVis);
+    const kick = () => { if (!regP) bootT = setTimeout(flush, 1500); };
+    if (document.readyState === 'complete') kick(); else window.addEventListener('load', kick, { once: true });
+  }
 }
 // Her work first (src/safe.js updApply): what is waiting is saved, and nothing reloads over work that isn't safely stored.
-export async function applyUpdate() { if (!(await saveBeforeReload())) return toast(t('update.wait_save'), { ms: 7000 }); applying = true; post({ type: 'gsn-apply' }); }
+export async function applyUpdate() { ensureSw(); if (!(await saveBeforeReload())) return toast(t('update.wait_save'), { ms: 7000 }); applying = true; post({ type: 'gsn-apply' }); }
 export async function reloadWindow() { if (!(await saveBeforeReload())) return toast(t('update.wait_save'), { ms: 7000 }); location.reload(); }
 // Check for an update answers in the card at once, and always: Checking…, then how far the download is, the newest version, an
 // update ready, or why it couldn't check. The browser is asked for the newest sw.js too, since a worker kept from an older version
@@ -46,6 +72,7 @@ export async function reloadWindow() { if (!(await saveBeforeReload())) return t
 function giveUp(ms) { clearTimeout(giveT); giveT = setTimeout(() => { if (st.checking) set({ checking: false, progress: null, checked: 'site' }); }, ms); }
 export async function checkUpdate() {
   if (st.checking) return;
+  await ensureSw();
   set({ checking: true, checked: '', progress: null });
   clearTimeout(waitT); clearTimeout(giveT);
   giveUp(350000);

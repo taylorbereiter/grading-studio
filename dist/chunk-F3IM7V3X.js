@@ -1,1 +1,0 @@
-import{b as m}from"./chunk-BXRYBTAE.js";import{C as i,E as f,k as n,m as s}from"./chunk-2LG4GEHX.js";function p(e,o,a="sync"){try{o==null?s(e):n(e,o)}catch(t){if(t&&t.name==="ReadOnly")throw t;return console.error(t),!1}let r=f(e,i);return m({kind:r&&r[2]==="work"?"setting":"pref",id:e,side:r?r[1]:"shared",from:a}),!0}export{p as a};

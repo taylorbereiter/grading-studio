@@ -1,1 +1,0 @@
-import{a as i,b as a}from"./chunk-DBQTDO3S.js";var r=null,n=0,o=new Set;function s(e){r=e,c()}var d=()=>r;function c(){n++,o.forEach(e=>e())}function p(){let[,e]=i(n);return a(()=>{let t=()=>e(n);return o.add(t),t(),()=>o.delete(t)},[]),r}export{s as a,d as b,c,p as d};
