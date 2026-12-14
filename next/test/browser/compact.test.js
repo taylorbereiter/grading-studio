@@ -106,10 +106,19 @@ test('compact marking keeps the student, paper position and open rubric draft ac
   try {
     for (const [w, small, large] of sizes) for (const height of [small, large]) {
       await resize(p, w, height);
-      await check(p, '[data-setupopen]', '[data-next]', '[data-next-plain]', '[data-zoom0]', '[data-tool="pen"]',
+      const cover = w < 640;
+      await check(p, '[data-setupopen]', '[data-next]', '[data-next-plain]', cover ? '.mk-view' : '[data-zoom0]', '[data-tool="pen"]',
         w < 880 ? '[data-fstab]' : '.mk-row.on');
-      assert.ok(await p.evaluate(() => ['.mk-paper', '.mk-sbody'].every(s => document.querySelector(s).clientHeight >= 125)));
+      assert.ok(await p.$eval('.mk-paper', e => e.clientHeight >= 215));
+      assert.ok(await p.$eval('.mk-sbody', e => e.clientHeight >= 165));
       assert.ok(await p.$eval('[data-tool="pen"]', b => b.offsetHeight >= 40));
+      assert.ok(await p.$$eval('.mk-paper .rchip', bars => bars.length && bars.every(b =>
+        b.getBoundingClientRect().top >= b.closest('.pg').querySelector('canvas').getBoundingClientRect().bottom)));
+      if (cover && height === small) {
+        await p.tap('.mk-view');
+        await check(p, '[data-zoom0]');
+        await p.tap('.mk-view');
+      }
     }
     await p.tap('[data-fstab]');
     await p.waitForSelector('.mk-row.on', { visible: true });
@@ -131,7 +140,7 @@ test('compact marking keeps the student, paper position and open rubric draft ac
     await p.evaluate(() => {
       const area = document.querySelector('.mk-paper'), c = area.querySelector('canvas[data-page]');
       window.firstPage = c;
-      area.scrollTop += c.getBoundingClientRect().top - area.getBoundingClientRect().top + c.clientHeight * 0.35;
+      area.scrollTop += c.getBoundingClientRect().top - area.getBoundingClientRect().top + c.clientHeight * 0.68;
     });
     await p.tap('[data-setupopen]');
     await p.waitForSelector('.pop [role=menuitem]');
@@ -149,8 +158,8 @@ test('compact marking keeps the student, paper position and open rubric draft ac
           end: a.scrollTop + a.clientHeight === a.scrollHeight };
       });
       // Both pages nearly fit when open upright. The intended line must come back on closing.
-      if (w === 669) assert.ok(got.end && got.position <= 0.35);
-      else assert.ok(Math.abs(got.position - 0.35) < 0.02, w + ' moved to ' + got.position);
+      if (w === 669) assert.ok(got.end && got.position <= 0.68);
+      else assert.ok(Math.abs(got.position - 0.68) < 0.02, w + ' moved to ' + got.position);
       assert.equal(got.current, 0); assert.ok(got.same && got.focus);
       assert.equal(got.draft, 'Draft criterion');
       await check(p, '[data-susave]');
