@@ -209,3 +209,27 @@ test('a failed final save keeps the real paper safe from Sync now until Try agai
   assert.deepEqual(await gradeOnScreen(a), [false, 'Unsaved draft']);
   assert.equal(await a.evaluate(() => __mark.state().batch.students[1].grade.rubric[0]), 3);
 });
+
+test('a storage format refusal keeps the last edit for retry when the original format is available', async t => {
+  const D = fakeDrive(), a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'papers listed');
+  await a.evaluate(() => {
+    const get = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (k) { return k === 'gs.dataV' ? '9999' : get.call(this, k); };
+    window.mend = () => { Storage.prototype.getItem = get; };
+  });
+  await comment(a, 'Waiting for compatible storage');
+  await a.waitForSelector('.mk-save[data-save="cannot:format"]');
+  await a.evaluate(() => { location.hash = '#/settings/saving'; });
+  await a.waitForSelector('[data-svsync]:not([disabled])');
+  const at = await a.evaluate(() => localStorage.getItem('gs.syncAt'));
+  await a.click('[data-svsync]');
+  await a.waitForFunction(at => document.querySelector('[data-svstate]')?.textContent === 'not synced' ||
+    localStorage.getItem('gs.syncAt') !== at, {}, at);
+  assert.equal(await a.evaluate(() => localStorage.getItem('gs.syncAt')), at);
+  assert.equal(await storedStudent(a), null);
+  await a.evaluate(() => window.mend());
+  await syncHere(a, D);
+  assert.equal(onDrive(D)?.g.comment, 'Waiting for compatible storage');
+  assert.equal((await storedStudent(a))?.g.comment, 'Waiting for compatible storage');
+});

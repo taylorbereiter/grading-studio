@@ -12,7 +12,7 @@ import { exampleRecords, examplePictures, library } from '../../students/index.j
 import { prefs } from '../../students/prefs.js';
 import { keepExample, dropExample } from '../../students/write.js';
 import { onSaved } from '../../shared/saved.js';
-import { openWork } from '../openwork.js';
+import { exampleWork } from '../openwork.js';
 import './lines.js';
 
 const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
@@ -127,7 +127,7 @@ function Card({ r, act, from }) {
     { label: t(r.why ? (W ? 'class.ex_note_change' : 'class.ex_why_change') : (W ? 'class.ex_note_add' : 'class.ex_why_add')), icon: 'edit', onSelect: () => act.edit(r, 'why') },
     { label: t(exTags(r).length ? 'class.ex_tags_change' : 'class.ex_tags_add'), icon: 'flag', onSelect: () => act.edit(r, 'tags') },
     { label: t('class.ex_cover'), icon: 'eraser', onSelect: () => act.cover(r) },
-    ...(!W && (r.kind === 'paper' || r.kind === 'part') && r.from && r.work && r.work === openWork() ? [{ label: t('class.es_again'), icon: 'redo', onSelect: () => PARTS.exsave().then(m => { const st = m.redoTarget(r); if (st) m.useExample(st, r); else toast(t('class.es_not_open')); }) }] : []),
+    ...(!W && (r.kind === 'paper' || r.kind === 'part') && r.from && r.work && r.work === exampleWork() ? [{ label: t('class.es_again'), icon: 'redo', onSelect: () => PARTS.exsave().then(m => { const st = m.redoTarget(r); if (st) m.useExample(st, r); else toast(t('class.es_not_open')); }) }] : []),
     { label: t('class.ex_download'), icon: 'download', onSelect: () => download(r) },
     { label: t('class.ex_delete'), icon: 'trash', onSelect: () => del(r) }];
   return <div class={'excard ' + r.kind + (W ? ' exw' : '')} data-exid={r.id}>
