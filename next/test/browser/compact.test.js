@@ -449,8 +449,7 @@ test('the open roster filter follows the drawer, and a stamp submenu tap places 
   } finally { await p.ctx.close(); }
 });
 
-test('compact marking leaves room to read and score while the opening report is visible',
-  { skip: 'At 382×580 the persistent opening report leaves only 211 px of the required 215 px of paper.' }, async () => {
+test('compact marking leaves room to read and score while the opening report is visible', async () => {
   const p = await paper(true), failures = [];
   try {
     for (const [w, ...heights] of sizes) for (const height of heights) {
@@ -460,8 +459,28 @@ test('compact marking leaves room to read and score while the opening report is 
       const [paperHeight, scoreHeight] = await p.evaluate(() =>
         ['.mk-paper', '.mk-sbody'].map(s => document.querySelector(s).clientHeight));
       if (paperHeight < 215 || scoreHeight < 165) failures.push({ w, height, paperHeight, scoreHeight });
+      if (w === 594 || w === 360 || w === 382 || w === 385) {
+        const inside = await p.$eval('.mk-opened', e => !!e.closest('.mk-sbody'));
+        assert.equal(inside, w !== 594 && height === heights[0], 'report placement at ' + w + '×' + height);
+      }
     }
     assert.deepEqual(failures, [], 'the paper needs 215 px and scoring needs 165 px with the report open');
+    await resize(p, 382, 580);
+    await resize(p, 594, 368);
+    await check(p, '.markscreen > .mk-opened [data-rep]', '[data-repx]');
+    await resize(p, 360, 520);
+    await p.tap('[aria-label="Fold away the score panel"]');
+    await p.waitForSelector('.markscreen.nor > .mk-opened');
+    await check(p, '[data-rep]', '[data-repx]', '[data-rtab]');
+    await p.tap('[data-rtab]');
+    await p.waitForSelector('.mk-sbody .mk-opened');
+    await p.tap('[data-rep]');
+    await p.waitForSelector('dialog[open] #openRepBox');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('dialog[open]', { hidden: true });
+    await resize(p, 594, 368);
+    await resize(p, 382, 580);
+    assert.equal(await p.$('.mk-opened'), null, 'reading the list clears the notice through another fold');
     assert.deepEqual(p.errors, []);
   } finally { await p.ctx.close(); }
 });
@@ -471,6 +490,7 @@ test('compact marking keeps the student, paper position and open rubric draft ac
   try {
     for (const [w, ...heights] of sizes) for (const height of heights) {
       await resize(p, w, height);
+      assert.equal(await p.$('.mk-opened'), null, 'the dismissed report stays closed');
       const cover = w < 640 && height <= 640;
       await check(p, '[data-setupopen]', '[data-next]', '[data-next-plain]', cover ? '.mk-view' : '[data-zoom0]', '[data-tool="pen"]',
         w < 880 ? '[data-fstab]' : '.mk-row.on');

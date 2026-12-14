@@ -3,7 +3,8 @@
 // See the list opens the whole report, each name a way to that student. The facts and their words are the current app's
 // (engines/greport.js); loaded as a part of its own (router.js PARTS.report), with the engine, so it isn't part of the marking screen's own load.
 import { h, Fragment } from 'preact';
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { Button, IconButton, Dialog } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { state } from '../../engines/gcore.js';
@@ -30,16 +31,39 @@ const keysOf = x => x.keys.concat(x.zip ? ['zip'] : []).map(R.hash);
 function sawAll(id, keys) { const all = prefs.get('gs.openSeen', {}) || {}; all[id] = [...new Set((all[id] || []).concat(keys))]; prefs.set('gs.openSeen', all); }
 
 // The line under the top bar after papers open; nothing when there's nothing new.
-export function OpenedBar({ onList }) {
-  const [x, setX] = useState(null);
+export function OpenedBar({ onList, folded }) {
+  const [x, setX] = useState(null), [slot, setSlot] = useState(null), bar = useRef(null);
   useEffect(() => { const b = state().batch; let live = true;
     facts().then(f => { if (!f || !live || state().batch !== b) return; const seen = (prefs.get('gs.openSeen', {}) || {})[b.id] || []; if (keysOf(f).some(k => !seen.includes(k))) setX(f); }, e => console.error(e));
     return () => { live = false; }; }, []);
+  // When a separate row leaves too little paper or scoring room, put the same
+  // report first in the scrolling score panel. A folded panel must never hide it.
+  useLayoutEffect(() => {
+    if (!x || folded) { setSlot(null); return; }
+    const el = bar.current, screen = el.closest('.markscreen');
+    const paper = screen.querySelector('.mk-paper'), score = screen.querySelector('.mk-sbody');
+    if (!paper || !score) return;
+    const width = paper.clientWidth, height = paper.clientHeight, scoring = score.clientHeight;
+    const fit = () => {
+      if (slot) {
+        // Measure again in the normal position after a fold. The same words can
+        // take several more lines inside a narrow panel than across the window.
+        if (paper.clientWidth !== width || paper.clientHeight !== height || score.clientHeight !== scoring) setSlot(null);
+      } else if (getComputedStyle(el).position === 'static' && (paper.clientHeight < 215 || score.clientHeight < 165)) {
+        setSlot(score.querySelector('.mk-report-slot'));
+      }
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(paper); observer.observe(score); observer.observe(el);
+    fit();
+    return () => observer.disconnect();
+  }, [x, folded, slot]);
   if (!x) return null;
   const saw = () => { sawAll(state().batch.id, keysOf(x)); setX(null); };
-  return <div class="mk-opened" role="status"><span class="grow">{R.repHead(x)}</span>
+  const report = <div ref={bar} class="mk-opened" role="status"><span class="grow">{R.repHead(x)}</span>
     <Button size="sm" onClick={() => { saw(); onList(); }} data-rep>{t('setup.op_list')}</Button>
     <IconButton icon="x" label={t('setup.op_close')} onClick={saw} data-repx /></div>;
+  return slot && !folded ? createPortal(report, slot) : report;
 }
 
 // The whole report.
