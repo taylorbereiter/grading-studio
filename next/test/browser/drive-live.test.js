@@ -1378,6 +1378,27 @@ test('Sync now acknowledges the edit it flushes before reading local work', asyn
   assert.ok(after > before);
 });
 
+test('Sync now retries a failed quick and full save when storage recovers', async t => {
+  const D = versionless(), a = await device(t, D);
+  await until(() => D.file()?.files?.[id], 'ready to edit');
+  await observeDrive(a);
+  const saved = await a.evaluate(async (id, selector) => {
+    const put = IDBObjectStore.prototype.put, set = Storage.prototype.setItem;
+    const fail = () => { throw new DOMException('Disk full', 'QuotaExceededError'); };
+    Storage.prototype.setItem = function (k, v) { return k === id ? fail() : set.call(this, k, v); };
+    IDBObjectStore.prototype.put = function (v, k) { return this.name === 'work' && k === id ? fail() : put.call(this, v, k); };
+    try {
+      document.querySelector(selector).click();
+      return await __mark.saved();
+    } finally { Storage.prototype.setItem = set; IDBObjectStore.prototype.put = put; }
+  }, id, scoreButton);
+  assert.equal(saved, false);
+  assert.equal(await storedStudent(a), null);
+  await forceSync(a);
+  assert.equal((await storedStudent(a))?.g.rubric[0], 3);
+  assert.equal(onDrive(D)?.g.rubric[0], 3);
+});
+
 test('a later local save and an unfinished paper upload cannot be reported as synced', async t => {
   const D = versionless(), a = await device(t, D);
   await until(() => D.file()?.files?.[id], 'ready to edit');

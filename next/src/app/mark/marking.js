@@ -230,7 +230,7 @@ export async function saveNowDone() {
   await Promise.all([...flushers].map(f => f()));
   // A cancelled exit may leave only a quick copy. A storage guard
   // may have cleared too. A retry still goes through every guard.
-  if (saveT || saveState === 'partly' || saveState.startsWith('cannot:')) { clearTimeout(saveT); saveT = null; K.saveNow(); }
+  if (saveT || saveState === 'partly' || saveState === 'not' || saveState.startsWith('cannot:')) { clearTimeout(saveT); saveT = null; K.saveNow(); }
   while (saveState === 'saving') await new Promise(r => setTimeout(r, 30));
   return saveState === 'saved';
 }
