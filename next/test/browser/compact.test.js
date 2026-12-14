@@ -154,6 +154,45 @@ test('calendar views keep a full week readable on the inner display and the last
   } finally { await p.ctx.close(); }
 });
 
+test('lesson, slides and editor fit with a selected slide and a focused side-panel draft across folds', async () => {
+  const p = await phone();
+  try {
+    for (const [route, target] of [['lesson/L2', '[data-step]'], ['lesson/L2/slides', '.sv .stage .slidebox'],
+      ['lesson/L2/edit', '.ed-stagewrap .slidebox']]) {
+      await h.open(p, route);
+      for (const [w, height] of sizes) {
+        await resize(p, w, height);
+        await reach(p, '[data-focus=present]');
+        await check(p, '[data-focus=edit-lesson]');
+        await reach(p, target);
+        if (w === 669 && route === 'lesson/L2') assert.ok(await p.evaluate(() =>
+          document.querySelector('.lmain').getBoundingClientRect().right < document.querySelector('.lside').getBoundingClientRect().left));
+      }
+    }
+    const selected = '.ed-list [data-slide-i="2"]';
+    await reach(p, selected);
+    await p.tap(selected);
+    await p.waitForSelector(selected + '[aria-current=true]');
+    await reach(p, '[data-focus=beside]');
+    await p.tap('[data-focus=beside]');
+    await p.waitForSelector('.beside #tab-video');
+    await p.tap('.beside #tab-video');
+    const field = '[data-focus=video-find]';
+    await p.waitForSelector(field);
+    await p.type(field, 'A lesson draft');
+    for (const [w, height] of sizes) {
+      await resize(p, w, height);
+      await check(p, field, '[data-focus=beside-close]');
+      assert.ok(await p.$eval(field, e => e.value === 'A lesson draft' && e === document.activeElement));
+      assert.equal(await p.$eval(selected, b => b.getAttribute('aria-current')), 'true');
+    }
+    await p.tap('[data-focus=beside-close]');
+    await p.waitForSelector('.beside', { hidden: true });
+    await reach(p, '.ed-notes textarea');
+    assert.deepEqual(p.errors, []);
+  } finally { await p.ctx.close(); }
+});
+
 test('Present fits the slide above every control, including when the toolbar wraps', async () => {
   const p = await phone();
   try {

@@ -695,6 +695,61 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
   .ed-desk .ed-stagewrap{min-width:0}
   .ed-form{padding:14px}
 }
+/* Keep the lesson, materials and after-class note together on a tablet. A slide
+   preview can move below its description when the second panel is open. */
+@media (min-width:640px) and (max-width:1023px){
+  .lessonpage:not(.with-beside) .lgrid:not(.edit){grid-template-columns:minmax(0,1fr) clamp(250px,39%,300px);gap:18px}
+}
+@media (max-width:1023px){
+  .lessonpage .step{display:flex;flex-wrap:wrap;gap:8px 16px}
+  .lessonpage .stx{flex:1 1 190px;min-width:0;overflow-wrap:anywhere}
+  .lessonpage .thumb{flex:0 1 300px;min-width:0}
+  .lessonpage .lside,.lessonpage .lmain,.ed-form,.ed-top,.ed-bar{min-width:0;overflow-wrap:anywhere}
+  .lessonpage .lside section{padding:12px}
+  .lessonpage .lside .btn,.svbar .btn,.ed-top .btn,.ed-form .btn{white-space:normal;height:auto;min-height:36px;max-width:100%}
+  .svbar,.ed-bar,.ed-top .edstat{flex-wrap:wrap;gap:6px}
+  .svbar .num{white-space:nowrap}
+  .sv .strip{flex-wrap:nowrap}
+  .sv .stage{padding:10px 0}
+  .ed-grid{gap:14px}
+  .ed-desk{padding:10px}
+  .ed-desk .ed-stagewrap{max-width:min(100%,calc((100dvh - 124px) * 16 / 9));min-width:0}
+  .ed-form{padding:12px}
+  .ed-form .lybtn,.ed-stagebar .btn{white-space:normal;max-width:100%}
+  .ed-top .fld{min-width:min(100%,200px)}
+  .beside .bhead{flex:none;min-height:44px}
+  .beside .bhead .tabs{padding-right:26px;scroll-padding-right:26px}
+  .beside .bbody{min-height:0;overflow-wrap:anywhere;overscroll-behavior:contain}
+  .beside .bbody>*{flex-shrink:0;min-width:0}
+  .beside .bbody .btn{height:auto;min-height:34px;white-space:normal;max-width:100%}
+  .beside .bbody .fld{min-width:0}
+  :root[data-covered] .beside{top:calc(var(--view-top) + 8px);height:calc(var(--view-h) - 16px)}
+}
+@media (max-width:1023px) and (pointer:coarse){
+  .lessonpage :is(.stx,.svbar,.ed-bar,.bhead) .btn.icon{width:40px;height:40px}
+  .ed-stagebar .btn,.ed-stagebar .rtb{min-height:36px;min-width:36px}
+  .ed-stagebar .rttools{gap:1px}
+  .ed-stagebar .rttools .rtb{padding-inline:4px;min-width:34px}
+}
+@media (min-width:601px) and (max-width:1023px){
+  .ed-list{position:sticky;top:8px;max-height:calc(var(--view-h,100dvh) - 80px)}
+}
+@media (min-width:901px) and (max-width:1023px){
+  .beside{width:clamp(300px,var(--bw,34vw),36vw)}
+  .page.with-beside,.courseline.with-beside{padding-right:calc(clamp(300px,var(--bw,34vw),36vw) + 20px)}
+  .with-beside .ed-grid{grid-template-columns:minmax(0,1fr)}
+  .with-beside .ed-list{grid-row:auto;position:static;flex-direction:row;overflow-x:auto;padding-left:8px;scrollbar-gutter:auto}
+  .with-beside .ed-form{grid-column:1}
+}
+@media (max-width:900px){
+  .page.with-beside{padding-right:18px}
+  .beside{height:calc(var(--view-h,100dvh) * .76)}
+  .beside .bgrip{display:none}
+}
+@media (max-width:1023px) and (max-height:430px){
+  .sv .stage{max-width:calc((100dvh - 120px) * 16 / 9);margin-inline:auto;padding-block:4px}
+  .svbar{margin-block:6px}
+}
 
 /* Present: the slide before stays under the new one while it comes in; the next one is drawn beneath both, ready */
 .pr-cur{display:grid;place-items:center;min-width:0;isolation:isolate}
