@@ -4,6 +4,15 @@ a.btn{text-decoration:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:var(--t3)/1.5 var(--f);-webkit-font-smoothing:antialiased}
 .shell{display:grid;grid-template-columns:calc(228px * var(--uz,1)) minmax(0,1fr);height:100vh;height:100dvh}
 .shell.folded{grid-template-columns:0 minmax(0,1fr)}
+@media (max-width:1023px){
+  :root[data-covered] .shell{position:fixed;inset:var(--view-top,0px) 0 auto;height:var(--view-h,100dvh)}
+  :root[data-covered] .tabbar{display:none}
+  :root[data-covered] .strip{max-height:20%;overflow:auto}
+  :root[data-covered] .markscreen{min-height:340px}
+}
+@media (max-width:559px){
+  :root[data-covered] .markscreen{min-height:480px}
+}
 .skip{position:absolute;left:8px;top:-60px;z-index:50;background:var(--s);padding:8px 12px;border-radius:var(--r2);box-shadow:var(--sh-f)}
 .skip:focus{top:8px}
 .num{font-variant-numeric:tabular-nums}

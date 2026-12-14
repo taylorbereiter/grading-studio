@@ -15,6 +15,7 @@ import { loadLanguage } from './app/language.js';
 // ?keys=1 shows every line as its key, so a check can find words that did not come through t() (next/test/browser/shell.test.js).
 if (/[?&]keys=1(&|$)/.test(location.search)) setMode('keys');
 applyLook(savedLook()); applySize();
+if (window.visualViewport && matchMedia('(pointer:coarse)').matches) import('./app/viewport.js');
 // A browser nobody has used yet (no library at all, as the current app's src/app/library.js fresh) is asked three questions (app/screens/welcome.jsx).
 const fresh = (() => { try { return localStorage.getItem('gs.lib') == null && !localStorage.getItem('gs.gEmail'); } catch { return false; } })();
 loadLanguage().then(() => {

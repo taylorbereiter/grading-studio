@@ -3,11 +3,18 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { harness } = require('./e2harness.js');
+const { bookSeed } = require('./classseed.js');
 const { appReady, openZip, settle } = require('../../../test/helpers/app.js');
 const { makePaper, zipOf } = require('../../../test/helpers/fixtures.js');
 
 const h = harness(before, after);
 const sizes = [[382, 580, 618], [594, 368, 406], [669, 867, 902], [951, 585, 620], [385, 571, 609]];
+async function phone() {
+  const p = await h.fresh(382, {}, bookSeed().ls);
+  await p.evaluateOnNewDocument(() => { delete window.showDirectoryPicker; });
+  await resize(p, ...sizes[0]);
+  return p;
+}
 async function resize(p, width, height) {
   await p.setViewport({ width, height, isMobile: true, hasTouch: true });
   await p.evaluate(async () => {
@@ -21,7 +28,7 @@ async function resize(p, width, height) {
 async function check(p, ...controls) {
   const result = await p.evaluate(selectors => {
     const w = document.documentElement.clientWidth, h = innerHeight, issues = [];
-    for (const e of [document.documentElement, document.body, document.querySelector('main')]) {
+    for (const e of document.querySelectorAll('html,body,main,dialog[open],dialog[open]>.body')) {
       if (e.scrollWidth > e.clientWidth + 1) issues.push(e.tagName + ' wider by ' + (e.scrollWidth - e.clientWidth));
     }
     for (const s of selectors) {
@@ -33,6 +40,51 @@ async function check(p, ...controls) {
   }, controls);
   assert.deepEqual(result.issues, [], result.where + ' ' + result.issues.join(', '));
 }
+
+test('a menu, a score sheet and Find stay reachable in short views and above a simulated keyboard', async () => {
+  const p = await phone();
+  try {
+    await h.open(p, 'class/c1/grades');
+    await p.tap('[data-book-more]');
+    const menu = '.pop[role=menu]';
+    await p.waitForSelector(menu);
+    for (const [w, h] of sizes) {
+      await resize(p, w, h);
+      await check(p, menu);
+      const last = menu + ' button:last-of-type';
+      await p.$eval(last, b => b.scrollIntoView({ block: 'nearest' }));
+      await check(p, last);
+    }
+    await p.keyboard.press('Escape');
+    await p.tap('[data-book-add]');
+    await p.waitForSelector('[data-add-name]');
+    await p.type('[data-add-name]', 'Draft score column');
+    for (const [w, h] of sizes) {
+      await resize(p, w, h);
+      await check(p, '[data-add-name]', '[data-add-save]');
+      assert.equal(await p.$eval('[data-add-name]', e => e.value), 'Draft score column');
+    }
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('dialog[open]', { hidden: true });
+    await resize(p, ...sizes[1]);
+    await p.keyboard.down('Control'); await p.keyboard.press('k'); await p.keyboard.up('Control');
+    await p.waitForSelector('dialog.cmd[open] input');
+    await p.keyboard.type('grade');
+    // A change to the visual viewport alone, without changing innerHeight or reloading.
+    await p.evaluate(() => {
+      Object.defineProperties(visualViewport, { height: { value: 188 }, offsetTop: { value: 40 } });
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await p.waitForSelector('html[data-covered]');
+    await check(p, 'dialog.cmd input', 'dialog.cmd .res');
+    assert.ok(await p.$eval('dialog.cmd', d => {
+      const r = d.getBoundingClientRect(), input = d.querySelector('input');
+      return r.top >= 40 && r.bottom <= 228 && input.value === 'grade' && input === document.activeElement &&
+        parseFloat(getComputedStyle(input).fontSize) >= 16;
+    }));
+    assert.deepEqual(p.errors, []);
+  } finally { await p.ctx.close(); }
+});
 
 // A download made and kept in a throwaway profile, like the marking tests.
 async function paper() {
