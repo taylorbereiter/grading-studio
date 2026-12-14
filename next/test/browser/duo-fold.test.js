@@ -386,7 +386,7 @@ for (const source of ['PDF render', 'cover lookup']) {
   }));
 }
 
-test('a copied area keeps its current name cover when the paper moves during the copy', () => visit('8', async p => {
+test('a copied area keeps its current name cover when the paper moves during the copy', { timeout: 45000 }, () => visit('8', async p => {
   await burst(p, sequence[0], sequence[1]); await sleep(350);
   await hideNames(p);
   await p.$eval('[data-snip]', b => b.click());
@@ -399,13 +399,13 @@ test('a copied area keeps its current name cover when the paper moves during the
     // A sentinel only on the display, where the new cover belongs.
     ctx.save(); ctx.resetTransform(); ctx.fillStyle = '#1ed597';
     ctx.fillRect((x - r.left) * c.width / r.width - 16, (y - r.top) * c.height / r.height - 16, 32, 32); ctx.restore();
-    Object.defineProperty(navigator.clipboard, 'write', { value: async items => {
-      const image = await createImageBitmap(await items[0].getType('image/png'));
-      const cx = new OffscreenCanvas(image.width, image.height).getContext('2d');
-      cx.drawImage(image, 0, 0);
-      window.copiedPixel = [...cx.getImageData(image.width / 2, image.height / 2, 1, 1).data];
-      image.close();
+    Object.defineProperty(navigator.clipboard, 'write', { value: items => {
+      // Clipboard permission belongs to the gesture. The actual screenshot
+      // can take much longer to finish, especially with CPU throttling.
+      window.copiedPng = items[0].getType('image/png');
+      return copiedPng.then(() => {});
     } });
+    addEventListener('pointerup', () => { window.submitted = !!window.copiedPng; }, { once: true });
     // The screenshot helper has just cloned the page. Move the space
     // between pages under the selection before the output is composited.
     const observer = new MutationObserver(() => {
@@ -419,9 +419,16 @@ test('a copied area keeps its current name cover when the paper moves during the
   });
   await p.mouse.move(pt.x - 19, pt.y - 19); await p.mouse.down();
   await p.mouse.move(pt.x + 19, pt.y + 19, { steps: 4 }); await p.mouse.up();
-  await p.waitForFunction(() => window.copiedPixel, { timeout: 8000 });
+  assert.ok(await p.evaluate(() => window.submitted), 'pointer-up submitted a PNG to the clipboard');
+  const pixel = await p.evaluate(async () => {
+    const image = await createImageBitmap(await copiedPng);
+    const cx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    cx.drawImage(image, 0, 0);
+    image.close();
+    return [...cx.getImageData(cx.canvas.width / 2, cx.canvas.height / 2, 1, 1).data];
+  });
   assert.ok(await p.evaluate(() => window.overGap));
-  assert.deepEqual(await p.evaluate(() => window.copiedPixel), [17, 17, 17, 255]);
+  assert.deepEqual(pixel, [17, 17, 17, 255]);
 }));
 
 test('lighting, overlapping highlights, text and links survive paging out', () => visit('layers', async p => {
