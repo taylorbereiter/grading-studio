@@ -3,14 +3,20 @@
 // asks for them by name. Before that (or in a test page without them) a screen gets null and shows nothing for them.
 import { useEffect, useState } from 'preact/hooks';
 
-let api = null;
+let api = null, revision = 0;
 const told = new Set();
-export function provideSaving(a) { api = a; told.forEach(f => f()); }
+export function provideSaving(a) { api = a; changedSaving(); }
 export const saving = () => api;
 // Draws again when the controls arrive or say something changed (the Google line's state, a sync finished).
-export function changedSaving() { told.forEach(f => f()); }
+export function changedSaving() { revision++; told.forEach(f => f()); }
 export function useSaving() {
-  const [, again] = useState(0);
-  useEffect(() => { const f = () => again(n => n + 1); told.add(f); return () => told.delete(f); }, []);
+  const [, update] = useState(revision);
+  useEffect(() => {
+    const read = () => update(revision);
+    told.add(read);
+    // A folder check can finish between drawing the card and subscribing after paint.
+    read();
+    return () => told.delete(read);
+  }, []);
   return api;
 }
