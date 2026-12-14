@@ -1343,7 +1343,7 @@ html.still .pdflk-play{animation:none}
   .mk-list .mk-lfoot{display:flex}
   .mk-sbody{padding:8px 10px}
 }
-@media (max-width:559px){
+@media (max-width:519px),(max-width:559px) and (min-height:431px){
   .mk-body,.markscreen.solo .mk-body,:root[data-mkfs] .mk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.3fr) minmax(0,1fr)}
   .markscreen.nor .mk-body{grid-template-rows:minmax(0,1fr)}
   .mk-top .tabs .tab{padding:0 7px;font-size:var(--t2)}
@@ -1377,7 +1377,7 @@ html.still .pdflk-play{animation:none}
   .mk-paper .pg:has(.mk-lchip){margin-bottom:88px}
   .mk-paper .pg .mk-lchip{bottom:auto;top:calc(100% + 50px);left:0}
 }
-@media (min-width:560px) and (max-width:879px) and (max-height:430px){
+@media (min-width:520px) and (max-width:879px) and (max-height:430px){
   .mk-top{flex-wrap:nowrap;gap:4px}
   .mk-top .tabs{order:0;flex:1 1 260px}
   .mk-top .tabs .tab{padding:0 6px;font-size:var(--t2)}
@@ -1386,6 +1386,11 @@ html.still .pdflk-play{animation:none}
   .mk-prog [data-fulltop]{display:none}
   .mk-sbody{gap:6px}
 }
+@media (min-width:520px) and (max-width:580px) and (max-height:430px){
+  .mk-top .mk-title{flex:1 1 38px}
+  .mk-top .tabs{flex:0 1 224px}
+  .mk-top .tabs .tab{padding:0 4px}
+}
 /* On a short cover the zoom percentage opens the View row. Pinch is always available. */
 @media (max-width:639px) and (max-height:640px) and (pointer:coarse){
   .mk-mid .mk-view{display:flex;position:absolute;left:4px;bottom:4px;height:44px;width:46px;padding:0;font-size:var(--t1)}
@@ -1393,6 +1398,14 @@ html.still .pdflk-play{animation:none}
   .mk-mid .mk-zoom{align-self:end;max-width:calc(100% - 56px);margin-right:3px}
   .mk-sbody{gap:6px;padding-block:4px}
 }
-@media (max-width:559px) and (max-height:640px){
+@media (max-width:519px) and (max-height:640px),(max-width:559px) and (min-height:431px) and (max-height:640px){
   :root[data-mkfs] .markscreen:not(.nor) .mk-body{grid-template-rows:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:519px) and (max-height:559px){
+  .mk-top{padding-block:1px;row-gap:0}
+  .mk-acts{padding-block:0}
+  .mk-top .tabs{padding-block:1px}
+  .mk-top .tabs .tab{height:38px}
+  :root[data-mkfs=compact] .markscreen[data-tab=mark]:not(.solo) .mk-fstab{top:1px}
+  .mk-side .foot{padding-block:2px}
 }

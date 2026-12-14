@@ -8,7 +8,9 @@ const { appReady, openZip, settle } = require('../../../test/helpers/app.js');
 const { makePaper, zipOf } = require('../../../test/helpers/fixtures.js');
 
 const h = harness(before, after);
-const sizes = [[382, 580, 618], [594, 368, 406], [669, 867, 902], [951, 585, 620], [385, 571, 609]];
+// Include nearby widths and heights for different toolbar sizes and split windows.
+const sizes = [[382, 580, 618], [594, 368, 406], [669, 867, 902], [951, 585, 620],
+  [360, 520], [412, 640], [640, 800], [700, 820], [900, 540], [1000, 600], [385, 571, 609]];
 async function phone() {
   const p = await h.fresh(382, {}, bookSeed().ls);
   await p.emulateTimezone('UTC'); // The fixture's morning lesson is next at the frozen time.
@@ -54,15 +56,16 @@ test('Today, To do, class list and supporting pages fit both bar heights, with w
     for (const [route, ...buttons] of [
       ['home', '[data-hbring]'], ['todo', '[data-td-new]', '[data-td-view]'], ['todo/week', '[data-td-view]'],
       ['classes', 'main a[href="#/class/c1"]'], ['more', 'main .seg button'], ['school', '[data-schadd]'],
-      ['time', '[data-tk-prev]'], ['help', '.hlpfind input'], ['help/keys', 'main h1']
+      ['time', '[data-tk-prev]'], ['help', '.hlpfind input'], ['help/keys', 'main h1'],
+      ['library', 'main [role=tab][aria-selected=true]']
     ]) {
       await h.open(p, route);
-      for (const [w, small, large] of sizes) for (const height of [small, large]) {
+      for (const [w, ...heights] of sizes) for (const height of heights) {
         await resize(p, w, height);
         await p.$eval('main', e => { e.scrollTop = 0; });
-        await check(p, ...buttons, w === 951 ? '.side .find' : '.tabbar button.tb');
+        await check(p, ...buttons, w > 800 ? '.side .find' : '.tabbar button.tb');
         if (route === 'home') {
-          if (w === 951) assert.ok(await p.evaluate(() => {
+          if (w > 800) assert.ok(await p.evaluate(() => {
             const classes = document.querySelector('.side .sclasses'), next = classes.nextElementSibling.nextElementSibling;
             return next.getBoundingClientRect().top > classes.lastElementChild.getBoundingClientRect().bottom;
           }), 'the lower navigation must clear the class list');
@@ -127,7 +130,7 @@ test('the class roster, student actions and every attendance choice are reachabl
     for (const [route, button] of [['class/c1', '[data-pick-name]'], ['class/c1/work', '[data-pick-name]'],
       ['class/c1/people', '[data-roster-find]'], ['class/c1/grades', '[data-book-more]']]) {
       await h.open(p, route);
-      for (const [w, small, large] of sizes) for (const height of [small, large]) {
+      for (const [w, ...heights] of sizes) for (const height of heights) {
         await resize(p, w, height);
         await reach(p, button);
         if (route.endsWith('/people')) {
@@ -206,9 +209,9 @@ async function paper() {
 test('compact marking keeps the student, paper position and open rubric draft across live folds', async () => {
   const p = await paper();
   try {
-    for (const [w, small, large] of sizes) for (const height of [small, large]) {
+    for (const [w, ...heights] of sizes) for (const height of heights) {
       await resize(p, w, height);
-      const cover = w < 640;
+      const cover = w < 640 && height <= 640;
       await check(p, '[data-setupopen]', '[data-next]', '[data-next-plain]', cover ? '.mk-view' : '[data-zoom0]', '[data-tool="pen"]',
         w < 880 ? '[data-fstab]' : '.mk-row.on');
       assert.ok(await p.$eval('.mk-paper', e => e.clientHeight >= 215));
@@ -216,7 +219,7 @@ test('compact marking keeps the student, paper position and open rubric draft ac
       assert.ok(await p.$eval('[data-tool="pen"]', b => b.offsetHeight >= 40));
       assert.ok(await p.$$eval('.mk-paper .rchip', bars => bars.length && bars.every(b =>
         b.getBoundingClientRect().top >= b.closest('.pg').querySelector('canvas').getBoundingClientRect().bottom)));
-      if (cover && height === small) {
+      if (cover && height === heights[0]) {
         await p.tap('.mk-view');
         await check(p, '[data-zoom0]');
         await p.tap('.mk-view');
