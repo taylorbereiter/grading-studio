@@ -29,7 +29,7 @@ export function addPlanCommands() {
 // The Planner folder as one command (src/planner/rail.js): Link it, give permission again, or look in it, as it stands now.
 let folderCmd = null;
 export async function addFolderCommand() {
-  if (!('showDirectoryPicker' in window)) return;
+  if (typeof window.showDirectoryPicker !== 'function') return;
   const f = await plannerFolder().catch(() => null), how = !f ? 'link' : f.ok ? 'look' : 'permit';
   if (folderCmd) folderCmd();
   folderCmd = addCommand({ id: 'plan-folder', label: () => t(how === 'link' ? 'prefs.pf_link' : how === 'look' ? 'prefs.pf_look' : 'prefs.pf_permit'), also: t('prefs.pf_h'), group: t('cmd.group_do'), icon: 'folder',

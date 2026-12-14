@@ -123,7 +123,7 @@ function LessonView({ p, l, slot, per, onOpenSlide, onStep }) {
           {s.notes && <p class="notes" data-raw>{s.notes}</p>}
           {!s.notes && s.body && <p class="mute body" data-raw>{lines(s.body).slice(0, 3).map(plain).join(' · ')}</p>}</div>
         <button type="button" class="thumb" onClick={() => onOpenSlide(i)} aria-label={t('plan.open_slide', { n: i + 1 })} data-slide-i={i}>
-          <Slide slide={s} lesson={l} plan={p} width={300} />
+          <Slide slide={s} lesson={l} plan={p} width={300} fill />
           {(s.talk || []).length > 0 && <span class="talkn"><Icon name="comment" size="xs" />{s.talk.length}</span>}
         </button>
       </li>)}</ol>

@@ -84,7 +84,10 @@ function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, f
   const way = v => { setPts(v); if (v) prefs.set('gs.listPts', true); else prefs.del('gs.listPts'); };
   const count = k => batch.students.filter(st => LF_MATCH[k](st, batch, fm)).length;
   // Enter in the find box opens the first match; Esc clears it
-  const findKey = e => { if (e.key === 'Enter' && rows[0]) { e.preventDefault(); onPick(rows[0].i); e.currentTarget.blur(); } if (e.key === 'Escape') { e.preventDefault(); setQ(''); e.currentTarget.blur(); } };
+  const findKey = e => {
+    if (e.key === 'Enter' && rows[0]) { e.preventDefault(); onPick(rows[0].i); TB?.closeList(); e.currentTarget.blur(); }
+    if (e.key === 'Escape') { e.preventDefault(); if (!q) TB?.closeList(); setQ(''); e.currentTarget.blur(); }
+  };
   return <aside class={'mk-list' + (fold ? ' fold' : '')} aria-label={t('mark.students')}>
     <div class="mk-lhead mute"><span>{anonOn() ? t('mark.hn_head') : t('mark.papers', { n: batch.students.filter(st => st.files.length).length })}</span>{missing > 0 && <span>{t('mark.missing_n', { n: missing })}</span>}</div>
     <div ref={box} class="mk-find" onKeyDown={findKey}><TextInput icon="search" label={t('mark.find')} placeholder={t('mark.find')} value={q} onInput={setQ} /></div>
@@ -99,7 +102,7 @@ function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, f
       <IconButton icon={fold ? 'chr' : 'chl'} size="sm" label={t(fold ? 'mark.list_keep' : 'mark.list_fold')} kbd="[" onClick={() => setFold(!fold)} data-listfold={fold ? '' : undefined} />
     </div>
     <ol ref={rowsRef} class="mk-rows">{rows.map(({ st, i, name }) => { const sc = rowScore(st, pts, fm), fl = flagged(st, batch);
-      return <li><button type="button" class={'mk-row' + (i === cur ? ' on' : '')} aria-current={i === cur ? 'true' : undefined} onClick={() => onPick(i)} data-st={i} title={fold ? name : undefined}>
+      return <li><button type="button" class={'mk-row' + (i === cur ? ' on' : '')} aria-current={i === cur ? 'true' : undefined} onClick={() => { onPick(i); TB?.closeList(); }} data-st={i} title={fold ? name : undefined}>
         <Avatar name={name} size="sm" /><span class="nm" data-raw>{name}</span>{fl && <span class="bang" title={t('mark.lf_flagged')} aria-label={t('mark.lf_flagged')}>!</span>}
         {st.grade.status === 'late' && <span class="pill">{t('mark.late')}</span>}
         {AN[st.grade.anchor] && <span class="pill anch" title={t('mark.an_tag', { lv: t(AN[st.grade.anchor]) })} data-anchtag>{t(AN[st.grade.anchor]).toLowerCase()}</span>}
@@ -230,6 +233,7 @@ function SideRubric({ st, onSetup }) {
 
 function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, zoomAnchor }) {
   const st = batch.students[cur], [got, setGot] = useState(() => peekPages(st)), area = useRef(null), [size, setSize] = useState([0, 0]), was = useRef(null);
+  const reading = useRef(null), lastScroll = useRef({});
   useEffect(() => (PL && area.current ? PL.watchMod(area.current) : undefined), [!!PL]);
   useEffect(() => {
     // Cached/prefetched students swap immediately with zero loading-spinner flash; same student after a file change stays steady.
@@ -238,6 +242,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     const cached = changedSt ? peekPages(st) : null;
     if (changedSt) {
       setGot(cached);
+      Object.assign(lastScroll.current, { top: 0, left: 0, applied: 0 });
       if (area.current) { area.current.scrollTop = 0; area.current.scrollLeft = 0; }
     }
     was.current = [batch, cur, ver];
@@ -247,28 +252,60 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     return () => { live = false; };
   }, [batch, cur, ver]);
   useEffect(() => (PL ? PL.prefetchSoon(batch, cur, got, size, zoom, order) : undefined), [!!PL, got, cur, size[0], size[1], zoom, order]);
-  // Apply the zoom scroll anchor in the same layout phase after child <Page> canvases resize — zero 1-frame jump or 250ms snap-back.
+  // A fold changes the fit scale. Keep the same point on the visible page at the top of the paper, even
+  // halfway through a multi-page file. Headers, spaces between pages and other files don't scale with it.
   useLayoutEffect(() => {
-    const el = area.current, a = zoomAnchor && zoomAnchor.current;
-    if (!el || !a || Date.now() - a.t > 240) return;
+    const el = area.current, here = reading.current, a = zoomAnchor && zoomAnchor.current;
+    reading.current = null;
+    if (!el) return;
+    state().activeEditor?.fit?.();
+    const pos = lastScroll.current = { w: el.clientWidth, h: el.clientHeight };
+    if (here && here.canvas.isConnected) {
+      const r = here.canvas.getBoundingClientRect(), p = el.getBoundingClientRect();
+      el.scrollTop = pos.top = el.scrollTop + r.top - p.top + here.y * r.height;
+      if (here.x != null) el.scrollLeft = pos.left = el.scrollLeft + r.left - p.left + here.x * r.width;
+      pos.applied = el.scrollTop;
+      return;
+    }
+    if (!a || Date.now() - a.t > 240) return;
     el.scrollTop = Math.max(0, a.fy * el.scrollHeight - a.ay);
     el.scrollLeft = Math.max(0, a.fx * el.scrollWidth - a.ax);
   }, [zoom, size[0], size[1]]);
   // a finger moves the page once a pencil has been used, two pinch to zoom, a palm does nothing (src/touch.js)
   const zr = useRef(zoom); zr.current = zoom;
-  useEffect(() => area.current && installTouch(area.current, { zoom: () => zr.current, setZoom: onZoom, commit: () => { if (MK) MK.M.commit(); } }), []);
+  useEffect(() => area.current && installTouch(area.current, { zoom: () => zr.current, setZoom: onZoom, commit: () => { if (MK) MK.M.commit(); },
+    selecting: () => { const s = state(); return s.tool === 'select' && !s.selected && !s.activeEditor && !s.scorePlacing && !MK?.M.stampTool(); } }), []);
   useEffect(() => {
     const el = area.current; if (!el) return;
     let raf = 0;
+    // When the view grows, the browser can clamp scrollTop before ResizeObserver runs.
+    // Remember the requested line until the reader scrolls again, even if both pages fit.
+    const remember = () => {
+      const pos = lastScroll.current;
+      if (pos.w !== el.clientWidth || pos.h !== el.clientHeight || pos.applied === el.scrollTop) return;
+      pos.top = el.scrollTop; pos.left = el.scrollLeft; pos.applied = null;
+    };
     const measure = () => {
       raf = 0;
       const cs = getComputedStyle(el), w = el.clientWidth - (parseFloat(cs.paddingLeft) || 18) - (parseFloat(cs.paddingRight) || 18), h = el.clientHeight;
+      const pos = lastScroll.current, top = pos.top ?? el.scrollTop, left = pos.left ?? el.scrollLeft;
+      if (pos.w && (pos.w !== el.clientWidth || pos.h !== h) && top > 0) {
+        const p = el.getBoundingClientRect();
+        for (const canvas of el.querySelectorAll('.doc:not(.in-sp) canvas[data-page]')) {
+          const r = canvas.getBoundingClientRect(), dy = top - el.scrollTop + p.top - r.top;
+          if (dy >= 0 && dy < r.height) {
+            reading.current = { canvas, y: dy / r.height, x: left > 0 ? (left - el.scrollLeft + p.left - r.left) / r.width : null };
+            break;
+          }
+        }
+      }
       setSize(prev => (prev[0] === w && prev[1] === h ? prev : [w, h]));
     };
     measure();
+    el.addEventListener('scroll', remember);
     const ro = new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(measure); });
     ro.observe(el);
-    return () => { ro.disconnect(); if (raf) cancelAnimationFrame(raf); };
+    return () => { el.removeEventListener('scroll', remember); ro.disconnect(); if (raf) cancelAnimationFrame(raf); };
   }, []);
   // until the effect above has run for a newly opened student, what was got is the last student's
   const fresh = !!was.current && was.current[0] === batch && was.current[1] === cur, gotNow = fresh ? got : null;
@@ -517,6 +554,7 @@ export default function MarkScreen({ route, classes }) {
   const openOn = i => { pick(i); go('mark', id, ''); };
   // A student's files changed (mark/change.js through mark/fileui.jsx, loaded with the tools): the paper opens again.
   const [FU, setFU] = useState(null), [ver, setVer] = useState(0), [carried, setCarried] = useState(false), [light, setLight] = useState(false), [rescans, setRescans] = useState(false);
+  const [viewOpen, setViewOpen] = useState(false);
   useEffect(() => setCarried(!!(w && w.carried)), [w]);
   useEffect(() => { if (!w || !MK) return; let live = true;
     PARTS.fileui().then(m => { if (!live) return; m.wire(MK.M, i => { if (i >= 0) pickRef.current(i); setVer(v => v + 1); }, spCtl); setFU(m); m.takeSplit(); m.pdfAuto(); m.impAutoNow();
@@ -641,10 +679,12 @@ export default function MarkScreen({ route, classes }) {
       : tab !== 'mark' && !solo ? (out && MK ? <div class="mk-outwrap"><out.Out tab={tab} sub={route.params.sub} ai={assistant().name} E={out.E} cur={cur} onOpen={openOn} onShare={openShare} onSheet={() => go('mark', id, 'grades')} rescans={FU ? FU.rescanList() : []} onRescans={() => setRescans(true)} onCovers={checkCovers} view={askV} /></div> : <div class="loading" aria-busy="true" aria-label={t('mark.reading')} />)
       : <><div class="mk-body">
         {!solo && <StudentList batch={w.batch} cur={cur} onPick={pick} onReport={rep ? () => setRepList(true) : null} lf={lf} setLf={setLf} fold={fold} setFold={setFold} fm={fm} onHide={MK ? () => hideNames() : null} onShuffle={() => hideNames(true)} />}
-        <div class="mk-mid">
+        <div class="mk-mid" data-view-open={viewOpen ? '' : undefined}>
           {MK && <MK.Tools />}
           <Paper batch={w.batch} cur={cur} zoom={zoom} ver={ver} FU={FU} ctl={spCtl} onSp={setSp} onZoom={zoomTo} onSetup={openSetup} order={order} zoomAnchor={zoomAnchor} />
           {FU && light && <FU.LightPanel onClose={() => setLight(false)} />}
+          <button type="button" class="btn mk-view" aria-label={t('mark.view_tools')} title={t('mark.view_tools')}
+            aria-expanded={String(viewOpen)} onClick={() => setViewOpen(!viewOpen)}>{t('mark.zoom', { n: Math.round(zoom * 100) })}</button>
           <Rove class="mk-zoom" role="toolbar" aria-label={t('mark.view_tools')}>{sp.n > 0 && <IconButton icon="slides" label={t('mark.sp_open')} kbd="B" aria-pressed={sp.shown ? 'true' : 'false'} onClick={() => spCtl.current && spCtl.current.toggle()} data-spbtn />}{noR && <IconButton icon="chl" label={t('mark.panel_show')} kbd="]" onClick={() => setPanel(false)} data-panelshow />}{FU && FU.rescanCount() > 0 && <IconButton icon="flag" label={t('mark.rs_title_n', { n: FU.rescanCount() })} title={t('mark.rs_title_n', { n: FU.rescanCount() })} onClick={() => setRescans(true)} data-rescans />}{FU && <IconButton icon="sun" label={t('mark.l_title')} aria-pressed={light ? 'true' : 'false'} onClick={() => setLight(v => !v)} data-light />}{TB && <TB.FullBtn />}<IconButton icon="minus" label={t('mark.zoom_out')} onClick={() => zoomTo(Math.round((zoom - 0.1) * 10) / 10)} />
             <button type="button" class="mk-z0" title={t('mark.zoom_reset', { key: pieces('mod+0').join(' ') })} onClick={() => zoomTo(1)} data-zoom0>{t('mark.zoom', { n: Math.round(zoom * 100) })}</button>
             <IconButton icon="plus" label={t('mark.zoom_in')} onClick={() => zoomTo(Math.round((zoom + 0.1) * 10) / 10)} /></Rove>

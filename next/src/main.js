@@ -1,6 +1,7 @@
 // The new Grading Studio. The theme is already on (next/index.html sets it before anything is drawn); this asks for the writing
 // lock, draws the shell, and looks for updates. While the sample is open but not made yet, it makes it first (whole/sample-build.js).
 import { h, render } from 'preact';
+import './shared/phone.js';
 import { start } from './shared/lock.js';
 import { applyLook, savedLook } from './services/theme.js';
 import { applySize } from './services/size.js';
@@ -15,6 +16,7 @@ import { loadLanguage } from './app/language.js';
 // ?keys=1 shows every line as its key, so a check can find words that did not come through t() (next/test/browser/shell.test.js).
 if (/[?&]keys=1(&|$)/.test(location.search)) setMode('keys');
 applyLook(savedLook()); applySize();
+if (window.visualViewport && matchMedia('(pointer:coarse)').matches) import('./app/viewport.js');
 // A browser nobody has used yet (no library at all, as the current app's src/app/library.js fresh) is asked three questions (app/screens/welcome.jsx).
 const fresh = (() => { try { return localStorage.getItem('gs.lib') == null && !localStorage.getItem('gs.gEmail'); } catch { return false; } })();
 loadLanguage().then(() => {

@@ -28,7 +28,7 @@ import {
 
 const SYNC_NAME = 'grading-studio-sync.json';
 // A phone's screen (src/phone.js PHONE): it sends no papers and makes no copies of big lessons for itself.
-export const PHONE = typeof screen !== 'undefined' && (() => { try { const k = localStorage.getItem('gs.phone'); if (k === '1' || k === '0') return k === '1'; return Math.min(screen.width, screen.height) < 600 && matchMedia('(pointer: coarse)').matches; } catch { return false; } })();
+import { PHONE } from '../shared/phone.js'; export { PHONE };
 const engine = () => import('../engines/merge.js');
 export const S = { state: '', busy: null, again: false, file: null, libVer: 0, onDone: new Set() };
 const coord = (k, v) => { try { lsSet(k, JSON.stringify(v)); } catch (e) { if (e && e.name === 'ReadOnly') throw e; } };

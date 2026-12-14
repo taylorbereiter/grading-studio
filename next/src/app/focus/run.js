@@ -4,7 +4,7 @@
 // music while a session's clock runs. The session itself is gsp.focusRun, which the current app's pages and its Planner share,
 // so a session started in one carries on in the others. The shell loads this a moment after the first screen (app/focus/bus.js).
 import { h, render } from 'preact';
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useLayoutEffect } from 'preact/hooks';
 import { engine as E, focusRead, focusHooks, planStep, planFlush } from '../../students/focus.js';
 import { cardOf } from '../../students/counts.js';
 import { onSaved } from '../../shared/saved.js';
@@ -98,7 +98,8 @@ export function draw() { drawPanel(); title(); syncMusic(); focusChanged(); }
 const navs = new Set();
 export function Nav() {
   const [, bump] = useState(0);
-  useEffect(() => { const f = () => bump(n => n + 1); navs.add(f); return () => navs.delete(f); }, []);
+  // The first read may finish between mounting the empty slot and the next paint.
+  useLayoutEffect(() => { const f = () => bump(n => n + 1); navs.add(f); return () => navs.delete(f); }, []);
   return data ? h(FocusNav, { ui, draw }) : null;
 }
 
