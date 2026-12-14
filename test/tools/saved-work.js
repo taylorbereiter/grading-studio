@@ -208,10 +208,14 @@ const folderTree = page => page.evaluate(async () => {
 // Like inProfile, but keeps the profile afterwards.
 async function inProfile2(dir, fn) { const browser = await launch({ userDataDir: dir, keepProfile: true }); try { return await fn(browser.defaultBrowserContext()); } finally { await browser.close(); } }
 async function inProfile(dir, fn) { const browser = await launch({ userDataDir: dir }); try { return await fn(browser.defaultBrowserContext()); } finally { await browser.close(); fs.rmSync(dir, { recursive: true, force: true }); } }
-// Google, as far as main's sync uses it, played in the page: a sign-in that answers at once, Drive's hidden folder always empty,
-// and every upload kept. Nothing leaves the computer. D.body is the last sync file sent.
+// Drive starts empty. Main reads the Planner file's version even on its first sync, and may sync
+// again after signing in automatically. Keep each file and its version for those reads.
 async function fakeDrive(page) {
-  const D = { body: null };
+  const files = new Map(), D = { body: null };
+  function write(file, body) {
+    file.body = body; file.version++;
+    if (file.name === 'grading-studio-sync.json') { D.body = body; D.onSync?.(); }
+  }
   await page.evaluateOnNewDocument(() => {
     window.google = { accounts: { oauth2: { initTokenClient: o => ({ requestAccessToken: () => setTimeout(() => o.callback({ access_token: 'tok', expires_in: 3600, scope: o.scope }), 10) }), revoke: () => {} } } };
   });
@@ -222,13 +226,31 @@ async function fakeDrive(page) {
     const json = o => r.respond({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(o) });
     if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' });
     if (/\/about\?/.test(u)) return json({ user: { emailAddress: 'teacher@example.com' } });
-    if (/drive\/v3\/files\?/.test(u) && r.method() === 'GET') return json({ files: [] });
-    if (/upload\/drive\/v3\/files/.test(u)) {   // a new file (multipart) or a file sent again (media): keep the sync file
-      const t = r.postData() || await r.fetchPostData() || '', i = t.indexOf('{"app":"Grading Studio sync"');
-      if (i >= 0) D.body = /uploadType=multipart/.test(u) ? t.slice(i, t.lastIndexOf('}') + 1) : t.slice(i);
-      return json({ id: 'f' + Math.random().toString(36).slice(2), version: '1' });
+    const url = new URL(u), id = url.pathname.split('/').pop(), file = files.get(id);
+    if (id === 'files' && r.method() === 'GET') {
+      const q = url.searchParams.get('q') || '';
+      return json({ files: [...files].filter(([, f]) => q.includes("name='" + f.name + "'")).map(([id]) => ({ id })) });
     }
-    return json({});
+    if (file && r.method() === 'GET') {
+      if (url.searchParams.get('alt') === 'media') return r.respond({ status: 200, headers: cors, contentType: 'application/json', body: file.body });
+      return json({ id, version: String(file.version) });
+    }
+    if (/upload\/drive\/v3\/files/.test(u)) {
+      const t = r.postData() || await r.fetchPostData();
+      if (r.method() === 'POST') {
+        const form = await new Response(t, { headers: { 'Content-Type': r.headers()['content-type'] } }).formData();
+        const { name } = JSON.parse(await form.get('metadata').text()), body = await form.get('file').text();
+        const id = 'f' + (files.size + 1), created = { name, version: 0 };
+        write(created, body);
+        files.set(id, created);
+        return json({ id });
+      }
+      if (file && r.method() === 'PATCH') {
+        write(file, t);
+        return json({ id, version: String(file.version) });
+      }
+    }
+    return r.respond({ status: 404, headers: cors, body: 'Unknown Drive request' });
   })().catch(e => r.respond({ status: 500, body: String(e) }).catch(() => {})));
   return D;
 }
@@ -358,9 +380,19 @@ async function nextLegs(old) {
         await q.waitForFunction(async N => { try { let d = await (await navigator.storage.getDirectory()).getDirectoryHandle('Linked'); try { d = await d.getDirectoryHandle('Grading Studio'); } catch {} return (await (await (await d.getFileHandle('library.json')).getFile()).text()).includes(N); } catch { return false; } }, { polling: 250, timeout: 90000 }, NAME);   // not swallowed: a folder that never got the rename is a failure, said as one
         await q.evaluate(() => window.__gs.folderWait().then(async function w(s, i = 0) { if (s !== 'busy') return s; if (i > 11) throw new Error('main’s linked folder was still busy after two minutes'); return w(await window.__gs.folderWait(), i + 1); }));
         const folder = await folderTree(q);
-        // Main's own sync, Drive played here with nothing in it yet, so what goes up is built from this browser's storage alone.
-        D.body = null; await q.evaluate(async () => { await window.__gs.gIn(); await window.__gs.syncNow(); });
+        // Automatic sync may already have uploaded the edits. If it is still busy, syncNow queues
+        // the edited copy and returns the earlier sync's promise. Observe that upload without retrying.
+        const hasEdits = () => {
+          const sent = D.body && JSON.parse(D.body);
+          return sent?.app === 'Grading Studio sync' && sent.work?.['gs.b.' + ids.A]?.s?.[who]?.g?.comment === COMMENT && sent.lib?.classes?.[0]?.name === NAME;
+        };
+        await q.evaluate(async () => { await window.__gs.gIn(); await window.__gs.syncNow(); });
+        if (!hasEdits()) await new Promise(done => {
+          const timer = setTimeout(done, 10000);
+          D.onSync = () => { if (hasEdits()) { clearTimeout(timer); done(); } };
+        });
         if (!D.body) throw new Error('main’s pages sent no sync file: ' + await q.evaluate(() => JSON.stringify({ say: (document.querySelector('[data-sync], #syncState, .gline') || {}).textContent, at: localStorage.getItem('gs.syncAt'), em: localStorage.getItem('gs.gEmail') })));
+        if (!hasEdits()) throw new Error('main’s Drive sync file did not contain both the saved comment and the class rename');
         const pay = D.body;
         await q.goto(place.url('blank'));
         return { who, kept: await snapshot(q), folder, pay };
