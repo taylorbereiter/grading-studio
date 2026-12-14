@@ -14,6 +14,8 @@ import './lines.js';
 import './setup-lines.js';
 import './paper-lines.js';
 import { micFor } from './dictate.js';
+import { input, refocus } from './focus.js';
+import { touchMenu } from './touch.js';
 
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 const button = (cls, attrs, text) => { const b = el('button', cls, { type: 'button', ...attrs }); if (text != null) b.textContent = text; return b; };
@@ -179,13 +181,13 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
   /* comments: real Word comments, in the margin beside their words */
   const paint = () => W.wNotesPaint(w, page, aside);
   const pop = (near, text, isNew, done) => {
-    for (const p of wdoc.querySelectorAll('.pop')) p.remove();
+    for (const p of wdoc.querySelectorAll('.pop')) { p.querySelector('.micat')?.stop(); p.remove(); }
     const box = el('div', 'pop wpop', { role: 'dialog', 'aria-label': t(isNew ? 'mark.new_comment' : 'mark.comment') });
     const lbl = el('div', 'lbl'); lbl.textContent = t(isNew ? 'mark.new_comment' : 'mark.comment');
     const ta = el('textarea', '', { placeholder: t('mark.comment_ph'), 'aria-label': t('mark.comment'), 'data-raw': '' }); ta.value = text || '';
     const bankL = el('div', 'lbl'); bankL.textContent = t('mark.saved_comments');
-    const chips = el('div', 'chips'), foot = el('div', 'row');
-    foot.append(button('btn', { 'data-a': 'star', title: t('mark.save_reuse_tip') }, t('mark.save_reuse')), micFor(ta), el('span', 'sp'));
+    const chips = el('div', 'chips'), foot = el('div', 'row'), mic = micFor(ta);
+    foot.append(button('btn', { 'data-a': 'star', title: t('mark.save_reuse_tip') }, t('mark.save_reuse')), mic, el('span', 'sp'));
     if (!isNew) foot.append(button('btn', { 'data-a': 'del' }, t('mark.delete')));
     foot.append(button('btn primary', { 'data-a': 'ok' }, t('mark.done')));
     loadBank(); const bank = () => state().bank || [];
@@ -196,9 +198,9 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
     const H = wdoc.getBoundingClientRect(), N = near.getBoundingClientRect();
     box.style.left = clamp(N.left - H.left, 0, Math.max(0, H.width - box.offsetWidth)) + 'px';
     box.style.top = (N.bottom - H.top + 8) + 'px';
-    ta.focus({ preventScroll: true });
+    refocus(ta, { preventScroll: true });
     let over = false;
-    const close = v => { if (over) return; over = true; box.remove(); done(v); };
+    const close = v => { if (over) return; over = true; mic.stop(); box.remove(); done(v); };
     box.addEventListener('mousedown', e => e.stopPropagation());
     box.addEventListener('mouseup', e => e.stopPropagation());
     box.addEventListener('keydown', e => {
@@ -211,7 +213,7 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
       const x = e.target.closest('[data-x]');
       if (x) { const gone = bank()[+x.dataset.x]; keepBank(t('mark.bank_remove'), l => l.filter(c => c !== gone), drawChips); return; }
       const ch = e.target.closest('.chip');
-      if (ch) { const txt = bank()[+ch.dataset.i]; ta.value = ta.value.trim() ? ta.value.trim() + ' ' + txt : txt; ta.focus(); return; }
+      if (ch) { const txt = bank()[+ch.dataset.i]; ta.value = ta.value.trim() ? ta.value.trim() + ' ' + txt : txt; refocus(ta); return; }
       const a = e.target.closest('[data-a]'); if (!a) return;
       if (a.dataset.a === 'star') { const txt = ta.value.trim(); if (txt && !bank().includes(txt)) keepBank(t('mark.save_reuse'), l => (l.includes(txt) ? l : [txt, ...l]), () => { drawChips(); toast(t('mark.bank_saved')); }); }
       if (a.dataset.a === 'ok') close(ta.value.trim());
@@ -252,9 +254,14 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
     if (W.wComments(w) === false) { if (bNote) bNote.remove(); }
     else {
       paint();
+      // A native selection may be followed by a compatibility mouseup. A short
+      // tap with Comment still works, as does Comment on the file's bar.
+      let selecting = false;
+      page.addEventListener('pointerdown', () => { selecting = false; });
       page.addEventListener('mouseup', e => {
         if (e.button !== 0 || editing || e.target.closest('.wchk')) return;
         const sel = window.getSelection(), picked = sel && !sel.isCollapsed;
+        if (input.touch && (selecting || picked)) return;
         const hit = !picked && e.target.closest('[data-cm]');
         if (hit) return openComment(hit.dataset.cm.split(' ')[0]);
         if (state().tool !== 'note' || (!picked && e.target.closest('td.rcell'))) return;
@@ -263,6 +270,7 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
       });
       page.addEventListener('contextmenu', e => {
         if (editing || e.shiftKey) return;   // while typing, the browser's own menu (spelling) stays
+        if (touchMenu(e)) { selecting = true; return; }
         e.preventDefault();
         const sel = window.getSelection(), hit = sel.isCollapsed && e.target.closest('[data-cm]');
         if (hit) return openComment(hit.dataset.cm.split(' ')[0]);

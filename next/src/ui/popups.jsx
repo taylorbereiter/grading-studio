@@ -35,14 +35,14 @@ export function Tooltip({ text, kbd, children }) {
 // A menu from a button. items: [{ id, label, sub, icon, kbd, onSelect, disabled, checked }, { sep: true }, { heading }].
 // Keyboard: Enter, Space or Down opens on the first item, Up on the last; arrows move and wrap; Home and End; a letter jumps;
 // Escape closes and gives focus back to the button; Tab closes. trigger(props) draws the button.
-export function Menu({ trigger, items, label }) {
+export function Menu({ trigger, items, label, keepFocus }) {
   const [open, setOpen] = useState(false), btn = useRef(), box = useRef(), first = useRef(0), id = useId();
   const real = () => [...(box.current ? box.current.querySelectorAll('[role^="menuitem"]:not([aria-disabled="true"])') : [])];
-  const close = (refocus = true) => { setOpen(false); if (refocus && btn.current) btn.current.focus(); };
+  const close = (refocus = true) => { setOpen(false); if (refocus && btn.current && !keepFocus?.()) btn.current.focus(); };
   useLayoutEffect(() => {
     if (!open) return;
     place(box.current, btn.current);
-    const it = real(); if (it.length) it[first.current === -1 ? it.length - 1 : 0].focus({ preventScroll: true });
+    const it = real(); if (it.length && !keepFocus?.()) it[first.current === -1 ? it.length - 1 : 0].focus({ preventScroll: true });
     const away = e => { if (!box.current.contains(e.target) && !btn.current.contains(e.target)) close(false); };
     const reposition = () => {
       if (!box.current || !btn.current) return;

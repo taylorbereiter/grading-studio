@@ -474,6 +474,48 @@ test('Setup > Bring in files: each file sorted to its student by name, one given
   await ctx.close();
 });
 
+test('a ZIP dropped on another student’s row sorts student folders and adds loose papers to the chosen row', async t => {
+  const errors = [], ctx = await browser.createBrowserContext();
+  t.after(() => ctx.close());
+  const m = await page(ctx, errors);
+  await m.goto(srv.url + 'blank'); await plant(m, gradingSeed());
+  await m.goto(srv.url); await appReady(m); await openZip(m, zip);
+  const id = await m.evaluate(() => window.__gs.state().batch.id);
+  const many = zipOf({ 'Aria Testwell/Redo.pdf': await makePaper({ title: 'First revision' }), 'Cleo Fixture/Redo.pdf': await makePaper({ title: 'Second revision' }) });
+  const drop = (p, classic, bytes) => p.evaluate((classic, key, bytes) => {
+    const s = (classic ? window.__gs : window.__mark).state(), i = s.batch.students.findIndex(st => st.key === key);
+    if (i === s.cur) throw Error('expected a different row');
+    const target = document.querySelector(classic ? '#stuList .stu[data-i="' + i + '"]' : '.mk-row[data-st="' + i + '"]');
+    const dt = new DataTransfer();
+    dt.items.add(new File([new Uint8Array(bytes)], 'Revisions.zip', { type: 'application/zip' }));
+    target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  }, classic, KEY, [...bytes]);
+  // Classic offers the two matches before anything is added.
+  await drop(m, true, many);
+  await m.waitForSelector('#dlgBox select[data-row]');
+  const picks = (p, sel) => p.$$eval(sel, els => els.map(el => el.selectedOptions[0].textContent));
+  const expected = await picks(m, '#dlgBox select[data-row]');
+  assert.deepEqual(expected, ['1. Aria Testwell', '3. Cleo Fixture']);
+  await m.close();
+  const p = await page(ctx, errors);
+  await p.goto(srv.url + 'next/#/mark/' + encodeURIComponent(id));
+  await p.waitForFunction(() => window.__mark?.ready && window.__mark.read && document.querySelector('[data-addmenu]'));
+  if (await p.$('[data-repx]')) await p.click('[data-repx]');
+  await drop(p, false, many);
+  await p.waitForFunction(() => document.querySelector('[data-bfgo]') || window.__mark.state().batch.students.some(st => st.files.some(f => f.name === 'Revisions.zip')));
+  assert.deepEqual(await picks(p, '[data-bfto]'), expected);
+  await p.click('[data-bfgo]');
+  await p.waitForFunction(() => window.__mark.ready && window.__mark.state().batch.students.filter(s => s.files.some(f => f.name === 'Redo.pdf')).length === 2);
+  const recipients = name => p.evaluate(n => window.__mark.state().batch.students.filter(s => s.files.some(f => f.name === n)).map(s => s.key), name);
+  assert.deepEqual(await recipients('Redo.pdf'), ['Aria Testwell', 'Cleo Fixture']);
+  await drop(p, false, zipOf({ 'Loose.pdf': await makePaper({ title: 'Loose paper' }) }));
+  await p.waitForFunction(() => window.__mark.state().batch.students.some(s => s.files.some(f => f.name === 'Loose.pdf')));
+  assert.deepEqual(await recipients('Loose.pdf'), [KEY]);
+  assert.deepEqual(await recipients('Revisions.zip'), []);
+  await p.evaluate(() => window.__mark.saved());
+  assert.deepEqual(errors, []);
+});
+
 // D-039 D-041 D-043 D-044 D-049: one student's files. A ZIP added to her opens and adds its files; a ZIP with a folder per student goes
 // to Bring in files; a file she added can be marked late from its tag and says it goes back with the export; Move to finds by the
 // start of a word, shows each student's file count and takes the top one on Enter. The current app finds all of it.

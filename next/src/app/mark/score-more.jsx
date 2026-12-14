@@ -8,6 +8,8 @@ import { Button, IconButton, Menu, Segmented, toast, HeldInput } from '../../ui/
 import { state, gradeOf, noScore, ibSetup, fmtNum, fmtPct, retakeRule, RETAKE_RULES } from '../../engines/gcore.js';
 import { t } from '../../i18n/t.js';
 import { useRove } from './rove.js';
+import { input } from './focus.js';
+import { revealEditor } from './touch.js';
 import * as C from './change.js';
 import './lines.js';
 import './setup-lines.js';
@@ -27,7 +29,13 @@ export function ScoreMore({ st }) {
   // The box a menu line opens takes the keyboard as it is drawn, not a moment later: a timer came after keys already typed on a busy
   // page and selected them, so the next key replaced them ("0." then "5" was kept as 5).
   const want = useRef(null);
-  useLayoutEffect(() => { const sel = want.current; if (!sel) return; const e = document.querySelector(sel); if (e) { want.current = null; e.focus(); e.select && e.select(); } });
+  useLayoutEffect(() => {
+    const sel = want.current; if (!sel) return;
+    const e = document.querySelector(sel); if (!e) return;
+    want.current = null;
+    if (input.touch) revealEditor(e);
+    e.focus({ preventScroll: input.touch }); e.select && e.select();
+  });
   if (!st || noScore(st)) return null;
   const g = st.grade, su = state().setup, rub = su.mode === 'rubric' && !ibSetup(), tries = g.tries || [];
   if (xcOpenFor && xcOpenFor !== st.key) xcOpenFor = null; if (pkOpenFor && pkOpenFor !== st.key) pkOpenFor = null;

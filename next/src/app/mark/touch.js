@@ -9,13 +9,55 @@
 // here runs for a mouse or a trackpad. installTouch(area, { zoom, setZoom, commit }) is called by the marking screen's paper; it returns
 // the function that takes it all away again.
 import { prefs } from '../../students/prefs.js';
+import { input, keepTyping } from './focus.js';
+
+// A touch on an editor control leaves the keyboard as it is. Cancel only the
+// default focus transfer, including the compatibility mousedown after a tap.
+// Mouse and keyboard activation on the very same device keep their normal route.
+export function listenForInput() {
+  const keep = e => {
+    if (!input.touch || e.target.closest('input,textarea,[contenteditable=true]')) return;
+    if (e.target.closest('.mk-paper .pop,.mk-paper .edbar,.mk-paper .edh,.qmned,.mk-cbox,.mk-cbank,.mk-notes,.mk-calc') ||
+        (keepTyping() && e.target.closest('.mk-tools,.mk-menu,.mk-fly')) ||
+        (document.activeElement?.matches('.tned') && e.target.closest('.pop[role=menu]'))) e.preventDefault();
+  };
+  const start = e => {
+    input.touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    if (e.target.closest?.('.mic')) input.micTouch = input.touch;
+    if (e.type === 'pointerdown') keep(e);
+  };
+  document.addEventListener('pointerdown', start, true);
+  document.addEventListener('keydown', start, true);
+  document.addEventListener('mousedown', keep, true);
+  return () => {
+    document.removeEventListener('pointerdown', start, true);
+    document.removeEventListener('keydown', start, true);
+    document.removeEventListener('mousedown', keep, true);
+  };
+}
+
+// A newly opened editor without autofocus can start below the fold. Reveal it
+// inside its own panel, without scrolling the paper or the window.
+export function revealEditor(el) {
+  const panel = el.closest('.qmbody,.mk-sbody');
+  if (!panel) return;
+  const r = el.getBoundingClientRect(), b = panel.getBoundingClientRect();
+  if (r.top < b.top || r.height > b.height) panel.scrollTop += r.top - b.top;
+  else if (r.bottom > b.bottom) panel.scrollTop += r.bottom - b.bottom;
+}
 
 export const touchMode = () => { const v = prefs.get('gs.touch', 'auto'); return v === 'move' || v === 'draw' ? v : 'auto'; };
 let penSeen = prefs.get('gs.penSeen', false) === true, penDown = 0, penUpAt = -1e9;   // a pencil used here once is remembered
 // For the checks: starting again as a browser that never saw a pencil.
 export function touchReset() { prefs.del('gs.penSeen'); penSeen = false; penDown = 0; penUpAt = -1e9; }
 
-export function installTouch(P, { zoom, setZoom, commit, selecting }) {
+// Safari may send a MouseEvent with no pointerType for a long touch. An explicit
+// pointer type wins, and a menu key or Shift+F10 clears the last touch on keydown.
+export function touchMenu(e) {
+  return e.pointerType ? e.pointerType === 'touch' || e.pointerType === 'pen' : e.sourceCapabilities?.firesTouchEvents ?? input.touch;
+}
+
+export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) {
   const tch = { f: new Map(), mode: '', z0: 1, d0: 0, glide: 0, v: [0, 0], last: 0, far: 0 };
   const fingerMoves = () => { const m = touchMode(); return m === 'move' || (m === 'auto' && penSeen); };
   const pts = () => [...tch.f.values()];
@@ -49,7 +91,7 @@ export function installTouch(P, { zoom, setZoom, commit, selecting }) {
       dropAll(); tch.mode = 'two'; tch.z0 = zoom(); tch.d0 = dist(); tch.v = [0, 0];
       e.stopPropagation(); e.preventDefault();
     } else if (tch.f.size > 2) { e.stopPropagation(); e.preventDefault(); }
-    else if (fingerMoves()) { tch.mode = 'one'; tch.v = [0, 0]; tch.far = 0; tch.last = e.timeStamp; commit(); e.stopPropagation(); e.preventDefault(); }
+    else if (fingerMoves() && !stamping()) { tch.mode = 'one'; tch.v = [0, 0]; tch.far = 0; tch.last = e.timeStamp; commit(); e.stopPropagation(); e.preventDefault(); }
     else {
       // On a small touch screen Select is the initial tool. Let a tap select a mark or open a note,
       // but a drag on blank paper must scroll even before a pencil has ever been used.
@@ -62,7 +104,6 @@ export function installTouch(P, { zoom, setZoom, commit, selecting }) {
     if (!tch.mode) {
       if (tch.pan && selecting() && Math.hypot(e.clientX - f.x, e.clientY - f.y) > 8) {
         tch.mode = 'one'; tch.far = 8; tch.v = [0, 0]; tch.last = e.timeStamp;
-        // The canvas still needs this move to cancel its long-press timer.
       }
       f.x = e.clientX; f.y = e.clientY; return;
     }
@@ -83,13 +124,25 @@ export function installTouch(P, { zoom, setZoom, commit, selecting }) {
     if (!tch.f.size) tch.mode = '';
     else if (tch.mode === 'two') tch.mode = 'lift';   // one of two fingers lifted: the other neither draws nor drags the page about
   };
-  // Stamp and long press open a menu under the finger. Its release belongs to the canvas,
-  // even when the browser would dispatch a second, compatibility click on a menu item.
-  const release = e => {
-    if (innerWidth < 1024 && e.target.tagName === 'CANVAS' && document.querySelector('.mk-menu')) e.preventDefault();
+  // The browser can also send contextmenu on a slow stroke. Catch it before the
+  // canvas or PDF link's right-click handler, leaving selectable text alone.
+  const context = e => {
+    if (!touchMenu(e) || !e.target.closest('canvas[data-page],.pg-link')) return;
+    e.preventDefault(); e.stopPropagation();
   };
+  // A menu or an editor can appear under the finger before the compatibility
+  // click. A lift must not choose a stamp, insert a saved comment or start typing.
+  const release = e => {
+    if (e.target.matches('canvas,.pg-link') && document.querySelector('.mk-menu,.mk-paper .pop,.mk-paper .ed')) e.preventDefault();
+  };
+  P.addEventListener('contextmenu', context, true);
   P.addEventListener('touchend', release, { passive: false });
   P.addEventListener('pointerdown', down, true);
   addEventListener('pointermove', move, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
-  return () => { cancelAnimationFrame(tch.glide); P.removeEventListener('touchend', release); P.removeEventListener('pointerdown', down, true); removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); };
+  return () => {
+    cancelAnimationFrame(tch.glide);
+    P.removeEventListener('contextmenu', context, true);
+    P.removeEventListener('touchend', release); P.removeEventListener('pointerdown', down, true);
+    removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true);
+  };
 }

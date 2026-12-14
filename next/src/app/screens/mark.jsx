@@ -14,15 +14,17 @@ import { addCommand } from '../../services/commands.js';
 import { forget } from '../../services/undo.js';
 import { assistant } from '../../services/assistant.js';
 import { openPages, peekPages, renderPage, fitScale } from '../mark/paper.js';
-import { installTouch } from '../mark/touch.js';
+import { installTouch, listenForInput } from '../mark/touch.js';
 import { use, gradeOf, maxPoints, fmtNum, state, rowSteps, rowTop, setupOver, DEFAULT_SETUP, SCALE12, SCALE_FIVES, noScore, xcSay, ibSetup, quizOn } from '../../engines/gcore.js';
 import { prefs } from '../../students/prefs.js';
 import { onSaved } from '../../shared/saved.js';
 import { shownName, anonOn, anonOrder, quizLabel } from '../../engines/gdraw.js';
 import '../mark/lines.js';
+import { flushOpen, setOpenWork, UnsavedPaper } from '../openwork.js';
 
+const saveOpen = () => (MK ? MK.M.saveNowDone() : Promise.resolve());
 // The checks' way in (next/test/browser/mark.test.js): the open work, drawing one page at a given scale, and waiting for a save.
-const seam = { state, gradeOf, renderPage, ready: false, maths: { state, gradeOf, setupOver, DEFAULT_SETUP, SCALE12, SCALE_FIVES, fmtNum }, saved: () => (MK ? MK.M.saveNowDone() : Promise.resolve()) };
+const seam = { state, gradeOf, renderPage, ready: false, maths: { state, gradeOf, setupOver, DEFAULT_SETUP, SCALE12, SCALE_FIVES, fmtNum }, saved: saveOpen };
 if (typeof window !== 'undefined') window.__mark = seam;
 
 const TABS = ['mark', 'grades', 'insights', 'examples', 'return'];
@@ -123,7 +125,7 @@ function Page({ pg, room, tall, zoom, FU, PL }) {
     pg.wrapEl = wrap.current; if (MK) MK.M.bind(pg, wrap.current);
     renderPage(pg, fitScale(pg, room, tall, (state().disp || {}).fit, zoom));
   }, [pg, room, tall, zoom]);
-  return <>{FU && pg.impTop && <FU.ImpNote pg={pg} />}{FU && <FU.ScanNote pg={pg} />}<div ref={wrap} class={'pg' + (pg.out ? ' out' : '')} data-tool={state().tool}><canvas ref={ref} data-page={pg.file.path + '|' + pg.idx} />{PL && <PL.PageLinks pg={pg} />}{FU && <FU.TurnChip pg={pg} />}{FU && <FU.LightChip pg={pg} />}{FU && <FU.Unskew pg={pg} />}</div></>;
+  return <>{FU && pg.impTop && <FU.ImpNote pg={pg} />}{FU && <FU.ScanNote pg={pg} />}<div ref={wrap} class={'pg' + (pg.out ? ' out' : '')} data-tool={state().tool}><canvas ref={ref} data-page={pg.file.path + '|' + pg.idx} />{PL && <PL.PageLinks pg={pg} stamping={MK?.M.stampTool()} />}{FU && <FU.TurnChip pg={pg} />}{FU && <FU.LightChip pg={pg} />}{FU && <FU.Unskew pg={pg} />}</div></>;
 }
 
 // The marking tools load as a part of their own (router.js PARTS.marking, screens/mark-tools.jsx) once the paper is open, so
@@ -273,6 +275,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
   // a finger moves the page once a pencil has been used, two pinch to zoom, a palm does nothing (src/touch.js)
   const zr = useRef(zoom); zr.current = zoom;
   useEffect(() => area.current && installTouch(area.current, { zoom: () => zr.current, setZoom: onZoom, commit: () => { if (MK) MK.M.commit(); },
+    stamping: () => MK?.M.stampTool(),
     selecting: () => { const s = state(); return s.tool === 'select' && !s.selected && !s.activeEditor && !s.scorePlacing && !MK?.M.stampTool(); } }), []);
   useEffect(() => {
     const el = area.current; if (!el) return;
@@ -281,11 +284,14 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     // Remember the requested line until the reader scrolls again, even if both pages fit.
     const remember = () => {
       const pos = lastScroll.current;
-      if (pos.w !== el.clientWidth || pos.h !== el.clientHeight || pos.applied === el.scrollTop) return;
+      if (pos.w !== el.clientWidth || pos.h !== el.clientHeight || pos.applied === el.scrollTop || el.closest('[data-mark-edit]')) return;
       pos.top = el.scrollTop; pos.left = el.scrollLeft; pos.applied = null;
     };
     const measure = () => {
       raf = 0;
+      // Keep the old scale and anchor while the editor follows the keyboard. Apply a
+      // fold once, when viewport.js has put the paper back and released the editor.
+      if (el.closest('[data-mark-edit]')) return;
       const cs = getComputedStyle(el), w = el.clientWidth - (parseFloat(cs.paddingLeft) || 18) - (parseFloat(cs.paddingRight) || 18), h = el.clientHeight;
       const pos = lastScroll.current, top = pos.top ?? el.scrollTop, left = pos.left ?? el.scrollLeft;
       if (pos.w && (pos.w !== el.clientWidth || pos.h !== h) && top > 0) {
@@ -302,9 +308,11 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     };
     measure();
     el.addEventListener('scroll', remember);
-    const ro = new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(measure); });
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
+    const ro = new ResizeObserver(schedule), keyboard = new MutationObserver(schedule);
     ro.observe(el);
-    return () => { el.removeEventListener('scroll', remember); ro.disconnect(); if (raf) cancelAnimationFrame(raf); };
+    keyboard.observe(document.documentElement, { attributeFilter: ['data-mark-edit'] });
+    return () => { el.removeEventListener('scroll', remember); ro.disconnect(); keyboard.disconnect(); if (raf) cancelAnimationFrame(raf); };
   }, []);
   // until the effect above has run for a newly opened student, what was got is the last student's
   const fresh = !!was.current && was.current[0] === batch && was.current[1] === cur, gotNow = fresh ? got : null;
@@ -402,7 +410,7 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
       <span class="grow" /><span class="pct">{g.pct != null ? fmtNum(g.pct) + '%' : ''}</span>
       {M && g.total != null && !noScore(st) && <IconButton icon="stamp" size="sm" label={t('mark.stamp_tip')} onClick={() => stamp(null)} data-stampscore />}</div>}
     {g.total == null && <p class="mute nosc">{t('mark.no_score')}</p>}</>}
-    <CommentBox key={st.key} st={st} off={off} onInput={(v, quiet) => M.setComment(v, { quiet })} />
+    <CommentBox key={st.key} st={st} off={off} onInput={(v, dictated) => M.setComment(v, { quiet: !dictated, dictated })} />
     {M && <CommentChips getText={() => st.grade.comment || ''} onAdd={c => { const cur0 = st.grade.comment || ''; M.setComment(cur0.trim() ? cur0.replace(/\s+$/, '') + ' ' + c : c); }} />}
     <Rove class="mk-stat" role="group" aria-label={t('mark.mark_as')}>{STATUS.map(([k, l]) => <button type="button" class="chip" aria-pressed={gr.status === k ? 'true' : 'false'} disabled={off} data-status={k} onClick={() => M.setStatus(k)}>{l()}</button>)}{FU && M && <FU.ScoreMore st={st} />}</Rove>
     {FU && M && <FU.Anchors st={st} />}
@@ -418,13 +426,12 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
 // The comment for the student: a long text box, so it has dictation like every other (ui Mic); words go in where the cursor is.
 // Local text state keeps typing instant without re-rendering the entire 30-student marking screen on every keystroke.
 function CommentBox({ st, off, onInput }) {
-  const ta = useRef(null), [on, setOn] = useState(false);
+  const ta = useRef(null);
   const val = st.grade.comment || '';
-  useEffect(() => { const v = st.grade.comment || ''; if (ta.current && ta.current.value !== v) ta.current.value = v; }, [st, val]);
-  const put = words => { const el = ta.current; if (!el) return; const v = el.value, a = el.selectionStart ?? v.length, b = el.selectionEnd ?? v.length, before = v.slice(0, a), sp = before && !/\s$/.test(before) ? ' ' : '';
-    const next = before + sp + words.trim() + v.slice(b); el.value = next; onInput(next, false); };
-  return <span class={'dfield mk-cbox' + (on ? ' listening' : '')}><textarea ref={ta} class="mk-cmt" aria-label={t('mark.comment_for')} placeholder={t('mark.comment_for_ph')} defaultValue={val} disabled={off} data-raw
-    onInput={e => onInput(e.currentTarget.value, true)} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur(); }} />{!off && <Mic onText={put} onListening={setOn} />}</span>;
+  // Assigning a saved value also puts an untouched caret at the end. Leave the caret alone during input.
+  useLayoutEffect(() => { const v = st.grade.comment || ''; if (ta.current && ta.current.value !== v) ta.current.value = v; }, [st, val]);
+  return <span class="dfield mk-cbox"><textarea ref={ta} class="mk-cmt" aria-label={t('mark.comment_for')} placeholder={t('mark.comment_for_ph')} disabled={off} data-raw
+    onInput={e => onInput(e.currentTarget.value, e.dictated)} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur(); }} />{!off && <Mic target={() => ta.current} />}</span>;
 }
 // Her saved comments, one click from the comment box (src/markscreen.js cmtChips): the first three as chips, the rest and saving this
 // one under Saved comments. They are the comment bank the current app keeps (gs.bank), changed through students/write.js.
@@ -480,6 +487,7 @@ function RubricAsk({ ask }) {
 }
 
 export default function MarkScreen({ route, classes }) {
+  useEffect(listenForInput, []);
   const id = route.params.id, tab = TABS.includes(route.params.tab) ? route.params.tab : 'mark';
   const [w, setW] = useState(null), [err, setErr] = useState(null), [cur, setCur] = useState(0), [ask, setAsk] = useState(null);
   const [zoom, setZoom] = useState(() => keep('zoom') || 1), [, tick] = useState(0), zr = useRef(zoom), zoomAnchor = useRef(null); zr.current = zoom;
@@ -515,18 +523,19 @@ export default function MarkScreen({ route, classes }) {
   // again: the download opened once more from storage (another window saved it), on the student she was on (wantKey)
   const [again, setAgain] = useState(0), wantKey = useRef(null), [dl, setDl] = useState(null);
   useEffect(() => {
-    let live = true; setW(null); setErr(null); seam.read = false; seam.ready = false;
+    let live = true, release; setW(null); setErr(null); seam.read = false; seam.ready = false;
     // the opener (mark/open.js, with the lifted opening code) loads as a part of its own, so it isn't in this screen's own load
-    PARTS.bring().then(O => O.openKept(id, { question: q => new Promise(done => setAsk({ q, done: v => { setAsk(null); done(v); } })), onStep: (n, of) => live && setDl({ n, of }) }))
-      .then(r => { if (!live) return; setDl(null); if (!r) return history.length > 1 ? history.back() : go('home'); setW(r);
+    PARTS.bring().then(O => live && O.openKept(id, { question: q => new Promise(done => setAsk({ q, done: v => { setAsk(null); done(v); } })), onStep: (n, of) => live && setDl({ n, of }) }))
+      .then(r => { if (!live) return; setDl(null); if (!r) return history.length > 1 ? history.back() : go('home');
+        release = setOpenWork(r.batch, saveOpen); setW(r);
         const k = wantKey.current, at = k ? r.batch.students.findIndex(st => st.key === k) : -1; wantKey.current = null;
         const n = at >= 0 ? at : Math.min(r.cur || 0, r.batch.students.length - 1); setCur(n); if (at >= 0) use({ cur: at }); }, e => { if (e.name !== 'NotKept') console.error(e); if (live) setErr(e); });   // papers not kept here: the page says so, nothing went wrong
-    return () => { live = false; seam.ready = false; if (MK) MK.M.saveNowDone(); };
+    return () => { live = false; seam.ready = false; release?.().catch(e => { if (!(e instanceof UnsavedPaper)) console.error(e); }); };
   }, [id, again]);
   // other windows: their saves come in when she comes back here, a download forgotten there closes here (mark/windows.js)
   useEffect(() => watchWindows({
     batch: () => (w && state().batch === w.batch ? w.batch : null), cur: () => state().cur,
-    save: () => (MK ? MK.M.saveNowDone() : Promise.resolve()),
+    save: flushOpen,
     reopen: key => { wantKey.current = key; setAgain(n => n + 1); toast(t('mark.win_reopened')); },
     forgotten: () => { toast(t('mark.win_forgot')); history.length > 1 ? history.back() : go('home'); },
   }), [w]);
