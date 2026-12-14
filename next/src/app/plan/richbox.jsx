@@ -92,10 +92,9 @@ export function RichBox({ label, hint, value, onInput, ...rest }) {
   useLayoutEffect(() => { if (value !== last.current) { el.current.innerHTML = T.rtHtml(value || '', true) || rtEmpty(); last.current = value; } }, [value]);
   const state = () => setOn(rtState(el.current));
   const changed = () => { const v = rtValue(el.current); last.current = v; onInput(v); state(); };
-  const said = w => { const b = el.current; if (document.activeElement !== b) toEnd(b); document.execCommand('insertText', false, (w.match(/^\s/) ? '' : ' ') + w); changed(); };
   return <div class="fld rtfield">
     <span class="lab" id={id}>{label}</span>
-    <RtTools on={on} run={cmd => { rtRun(el.current, cmd); changed(); }} labelledby={id}><span class="grow" /><Mic onText={said} /></RtTools>
+    <RtTools on={on} run={cmd => { rtRun(el.current, cmd); changed(); }} labelledby={id}><span class="grow" /><Mic target={() => el.current} /></RtTools>
     <div class="rtbox ls-slide-text" ref={el} contentEditable="true" spellcheck={true} role="textbox" aria-multiline="true" aria-labelledby={id} data-raw
       onInput={changed} onKeyDown={e => { if (rtKeys(e, el.current)) changed(); }} onKeyUp={state} onMouseUp={state} onPaste={e => { if (rtPaste(e)) changed(); }} {...rest} />
     {hint && <small class="hint">{hint}</small>}

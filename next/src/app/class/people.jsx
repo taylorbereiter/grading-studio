@@ -163,7 +163,7 @@ function Student({ x, n, i, cols, r, onMove, onRemove, onTool, onStep, term, who
   const days = B.attDays(c), att = days.length ? B.attCount(c, n, days) : null, here = att ? Math.round((att.p + att.l) / days.length * 100) : null;
   const recent = cols.filter(col => col.type !== 'xc').slice(-6).reverse();
   const trend = recent.map(col => col.cells.get(n)).filter(B.bkCounts).map(k => k.pct).reverse();
-  const [note, setNote] = useState(B.infoOf(c, n).note || ''), wait = useRef(0), due = useRef(null);
+  const noteBox = useRef(null), [note, setNote] = useState(B.infoOf(c, n).note || ''), wait = useRef(0), due = useRef(null);
   // A note is saved a moment after the last key, and at once when she leaves the box or the card goes (the next student, another
   // tab, the card drawn again): a note typed just before that is saved, never dropped with the timer.
   const flushNote = () => { clearTimeout(wait.current); const f = due.current; due.current = null; if (f) f(); };
@@ -201,8 +201,8 @@ function Student({ x, n, i, cols, r, onMove, onRemove, onTool, onStep, term, who
     {Wl && <Wl.WatchStudent c={c} n={n} />}
     {attOn(x.lib) && <AttStudent c={c} n={n} term={x.now ? x.conf.terms.find(k => k.id === x.now) : null} onDay={d => onTool({ k: 'att', d })} />}
     <Details c={c} n={n} />
-    <section class="sp-sec"><div class="sp-h"><h3><label for="stu-note">{t('class.notes')}</label></h3><span class="grow" /><Mic onText={w => typeNote((note.trim() ? note.replace(/\s*$/, ' ') : '') + w.trim())} />{note.trim() && <CopyButton text={note} data-note-copy />}</div>
-      <textarea id="stu-note" class="input" rows="3" value={note} placeholder={t('class.notes_ph')} onInput={e => typeNote(e.currentTarget.value)} onBlur={flushNote} data-stu-note /></section>
+    <section class="sp-sec"><div class="sp-h"><h3><label for="stu-note">{t('class.notes')}</label></h3><span class="grow" /><Mic key={n} target={() => noteBox.current} />{note.trim() && <CopyButton text={note} data-note-copy />}</div>
+      <textarea ref={noteBox} id="stu-note" class="input" rows="3" value={note} placeholder={t('class.notes_ph')} onInput={e => typeNote(e.currentTarget.value)} onBlur={flushNote} data-stu-note /></section>
     {/* the charts load a moment later: last, so nothing above them moves when they come */}
     {More && x.way !== 'myp' && <More c={c} n={n} cols={cols} conf={x.conf} labelOf={labelOf} inn={m => !left.has(m)} whole={whole} />}
   </article>;

@@ -401,7 +401,7 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
       <span class="grow" /><span class="pct">{g.pct != null ? fmtNum(g.pct) + '%' : ''}</span>
       {M && g.total != null && !noScore(st) && <IconButton icon="stamp" size="sm" label={t('mark.stamp_tip')} onClick={() => stamp(null)} data-stampscore />}</div>}
     {g.total == null && <p class="mute nosc">{t('mark.no_score')}</p>}</>}
-    <CommentBox key={st.key} st={st} off={off} onInput={(v, quiet) => M.setComment(v, { quiet })} />
+    <CommentBox key={st.key} st={st} off={off} onInput={(v, dictated) => M.setComment(v, { quiet: !dictated, dictated })} />
     {M && <CommentChips getText={() => st.grade.comment || ''} onAdd={c => { const cur0 = st.grade.comment || ''; M.setComment(cur0.trim() ? cur0.replace(/\s+$/, '') + ' ' + c : c); }} />}
     <Rove class="mk-stat" role="group" aria-label={t('mark.mark_as')}>{STATUS.map(([k, l]) => <button type="button" class="chip" aria-pressed={gr.status === k ? 'true' : 'false'} disabled={off} data-status={k} onClick={() => M.setStatus(k)}>{l()}</button>)}{FU && M && <FU.ScoreMore st={st} />}</Rove>
     {FU && M && <FU.Anchors st={st} />}
@@ -420,10 +420,8 @@ function CommentBox({ st, off, onInput }) {
   const ta = useRef(null), [on, setOn] = useState(false);
   const val = st.grade.comment || '';
   useEffect(() => { const v = st.grade.comment || ''; if (ta.current && ta.current.value !== v) ta.current.value = v; }, [st, val]);
-  const put = words => { const el = ta.current; if (!el) return; const v = el.value, a = el.selectionStart ?? v.length, b = el.selectionEnd ?? v.length, before = v.slice(0, a), sp = before && !/\s$/.test(before) ? ' ' : '';
-    const next = before + sp + words.trim() + v.slice(b); el.value = next; onInput(next, false); };
   return <span class={'dfield mk-cbox' + (on ? ' listening' : '')}><textarea ref={ta} class="mk-cmt" aria-label={t('mark.comment_for')} placeholder={t('mark.comment_for_ph')} defaultValue={val} disabled={off} data-raw
-    onInput={e => onInput(e.currentTarget.value, true)} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur(); }} />{!off && <Mic onText={put} onListening={setOn} />}</span>;
+    onInput={e => onInput(e.currentTarget.value, e.dictated)} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur(); }} />{!off && <Mic target={() => ta.current} onListening={setOn} />}</span>;
 }
 // Her saved comments, one click from the comment box (src/markscreen.js cmtChips): the first three as chips, the rest and saving this
 // one under Saved comments. They are the comment bank the current app keeps (gs.bank), changed through students/write.js.

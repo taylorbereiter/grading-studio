@@ -179,13 +179,13 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
   /* comments: real Word comments, in the margin beside their words */
   const paint = () => W.wNotesPaint(w, page, aside);
   const pop = (near, text, isNew, done) => {
-    for (const p of wdoc.querySelectorAll('.pop')) p.remove();
+    for (const p of wdoc.querySelectorAll('.pop')) { p.querySelector('.micat')?.stop(); p.remove(); }
     const box = el('div', 'pop wpop', { role: 'dialog', 'aria-label': t(isNew ? 'mark.new_comment' : 'mark.comment') });
     const lbl = el('div', 'lbl'); lbl.textContent = t(isNew ? 'mark.new_comment' : 'mark.comment');
     const ta = el('textarea', '', { placeholder: t('mark.comment_ph'), 'aria-label': t('mark.comment'), 'data-raw': '' }); ta.value = text || '';
     const bankL = el('div', 'lbl'); bankL.textContent = t('mark.saved_comments');
-    const chips = el('div', 'chips'), foot = el('div', 'row');
-    foot.append(button('btn', { 'data-a': 'star', title: t('mark.save_reuse_tip') }, t('mark.save_reuse')), micFor(ta), el('span', 'sp'));
+    const chips = el('div', 'chips'), foot = el('div', 'row'), mic = micFor(ta);
+    foot.append(button('btn', { 'data-a': 'star', title: t('mark.save_reuse_tip') }, t('mark.save_reuse')), mic, el('span', 'sp'));
     if (!isNew) foot.append(button('btn', { 'data-a': 'del' }, t('mark.delete')));
     foot.append(button('btn primary', { 'data-a': 'ok' }, t('mark.done')));
     loadBank(); const bank = () => state().bank || [];
@@ -198,7 +198,7 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
     box.style.top = (N.bottom - H.top + 8) + 'px';
     ta.focus({ preventScroll: true });
     let over = false;
-    const close = v => { if (over) return; over = true; box.remove(); done(v); };
+    const close = v => { if (over) return; over = true; mic.stop(); box.remove(); done(v); };
     box.addEventListener('mousedown', e => e.stopPropagation());
     box.addEventListener('mouseup', e => e.stopPropagation());
     box.addEventListener('keydown', e => {

@@ -42,7 +42,7 @@ function wire(box) {
   const tnIn = e => { const ed = e.target.closest && e.target.closest('.tned'); return ed && box.contains(ed) && N.tnGetSt() === st0() ? ed : null; };
   const on = (k, f, o) => { box.addEventListener(k, f, o); return () => box.removeEventListener(k, f, o); };
   const offs = [
-    on('input', e => { if (tnIn(e) && !N.tnIsQuiet()) N.tnSync(e.inputType || ''); }),
+    on('input', e => { if (tnIn(e) && !N.tnIsQuiet()) N.tnSync(e.dictated ? 'insertFromDictation' : e.inputType || ''); }),
     on('beforeinput', e => {
       if (!tnIn(e)) return;
       const ty = e.inputType;
@@ -147,8 +147,8 @@ export function TypedNotes({ st }) {
   useEffect(() => { N.tnUse({ host: box.current, now: nowOf }); const off = wire(box.current); return () => { off(); N.tnUse({ host: null }); }; }, []);
   useEffect(() => { if (box.current && st) { N.tnDraw(box.current, st); copyIn(box.current); } });
   // dictation, as every long box has: the words go in where the cursor was in the notes (the selection stays there while the mic is pressed)
-  const said = w => { const ed = box.current && box.current.querySelector('.tned'); if (!ed) return; ed.focus(); document.execCommand('insertText', false, ' ' + w.trim()); };
-  return <><div ref={box} class="mk-tn" data-raw /><span class="mk-tnmic"><Mic onText={said} /></span><BankMenu /></>;
+  const said = put => { const ed = box.current && box.current.querySelector('.tned'); if (!ed) return; ed.focus(); put(); };
+  return <><div ref={box} class="mk-tn" data-raw /><span class="mk-tnmic"><Mic key={st?.key} target={() => box.current?.querySelector('.tned')} onInsert={said} /></span><BankMenu /></>;
 }
 // Saved comments (gs.bank, Settings > Marking) into the notes where the caret was (inventory 312).
 function BankMenu() {
