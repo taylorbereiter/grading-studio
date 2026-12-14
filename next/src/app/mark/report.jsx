@@ -11,6 +11,7 @@ import { state } from '../../engines/gcore.js';
 import * as R from '../../engines/greport.js';
 import { prefs } from '../../students/prefs.js';
 import { libs } from './paper.js';
+import { updateReport } from './touch.js';
 import './lines.js';
 import './setup-lines.js';
 import './inout-lines.js';
@@ -34,10 +35,16 @@ function sawAll(id, keys) { const all = prefs.get('gs.openSeen', {}) || {}; all[
 export function OpenedBar({ onList, folded }) {
   const [x, setX] = useState(null), [slot, setSlot] = useState(null), bar = useRef(null);
   useEffect(() => { const b = state().batch; let live = true;
-    facts().then(f => { if (!f || !live || state().batch !== b) return; const seen = (prefs.get('gs.openSeen', {}) || {})[b.id] || []; if (keysOf(f).some(k => !seen.includes(k))) setX(f); }, e => console.error(e));
+    facts().then(f => {
+      if (!f || !live || state().batch !== b) return;
+      const seen = (prefs.get('gs.openSeen', {}) || {})[b.id] || [];
+      if (keysOf(f).some(k => !seen.includes(k))) updateReport(() => {
+        if (live && state().batch === b) setX(f);
+      });
+    }, e => console.error(e));
     return () => { live = false; }; }, []);
   // When a separate row leaves too little paper or scoring room, put the same
-  // report first in the scrolling score panel. A folded panel must never hide it.
+  // report below the student's name so More stays put. A folded panel must never hide it.
   useLayoutEffect(() => {
     if (!x || folded) { setSlot(null); return; }
     const el = bar.current, screen = el.closest('.markscreen');
@@ -59,10 +66,14 @@ export function OpenedBar({ onList, folded }) {
     return () => observer.disconnect();
   }, [x, folded, slot]);
   if (!x) return null;
-  const saw = () => { sawAll(state().batch.id, keysOf(x)); setX(null); };
+  const saw = list => updateReport(() => {
+    if (!bar.current) return;
+    sawAll(state().batch.id, keysOf(x)); setX(null);
+    if (list) onList();
+  });
   const report = <div ref={bar} class="mk-opened" role="status"><span class="grow">{R.repHead(x)}</span>
-    <Button size="sm" onClick={() => { saw(); onList(); }} data-rep>{t('setup.op_list')}</Button>
-    <IconButton icon="x" label={t('setup.op_close')} onClick={saw} data-repx /></div>;
+    <Button size="sm" onClick={() => saw(true)} data-rep>{t('setup.op_list')}</Button>
+    <IconButton icon="x" label={t('setup.op_close')} onClick={() => saw(false)} data-repx /></div>;
   return slot && !folded ? createPortal(report, slot) : report;
 }
 

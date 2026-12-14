@@ -382,11 +382,11 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
   const lvl = (i, v) => (v == null ? '' : String((su.levels && su.levels[i] && su.levels[i][v]) || ''));
 
   return <aside class="mk-side" aria-label={t('mark.score')}><div ref={sbody} class="mk-sbody">
-    <div class="mk-report-slot" />
     <div class="who"><Avatar name={name} /><div><h2 class="t4" data-raw>{name}</h2>
       <p class="mute">{t('mark.n_of', { n: cur + 1, of: batch.students.length })}{file ? <>, <span data-raw>{file.name}</span></> : ''}</p>{PM && <PM.Sent st={st} />}</div>
       {PM && M && <PM.PaperMore st={st} cur={cur} onSolo={solo ? null : onSolo} onSetup={onSetup} />}
       {onFold && <IconButton icon="chr" size="sm" label={t('mark.panel_fold')} kbd="]" onClick={onFold} />}</div>
+    <div class="mk-report-slot" />
     {fm ? <><h3 class="mk-h">{t('mark.fb_head')}</h3>
       <p class="mute">{t('mark.fb_text')} {PM && M && <PM.ChangeType />}</p>
       <div class="mk-fb"><Button aria-pressed={gr.fb ? 'true' : 'false'} icon={gr.fb ? 'check' : undefined} disabled={off} onClick={() => M.setFb(!gr.fb)} kbd="F" data-fb>{t(gr.fb ? 'mark.fb_done' : 'mark.fb_mark')}</Button>

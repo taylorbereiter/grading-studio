@@ -353,15 +353,19 @@ test('Grades switches layout when idle and preserves an open score in both direc
 });
 
 // A download made and kept in a throwaway profile, like the marking tests.
-async function paper(keepReport = false) {
+async function importedPapers() {
   const p = await h.fresh();
   await p.goto(h.srv.url); await appReady(p);
   await openZip(p, zipOf({ 'Aria Testwell/Essay.pdf': await makePaper({ pages: 2 }), 'Bram Sample/Essay.pdf': await makePaper() }));
   await p.evaluate(() => window.__gs.saveNow()); await settle(p);
   const id = await p.evaluate(() => window.__gs.state().batch.id);
   await p.goto(h.srv.url + 'blank');
+  return { p, route: 'mark/' + encodeURIComponent(id) };
+}
+async function paper(keepReport = false) {
+  const { p, route } = await importedPapers();
   await resize(p, ...sizes[0]);
-  await h.open(p, 'mark/' + encodeURIComponent(id));
+  await h.open(p, route);
   await p.waitForFunction(() => window.__mark?.ready && window.__mark.read && document.querySelector('.mk-paper canvas[data-page]'));
   // This class has six students and only two papers. The missing-work report checks
   // the files separately, so the canvases can be ready before its close button exists.
@@ -445,6 +449,81 @@ test('the open roster filter follows the drawer, and a stamp submenu tap places 
     await p.tap('.mk-fly [data-mark=sp]');
     await p.waitForSelector('.mk-menu', { hidden: true });
     assert.equal(await p.evaluate(() => window.__mark.state().pages[0].marks().length), 1);
+    assert.deepEqual(p.errors, []);
+  } finally { await p.ctx.close(); }
+});
+
+// Hold the report module back until a real finger is on More. The final
+// gs.openSeen read means the asynchronous file checks have actually finished.
+for (const [width, height] of sizes.slice(0, 5)) test('a late opening report cannot take a tap from More at ' + width + '×' + height, async () => {
+  const { p, route } = await importedPapers();
+  const [chunk] = Object.entries(require('../../../dist/meta.json').outputs)
+    .find(([, asset]) => asset.entryPoint === 'next/src/app/mark/report.jsx');
+  const report = req => req.url().endsWith('/' + chunk);
+  const rect = () => p.$eval('[data-pmore]', e => {
+    const r = e.getBoundingClientRect();
+    return [r.left, r.top, r.width, r.height];
+  });
+  const frames = () => p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  try {
+    await p.setBypassServiceWorker(true);
+    await p.setRequestInterception(true);
+    p.on('request', req => { if (!report(req)) req.continue().catch(() => {}); });
+    const label = width + '×' + height;
+    await resize(p, width, height);
+    const waiting = p.waitForRequest(report);
+    await h.open(p, route);
+    const request = await waiting;
+    await p.waitForSelector(width < 880 ? ':root[data-mkfs=compact] [data-pmore]' : '.mk-row.on', { visible: true });
+    await p.waitForFunction(() => window.__mark?.ready && window.__mark.read && document.querySelector('[data-pmore]'));
+    await p.evaluate(async () => {
+      await document.fonts.ready;
+      const get = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (key) {
+        const value = get.apply(this, arguments);
+        if (key === 'gs.openSeen') { window.reportRead = true; Storage.prototype.getItem = get; }
+        return value;
+      };
+    });
+    await frames();
+    const before = await rect();
+    const down = () => p.touchscreen.touchStart(before[0] + before[2] / 2, before[1] + before[3] / 2);
+    await down();
+    await request.continue();
+    await p.waitForFunction(() => window.reportRead);
+    await frames();
+    assert.deepEqual(await rect(), before, label + ' during the press');
+    assert.equal(await p.$('.mk-opened'), null, label + ' waiting for release');
+    await p.touchscreen.touchEnd();
+    await p.waitForSelector('[data-pmore][aria-expanded=true]');
+    await p.waitForSelector('.mk-opened[role=status]', { visible: true });
+    assert.equal(await p.$$eval('.mk-opened', boxes => boxes.length), 1, label);
+    assert.deepEqual(await rect(), before, label + ' after the report arrives');
+
+    // Use the existing proof entry point to make a real saving notification
+    // in this throwaway profile, without reaching Drive or tapping away.
+    const menu = await p.waitForSelector('.pop[role=menu]');
+    assert.ok(await p.evaluate(async () => {
+      await import('/next/dist/proof.js');
+      const s = window.__next.saving(), before = s.google().auto;
+      s.setAuto(!before);
+      return s.google().auto !== before;
+    }));
+    await frames();
+    assert.ok(await menu.evaluate(el => el.isConnected), label + ' same menu after saving');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('.pop[role=menu]', { hidden: true });
+
+    // Even a separate dismissal must not move the button during another tap.
+    await down();
+    await p.$eval('[data-repx]', b => b.click());
+    await frames();
+    assert.ok(await p.$('.mk-opened'), label + ' still visible');
+    assert.deepEqual(await rect(), before, label + ' during dismissal');
+    await p.touchscreen.touchEnd();
+    await p.waitForSelector('[data-pmore][aria-expanded=true]');
+    await p.waitForSelector('.mk-opened', { hidden: true });
+    assert.deepEqual(await rect(), before, label + ' after dismissal');
     assert.deepEqual(p.errors, []);
   } finally { await p.ctx.close(); }
 });
