@@ -22,6 +22,9 @@ function size(el, width, height) {
 }
 function pin(el, x, y) { el.style.setProperty('--edit-at', y + 'px auto auto ' + x + 'px'); }
 
+// The drag gesture and the tap fallback must agree, even on a short pull.
+export const gripDragged = (start, end) => Math.hypot(end.clientX - start.clientX, end.clientY - start.clientY) >= 4;
+
 // Moving the comment card leaves its mark on the paper. The position
 // lives only as long as this editor. Pointer capture ends on release or cancel.
 function addGrip(editor, schedule) {
@@ -47,10 +50,9 @@ function addGrip(editor, schedule) {
     const { left, top } = editor.el.getBoundingClientRect();
     grip.onpointermove = next => {
       if (next.pointerId !== e.pointerId) return;
-      const dx = next.clientX - e.clientX, dy = next.clientY - e.clientY;
-      if (!dragged && Math.hypot(dx, dy) < 4) return;
+      if (!dragged && !gripDragged(e, next)) return;
       dragged = true;
-      move(left + dx, top + dy);
+      move(left + (next.clientX - e.clientX), top + (next.clientY - e.clientY));
     };
   };
   grip.onlostpointercapture = () => { grip.onpointermove = null; };

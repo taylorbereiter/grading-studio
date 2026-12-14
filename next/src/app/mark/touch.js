@@ -10,7 +10,7 @@
 // the function that takes it all away again.
 import { prefs } from '../../students/prefs.js';
 import { input, keepTyping } from './focus.js';
-import { watchEditors } from './editor-view.js';
+import { gripDragged, watchEditors } from './editor-view.js';
 
 // The report can finish checking files between a touch and its click. Start
 // tracking on the marking screen, before the report module itself has loaded.
@@ -137,6 +137,9 @@ export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) 
     }
   };
   const move = e => {
+    // Returning to the starting point after a drag is still a drag.
+    const press = tch.press;
+    if (press?.pointerId === e.pointerId && press.target.closest('.edgrip') && gripDragged(press, e)) tch.press = null;
     const f = tch.f.get(e.pointerId); if (!f) return;
     if (!tch.mode) {
       if (tch.pan && selecting() && Math.hypot(e.clientX - f.x, e.clientY - f.y) > 8) {
@@ -156,11 +159,14 @@ export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) 
   const up = e => {
     const press = tch.press;
     tch.press = null;
-    if (press && e.type === 'pointerup' && e.pointerId === press.pointerId && e.target === press.target &&
-        Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) <= 8) {
+    // The grip captures the pointer even when the press began on its label.
+    const grip = press?.target.closest('.edgrip');
+    if (press && e.type === 'pointerup' && e.pointerId === press.pointerId &&
+        (grip ? grip.contains(e.target) && !gripDragged(press, e) :
+          e.target === press.target && Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) <= 8)) {
       if (e.target.matches('textarea') && document.activeElement !== e.target) e.target.focus({ preventScroll: true });
       const action = e.target.closest('button,.chip');
-      if (action?.matches('.mic,.chip,[data-a=ok],[data-a=star]') && e.timeStamp - press.timeStamp < 500 &&
+      if (action?.matches('.edgrip,.mic,.chip,[data-a=ok],[data-a=star]') && e.timeStamp - press.timeStamp < 500 &&
           action.contains(document.elementFromPoint(e.clientX, e.clientY))) tch.tap = action;
     }
     if (e.pointerType === 'pen') { penDown = Math.max(0, penDown - 1); penUpAt = performance.now(); return; }

@@ -29,6 +29,47 @@ async function highlight(p, move) {
   }
 }
 
+for (const size of [...sizes, [360, 520]]) test('touch ' + size[0] + ' | Move switches edges once on a tap and follows a short drag', async () => {
+  const p = await paper(h, size);
+  try {
+    await p.tap('[data-tool=note]');
+    for (const [delay, motion] of [[0, 0], [480, 0], [0, 3], [0, 6]]) {
+      await highlight(p, false);
+      const start = await p.$eval(card + ' .edgrip', grip => {
+        const g = grip.getBoundingClientRect(), paper = grip.closest('.mk-paper').getBoundingClientRect();
+        const box = grip.closest('.pop').getBoundingClientRect();
+        window.moveClicks = 0;
+        grip.addEventListener('click', () => window.moveClicks++);
+        return {
+          x: Math.round(g.left + g.width / 2), y: Math.round(g.top + g.height / 2), top: box.top,
+          down: box.top + box.bottom < paper.top + paper.bottom, high: paper.top + 3, low: paper.bottom - 3
+        };
+      });
+      const direction = start.down ? 1 : -1;
+      if (delay) await new Promise(r => setTimeout(r, delay));
+      await p.touchscreen.touchStart(start.x, start.y);
+      if (motion) await p.touchscreen.touchMove(start.x, start.y + direction * motion);
+      await p.touchscreen.touchEnd();
+      await frames(p);
+      const end = await p.$eval(card, c => {
+        const { top, bottom } = c.getBoundingClientRect();
+        return { top, bottom, clicks: window.moveClicks, focused: document.activeElement === c.querySelector('textarea') };
+      });
+      const label = 'after ' + delay + ' ms with ' + motion + ' px movement';
+      assert.equal(end.focused, false, label);
+      if (motion === 6) assert.ok(Math.abs(end.top - start.top - direction * motion) < 1, label + ' moved by six pixels');
+      else {
+        assert.equal(end.clicks, 1, label);
+        assert.ok(Math.abs(start.down ? end.bottom - start.low : end.top - start.high) < 1, label + ' at opposite edge');
+      }
+      await p.$eval(card + ' textarea', e => e.focus({ preventScroll: true }));
+      await p.keyboard.press('Escape');
+      await p.waitForSelector(card, { hidden: true });
+    }
+    assert.deepEqual(p.errors, []);
+  } finally { await p.ctx.close(); }
+});
+
 for (const size of [sizes[0], sizes[2]]) test('touch ' + size[0] + ' | one tap after highlighting or moving a card runs its action once', async () => {
   const p = await paper(h, size);
   try {
