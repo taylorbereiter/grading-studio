@@ -130,16 +130,18 @@ section.now .empty{padding-bottom:22px}
 
 /* phone tabs */
 .tabbar{display:none}
-@media (max-width:640px){
+@media (max-width:800px){
   .shell,.shell.folded{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
   .side,.unfold{display:none}
   .tabbar{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--s);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
   .tb{display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;font-size:11px;color:var(--mute);text-decoration:none;background:none;border:0;padding:4px 0;min-height:44px;cursor:pointer}
   .tb[aria-current="page"]{color:var(--acc-ink)}
   .tabbar .upd{grid-column:1/-1;padding:2px 8px 8px}
+}
+@media (max-width:640px){
   .page{padding:20px 16px 40px}
   .ph h1{font-size:var(--t5)}
-  .ph.hello .btn{display:none}
+  .ph.hello .row.gap>.btn:not([data-hbring]){display:none}
   .homegrid,.setg{grid-template-columns:minmax(0,1fr);gap:24px}
   .ctable .hd{display:none}
   .ctable .row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nm tm" "nx nx";padding:10px 16px;gap:4px 12px}
@@ -202,12 +204,65 @@ section.now .empty{padding-bottom:22px}
 .swt:hover{transform:scale(1.1)}
 .swt:active{transform:scale(.96)}
 /* phone tabs: the tab in view carries a short accent line; a press gives a little */
-@media (max-width:640px){
+@media (max-width:800px){
   .tb{position:relative;transition:color var(--d1),transform var(--d1) var(--ease)}
   .tb .i{transition:transform var(--d2) var(--spring)}
   .tb:active{transform:scale(.94)}
   .tb[aria-current="page"]::before{content:"";position:absolute;top:-6px;left:50%;width:22px;height:2px;margin-left:-11px;border-radius:0 0 2px 2px;background:var(--acc)}
   .tb[aria-current="page"] .i{transform:translateY(-1px)}
+}
+/* Keep the short sidebar scrollable. Shrinking the class section lets the two groups collide. */
+@media (min-width:801px) and (max-width:1023px){
+  .shell:not(.folded,.marking){grid-template-columns:calc(198px * var(--uz,1)) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  .side>*{flex-shrink:0}
+  .side .grow{min-height:14px}
+  .side .find .fk{display:none}
+  .side .brand{padding:2px 0 6px;font-size:var(--t2)}
+  .side .bpick{gap:4px;padding-inline:0}
+  .side .find{margin-bottom:6px}
+}
+@media (max-width:1023px){
+  .page{padding:20px 18px 40px}
+  .ph,.row.gap,.strip{flex-wrap:wrap}
+  .ph.hello{align-items:center;gap:8px}
+  .ph.hello .row.gap{margin:0}
+  .ph.hello .btn,.home .acts .btn,.fask .btn{white-space:normal;height:auto;min-height:40px;padding-block:6px;max-width:100%}
+  .home,.ctable,.fask,.strip{overflow-wrap:anywhere}
+  .homegrid{grid-template-columns:minmax(0,1fr);gap:22px;margin-top:24px}
+  section.now{padding:16px 16px 0}
+  .now .day{margin:16px -16px 0;padding:12px 16px;overflow-x:auto;gap:8px}
+  .now .day li{flex:1 0 130px}
+  .now .day .p{min-height:38px;height:auto;white-space:normal}
+  .now .cls,.now .cd,.now .acts,.now .meta{flex-wrap:wrap}
+  .now .acts{margin-top:14px}
+  .now .nowtop .first{max-width:100%;margin-inline:auto}
+  .now .nowtop .acts .btn{flex:1 1 auto}
+  .now .day .tm a,.now .day .tatt{display:inline-flex;align-items:center;min-height:32px}
+  .ctable .nm,.ctable .nm>span,.hl .tx{min-width:0}
+  .fask{flex-wrap:wrap}
+  .tabover{padding:16px;overflow:auto}
+}
+@media (min-width:560px) and (max-width:1023px){
+  .now .nowtop:has(.first){display:grid;grid-template-columns:minmax(0,1fr) 42%;column-gap:16px;align-items:center}
+  .now .nowtop:has(.first)>:not(.first){grid-column:1}
+  .now .nowtop:has(.first) .first{grid-column:2;grid-row:1 / span 4;width:100%;margin:0}
+  .now .nowtop:has(.first) .acts{grid-column:1/-1}
+  .home .phsign{grid-template-columns:minmax(0,1fr) auto;column-gap:16px}
+  .home .phsign .btn{grid-column:2;grid-row:1 / span 2;align-self:center}
+}
+@media (max-width:800px) and (max-height:430px){
+  .tabbar{padding:0 4px env(safe-area-inset-bottom,0px)}
+  .tb{flex-direction:row;justify-content:center;gap:6px}
+  .tb[aria-current="page"]::before{top:0}
+  .strip.sample{gap:6px;padding:4px 12px;font-size:var(--t1);max-height:20%;overflow:auto}
+  .page{padding-top:12px}
+  .ph.hello{margin:0 0 12px}
+  .home .say{margin:0 0 12px}
+}
+@media (max-width:1023px) and (pointer:coarse){
+  .hl .go,.hl .btn.icon{width:40px;height:40px}
+  .tb{overflow-wrap:anywhere}
+  .ph.hello [data-hg-in],.ph.hello [data-gphone]{display:none}
 }
 /* Home */
 .now .cd b{font-variant-numeric:tabular-nums}

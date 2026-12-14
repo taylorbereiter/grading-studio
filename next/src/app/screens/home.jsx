@@ -12,6 +12,7 @@ import { usePlan } from '../plan.js';
 import { toneOf, classTone } from '../colors.js';
 import { Slide } from '../plan/slide.jsx';
 import { usePart } from '../parts.js';
+import { phoneView, useMatches } from '../layout.js';
 import './home-lines.js';
 import '../plan/lines.js';
 import '../saving/lines.js';
@@ -58,7 +59,7 @@ function NowCard({ teach, now, plan }) {
       <h2>{cur.lesson ? (raw(cur.lesson.title) || t('home.untitled_lesson')) : t('home.nothing_planned')}</h2>
       {cur.lesson && <div class="meta">{(cur.lesson.ready || cur.lesson.done) && <span class="ok"><Icon name="check" size="xs" />{t('home.ready')}</span>}
         {cur.lesson.n > 0 && <span><Icon name="slides" size="xs" />{t('home.slides', { n: cur.lesson.n })}</span>}</div>}
-      {cur.lesson && (l => l && l.slides && l.slides[0] ? <a class="first" href={href('lesson', l.id)} aria-label={t('home.open_lesson')}><Slide slide={l.slides[0]} lesson={l} plan={plan} width={340} /></a> : null)(plan && plan.lessons.find(x => x.id === cur.lesson.id))}
+      {cur.lesson && (l => l && l.slides && l.slides[0] ? <a class="first" href={href('lesson', l.id)} aria-label={t('home.open_lesson')}><Slide slide={l.slides[0]} lesson={l} plan={plan} width={340} fill /></a> : null)(plan && plan.lessons.find(x => x.id === cur.lesson.id))}
       <div class="acts">{cur.lesson ? <>{cur.lesson.show && <a class="btn pri lg" href={href('lesson', cur.lesson.id, 'present', cur.classId)} data-now-present><Icon name="play" />{t('home.present')}</a>}<a class={'btn lg' + (cur.lesson.show ? '' : ' pri')} href={href('lesson', cur.lesson.id)}>{t('home.open_lesson')}</a>
         <a class="btn lg" href={href('lesson', cur.lesson.id, 'edit')} data-now-edit><Icon name="pen" />{t('plan.edit_lesson')}</a></>
         : <a class="btn pri lg" href={href('class', cur.classId)}>{t('home.plan_it')}</a>}</div>
@@ -98,7 +99,7 @@ const WEEK = 7 * 864e5;
 function askShows(S, work) {
   const f = S && S.folder ? S.folder() : null, g = S ? S.google() : {};
   let later = 0; try { later = +localStorage.getItem('gsc.folderLater') || 0; } catch { }
-  return !(!f || sampleOn() || matchMedia('(max-width:640px)').matches || f.state !== 'none' || !f.booted || g.email || Date.now() - later < WEEK || !(f.canPick || work));
+  return !(!f || sampleOn() || matchMedia(phoneView).matches || f.state !== 'none' || !f.booted || g.email || Date.now() - later < WEEK || !(f.canPick || work));
 }
 function FolderAsk({ work }) {
   const S = useSaving(), [, bump] = useState(0), f = S && S.folder ? S.folder() : null;
@@ -174,10 +175,10 @@ function useHomeParts(names) {
   return names.map(n => (n && homeGot[n]) || null);
 }
 export default function Home({ classes }) {
-  const [v, now] = useHome(), plan = usePlan(), phone = matchMedia('(max-width:640px)').matches;
+  const [v, now] = useHome(), plan = usePlan(), phone = useMatches(phoneView);
   const Sv = usePart('setsave', phone);   // a phone's sign-in card
   const [fg, setFg] = useState(null), A = usePart('asg', !!fg);   // Forget (class/assignment.jsx), asked first
-  const [TD, DR, G] = useHomeParts(phone ? ['hometodo', 'homedrop'] : ['hometodo', 'homedrop', 'homeg']);
+  const [TD, DR, G] = useHomeParts(['hometodo', 'homedrop', !phone || homeGot.homeg ? 'homeg' : null]);
   const OS = usePart('oldsample', !!(v && v.oldSample && !sampleOn()));   // a sample class from before
   const Sf = useSaving(), fs = Sf && Sf.folder ? Sf.folder().state : '', FX = usePart('folderfix', fs === 'ask' || fs === 'decide');   // the folder needs a press
   const menu = m => ({ label: t('home.row_more', { name: m.name || t('home.student_work') }), items: [{ label: t('home.forget'), icon: 'trash', onSelect: () => setFg(m) }] });
@@ -194,7 +195,7 @@ export default function Home({ classes }) {
     {FX && <FX.FolderFix />}
     {OS && v.oldSample && !sampleOn() && <OS.OldSample s={v.oldSample} L={{ os_h: t('home.os_h'), os_text: t('home.os_text'), os_setup: t('home.os_setup'), os_open: t('home.os_open'), os_rm: t('home.os_rm'), os_gone: t('home.os_gone'), os_cant: t('home.os_cant') }} onGone={() => useHome.read && useHome.read()} />}
     <FolderAsk work={v.mark.length + v.back.length > 0} />
-    {Sv && <Sv.PhoneSign />}
+    {phone && Sv && <Sv.PhoneSign />}
     <NowCard teach={v.teach} now={now} plan={plan} />
     <WeekLook />
     <div class="homegrid">

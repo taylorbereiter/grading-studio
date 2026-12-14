@@ -7,6 +7,7 @@ import { Card, Button, Checkbox, Dialog, toast } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { useSaving } from '../../services/saving.js';
 import { sampleOn } from '../sample.js';
+import { phoneView, useMatches } from '../layout.js';
 import { finish, over } from '../../shared/tabs.js';
 import { Conflicts } from '../saving/conflicts.jsx';
 import { CarryCard, YearCard } from '../saving/carry.jsx';
@@ -15,7 +16,6 @@ import './prefs-lines.js';
 import '../saving/lines.js';
 
 const STATE = { synced: 'prefs.sv_st_synced', syncing: 'prefs.sv_st_syncing', saving: 'prefs.sv_st_saving', not: 'prefs.sv_st_not', signin: 'prefs.sv_st_signin', away: 'prefs.sv_st_away', offline: 'prefs.sv_st_offline', papers_sending: 'prefs.sv_st_sending', papers_full: 'prefs.sv_st_full', papers_notsent: 'prefs.sv_st_notsent' };
-const narrow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches;
 // Use on your phone (src/phone.js phoneHowTo): a QR code of this page's own address, the steps to put it on a phone's Home Screen and
 // sign in with the same account. The code is drawn here from the address (engines/gqr.js), so nothing is sent anywhere to make it.
 export function PhoneHow({ onClose }) {
@@ -34,6 +34,7 @@ export function DriveChoice({ ask, close }) {
     onDone={picked => { close(); if (picked && S.google().email === ask.email) S.syncNow({ ...ask, picked }).catch(e => { console.error(e); toast(t('prefs.sv_failed')); }); }} />;
 }
 export function GoogleCard() {
+  const phone = useMatches(phoneView);
   const S = useSaving(), [busy, setBusy] = useState(false), [how, setHow] = useState(false), [choice, setChoice] = useState(null);
   if (!S) return null;
   const g = S.google();
@@ -54,7 +55,7 @@ export function GoogleCard() {
             : g.asks ? <Button disabled={busy} onClick={() => setChoice({ asks: g.asks, email: g.email })} data-svdrivedecide>{t('saving.decide')}</Button>
             : <Button disabled={busy} onClick={() => go(() => S.syncNow())} data-svsync>{t('prefs.sv_sync_now')}</Button>}
           <Button variant="quiet" disabled={busy} onClick={() => { S.signOut(); toast(t('prefs.sv_out_toast')); }} data-svout>{t('prefs.sv_sign_out')}</Button>
-          {!narrow() && <Button icon="phone" onClick={() => setHow(true)} data-gphone>{t('prefs.ph_use')}</Button>}
+          {!phone && <Button icon="phone" onClick={() => setHow(true)} data-gphone>{t('prefs.ph_use')}</Button>}
         </div>
         {!g.redirect && <><span data-svauto><Checkbox label={t('prefs.sv_auto')} checked={g.auto} onChange={v => { S.setAuto(v); if (v && g.paused) S.syncNow(); }} /></span>
           <p class="hint">{t('prefs.sv_auto_about')}</p></>}

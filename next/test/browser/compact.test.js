@@ -11,6 +11,7 @@ const h = harness(before, after);
 const sizes = [[382, 580, 618], [594, 368, 406], [669, 867, 902], [951, 585, 620], [385, 571, 609]];
 async function phone() {
   const p = await h.fresh(382, {}, bookSeed().ls);
+  await p.emulateTimezone('UTC'); // The fixture's morning lesson is next at the frozen time.
   await p.evaluateOnNewDocument(() => { delete window.showDirectoryPicker; });
   await resize(p, ...sizes[0]);
   return p;
@@ -40,6 +41,40 @@ async function check(p, ...controls) {
   }, controls);
   assert.deepEqual(result.issues, [], result.where + ' ' + result.issues.join(', '));
 }
+
+// Lower rows may need a normal vertical scroll. An action outside a clipped card still fails the hit test.
+async function reach(p, selector) {
+  await p.$eval(selector, e => e.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  await check(p, selector);
+}
+
+test('Today, To do, class list and supporting pages fit both bar heights, with working navigation', async () => {
+  const p = await phone();
+  try {
+    for (const [route, ...buttons] of [
+      ['home', '[data-hbring]'], ['todo', '[data-td-new]', '[data-td-view]'], ['todo/week', '[data-td-view]'],
+      ['classes', 'main a[href="#/class/c1"]'], ['more', 'main .seg button'], ['school', '[data-schadd]'],
+      ['time', '[data-tk-prev]'], ['help', '.hlpfind input'], ['help/keys', 'main h1']
+    ]) {
+      await h.open(p, route);
+      for (const [w, small, large] of sizes) for (const height of [small, large]) {
+        await resize(p, w, height);
+        await p.$eval('main', e => { e.scrollTop = 0; });
+        await check(p, ...buttons, w === 951 ? '.side .find' : '.tabbar button.tb');
+        if (route === 'home') {
+          if (w === 951) assert.ok(await p.evaluate(() => {
+            const classes = document.querySelector('.side .sclasses'), next = classes.nextElementSibling.nextElementSibling;
+            return next.getBoundingClientRect().top > classes.lastElementChild.getBoundingClientRect().bottom;
+          }), 'the lower navigation must clear the class list');
+          if (w === 594) assert.ok(await p.$eval('.tabbar', e => e.clientHeight <= 46));
+          await reach(p, '[data-now-present]');
+          await check(p, '[data-now-edit]', '.now .acts a:nth-of-type(2)');
+        }
+      }
+    }
+    assert.deepEqual(p.errors, []);
+  } finally { await p.ctx.close(); }
+});
 
 test('a menu, a score sheet and Find stay reachable in short views and above a simulated keyboard', async () => {
   const p = await phone();
