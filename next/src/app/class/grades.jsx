@@ -2,9 +2,8 @@
 // number from the lifted engine (engines/gbook.js through students/book.js): each assignment of the term grouped by its type, each
 // cell as the current app words it, each type's average and the term grade at the right with why it is what it is, the class
 // average along the foot. The term and percent or points are switches above it; Copy scores copies the table as the current app does.
-import { h, Fragment } from 'preact';
+import { h, Fragment, Component } from 'preact';
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'preact/hooks';
-import { memo } from 'preact/compat';
 import { Segmented, Icon, EmptyState, Button, Menu, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { href, PARTS } from '../router.js';
@@ -197,22 +196,30 @@ function nextCell(td, dr, dc) {
   return all[all.indexOf(td) + (dc || dr)] || null;
 }
 
-const GradeRow = memo(function GradeRow({ n, i, r, inRow, c, dp, avgDp, flatCols, show, ct, conf, labelOf, term, pick, stopKey, editKey, editSeed, onToggle, onFinish }) {
-  return <tr data-stu={i} class={inRow ? '' : 'out'}><th scope="row">{pick && <input type="checkbox" class="cp-pick" checked={inRow} aria-label={t('class.count_in', { name: n })} onChange={() => onToggle(n)} data-pick={i} />}
-    <a class="stu" href={href('class', c.id, 'people', i + 1)}><span class="cav" aria-hidden="true" data-raw>{initials(n)}</span><span data-raw>{n}</span></a>{!inRow && <span class="tag">{t('class.left_out')}</span>}</th>
-    {flatCols.map(({ col, sep }) => { const cell = col.cells.get(n), ed = editable(col, cell), on = editKey === col.key;
-      return <td key={col.key} class={(sep ? 'sep' : '') + (low(cell, col) ? ' lo' : '') + (ed ? ' ed' : '')} data-cell={col.key} data-copy={ticked(cell, col) ? '✓' : undefined}
-        {...(ed ? { 'data-bked': col.key, 'data-bkn': n, tabIndex: stopKey === col.key ? 0 : -1 } : {})}>
-        {on ? <input class="cin" defaultValue={editSeed != null ? editSeed : B.bkCellVal(recOf(col, n), col)} aria-label={t('class.cell_label', { name: n })} data-cin
-          ref={el => { if (el && !el.dataset.f) { el.dataset.f = '1'; el.focus(); if (editSeed != null) el.setSelectionRange(el.value.length, el.value.length); else el.select(); } }}
-          onKeyDown={e => { const k = e.key, s = e.shiftKey ? -1 : 1;
-            if (k === 'Enter' || k === 'Tab' || k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); onFinish(e.currentTarget, true, k === 'Tab' ? 0 : k === 'Enter' ? s : k === 'ArrowUp' ? -1 : 1, k === 'Tab' ? s : 0); }
-            else if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); onFinish(e.currentTarget, false); } }}
-          onBlur={e => onFinish(e.currentTarget, true)} /> : cellNode(cell, show, col)}</td>; })}
-    {ct.map(([id], j) => <td key={id} class={'avg' + (j ? '' : ' sep')}>{r.by[id] != null ? pct(r.by[id]) : <span class="none">–</span>}{id === 'ic' && r.xcIc ? <span class="tag">{t('class.xc_short')}</span> : null}</td>)}
-    <td class={'term' + (ct.length ? '' : ' sep')} title={why(r, conf, ct, labelOf)} data-grade={r.grade != null ? Math.round(r.grade * 100) / 100 : ''} data-copy={r.grade != null ? pct(r.grade) : '–'}>
-      {r.grade != null ? pct(r.grade) : <span class="none">–</span>}{dp && <DpSay c={c} p={r.grade} n={n} term={term} />}{r.soFar && r.grade != null ? <small>{t('class.so_far')}</small> : null}{r.xcTerm ? <span class="tag">{t('class.xc_short')}</span> : null}</td></tr>;
-});
+function shallowDiffers(a, b) {
+  for (const k in a) if (!(k in b)) return true;
+  for (const k in b) if (a[k] !== b[k]) return true;
+  return false;
+}
+class GradeRow extends Component {
+  shouldComponentUpdate(next) { return shallowDiffers(this.props, next); }
+  render({ n, i, r, inRow, c, dp, flatCols, show, ct, conf, labelOf, term, pick, stopKey, editKey, editSeed, onToggle, onFinish }) {
+    return <tr data-stu={i} class={inRow ? '' : 'out'}><th scope="row">{pick && <input type="checkbox" class="cp-pick" checked={inRow} aria-label={t('class.count_in', { name: n })} onChange={() => onToggle(n)} data-pick={i} />}
+      <a class="stu" href={href('class', c.id, 'people', i + 1)}><span class="cav" aria-hidden="true" data-raw>{initials(n)}</span><span data-raw>{n}</span></a>{!inRow && <span class="tag">{t('class.left_out')}</span>}</th>
+      {flatCols.map(({ col, sep }) => { const cell = col.cells.get(n), ed = editable(col, cell), on = editKey === col.key;
+        return <td key={col.key} class={(sep ? 'sep' : '') + (low(cell, col) ? ' lo' : '') + (ed ? ' ed' : '')} data-cell={col.key} data-copy={ticked(cell, col) ? '✓' : undefined}
+          {...(ed ? { 'data-bked': col.key, 'data-bkn': n, tabIndex: stopKey === col.key ? 0 : -1 } : {})}>
+          {on ? <input class="cin" defaultValue={editSeed != null ? editSeed : B.bkCellVal(recOf(col, n), col)} aria-label={t('class.cell_label', { name: n })} data-cin
+            ref={el => { if (el && !el.dataset.f) { el.dataset.f = '1'; el.focus(); if (editSeed != null) el.setSelectionRange(el.value.length, el.value.length); else el.select(); } }}
+            onKeyDown={e => { const k = e.key, s = e.shiftKey ? -1 : 1;
+              if (k === 'Enter' || k === 'Tab' || k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); onFinish(e.currentTarget, true, k === 'Tab' ? 0 : k === 'Enter' ? s : k === 'ArrowUp' ? -1 : 1, k === 'Tab' ? s : 0); }
+              else if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); onFinish(e.currentTarget, false); } }}
+            onBlur={e => onFinish(e.currentTarget, true)} /> : cellNode(cell, show, col)}</td>; })}
+      {ct.map(([id], j) => <td key={id} class={'avg' + (j ? '' : ' sep')}>{r.by[id] != null ? pct(r.by[id]) : <span class="none">–</span>}{id === 'ic' && r.xcIc ? <span class="tag">{t('class.xc_short')}</span> : null}</td>)}
+      <td class={'term' + (ct.length ? '' : ' sep')} title={why(r, conf, ct, labelOf)} data-grade={r.grade != null ? Math.round(r.grade * 100) / 100 : ''} data-copy={r.grade != null ? pct(r.grade) : '–'}>
+        {r.grade != null ? pct(r.grade) : <span class="none">–</span>}{dp && <DpSay c={c} p={r.grade} n={n} term={term} />}{r.soFar && r.grade != null ? <small>{t('class.so_far')}</small> : null}{r.xcTerm ? <span class="tag">{t('class.xc_short')}</span> : null}</td></tr>;
+  }
+}
 
 function Table({ x, cols, show, ct, labelOf, term, tab, only, pick, left, avgDp, hold, onCol }) {
   const { c, conf } = x, w = conf.w, dp = x.way === 'dp';
