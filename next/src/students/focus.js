@@ -5,11 +5,9 @@
 import * as E from '../engines/gfocus.js';
 import * as K from '../engines/gcount.js';
 import * as C from './counts.js';
-import { libraryChange } from './undo.js';
 import { timerStore } from './count.js';
 import { readPlan, dayRows, isoDay } from '../planning/today.js';
-import { planTime, lessons } from '../planning/index.js';
-import { saveLesson } from '../planning/write.js';
+import { planTime } from '../planning/index.js';
 import { getLocale } from '../i18n/t.js';
 
 // The timer's engine in one: gfocus with the counting it shares with each save (gcount: fcLog, fcRun, fcToday…).
@@ -25,12 +23,6 @@ export async function focusRead() {
   E.focusUse({ lib, keptMeta, plan, store: timerStore, canOpen: C.canOpen, locale: getLocale(), hooks });
   last = { lib, keptMeta, plan };
   return { lib, keptMeta, plan, conf: E.fcConf() };
-}
-// A change to her settings (lib.me.focus), one step Undo takes back. fcConfSet keeps only what differs from the usual.
-export async function focusConf(label, part) {
-  await libraryChange(label, lib => { E.focusUse({ lib }); E.fcConfSet(part); }, true);
-  E.focusUse({ lib: C.readLibrary() });
-  E.tkShare();
 }
 // Time added by hand (src/tracker.js tkAddTime), and taken off again: kept in gs.focus, where the tracker reads it.
 export function addTime(day, kind, min, note) { E.tkAddTime(day, kind, min, note); }
@@ -75,14 +67,6 @@ export function planFlush() {
   for (const id of Object.keys(names)) if (!used.has(id)) delete names[id];
   ptPend = { l: 0, a: {}, n: {} };
   planTime.setJson({ ...P, days, names });
-}
-// A lesson planned in a session: ready to teach, or not after all (src/planner/plfocus.js pfReadySet), saved on the lesson.
-export async function lessonReady(id, on) {
-  const l = await lessons.get(id); if (!l) return null;
-  const was = l.ready ? { ...l.ready } : null;
-  if (on) l.ready = { at: Date.now() }; else delete l.ready;
-  await saveLesson(l);
-  return was;
 }
 // Home's look back at the week (src/gradeplan.js gpLookHtml): from her chosen day (Settings > Focus and goals, Friday by default)
 // until Sunday, unless she put it away for this week. Time and papers from the tracker, the work handed back since Monday, what is

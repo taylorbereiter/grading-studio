@@ -6,7 +6,7 @@ import { useState } from 'preact/hooks';
 import { Button, Icon, Segmented, toast, EmptyState } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { engine as E, addTime, dropTime } from '../../students/focus.js';
-import { useFocusData } from '../focus/aside.jsx';
+import { useFocusData } from '../focus/data.js';
 import '../focus/lines.js';
 
 const raw = s => <span data-raw>{s}</span>;

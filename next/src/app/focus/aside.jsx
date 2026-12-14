@@ -2,32 +2,17 @@
 // the Grading plan (what is due this week and how long it takes at her pace, src/gradeplan.js gpDue), and Time this week (grading and
 // planning by day, src/tracker.js tkSum), with the way to the time tracker.
 import { h, Fragment } from 'preact';
-import { useState, useEffect } from 'preact/hooks';
 import { Button, Icon } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
-import { engine as E, focusRead } from '../../students/focus.js';
-import { onSaved } from '../../shared/saved.js';
+import { engine as E } from '../../students/focus.js';
 import { href } from '../router.js';
 import { openFocus } from './bus.js';
-import { Start, Goal, Ring, useFocusTick } from './start.jsx';
+import { Start, Goal } from './start.jsx';
+import { useFocusData } from './data.js';
+export { useFocusData } from './data.js';
 import './lines.js';
 
 const raw = s => <span data-raw>{s}</span>;
-// The timer's engine read once, and again after a save or a change in another window.
-export function useFocusData() {
-  const [v, set] = useState(null);
-  useFocusTick();
-  useEffect(() => {
-    let live = true, tm = 0;
-    const read = () => focusRead().then(x => live && set(x), e => console.error(e));
-    const soon = () => { clearTimeout(tm); tm = setTimeout(read, 120); };
-    read();
-    const off = onSaved(soon), st = e => { if (!e.key || /^(gsp\.focusRun|gs\.focus|gs\.lib|gsp\.planTime)$/.test(e.key)) soon(); };
-    window.addEventListener('storage', st);
-    return () => { live = false; off(); window.removeEventListener('storage', st); clearTimeout(tm); };
-  }, []);
-  return v;
-}
 const running = r => r && r.st !== 'done';
 
 function FocusSec() {
