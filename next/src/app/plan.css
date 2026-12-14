@@ -194,12 +194,9 @@
 @media (max-width:900px){
   .clgrid,.lgrid{grid-template-columns:minmax(0,1fr)}
   .step{grid-template-columns:minmax(0,1fr)}
-  .cal .cr,.bytime .tgrid{grid-template-columns:96px repeat(var(--days),minmax(0,1fr))}
-  .calendar .cal{overflow-x:auto}
   .weeks{margin-left:60px}.wkh .wd{left:-70px;width:60px}.dr .dd{left:-86px;width:56px}
 }
 @media (max-width:600px){
-  .cal .cr,.bytime .tgrid{min-width:640px}
   .month .md{min-height:72px;padding:4px}
   .lt{font-size:var(--t5)}
   .filters{flex-wrap:nowrap;overflow-x:auto}
@@ -285,11 +282,6 @@
 .ccany input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 .dlist{display:flex;flex-direction:column;gap:8px}
 .savebar{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;padding:10px 0;background:var(--bg);border-top:1px solid var(--line)}
-@media (max-width:640px){
-  .cal{overflow-x:auto}
-  .cal .cr,.bytime .tgrid{grid-template-columns:92px repeat(var(--days),minmax(118px,1fr))}
-  .month .cr{grid-template-columns:repeat(var(--days),minmax(64px,1fr))}
-}
 /* present: the class's tools */
 .present.blank{background:#000}
 .prpanel{position:absolute;right:24px;top:24px;max-width:min(520px,42vw);max-height:70vh;overflow:auto;padding:18px 22px;border-radius:var(--r3);background:color-mix(in oklab,var(--s) 94%,transparent);color:var(--ink);box-shadow:var(--sh-r);font-size:20px}
@@ -557,6 +549,59 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 .calendar .sem .now > * { background: color-mix(in srgb, var(--acc) 12%, transparent); }
 .calendar .sem .past > * { opacity: .7; }
 @media (max-width: 640px) { .calendar .ahh .pace { margin-left: 0; } }
+/* A week fits on a small tablet. Narrower windows pan the timetable itself, with
+   the class or time still visible. A month has no row-heading column. */
+@media (max-width:1023px){
+  .calnav,.calnav .seg,.calnav .pn{max-width:100%;flex-wrap:wrap}
+  .calnav{gap:6px}.calnav .seg button{white-space:normal;min-height:36px;height:auto;padding-inline:8px}
+  .calnav .datejump{min-width:0;max-width:100%}
+  .calendar .cal{overflow-x:auto}
+  .calendar .cal:not(.month){scroll-padding-inline-start:92px}
+  .calendar .cal .cr,.bytime .tgrid{min-width:calc(92px + 108px * var(--days));grid-template-columns:92px repeat(var(--days),minmax(0,1fr))}
+  .calendar .month .cr{min-width:calc(118px * var(--days));grid-template-columns:repeat(var(--days),minmax(0,1fr))}
+  .calendar .cal:not(.month) .cr>:first-child,.bytime .hours{position:sticky;left:0;background:var(--s);z-index:1}
+  .cal .dh,.cal .rh{padding:9px 6px}.cal .rh,.cal .cc,.cal .md,.cal .tcol{overflow-wrap:anywhere}
+  .cal .rh{font-size:var(--t2)}.cal .rh .dot{margin-right:4px}
+  .bytime .hours span:first-child{transform:none}.bytime .hours span:last-child{transform:translateY(-100%)}
+  .cal .cc,.cal .md{padding:5px 4px}
+  .cal .lc{padding:5px 4px;min-width:0;gap:3px}
+  .cal .lc .st,.cal .lc.open .lm>span:first-child{gap:2px}
+  .cal .lc.open b{overflow:visible}
+  .cal .lc.compact{flex-direction:column;align-items:stretch}
+  .cal .lc .lm{flex-wrap:wrap;gap:2px}.cal .lc .lm>*{white-space:normal}
+  .cal .lc b.one{min-width:0;overflow:hidden}
+  .cal .due{flex-wrap:wrap;gap:2px 4px;padding:4px}
+  .cal .due span{flex:1 1 calc(100% - 20px);min-width:0}.cal .due small{max-width:100%;white-space:normal}
+  .cal .ltags>span{max-width:100%}
+  .calendar .ahead{padding:12px;gap:8px;overflow-wrap:anywhere}
+  .calendar .ahh,.calendar .nwk,.calendar .gaps li{gap:4px 8px;flex-wrap:wrap}
+  .calendar .sem .sr{position:static;white-space:normal;overflow:visible;clip:auto}
+  .calendar .sem .sr>*{padding:8px;overflow-wrap:anywhere}
+  .calendar .sem .dots,.calendar .nwk .dots{flex-wrap:wrap;max-width:100%;margin:0}
+  .calendar .sem .wkc .link{align-self:start;text-align:left;white-space:normal}
+}
+@media (max-width:1023px) and (pointer:coarse){
+  .calnav .btn.icon,.calendar .gaps .btn.icon{width:40px;height:40px}
+  .calendar .filters .chip,.calendar .gaps .btn,.calendar .sem .wkc .link{min-height:36px}
+  .cal .lcw>[data-cardmenu],.cal .planit [data-slotmenu]{display:inline-flex;top:auto;bottom:3px;right:3px;width:34px;height:34px}
+  .cal :is(.lcw,.planit) .lm{order:1;min-height:34px;padding-right:33px;margin-top:auto}
+  .bytime .tslot{container-type:size}
+  @container (max-height:145px){
+    .tslot .ltags{display:none}
+  }
+  @container (max-height:90px){
+    .tslot .lc{justify-content:center;padding-right:38px}
+    .tslot .lc .lm,.tslot .ltags{display:none}
+    .tslot .lc b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
+  }
+}
+@media (max-width:600px){
+  .calendar .gaps li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;row-gap:0}
+  .calendar .gaps li .mute{grid-area:2/2}
+  .calendar .gaps .grow{display:none}
+  .calendar .gaps [data-gap-plan]{grid-area:1/3/3/4}
+  .calendar .gaps [data-gap-menu]{grid-area:1/4/3/5}
+}
 
 /* the unit sheet asking before it closes: on a phone the question takes its own line above the buttons */
 .sheet footer:has(.uask) { flex-wrap: wrap; }

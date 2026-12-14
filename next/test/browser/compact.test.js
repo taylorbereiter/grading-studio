@@ -118,6 +118,39 @@ test('without folder upload or linking, files, ZIPs and manual backups remain av
   } finally { await p.ctx.close(); }
 });
 
+test('calendar views keep a full week readable on the inner display and the last column reachable on the cover', async () => {
+  const p = await phone();
+  try {
+    for (const view of ['class', 'time', 'month', 'semester']) {
+      await h.open(p, 'calendar/' + view);
+      const semester = view === 'semester';
+      for (const [w, height] of sizes) {
+        await resize(p, w, height);
+        await reach(p, '.calnav [aria-checked=true]');
+        if (semester) {
+          await reach(p, '[data-gap-plan]');
+          await reach(p, '[data-open-week]');
+          await reach(p, '.sem [data-wk]:last-child [data-open-week]');
+        } else {
+          await reach(p, '[data-focus=cal-next]');
+          await reach(p, '[data-cardmenu=L2]');
+          if (view !== 'month') await reach(p, '[data-plan$="|2026-10-30"]');
+          if (w === 669 || w === 951) assert.ok(await p.$eval('.cal', e => e.scrollWidth <= e.clientWidth + 1));
+        }
+        assert.ok(await p.$$eval('.cal .cc,.cal .md,.cal .due,.sem .wkc', all => all.every(e => e.scrollWidth <= e.clientWidth + 1)));
+      }
+      if (view === 'class') {
+        await reach(p, '[data-cardmenu=L2]');
+        await p.tap('[data-cardmenu=L2]');
+        await p.waitForSelector('.pop [role=menuitem]');
+        await check(p, '.pop [role=menuitem]');
+        await p.keyboard.press('Escape');
+      }
+    }
+    assert.deepEqual(p.errors, []);
+  } finally { await p.ctx.close(); }
+});
+
 test('Present fits the slide above every control, including when the toolbar wraps', async () => {
   const p = await phone();
   try {
