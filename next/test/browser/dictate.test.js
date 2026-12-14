@@ -113,14 +113,11 @@ test('two final phrases, one overall comment undo and no change to typing undo',
   await p.type('.mk-cmt', 'Good start.');
   assert.equal(await steps(p), n);
   await openMic(p, overall);
-  await p.evaluate(() => { rec.say('i see', false); });
-  assert.equal(await p.$eval('.dictation-preview', e => e.textContent), 'i see');
-  assert.equal(await comment(p), 'Good start.');
   await p.evaluate(() => { rec.say('i see progress comma'); rec.say(' keep going'); rec.onend(); });
+  assert.equal(await steps(p), n + 1, 'one app-level undo snapshot for both phrases');
   await p.waitForSelector('.mk-cbox [aria-pressed="false"][aria-label="Dictate"]');
   assert.equal(await p.$('.dictation-preview'), null);
   assert.equal(await comment(p), 'Good start. I see progress, keep going.');
-  assert.equal(await steps(p), n + 1);
   await p.evaluate(() => window.__mark.saved());
   await p.click('[data-undo]');
   await p.waitForFunction(() => document.querySelector('.mk-cmt').value === 'Good start.');
@@ -143,6 +140,8 @@ test('stored caret, selection, simultaneous edits, and keyboard dictation', asyn
   assert.equal(await p.$eval('.mk-cmt', e => e.selectionStart), 8);
   await openMic(p, overall);
   await p.evaluate(() => rec.say('tempt', false));
+  assert.equal(await p.$eval('.mk-cbox .dictation-preview', e => e.textContent), 'tempt');
+  assert.equal(await comment(p), 'A strong point.');
   await p.click('.mk-cmt'); await p.keyboard.press('End'); await p.keyboard.type(' Keep this.');
   await p.evaluate(() => { rec.say('supporting'); rec.onend(); });
   assert.equal(await comment(p), 'A strong supporting point. Keep this.');
