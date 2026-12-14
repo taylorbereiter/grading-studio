@@ -99,8 +99,8 @@ async function pair(t, D = fakeDrive()) {
 // Replace just the lazy transport in this test's browser. Each context
 // still has separate storage, app code, writing, merge and Drive requests.
 // There is no testing hook in the shipped app.
-async function direct(t) {
-  const D = fakeDrive(), hook = D.hook, devices = [], sent = [];
+async function direct(t, D = fakeDrive()) {
+  const hook = D.hook, devices = [], sent = [];
   D.module = replaceTransport(`
     export function connect() {
       let state = 'direct';
@@ -1153,8 +1153,8 @@ test('the direct snapshot never labels changed page structure as the previous pa
 });
 
 test('only the sender writes a normal burst with no exposed ETag', async t => {
-  const { a, b, D } = await direct(t);
-  D.noTag = true; D.calls.length = 0;
+  const { a, b, D } = await direct(t, versionless());
+  D.calls.length = 0;
   await tick(a);
   await tick(a, 0, 250);
   await until(async () => await ink(b) === 2, 'both marks arrived directly');
@@ -1209,18 +1209,23 @@ test('a closing tab beats a future-dated Drive put when its stamp changes during
   assert.ok(calls(D, home, 'write').every(x => !x.match));
 });
 
-test('a Drive deletion waits for the save lock and asks about a newer edit before removing anything', async t => {
+test('a Drive deletion waits for the save lock and restores a newer edit before removing anything', async t => {
   const { a, home, D } = await homeBeside(t);
   const { workVec } = await import('../../src/engines/merge.js');
   phoneChange(D, (work, out) => {
     out.tomb[id] = { t: Date.now(), name: 'Draft', v: { ...workVec(work), mobile: Date.now() } };
     delete out.work[id]; delete out.meta[id]; delete out.files[id];
   });
+  // Prevent the competing window's automatic navigation from hiding
+  // the premature deletion we are testing on the old build.
+  await a.evaluate(() => window.addEventListener('storage', e => {
+    if (e.key?.startsWith('gsc.forgot.')) e.stopImmediatePropagation();
+  }, true));
   await lockSave(home);
   let syncing;
   try {
     await scoreThree(a);
-    const saving = a.evaluate(() => __mark.saved());
+    await a.evaluate(() => { window.savingEdit = __mark.saved(); });
     await until(() => saveWaiting(home), 'a real score is waiting for the lock');
     syncing = forceSync(home);
     await until(() => home.evaluate(async id => !!JSON.parse(localStorage.getItem('gs.tomb'))?.[id] ||
@@ -1228,9 +1233,11 @@ test('a Drive deletion waits for the save lock and asks about a newer edit befor
     assert.equal(await home.evaluate(id => !!JSON.parse(localStorage.getItem('gs.tomb'))?.[id], id), false,
       'not even a tombstone may be committed before the check');
     await home.evaluate(() => window.unlock());
-    await saving; await syncing;
-    assert.equal((await storedStudent(home))?.g.rubric[0], 3);
-    assert.ok(await home.evaluate(() => drive.S.questions?.asks.some(a => a.gone)));
+    await until(async () => (await storedStudent(home))?.g.rubric[0] === 3, 'edit committed');
+    await syncing;
+    assert.equal(await a.evaluate(() => window.savingEdit), true);
+    assert.equal(onDrive(D)?.g.rubric[0], 3);
+    assert.equal(D.file().tomb[id], undefined);
   } finally { await home.evaluate(() => window.unlock()); await syncing; }
 });
 
@@ -1291,9 +1298,9 @@ test('a link receipt cannot turn a later undo into a deletion of the other devic
   });
   await until(async () => (await notes(a))?.includes('Peer'), 'phone notes came back');
   await undo(a);
-  assert.match((await notes(a)) || '', /Peer/);
+  assert.equal(await notes(a), 'Peer');
   await undo(a, true);
-  assert.match((await notes(a)) || '', /Peer/);
+  assert.equal(await notes(a), 'First Peer');
 });
 
 test('undo and redo preserve a second criterion scored on the other device', async t => {
@@ -1399,3 +1406,139 @@ test('a marking route without a kept paper does not reject every incoming change
   await until(async () => (await storedStudent(a))?.g.comment === 'From the phone', 'grade kept for the missing paper', 3000);
   await until(async () => await driveStatus(a) === 'synced', 'sync finished', 2000);
 });
+
+test('a lone laptop relies on the combined revision check after negotiation stops', async t => {
+  const D = versionless(); D.real = true;
+  D.signalN = 1;
+  D.signals = [{ id: 's1', version: 1, body: JSON.stringify({ app: 'Grading Studio live-link', v: 99, peers: {}, sig: {} }) }];
+  const a = await device(t, D);
+  await observeLink(a);
+  await a.waitForFunction(() => window.linkState() === 'none', { timeout: 35000 });
+  const probes = D.signalReqs;
+  await pause(16500);
+  assert.equal(D.signalReqs, probes, 'no separate signaling probe');
+  assert.ok(calls(D, a, 'version').some(c => c.paired));
+});
+
+async function goHome(p) {
+  await p.evaluate(() => { location.hash = '#/home'; });
+  await p.waitForSelector('.hello');
+  await p.evaluate(() => drive.S.busy);
+}
+async function forgetPaper(p, D) {
+  // The class page uses this same command, including safety copies,
+  // the real tombstone vector and removal of the local paper.
+  const [file] = Object.entries(require('../../../dist/meta.json').outputs)
+    .find(([, o]) => o.entryPoint === 'next/src/app/class/assignment.jsx');
+  await goHome(p);
+  const ok = await p.evaluate(async (file, id) => {
+    const { forgetDownload } = await import(new URL(file, document.baseURI).href);
+    return forgetDownload(id, 'Draft');
+  }, file, id);
+  assert.ok(ok);
+  await forceSync(p);
+  assert.ok(D.file().tomb[id]);
+  assert.equal(D.file().work[id], undefined);
+}
+const kept = p => p.evaluate(id => new Promise((resolve, reject) => {
+  const r = indexedDB.open('grading-studio-keep');
+  r.onerror = () => reject(r.error);
+  r.onsuccess = () => {
+    const db = r.result, tx = db.transaction(['work', 'meta', 'papers']);
+    const reads = ['work', 'meta', 'papers'].map(store => tx.objectStore(store).count(id));
+    tx.oncomplete = () => { db.close(); resolve(reads.map(r => r.result)); };
+    tx.onabort = () => reject(tx.error);
+  };
+}), id);
+const hasTomb = p => p.evaluate(id => !!JSON.parse(localStorage.getItem('gs.tomb'))?.[id], id);
+
+test('the direct channel rejects a bare gone even while the receiver has a pending edit', async t => {
+  const { a, D, deliver } = await direct(t, versionless());
+  D.drop = true;
+  await scoreThree(a);
+  await deliver({ to: a, message: { batch: id, kind: 'gone', v: { mobile: Date.now() } } });
+  await a.evaluate(() => __mark.saved());
+  assert.equal(await hasTomb(a), false);
+  assert.equal((await storedStudent(a)).g.rubric[0], 3);
+  assert.deepEqual(await kept(a), [1, 1, 1]);
+});
+
+for (const linked of [false, true]) {
+  const how = linked ? 'with the direct link' : 'over Drive alone';
+  const openPair = async t => {
+    const pairOfDevices = await (linked ? direct : pair)(t, versionless());
+    const { a, b } = pairOfDevices;
+    await Promise.all([observeDrive(a), observeDrive(b)]);
+    // Disconnect only the transport for the deleting device by leaving
+    // its marking screen. A delayed direct packet mustn't decide a deletion.
+    return pairOfDevices;
+  };
+  for (const stage of ['debounce', 'in flight']) test('deleting on the phone during a laptop save (' + stage + ') restores both copies ' + how, async t => {
+    const { a, b, D } = await openPair(t);
+    // An independent Home tab is syncing while the laptop is grading.
+    const home = await a.browserContext().newPage();
+    await home.setBypassServiceWorker(true);
+    await D.hook(home); await home.goto(site.url + 'next/#/home');
+    await until(() => calls(D, home, 'read').length, 'second laptop tab signed in');
+    await observeDrive(home); await home.evaluate(() => drive.S.busy);
+    await a.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
+    await forgetPaper(b, D);
+    let syncing;
+    try {
+      if (stage === 'in flight') await holdCompletion(a);
+      await comment(a, 'Still here');
+      if (stage === 'in flight') {
+        await a.evaluate(() => { window.savingEdit = __mark.saved(); });
+        await a.waitForFunction(() => !!window.finishWrite, { timeout: 3000 });
+      } else assert.equal(await storedStudent(a), null, 'debounce is still running');
+      const before = calls(D, home, 'read').length;
+      syncing = forceSync(home);
+      await until(() => calls(D, home, 'read').length > before, 'the deletion was read');
+      await pause(120);
+      assert.equal(await hasTomb(home), false, 'a pending edit cannot be deleted');
+    } finally {
+      if (stage === 'in flight') await a.evaluate(() => window.finishWrite?.()).catch(() => {});
+      await syncing;
+    }
+    await until(async () => (await storedStudent(home))?.g.comment === 'Still here', 'laptop saved');
+    await forceSync(home);
+    assert.equal(D.file().tomb[id], undefined);
+    assert.equal(onDrive(D).g.comment, 'Still here');
+    await forceSync(b);
+    assert.equal((await storedStudent(b))?.g.comment, 'Still here');
+    assert.equal(await hasTomb(b), false);
+    assert.deepEqual(await kept(a), [1, 1, 1]);
+    assert.ok(D.calls.filter(c => c.op === 'write').every(c => !c.match));
+  });
+
+  for (const open of [true, false]) test('an unchanged ' + (open ? 'open' : 'closed') + ' paper accepts deletion ' + how, async t => {
+    const { a, b, D } = await openPair(t);
+    if (!open) await goHome(a);
+    await forgetPaper(b, D);
+    await forceSync(a);
+    if (open) {
+      assert.equal(await hasTomb(a), false);
+      assert.deepEqual(await kept(a), [1, 1, 1]);
+      assert.equal(await a.evaluate(() => __mark.ready), true);
+      assert.notEqual(await driveStatus(a), 'synced');
+      await a.evaluate(() => {
+        window.puts = 0;
+        const put = IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put = function (...args) {
+          if (this.name === 'work') ++window.puts;
+          return put.apply(this, args);
+        };
+      });
+      await goHome(a);
+      await until(async () => (await kept(a)).every(n => !n), 'closing accepted the deletion');
+      assert.equal(await a.evaluate(() => window.puts), 0, 'closing did not write a stale copy');
+    }
+    for (const p of [a, b]) {
+      await forceSync(p);
+      assert.deepEqual(await kept(p), [0, 0, 0]);
+      assert.equal(await hasTomb(p), true);
+    }
+    assert.equal(D.file().work[id], undefined);
+    assert.ok(D.file().tomb[id]);
+  });
+}
