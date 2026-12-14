@@ -246,7 +246,7 @@ function Table({ x, cols, show, ct, labelOf, term, tab, only, pick, left, avgDp,
   const avgOf = id => { const ps = []; for (let i = 0; i < grades.length; i++) if (inn[i]) { const v = id ? grades[i].by[id] : grades[i].grade; if (v != null) ps.push(v); } return ps.length ? pct(B.bkMean(ps)) : '–'; };
   const first = useMemo(() => { for (const n of c.names) for (const { col } of flatCols) if (editable(col, col.cells.get(n))) return [col.key, n]; return null; }, [c.names, flatCols]);
   const stop = at && byKey(at[0]) && c.names.includes(at[1]) ? at : first;
-  const go = (key, n) => { want.current = [key, n]; setAtSame(key, n); };
+  const go = (key, n) => { want.current = [key, n]; setAt([key, n]); };
   const bad = () => toast(t('class.not_a_score'));
   const commit = (col, n, text) => { const r = recOf(col, n), rec = B.bkParse(text, r, col); if (rec === undefined) { if (String(text).trim() !== B.bkCellVal(r, col)) bad(); return; } if (JSON.stringify(rec) !== JSON.stringify(B.bkParse(B.bkCellVal(r, col), r, col))) putScore(col, n, rec); };
   const open = (td, seed) => {
@@ -310,7 +310,7 @@ function Table({ x, cols, show, ct, labelOf, term, tab, only, pick, left, avgDp,
           <span data-raw>{col.name}</span><small>{outOfs[k]}</small></button></th>)}
         {ct.map(([id], j) => <th key={id} class={'avg' + (j ? '' : ' sep')} data-copy={t('class.avg_of', { type: labelOf(id) })}>{labelOf(id)}<small>{t('class.average_w', { n: +w[id] })}</small></th>)}
         <th class={'term' + (ct.length ? '' : ' sep')}>{t(term ? 'class.term_grade' : 'class.grade')}</th></tr></thead>
-    <tbody onClick={onBodyClick} onFocusCapture={onBodyFocus}>{c.names.map((n, i) => <GradeRow key={n} n={n} i={i} r={grades[i]} inRow={inn[i]} c={c} dp={dp} avgDp={avgDp} flatCols={flatCols} show={show} ct={ct} conf={conf} labelOf={labelOf} term={term} pick={pick}
+    <tbody onClick={onBodyClick} onFocusCapture={onBodyFocus}>{c.names.map((n, i) => <GradeRow key={i} n={n} i={i} r={grades[i]} inRow={inn[i]} c={c} dp={dp} avgDp={avgDp} flatCols={flatCols} show={show} ct={ct} conf={conf} labelOf={labelOf} term={term} pick={pick}
       stopKey={stop && stop[1] === n ? stop[0] : ''} editKey={edit && edit.n === n ? edit.key : ''} editSeed={edit && edit.n === n ? edit.seed : undefined} onToggle={toggle} onFinish={onFinish} />)}</tbody>
     <tfoot><tr><th scope="row">{t('class.class_average')}{left.size > 0 && <small class="cp-leftn">{t('class.without_n', { n: left.size })} · <button type="button" class="link" onClick={() => clearLeft(c.id)} data-count-all>{t('class.count_everyone')}</button></small>}</th>
       {flatCols.map(({ col, sep }, k) => <td key={col.key} class={sep ? 'sep' : ''}>{colAvgs[k]}</td>)}

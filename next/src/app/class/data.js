@@ -49,7 +49,9 @@ export function classBook(b, id) {
     base = { c, lib: b.lib, cols: classCols(b.lib, c, b.cols), conf: B.ibConf(c, conf(b.lib)), way: B.classWay(c) };   // a DP class can weigh its components its own way (src/ib.js ibConf)
     byId.set(key, base);
   }
-  return { ...base, now: termNow(b.lib) };
+  const now = termNow(b.lib);
+  B.bkUse({ cls: base.c.id });
+  return { ...base, now };
 }
 export { fullLibrary };
 // Scores waiting to be imported into a class just made from a Google Classroom file (class/classroom.jsx): its Grades tab opens
