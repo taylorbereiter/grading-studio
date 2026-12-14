@@ -2,7 +2,8 @@
 /* eslint-disable */
 import { batch, pdfjsLib, workerReady, maxPoints, gradeOf, fmtNum, COLORS } from './gcore.js';
 import { batchClass, namesNow, coverRx, one } from './ganon.js';
-import { vpRot, skewXf, vpDraw, viewable, fileByPath, layoutOf, docIn, docAuto, lightForPage, lightCanvas } from './gdraw.js';
+import { vpRot, skewXf, vpDraw, lightForPage, lightCanvas } from './gpaint.js';
+import { viewable, fileByPath, layoutOf, docIn, docAuto } from './gdraw.js';
 import { clamp } from './gmark.js';
 import { autoCovers, ownCovers, keptCovers, isScoreMark, classCommon, shareOpts, people, nameFreeText } from './gexport.js';
 import { QZ_PAD, quizPages, qzDoc, qzShift } from './gquiz.js';

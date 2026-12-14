@@ -2,7 +2,7 @@
 // with the same marks made, the same undo steps and the same Enter / Shift+Enter / Escape. The lifted marking code calls these
 // through its hooks (mark/marking.js) and finishes them with commitEditors, which closes whatever is open in state().activeEditor.
 import { use, state, TEXT_COLORS, NOTE_COLORS, HL } from '../../engines/gcore.js';
-import { textLayout } from '../../engines/gdraw.js';
+import { textLayout } from '../../engines/gpaint.js';
 import * as K from '../../engines/gmark.js';
 import { prefs } from '../../students/prefs.js';
 import { t } from '../../i18n/t.js';

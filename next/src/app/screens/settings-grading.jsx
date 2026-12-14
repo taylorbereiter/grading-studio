@@ -18,7 +18,7 @@ import { GRADE_WAYS, gradeWay, meGrade, ME_OLD, useLib } from '../../engines/gwa
 import { readLibrary, J, change, useLibraryPlain } from './settings-me.js';
 import { rowScaleOf, rowsTop, rowHalf, rowsSay, ROW_TOP, COLORS, PTS_AMBER } from '../../engines/gcore.js';
 import { PROOF, PUNCT, markLabel0, MARK_MEAN, MARK_KEY } from '../../engines/gkey.js';
-import { drawStamp } from '../../engines/gdraw.js';
+import { drawStamp } from '../../engines/gpaint.js';
 import '../mark/setup-lines.js';
 
 const ROW_TOP_MAX = 10;

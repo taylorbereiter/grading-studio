@@ -237,6 +237,18 @@ const GRADING_DENY = ['$', 'openDlg', 'closeDlg', 'sayDlg', 'saveLib', 'keepWork
 const GRADING_LOCAL = ['inside', 'num', 'average'];
 // Each module: [file, roots, preamble, given, uses, real]. Later modules may use anything the earlier ones declare. real: names on
 // GRADING_LOCAL that this module's code does use as top-level declarations (the grade sheet's num).
+// The music's mood ids, derived from src/lofi.js LOFI_STYLES at build time so gmark and gfocus never drift from the source
+// without lifting the Web Audio synth (src/lofi.js). Stops the build if LOFI_STYLES cannot be read.
+function lofiMoodIds() {
+  const src = fs.readFileSync(path.join(ROOT, 'src/lofi.js'), 'utf8');
+  const m = /^const LOFI_STYLES = (\[[\s\S]*?\n\]);/m.exec(src);
+  if (!m) throw new Error('src/lofi.js: LOFI_STYLES not found');
+  const list = new Function('return ' + m[1])();
+  if (!Array.isArray(list) || !list.length || list.some(x => !x || typeof x.id !== 'string' || !x.id))
+    throw new Error('src/lofi.js: LOFI_STYLES ids could not be read');
+  return 'const LOFI_STYLES = [' + list.map(x => "'" + x.id.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'").join(', ') + '].map(id => ({ id }));';
+}
+const LOFI_MOOD_IDS = lofiMoodIds();
 const GRADING = [
   ['gcore', [
     // grade maths (src/app/start.js, grades.js, ib.js, quiz.js)
@@ -251,15 +263,19 @@ const GRADING = [
     // reads the single batch/lib state from gcore.js so drawing and Grades/Insights/Return always agree without loading the drawing engine.
     'anonOn', 'anonOrder', 'shownName', 'anonRx', 'coverRx', 'namesNow', 'scrub', 'scrubMarks', 'batchClass', 'rosterMatch', 'WORD_RX',
   ], '', [], ['gcore']],
-  ['gdraw', [
-    // drawing marks on a page, shared by the screen and the export (src/app/draw.js, marking.js, stamps.js, lighting.js)
+  ['gpaint', [
+    // drawing marks, stamps and lighting on a page (src/app/draw.js, marking.js, stamps.js, lighting.js): kept separate from file-layout
+    // and arrange helpers (gdraw.js) so marking tools and Settings > Marking don't carry file/layout/arrange/typed-notes code.
     'FONT', 'AT_END', 'drawMarks', 'layoutNotes', 'textLayout', 'wrapText', 'bboxOf', 'sideFor', 'sideScreen', 'drawStamp', 'stampBox', 'strokePath', 'drawHls', 'hlSheet',
-    'stickersReady', 'STICKERS', 'lightLut', 'lightCanvas', 'draw', 'marksMine', 'loadLines', 'viewBytes', 'impHas', 'fileSeq', 'layoutOf', 'docIn', 'docAuto', 'fileByPath', 'viewable', 'vpRot', 'vpDraw', 'skewXf', 'rotOf', 'skewOf',
-    // Arrange pages (src/app/arrange.js, files.js, lighting.js): the paper as turned in, how files line up, which pages lighting touches
-    'defaultLayout', 'seqSig', 'pageLit', 'setPageLit', 'lightLive',
-    // Lighting (src/app/lighting.js): the download's and each page's own, and Auto fix
-    'lightAuto', 'lightFor', 'lightOpts', 'lightKey', 'pageOwnL', 'setPageOwnL', 'LIGHT0', 'lightOn',
-  ], "import STICKER_SRC from './stickers.js';\nexport * from './ganon.js';\n", ['STICKER_SRC']],
+    'stickersReady', 'STICKERS', 'lightLut', 'lightCanvas', 'draw', 'marksMine', 'impHas', 'vpRot', 'vpDraw', 'skewXf', 'rotOf', 'skewOf',
+    'pageLit', 'lightLive', 'lightFor', 'lightOpts', 'pageOwnL', 'LIGHT0', 'lightOn',
+  ], "import STICKER_SRC from './stickers.js';\n", ['STICKER_SRC'], ['gcore', 'ganon']],
+  ['gdraw', [
+    // page/file layout, Arrange pages, PDF text-line extraction, lighting editor helpers and imported-annotation stripping
+    // (src/app/files.js, arrange.js, lighting.js, marking.js, imported.js, typednotes.js); re-exports ganon and gpaint for callers.
+    'loadLines', 'viewBytes', 'fileSeq', 'layoutOf', 'docIn', 'docAuto', 'fileByPath', 'viewable',
+    'defaultLayout', 'seqSig', 'setPageLit', 'lightAuto', 'lightKey', 'setPageOwnL',
+  ], "export * from './ganon.js';\nexport * from './gpaint.js';\n", [], ['gcore', 'ganon', 'gpaint']],
   ['gkey', [
     // the mark key's wording (src/stamps.js): proofreading and punctuation marks and what each means, for Settings > Marking, which so
     // doesn't load the marking engine, and for the marking engine
@@ -288,7 +304,7 @@ const GRADING = [
     'canResize', 'setHlMode', 'hlMode', 'hlBarClick', 'critStampOf', 'scoreStampText', 'stampOwner', 'newStampSize', 'fmNow',
     // one undo step for several students' grades (src/anchors.js setAnchor: a level moved from one paper to another)
     'groupStep', 'gradeStep',
-  ], "// a focus session on these papers with shortest first on picks the next paper (src/gradeplan.js gpShortNext): the new app has the plan\nconst gpReady = true;\n// the session as it runs (src/focus.js fcRun): a planning key the students side reads but never writes (shared/keys.js)\nconst fcRun = () => { try { const r = JSON.parse(localStorage.getItem('gsp.focusRun') || 'null'); return r && r.st ? r : null; } catch { return null; } };\n", ['gpReady', 'fcRun'], ['gcore', 'ganon', 'gdraw', 'gkey']],
+  ], "// a focus session on these papers with shortest first on picks the next paper (src/gradeplan.js gpShortNext): the new app has the plan\nconst gpReady = true;\n// the session as it runs (src/focus.js fcRun): a planning key the students side reads but never writes (shared/keys.js)\nconst fcRun = () => { try { const r = JSON.parse(localStorage.getItem('gsp.focusRun') || 'null'); return r && r.st ? r : null; } catch { return null; } };\n// The music's moods, by id (derived from src/lofi.js LOFI_STYLES by next/build.js): fcConf only checks a mood is one, so marking tools don't carry src/lofi.js.\n" + LOFI_MOOD_IDS + "\n", ['gpReady', 'fcRun', 'LOFI_STYLES'], ['gcore', 'ganon', 'gpaint', 'gkey']],
   ['gexport', [
     // what goes back to students (src/app/export.js, src/feedback.js, src/exportreport.js, src/anchors.js): which files, their names,
     // each paper with its marks baked in, the feedback page; the grades read off the papers and the grade sheet (src/app/gradesheet.js);
@@ -306,13 +322,13 @@ const GRADING = [
     'sheetRows', 'appScored', 'appShots', 'rowGraded', 'splitReads', 'readKey', 'readingDoubt', 'quietReads', 'paperScore', 'rivalReads', 'paperBytes', 'fileIn',
     // a paper's pages drawn as an assistant or the same-score view sees them (src/app/claude.js sharePage, shareDocs)
     'sharePage', 'shareDocs', 'classCommon', 'nameFreeText', 'shareOpts', 'nameFindOn',
-  ], "// the Grade sheet's choices, which the current app keeps in module variables: read and set from the Grades tab\nexport function sheetSet(o) { if ('all' in o) sheetAll = !!o.all; if ('found' in o) sheetFound = !!o.found; if ('out' in o) sheetShowOut = !!o.out; }\nexport const sheetNow = () => ({ all: sheetAll, found: sheetFound, out: sheetShowOut });\n", [], ['gcore', 'ganon', 'gdraw', 'gopen'], ['num', 'inside']],
+  ], "// the Grade sheet's choices, which the current app keeps in module variables: read and set from the Grades tab\nexport function sheetSet(o) { if ('all' in o) sheetAll = !!o.all; if ('found' in o) sheetFound = !!o.found; if ('out' in o) sheetShowOut = !!o.out; }\nexport const sheetNow = () => ({ all: sheetAll, found: sheetFound, out: sheetShowOut });\n", [], ['gcore', 'ganon', 'gpaint', 'gdraw', 'gopen'], ['num', 'inside']],
   ['greport', [
     // the opening report (src/intake.js openingFacts, checkStack): what opened, what didn't and why, who has nothing, and anything odd
     'openingFacts', 'checkStack', 'checkFile', 'repHead', 'zipSay', 'troubleOf', 'troubleText', 'hash', 'textOf',
     // files sorted to students by the names in their file names (src/app/bringin.js sortGuess, guessAmong: Bring in files, Match files to a roster)
     'sortGuess', 'guessAmong', 'nameWords',
-  ], '', ['drop'], ['gcore', 'ganon', 'gdraw', 'gopen'], ['num', 'inside']],   // drop: only ever rtfText's own counter here
+  ], '', ['drop'], ['gcore', 'ganon', 'gpaint', 'gdraw', 'gopen'], ['num', 'inside']],   // drop: only ever rtfText's own counter here
   ['gfiles', [
     // a student's files changed on the marking screen (src/app/kept.js addFiles, src/app/replace.js, src/app/bringin.js bringIn):
     // what a file added, removed, brought back or replaced does to the student, and how files are sorted to students by name
@@ -324,7 +340,7 @@ const GRADING = [
     'scanLook', 'scanDarken', 'spView', 'spXf', 'scanSplitSays', 'scanHint', 'scanHintsAll', 'scanBytes', 'spRange', 'spWho', 'spAll', 'spLight', 'splitIntoNames', 'rosterMatch', 'splitInk', 'scanRescans',
     // the strip above a scanned page (src/scans.js scanNote): Turn it, Straighten, Put back, Fix the lighting
     'scanTurn', 'scanStraighten', 'scanLight', 'scanLightBack', 'scanAsks',
-  ], '', [], ['gcore', 'ganon', 'gdraw', 'gopen', 'greport'], ['num', 'inside']],
+  ], '', [], ['gcore', 'ganon', 'gpaint', 'gdraw', 'gopen', 'greport'], ['num', 'inside']],
   ['gmedia', [
     // video and audio papers (src/video.js, src/app/media.js, src/app/readings.js): links and how they play, a kept video's id, a video
     // turned for one filmed sideways, transcripts read from what she pastes or made in this browser by the speech engine, notes pages
@@ -333,7 +349,7 @@ const GRADING = [
     'notesPdf', 'npRows', 'npFileName', 'isNotes', 'notesFileOf', 'NP_TAIL', 'vidBytes', 'sameVideo',
     // clips: a part of a video to show the class, two times and a label kept in batch.clips (src/video.js clipStrip, clipShow)
     'clipSecs', 'clipFrame', 'clipSpan', 'clipsOf', 'clipFile',
-  ], '', [], ['gcore', 'ganon', 'gdraw']],
+  ], '', [], ['gcore', 'ganon', 'gpaint', 'gdraw']],
   ['gnotes', [
     // typed notes (src/typednotes.js): the page she types on, drawn from the blocks and read back by walking it, the bar, the margin's
     // times and marks, Enter, a paste read from an inert copy, each change one undo step; and the Timer's clock for a talk given live
@@ -355,13 +371,13 @@ export const tnGetSt = () => tnSt;
 export const tnQuietSet = v => { tnQuiet = v; };
 export const tnIsQuiet = () => tnQuiet;
 export const tnRngSet = r => { tnRng = r; };
-`, ['tnHost', 'tnEd', 'tnNow'], ['gcore', 'ganon', 'gdraw', 'gmark', 'gmedia']],
+`, ['tnHost', 'tnEd', 'tnNow'], ['gcore', 'ganon', 'gpaint', 'gdraw', 'gmark', 'gmedia']],
   ['ggroup', [
     // group work (src/groups.js): partners put together on one paper, left again, the way a group is graded (one grade, a group score
     // adjusted for one partner, or own scores with shared notes), each change put back whole by its snapshot; and a scan's shared pages
     'groupAdd', 'groupSync', 'groupLeave', 'groupSetOwn', 'groupSnapOf', 'groupMates', 'groupNames', 'groupFromSplit', 'splitMates', 'shareCopies', 'groupPaper',
     'adjReset', 'adjName', 'adjSay',
-  ], '', [], ['gcore', 'ganon', 'gdraw', 'gmark']],
+  ], '', [], ['gcore', 'ganon', 'gpaint', 'gdraw', 'gmark']],
   ['gcalc', [
     // the calculator (src/app/calc.js): its own small reader of sums (no eval), the keys it takes, and the words on a score sticker
     'calcEval', 'calcFmt', 'calcKeyOf', 'stickerText',
@@ -370,7 +386,7 @@ export const tnRngSet = r => { tnRng = r; };
     // a screenshot (src/snip.js): one page drawn fresh from its file with name covers painted in, the area's rectangle, and the
     // picture put on the clipboard (or saved where the browser can't copy pictures); the layer and the area picture are the screen's
     'snipPage', 'snipRect', 'copyPicture', 'canvasPng', 'nameFindOn', 'fileRx',
-  ], '', [], ['gcore', 'ganon', 'gdraw']],
+  ], '', [], ['gcore', 'ganon', 'gpaint', 'gdraw']],
   ['gword', [
     // a Word paper on the marking screen (src/app/word.js, src/wordnotes.js): drawn from its own XML, typed in, cells shaded, boxes
     // ticked, comments named Teacher added and taken off, and the file written back; the screen around it is the new app's
@@ -380,14 +396,14 @@ export const tnRngSet = r => { tnRng = r; };
     // scoring on her own Word rubric (src/app/wordrubric.js): the boxes read as a rubric, the score they give, the Total line written in
     'rubricModel', 'rubricScore', 'isShaded', 'RUB_HL', 'fillTotalBlank', 'wordLineHers', 'rubricToGrade', 'wordScoreGone', 'scaleDiffers',
     'wordTabOn', 'tryOfFile', 'liftStatus', 'ownGrade', 'hasOwnScore', 'wordFound', 'wordTableRead', 'readKey', 'rubricKey',
-  ], '', [], ['gcore', 'ganon', 'gdraw'], ['num', 'inside']],
+  ], '', [], ['gcore', 'ganon', 'gpaint', 'gdraw'], ['num', 'inside']],
   ['gsetup', [
     // Rubric setup (src/rubrics.js, src/goals.js, src/rubricup.js): what each score means kept tidy, the learning goals a row can be
     // tagged with, and rows read out of a rubric she brings in (Word or PDF); the dialog and its one undo step are the new app's
     'tidyLevels', 'levelIn', 'goalList', 'goalById', 'goalName', 'goalsTidy', 'ruFromWord', 'ruFromPdf', 'rubricRowsInto',
     // an IB MYP class's task (src/ib.js): the class's criteria, the ones this task assesses, and its levels in the list and on a stamp
     'classWay', 'ibCrit', 'IB_TOP', 'ibTaskClass', 'ibTaskLevels', 'ibListSay', 'ibStampText',
-  ], '', [], ['gcore', 'ganon', 'gdraw', 'gword']],
+  ], '', [], ['gcore', 'ganon', 'gpaint', 'gdraw', 'gword']],
   ['ginsight', [
     // Insights > Consistency (src/insight.js): whether her scores drifted as she went, read the same way, rubric row by row, and
     // the papers that share a score; the chart, the list and the side-by-side pages are the new app's
@@ -396,20 +412,20 @@ export const tnRngSet = r => { tnRng = r; };
     'histLoad', 'histFind', 'histHas', 'pastScore', 'workTime',
     // Only this student's Other work (src/people.js classWork, read in mark/solowork.jsx): the kept downloads, their class, the roster match
     'earlierWork', 'hasWork', 'pastClass', 'rosterPairs', 'nameFit', 'nameNear',
-  ], '', [], ['gcore', 'ganon', 'gdraw', 'gopen', 'gexport'], ['average']],
+  ], '', [], ['gcore', 'ganon', 'gpaint', 'gdraw', 'gopen', 'gexport'], ['average']],
   ['gnames', [
     // hiding names while marking and Check the covers (src/app/anon.js, src/app/claude.js checkCovers, src/insight.js cover*, src/names.js):
     // the shuffled order, which papers she has looked at, her own cover boxes and the ones she took off, and what the name search found;
     // the switch, the dialog and the page she boxes on are the new app's, and saving goes through the marking screen
     'anonShuffle', 'coverList', 'coverOk', 'coverMark', 'coverAgain', 'coverName', 'coverFirst', 'coverLine', 'boxKey', 'shareState', 'sameSpot',
     'findNames', 'nameFlag', 'nameFlagged', 'namesLooking', 'wordNoName', 'stillCounting', 'ensureCounts', 'anonCovers',
-  ], '', [], ['gcore', 'ganon', 'gdraw', 'gopen', 'greport', 'gexport']],
+  ], '', [], ['gcore', 'ganon', 'gpaint', 'gdraw', 'gopen', 'greport', 'gexport']],
   ['gshare', [
     // Share with your assistant (src/app/claude.js makeSharePackage, parseFeedback; src/marksout.js; src/insight.js SHARE_ASK): the ZIP of
     // papers as pictures under random codes with names covered, the Marks only file, and reading the reply back by code. The dialog
     // is the new app's (app/mark/share.jsx); the assistant's name comes from the screen (aiSay, handed in with use)
     'makeSharePackage', 'parseFeedback', 'codeOf', 'marksFileText', 'makeMarksFile', 'marksOpts', 'marksEmpty', 'SHARE_ASK', 'MARKS_ASK', 'shareDocs',
-  ], '', [], ['gcore', 'ganon', 'gdraw', 'gopen', 'greport', 'gexport', 'gnames']],
+  ], '', [], ['gcore', 'ganon', 'gpaint', 'gdraw', 'gopen', 'greport', 'gexport', 'gnames']],
   ['gquiz', [
     // Quick mark (src/quiz.js, src/ib.js ibQz*): a paper quiz's boxes, each answer cut from its page, the marks given on the paper
     // and the total stamped; the boxes editor, the cards and their keys are the new app's
@@ -548,8 +564,8 @@ const fcChime = () => H.chime(), fcAudioWake = () => H.wake(), tkPageRender = ()
 // changed there keeps them rather than leaving only the timer's
 const ME_OLD = { sys: 'ManageBac', unit: 'Atlas', scale12: true, ai: 'Claude' };
 const me = () => lib.me || ME_OLD, meDrop = (k, v) => { const m = { ...me() }; if (v) m[k] = v; else delete m[k]; lib.me = m; };
-// The music's moods, by id (engines/glofi.js LOFI_STYLES, which next/test/focus.test.js holds this to): fcConf only checks a mood is one.
-const LOFI_STYLES = ['rain', 'library', 'coffee', 'night', 'tape', 'garden', 'blue', 'quiet'].map(id => ({ id }));
+// The music's moods, by id (derived from src/lofi.js LOFI_STYLES by next/build.js): fcConf only checks a mood is one.
+${LOFI_MOOD_IDS}
 const tr = s => s;
 `, ['lib', 'keptMeta', 'keptRead', 'plan', 'LANG_LOCALE', 'store', 'canOpen', 'FC_ON', 'tkReady', 'gpReady', 'batch', 'cur', '$', 'fcRender', 'fcClockDraw', 'fcTitle',
     'fcGoTo', 'fcLesOpen', 'fcChime', 'fcAudioWake', 'tkPageRender', 'renderProg', 'routeNow', 'ME_OLD', 'me', 'meDrop', 'LOFI_STYLES', 'tr', 'useKept', 'todoUse', 'countUse', 'once'], ['gkept', 'gtodo', 'gcount']],

@@ -2,7 +2,7 @@
 /* eslint-disable */
 import { batch, cur, pdfjsLib, toast, store } from './gcore.js';
 import { scrubMarks, nameFold, anonRx, SORT_STOP, AT_START, ID_RX, latinRx, isLatin, anyRx, rawWords, wordOk, bounded, alt, runAlts, latinParts, initialAlts, altsRx, namesNow, ownNames, one, AT_END, FILE_SEP } from './ganon.js';
-import { measureCtx, drawMarks, vpRot, skewOf, skewXf, vpDraw, lightForPage, lightCanvas, marksMine } from './gdraw.js';
+import { measureCtx, drawMarks, vpRot, skewOf, skewXf, vpDraw, lightForPage, lightCanvas, marksMine } from './gpaint.js';
 
 // src/app/paper.js
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

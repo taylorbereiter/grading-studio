@@ -7,7 +7,7 @@ import { saveFailed, saveWorked, guardExit } from '../saving/trouble.js';
 import { displayScale, releaseCanvas } from './canvas.js';
 import * as K from '../../engines/gmark.js';
 import { use, state, COLORS, setCheckInk, rowSteps, rowTop, roundPct, pointsFor, gradeOf, totalInk } from '../../engines/gcore.js';
-import { bboxOf, stampBox, drawStamp } from '../../engines/gdraw.js';
+import { bboxOf, stampBox, drawStamp } from '../../engines/gpaint.js';
 import { prefs } from '../../students/prefs.js';
 import { PARTS } from '../router.js';
 import { editText, openNote } from './editors.js';
