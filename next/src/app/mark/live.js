@@ -9,7 +9,6 @@ import { menuAt, onEdit, saveLabel } from './marking.js';
 import { redraw } from './paper.js';
 import { rebase, retain } from './rebase.js';
 import { received } from './live-state.js';
-import '../saving/lines.js';  // the status wording is needed only once sync is running
 
 const copy = x => JSON.parse(JSON.stringify(x));
 const grade = r => ({ rubric: [], points: '', comment: '', ...r?.g });

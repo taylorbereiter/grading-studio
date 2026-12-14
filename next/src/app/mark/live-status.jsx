@@ -3,6 +3,7 @@ import { useState, useEffect } from 'preact/hooks';
 import { t, date } from '../../i18n/t.js';
 import { Icon } from '../../ui/index.js';
 import { watchStatus, status } from './live-state.js';
+import '../saving/lines.js';
 
 // Use the space already left in the toolbar. A receipt doesn't move the
 // controls, steal focus or announce every pen stroke to a screen reader.
@@ -15,7 +16,7 @@ export function LiveStatus() {
   const link = direct && t('saving.live_connected');
   const last = at && t('saving.live_received', { time });
   const label = [link, last].filter(Boolean).join(' · ');
-  return <span class="grow mk-live mute" data-live={direct ? 'direct' : 'received'} role="img" aria-label={label} title={label}>
+  return <span class="mk-live mute" data-live={direct ? 'direct' : 'received'} role="img" aria-label={label} title={label}>
     <Icon name={direct ? 'link' : 'cloud'} />
     <span>{link && <span>{link}</span>}{!!last && <span>{last}</span>}</span>
     {!!short && <time>{short}</time>}

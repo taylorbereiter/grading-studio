@@ -16,6 +16,7 @@
 .mk-top .mk-save[data-save=saved]{opacity:0;width:0;overflow:hidden}
 .mk-live{container-type:inline-size;display:flex;flex:1;align-items:center;justify-content:flex-end;gap:5px;min-width:16px;white-space:nowrap;font-size:var(--t1);line-height:1.25}
 .mk-live>span{display:grid;min-width:0}.mk-live>span>span{overflow:hidden;text-overflow:ellipsis}.mk-live>time{display:none}
+@media (max-width:1023px){.mk-live{flex:0 1 68px}}
 @container (max-width:150px){.mk-live>span{display:none}.mk-live>time{display:inline}}
 @container (max-width:60px){.mk-live>time{display:none}}
 .mk-prog{display:flex;align-items:center;gap:10px;font-size:var(--t2)}
