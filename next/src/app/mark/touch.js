@@ -133,7 +133,7 @@ export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) 
   // A menu or an editor can appear under the finger before the compatibility
   // click. A lift must not choose a stamp, insert a saved comment or start typing.
   const release = e => {
-    if (e.target.matches('canvas,.pg-link') && document.querySelector('.mk-menu,.mk-paper .pop,.mk-paper .ed')) e.preventDefault();
+    if (e.cancelable && e.target.matches('canvas,.pg-link') && document.querySelector('.mk-menu,.mk-paper .pop,.mk-paper .ed')) e.preventDefault();
   };
   P.addEventListener('contextmenu', context, true);
   P.addEventListener('touchend', release, { passive: false });
