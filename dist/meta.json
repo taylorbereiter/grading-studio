@@ -24294,7 +24294,7 @@
    "format": "esm"
   },
   "next/src/app/mailcatch.js": {
-   "bytes": 1129,
+   "bytes": 1193,
    "imports": [
     {
      "path": "next/src/planning/index.js",
