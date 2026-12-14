@@ -1189,10 +1189,12 @@ test('a receipt appears only after the complete incoming copy is stored', async 
   await until(() => b.$('.mk-live time'), 'receipt after the commit');
 });
 
-async function homeBeside(t) {
+async function homeBeside(t, opener = false) {
   const D = versionless(), a = await device(t, D);
   await until(() => D.file()?.files?.[id], 'ready for a second tab');
-  const home = await a.browserContext().newPage();
+  const home = opener ? (await Promise.all([
+    new Promise(resolve => a.once('popup', resolve)), a.evaluate(() => { window.open('about:blank'); }),
+  ]))[0] : await a.browserContext().newPage();
   await home.setBypassServiceWorker(true); await D.hook(home);
   await home.goto(site.url + 'next/#/home');
   await until(() => calls(D, home, 'read').length, 'home tab reconnected');
@@ -1201,6 +1203,91 @@ async function homeBeside(t) {
   await a.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
   return { a, home, D };
 }
+
+async function deleteOnPhone(D) {
+  const { workVec } = await import('../../src/engines/merge.js');
+  phoneChange(D, (work, out) => {
+    out.tomb[id] = { t: Date.now(), name: 'Draft', v: { ...workVec(work), mobile: Date.now() } };
+    delete out.work[id]; delete out.meta[id]; delete out.files[id];
+  });
+}
+
+test('reopening an unsaved paper hands off its view lock and a sibling can delete after recovery', async t => {
+  const { a, home, D } = await homeBeside(t);
+  const locks = () => home.evaluate(async id => (await navigator.locks.query()).held.filter(l => l.name === 'gs-view-' + id).length, id);
+  await a.bringToFront();
+  await a.evaluate(id => {
+    const put = IDBObjectStore.prototype.put, set = Storage.prototype.setItem;
+    const fail = () => { throw new DOMException('Disk full', 'QuotaExceededError'); };
+    Storage.prototype.setItem = function (k, v) { return k === id ? fail() : set.call(this, k, v); };
+    IDBObjectStore.prototype.put = function (v, k) { return this.name === 'work' && k === id ? fail() : put.call(this, v, k); };
+    window.mend = () => { Storage.prototype.setItem = set; IDBObjectStore.prototype.put = put; };
+  }, id);
+  await scoreThree(a);
+  await a.evaluate(() => { location.hash = '#/home'; });
+  await a.waitForSelector('.hello');
+  assert.equal(await locks(), 1, 'the failed save still holds the paper');
+  await a.evaluate(id => { location.hash = '#/mark/' + encodeURIComponent(id); }, id);
+  await a.waitForSelector(scoreButton, { timeout: 4500 });
+  assert.equal((await gradeOnScreen(a))[0], true, 'the unsaved score was reopened');
+  await a.evaluate(() => window.mend());
+  await comment(a, 'Storage recovered');
+  assert.equal(await a.evaluate(() => __mark.saved()), true);
+  await a.evaluate(() => { location.hash = '#/home'; });
+  await a.waitForSelector('.hello');
+  await forceSync(home);
+  assert.equal(onDrive(D)?.g.rubric[0], 3);
+  await deleteOnPhone(D);
+  await forceSync(home);
+  assert.equal(await locks(), 0, 'both view locks released');
+  assert.ok(await hasTomb(home), 'sibling could apply the deletion');
+  assert.equal(await storedStudent(home), null);
+});
+
+for (const gone of [false, true]) test('a closing save just after the newest-work read defeats a stale ' +
+  (gone ? 'deletion' : 'incoming put'), async t => {
+  const { a, home, D } = await homeBeside(t, true);
+  if (gone) await deleteOnPhone(D);
+  else phoneChange(D, w => { w.s[keys[1]] = phoneRecord(); w.t = Date.now() + 3600000; });
+  // Let newestWork read both copies. Before it can return the old quick
+  // value, the other tab runs its real, synchronous pagehide save. Its view
+  // lock is released before the Home tab can try for an exclusive one.
+  await home.evaluate((id, key, selector) => {
+    const read = IDBObjectStore.prototype.get, get = Storage.prototype.getItem;
+    const request = navigator.locks.request.bind(navigator.locks);
+    const closed = new Promise(done => { window.closedPaper = done; });
+    navigator.locks.request = async (name, ...args) => {
+      if (name === 'gs-view-' + id) await closed;
+      return request(name, ...args);
+    };
+    let readWork = false;
+    IDBObjectStore.prototype.get = function (k) {
+      const r = read.call(this, k);
+      if (this.name === 'work' && k === id) r.addEventListener('success', () => { readWork = true; });
+      return r;
+    };
+    Storage.prototype.getItem = function (k) {
+      const value = get.call(this, k);
+      if (k === id && readWork) {
+        Storage.prototype.getItem = get;
+        IDBObjectStore.prototype.get = read;
+        opener.document.querySelector(selector).click();
+        opener.dispatchEvent(new opener.Event('pagehide'));
+        window.closingScore = JSON.parse(get.call(this, k))?.s[key]?.g.rubric[0];
+      }
+      return value;
+    };
+  }, id, keys[0], scoreButton);
+  const syncing = forceSync(home);
+  try {
+    await home.waitForFunction(() => window.closingScore === 3, { timeout: 4000 });
+    await a.close();
+  } finally { await home.evaluate(() => window.closedPaper()); await syncing; }
+  assert.equal(await hasTomb(home), false);
+  assert.equal(D.file().work[id]?.s[keys[0]]?.g.rubric[0], 3, 'the closing score reached Drive');
+  if (!gone) assert.equal(onDrive(D, 1)?.g.comment, 'From the phone');
+  assert.ok(calls(D, home, 'write').every(x => !x.match));
+});
 
 test('a closing tab beats a future-dated Drive put when its stamp changes during the write', async t => {
   const { a, home, D } = await homeBeside(t);
@@ -1223,11 +1310,7 @@ test('a closing tab beats a future-dated Drive put when its stamp changes during
 
 test('a Drive deletion waits for the save lock and restores a newer edit before removing anything', async t => {
   const { a, home, D } = await homeBeside(t);
-  const { workVec } = await import('../../src/engines/merge.js');
-  phoneChange(D, (work, out) => {
-    out.tomb[id] = { t: Date.now(), name: 'Draft', v: { ...workVec(work), mobile: Date.now() } };
-    delete out.work[id]; delete out.meta[id]; delete out.files[id];
-  });
+  await deleteOnPhone(D);
   // Prevent the competing window's automatic navigation from hiding
   // the premature deletion we are testing on the old build.
   await a.evaluate(() => window.addEventListener('storage', e => {
