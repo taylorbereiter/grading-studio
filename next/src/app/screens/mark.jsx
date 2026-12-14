@@ -419,8 +419,9 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
 function CommentBox({ st, off, onInput }) {
   const ta = useRef(null), [on, setOn] = useState(false);
   const val = st.grade.comment || '';
-  useEffect(() => { const v = st.grade.comment || ''; if (ta.current && ta.current.value !== v) ta.current.value = v; }, [st, val]);
-  return <span class={'dfield mk-cbox' + (on ? ' listening' : '')}><textarea ref={ta} class="mk-cmt" aria-label={t('mark.comment_for')} placeholder={t('mark.comment_for_ph')} defaultValue={val} disabled={off} data-raw
+  // Assigning a saved value also puts an untouched caret at the end. Leave the caret alone during input.
+  useLayoutEffect(() => { const v = st.grade.comment || ''; if (ta.current && ta.current.value !== v) ta.current.value = v; }, [st, val]);
+  return <span class={'dfield mk-cbox' + (on ? ' listening' : '')}><textarea ref={ta} class="mk-cmt" aria-label={t('mark.comment_for')} placeholder={t('mark.comment_for_ph')} disabled={off} data-raw
     onInput={e => onInput(e.currentTarget.value, e.dictated)} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur(); }} />{!off && <Mic target={() => ta.current} onListening={setOn} />}</span>;
 }
 // Her saved comments, one click from the comment box (src/markscreen.js cmtChips): the first three as chips, the rest and saving this

@@ -65,7 +65,7 @@ test('dictation: the comment for the student, a to-do and a student\'s notes eac
 
   await p.goto(srv.url + 'next/#/class/c1/people/1');
   await p.waitForSelector('[data-stu-note]', { timeout: 30000 });
-  await p.click('.sp-sec .sp-h .mic');
+  await p.locator('.sp-sec .sp-h .mic').click();
   await p.waitForFunction(() => document.querySelector('[data-stu-note]').value === 'Words said aloud.', { timeout: 10000 });
   await p.waitForFunction(() => { const c = JSON.parse(localStorage.getItem('gs.lib')).classes[0]; return Object.values(c.info || {}).some(i => i && i.note === 'Words said aloud.'); }, { timeout: 10000, polling: 100 });
   assert.deepEqual(errors, []);
@@ -209,11 +209,15 @@ test('margin and Word comments commit the same formatted text through Done', asy
   };
   await use('.mk-paper .pop');
   assert.ok(await p.evaluate(() => window.__mark.state().pages[0].marks().some(m => m.text === 'Why? Show me.')));
-  await p.click('[data-st="1"]');
-  await p.waitForSelector('.docx [data-ri]', { timeout: 30000 });
+  const i = await p.evaluate(() => window.__mark.state().batch.students.findIndex(s => s.key === 'Dov Madeup'));
+  assert.ok(i >= 0);
+  await p.locator('[data-st="' + i + '"]').click();
+  await p.waitForFunction(i => window.__mark.state().cur === i, {}, i);
+  await p.waitForSelector('.docx [data-ri]');
   await p.evaluate(() => {
     const span = [...document.querySelectorAll('.docx [data-ri]')].find(s => s.textContent.includes('short'));
-    const r = document.createRange(); r.selectNodeContents(span);
+    const r = document.createRange(), node = span.firstChild, k = node.textContent.indexOf('short');
+    r.setStart(node, k); r.setEnd(node, k + 5);
     const s = getSelection(); s.removeAllRanges(); s.addRange(r);
   });
   await p.click('.docx [data-wnote]');
@@ -247,12 +251,12 @@ test('optional proofreading shows a change before applying it and can undo just 
   await openMic(p, overall);
   await p.evaluate(() => { rec.say('these is clear'); rec.onend(); });
   const button = '.toast button:not(.x)';
-  await p.waitForSelector(button);
+  await p.waitForSelector(button, { visible: true });
   assert.equal(await p.evaluate(() => window.checkedText), 'These is clear.');
   assert.equal(await comment(p), 'Keep this. These is clear.');
-  await p.click(button);
+  await p.locator(button).click();
   assert.equal(await comment(p), 'Keep this. These are clear.');
-  await p.click(button);
+  await p.locator(button).click();
   assert.equal(await comment(p), 'Keep this. These is clear.');
 });
 
