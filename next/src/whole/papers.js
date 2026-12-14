@@ -3,7 +3,7 @@
 // lists a download's files once they are all there. Another device fetches a download's papers the first time she opens it there,
 // and a phone fetches one student's at a time. Late files come with the marks. The copies of big lessons for a phone go up here too.
 import { G } from './google.js';
-import { gsync } from './google-request.js';
+import { gsync } from './drive-quota.js';
 import { keptBytes } from './apply.js';
 import { P, S, LITE, syncNow, setPapersState, PHONE } from './drive.js';
 import { papers, meta, added } from '../students/index.js';

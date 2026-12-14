@@ -184,23 +184,20 @@ export function endOnce() { const o = state().once; if (!o) return; use({ once: 
 
 // Saving: partners kept in step first (src/app/keep.js saveSoon), the same half-second wait as the current app, then the record saveNow builds goes to saveWork in place of the saved one.
 // groupSync comes with the group engine (mark/group.jsx), loaded with the file tools; until then there are no group changes to share
-let groupSync = () => {};
+let groupSync = () => {}, edit;
 export const useGroupSync = f => { groupSync = f; };
-function saveSoon(quiet) { groupSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; K.saveNow(); }, 500); const prev = saveState; saveState = 'saving'; if (!quiet || prev !== 'saving') tell(); }
+export const onEdit = f => { edit = f; };
+function saveSoon(quiet) { groupSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; K.saveNow(); }, 500); const prev = saveState; saveState = 'saving'; edit?.(); if (!quiet || prev !== 'saving') tell(); }
 let W0 = null, leaving = false;
-// What goes on each save before it is stamped (src/folder.js stampWork): a Word paper edited in the app, and what was taken off, so a
-// copy elsewhere doesn't bring it back. The stamps themselves, and the merge with another window's save, are students/write.js saveWork's.
-function stampWork(b, data) {
-  for (const st of b.students) for (const f of st.files) if (f.edited) ((data.s[st.key] ||= { f: {}, g: st.grade, h: {} }).e ||= {})[f.path] = f.edited;
-  if (b.goneNow) data.gone = b.goneNow;
-}
 // The record saveNow builds holds her live scores and marks (g is st.grade, f a file's marks). The save stamps what it holds, then writes
 // it after a wait (the full copy) and hands it on (the folder and Drive queues, which write it later still): a copy, taken here, keeps
 // what is written the same as what was stamped, whatever she changes meanwhile (each change saves again).
 async function writeWork(b, data) {
   // 'saving' from the moment a write starts until the last one ends with no other due: an earlier write that ends while a change
   // waits its half second, or while a later write is under way, doesn't say saved (saveNowDone waits on it)
-  const seq = ++saveSeq; saveState = 'saving'; data = JSON.parse(JSON.stringify(data));
+  // Keep the revision that belongs to this snapshot. A later edit can
+  // leave on the direct link during the await for the write module.
+  const seq = ++saveSeq, sent = b.published; saveState = 'saving'; data = JSON.parse(JSON.stringify(data));
   try {
     if (leaving) {
       if (!W0?.saveWorkLeaving(b.id, d => Object.assign(d, data), { hold: b })) throw new Error('save');
@@ -209,7 +206,7 @@ async function writeWork(b, data) {
     }
     // the save layer (students/write.js) loads with the first save, so it isn't part of the tools' first load
     const W = W0 = await PARTS.write();
-    const r = await W.saveWork(b.id, d => Object.assign(d, data), { fresh: !!b.fresh, hold: b });
+    const r = await W.saveWork(b.id, d => Object.assign(d, data), { fresh: !!b.fresh, hold: b, sent });
     if (r.superseded && seq !== saveSeq) return;
     if (r.full || r.quick) delete b.fresh;
     if (seq === saveSeq && !saveT) saveState = r.full ? 'saved' : r.quick ? 'partly' : 'not';
@@ -234,7 +231,7 @@ export async function saveNowDone() {
   await Promise.all([...flushers].map(f => f()));
   // A cancelled exit may leave only a quick copy. A storage guard
   // may have cleared too. A retry still goes through every guard.
-  if (saveT || saveState === 'partly' || saveState.startsWith('cannot:')) { clearTimeout(saveT); saveT = null; K.saveNow(); }
+  if (saveT || saveState === 'partly' || saveState === 'not' || saveState.startsWith('cannot:')) { clearTimeout(saveT); saveT = null; K.saveNow(); }
   while (saveState === 'saving') await new Promise(r => setTimeout(r, 30));
   return saveState === 'saved';
 }
@@ -270,6 +267,10 @@ function onLeave() {
   leaving = true;
   try { K.commitEditors(); clearTimeout(saveT); saveT = null; K.saveNow(true); }
   finally { leaving = false; }
+  // A cancelled exit need not fire focus. A frozen page resumes its
+  // timers on return. Promote only this quick copy, never a later edit.
+  const seq = saveSeq;
+  setTimeout(() => { if (seq === saveSeq && saveState === 'partly') saveNowDone(); }, 250);
   return saveState === 'partly';
 }
 // The engines' own notes, said in the language (they write English): only the ones the screen has a line for. The rest stay quiet,
@@ -286,7 +287,7 @@ export function startMarking({ toast, openStudent }) {
   entries.length = 0; undoList.forget();
   use({
     undoStack: steps(), redoStack: [],
-    saveSoon, writeWork, stampWork,
+    saveSoon, writeWork,
     renderTools: tell, renderList: tell, renderGrade: tell,
     toast: engineSay,   // the lifted code's own words are the current app's; the screen says what it needs in its own lines
     openStudent: i => openStudent && openStudent(i),

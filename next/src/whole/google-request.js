@@ -33,7 +33,11 @@ export async function gfetch(url, opt = {}, interactive, sync, again) {
   const tk = await gToken(interactive, sync === true ? false : 'pick');
   const r = await fetch(url.startsWith('http') ? url : 'https://www.googleapis.com/drive/v3/' + url, { ...opt, headers: { ...(opt.headers || {}), Authorization: 'Bearer ' + tk } });
   if (r.status === 401 && !again) { G.token = null; G.exp = 0; keep(); return gfetch(url, opt, interactive, sync, true); }
-  if (!r.ok) { const e = err('drive'); e.status = r.status; e.message = 'Google Drive said ' + r.status + ': ' + ((await r.text()).match(/"message":\s*"([^"]+)/) || [, ''])[1]; throw e; }
+  if (!r.ok) {
+    const e = err('drive'), after = r.headers?.get('Retry-After');
+    if (after) e.retryAfter = after;
+    e.status = r.status; e.message = 'Google Drive said ' + r.status + ': ' + ((await r.text()).match(/"message":\s*"([^"]+)/) || [, ''])[1]; throw e;
+  }
   return r;
 }
 export const gsync = (u, o, i) => gfetch(u, o, i, true);

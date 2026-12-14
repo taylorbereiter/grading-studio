@@ -1,4 +1,7 @@
 {
+ "saving.live_connected": "다른 기기 연결됨",
+ "saving.live_received": "마지막 수신 {time}",
+ "saving.live_close": "동기화를 마치려면 이 답안지를 닫으세요",
  "saving.where_h": "작업이 저장되는 곳",
  "saving.w_sample": "샘플, 둘러보는 동안에만 보관",
  "saving.w_sample_tip": "여기에는 선생님의 자료가 없습니다. 샘플에서 나가면 지워집니다",

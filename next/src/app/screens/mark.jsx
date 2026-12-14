@@ -20,7 +20,9 @@ import { prefs } from '../../students/prefs.js';
 import { onSaved } from '../../shared/saved.js';
 import { shownName, anonOn, anonOrder, quizLabel } from '../../engines/gdraw.js';
 import '../mark/lines.js';
+import { LiveStatus } from '../mark/live-status.jsx';
 import { flushOpen, setOpenWork, UnsavedPaper } from '../openwork.js';
+import { protectWork } from '../../shared/paper-lock.js';
 
 const saveOpen = () => (MK ? MK.M.saveNowDone() : Promise.resolve());
 // The checks' way in (next/test/browser/mark.test.js): the open work, drawing one page at a given scale, and waiting for a save.
@@ -523,14 +525,15 @@ export default function MarkScreen({ route, classes }) {
   // again: the download opened once more from storage (another window saved it), on the student she was on (wantKey)
   const [again, setAgain] = useState(0), wantKey = useRef(null), [dl, setDl] = useState(null);
   useEffect(() => {
-    let live = true, release; setW(null); setErr(null); seam.read = false; seam.ready = false;
+    let live = true, release, unlock; setW(null); setErr(null); seam.read = false; seam.ready = false;
     // the opener (mark/open.js, with the lifted opening code) loads as a part of its own, so it isn't in this screen's own load
-    PARTS.bring().then(O => live && O.openKept(id, { question: q => new Promise(done => setAsk({ q, done: v => { setAsk(null); done(v); } })), onStep: (n, of) => live && setDl({ n, of }) }))
+    protectWork(id).then(done => { unlock = done; if (!live) return done(); return PARTS.bring(); })
+      .then(O => live && O.openKept(id, { question: q => new Promise(done => setAsk({ q, done: v => { setAsk(null); done(v); } })), onStep: (n, of) => live && setDl({ n, of }) }))
       .then(r => { if (!live) return; setDl(null); if (!r) return history.length > 1 ? history.back() : go('home');
-        release = setOpenWork(r.batch, saveOpen); setW(r);
+        release = setOpenWork(r.batch, saveOpen, unlock); setW(r);
         const k = wantKey.current, at = k ? r.batch.students.findIndex(st => st.key === k) : -1; wantKey.current = null;
-        const n = at >= 0 ? at : Math.min(r.cur || 0, r.batch.students.length - 1); setCur(n); if (at >= 0) use({ cur: at }); }, e => { if (e.name !== 'NotKept') console.error(e); if (live) setErr(e); });   // papers not kept here: the page says so, nothing went wrong
-    return () => { live = false; seam.ready = false; release?.().catch(e => { if (!(e instanceof UnsavedPaper)) console.error(e); }); };
+        const n = at >= 0 ? at : Math.min(r.cur || 0, r.batch.students.length - 1); setCur(n); if (at >= 0) use({ cur: at }); }, e => { unlock?.(); if (e.name !== 'NotKept') console.error(e); if (live) setErr(e); });   // papers not kept here: the page says so, nothing went wrong
+    return () => { live = false; seam.ready = false; if (!release) unlock?.(); else release().catch(e => { if (!(e instanceof UnsavedPaper)) console.error(e); }); };
   }, [id, again]);
   // other windows: their saves come in when she comes back here, a download forgotten there closes here (mark/windows.js)
   useEffect(() => watchWindows({
@@ -658,7 +661,7 @@ export default function MarkScreen({ route, classes }) {
       <h1 class="mk-title">{cls && <span class="dot" />}{cls && <b data-raw>{cls.name}</b>}<span data-raw class="asg">{w ? w.batch.name : ''}</span></h1>
       {!solo && <Tabs label={t('mark.tabs')} value={tab} onChange={v => go('mark', id, v === 'mark' ? '' : v)}
         tabs={TABS.filter(k => k !== 'examples' || exN || tab === k).map(k => ({ id: k, label: TAB_LINE[k](), count: k === 'examples' && exN ? exN : null }))} />}
-      <span class="grow" />
+      <LiveStatus />
       {w && <span class="mk-save mute" role="status" data-save={MK ? MK.M.saveLabel() : 'saved'}>{saveLine(MK ? MK.M.saveLabel() : 'saved')}</span>}
       {/* marked so far and the average (one button to Insights), Quick mark and Setup: one stop in the Tab order */}
       <Rove class="mk-acts" role="toolbar" aria-label={t('mark.cmd_this')}>
