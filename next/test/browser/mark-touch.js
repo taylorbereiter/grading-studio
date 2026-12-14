@@ -93,7 +93,13 @@ async function paper(h, size, quiz = false, zoom = 1) {
   if (size) await resize(p, size);
   await h.open(p, 'mark/' + encodeURIComponent(id));
   await p.waitForFunction(() => window.__mark?.ready && window.__mark.read && document.querySelector('canvas[data-page]'));
-  if (await p.$('[data-repx]')) await p.click('[data-repx]');
+  // Only the class download has missing papers. The single quiz has no report.
+  // File checks finish independently of drawing the canvas.
+  if (!quiz) {
+    await p.waitForSelector('[data-repx]', { visible: true });
+    if (size) await p.tap('[data-repx]'); else await p.click('[data-repx]');
+    await p.waitForSelector('.mk-opened', { hidden: true });
+  }
   await p.waitForSelector(quiz ? '[data-quicktop]' : '[data-wnote]');
   await frames(p);
   return p;
