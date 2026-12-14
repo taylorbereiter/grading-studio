@@ -17,10 +17,18 @@ This is a target for the app's display canvases. It does not measure total graph
 
 ## Working on a page without a picture
 
-- `screens/mark.jsx` (mount and scroll position), `screens/mark-tools.jsx` (binding), `mark/marking.js` (binding, menus, paste and stamp placement), `mark/editors.js`, `mark/pdflinks.jsx`, `mark/snip.jsx` and `engines/gmark.js` (gestures) use the stable element and its CSS bounds. The text lines in `gdraw.loadLines` and the link overlay come from the PDF. The covers and marks are applied again when the picture returns.
+- `screens/mark.jsx` (mount and scroll position), `screens/mark-tools.jsx` (binding), `mark/marking.js` (binding, menus, paste and stamp placement), `mark/editors.js` and `mark/editor-view.js` (positioning), `mark/pdflinks.jsx`, `mark/snip.jsx`, `mark/touch.js` and `engines/gmark.js` (gestures) use the stable element and its CSS bounds. The text lines in `gdraw.loadLines` and the link overlay come from the PDF. The covers and marks are applied again when the picture returns.
 - `engines/gdraw.js` skips drawing a page with no bitmap. `mark/light.jsx` and `engines/gfiles.js` check for a bitmap before sampling. The next paint reads the current settings and marks. A released page also forgets its list of name covers so a new cover applied across the whole class takes effect when that page comes back. The marks and the saved covers live independently of the display.
 - The Grade sheet reads stored marks and PDF text. Manual boxes use page fractions. Return and print in `engines/gexport.js`, screenshots in `engines/gsnip.js`, copied answers in `engines/gquiz.js` and examples in `class/exsave.jsx` render from the source at their own scales. Do not copy pixels from a display canvas for these outputs.
 - Use as an example counts covers from the PDF text and saved boxes on every page, even pages never scrolled into view. Saving a whole page still uses the original scale of up to 1600 pixels across the paper. A crop still uses up to 2400.
+
+## Name covers on a returning paper
+
+The anonymous marking test opens two papers in a known order. While the second paper is selected, it draws a new cover in Check the covers and chooses **Use my last box on every paper**. It returns to the first paper and checks both the original and new positions after adding, moving and removing a box. A blue pen line identifies the first frame with actual content. The test checks the pixels after each draw and on animation frames through a fold.
+
+The class-screen window in `screens/present.jsx` renders slides. Examples use previously saved pictures in `class/examples.jsx`. A later change to a name cover cannot change a picture already saved. Assistant papers in `engines/gshare.js` and covered anchor papers in `engines/gexport.js` read the source and current boxes through `sharePage`. Ordinary files for returning to students and grade spreadsheets can contain names even when names are hidden on the marking screen.
+
+For a whole-page screenshot, `engines/gsnip.js` draws the source and applies the current covers. For an area, `mark/snip.jsx` also records the positions of the pages before starting the copy and clears the display canvases in the cloned window. Otherwise a scroll during the copy could leave part of a stale screen picture in the output. The regression test puts a distinct color on the display alone, scrolls a gap between pages under the selection during copying and reads the cover pixel in the actual clipboard PNG.
 
 ## Repeating the check
 

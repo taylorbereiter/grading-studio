@@ -176,6 +176,44 @@ test('a class-wide cover, a moved cover and a removed cover are right from the f
   }
 }));
 
+test('a copied area keeps its current name cover when the paper moves during the copy', () => visit('8', async p => {
+  await burst(p, sequence[0], sequence[1]); await sleep(350);
+  await hideNames(p);
+  await p.$eval('[data-snip]', b => b.click());
+  await p.waitForSelector('[data-snipmk]');
+  const pt = await p.evaluate(() => {
+    const { pages, batch } = __mark.state(), pg = pages[0], c = pg.canvas, next = pages[1].canvas;
+    batch.share.boxes[pg.file.path + '|0'] = [[.6, .1, .1, .1]];
+    const paper = c.closest('.mk-paper'), r = c.getBoundingClientRect(), ctx = c.getContext('2d');
+    const x = Math.round(r.left + .65 * r.width * pg.W / (pg.W + pg.side)), y = Math.round(r.top + .15 * r.height);
+    // A sentinel only on the display, where the new cover belongs.
+    ctx.save(); ctx.resetTransform(); ctx.fillStyle = '#1ed597';
+    ctx.fillRect((x - r.left) * c.width / r.width - 16, (y - r.top) * c.height / r.height - 16, 32, 32); ctx.restore();
+    Object.defineProperty(navigator.clipboard, 'write', { value: async items => {
+      const image = await createImageBitmap(await items[0].getType('image/png'));
+      const cx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      cx.drawImage(image, 0, 0);
+      window.copiedPixel = [...cx.getImageData(image.width / 2, image.height / 2, 1, 1).data];
+      image.close();
+    } });
+    // The screenshot helper has just cloned the page. Move the space
+    // between pages under the selection before the output is composited.
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('iframe.html2canvas-container')) return;
+      observer.disconnect();
+      paper.scrollTop += (c.getBoundingClientRect().bottom + next.getBoundingClientRect().top) / 2 - y;
+      window.overGap = c.getBoundingClientRect().bottom < y && next.getBoundingClientRect().top > y;
+    });
+    observer.observe(document.body, { childList: true });
+    return { x, y };
+  });
+  await p.mouse.move(pt.x - 19, pt.y - 19); await p.mouse.down();
+  await p.mouse.move(pt.x + 19, pt.y + 19, { steps: 4 }); await p.mouse.up();
+  await p.waitForFunction(() => window.copiedPixel, { timeout: 8000 });
+  assert.ok(await p.evaluate(() => window.overGap));
+  assert.deepEqual(await p.evaluate(() => window.copiedPixel), [17, 17, 17, 255]);
+}));
+
 test('lighting, overlapping highlights, text and links survive paging out', () => visit('layers', async p => {
   await p.waitForSelector('[data-pdflink="https://example.com/lesson"]', { timeout: 4000 });
   const before = await p.evaluate(() => {

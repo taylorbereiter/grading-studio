@@ -89,6 +89,16 @@ async function wholePage(pg, marks) {
 }
 async function area(R, marks, paper) {
   const k = clamp(window.devicePixelRatio || 1, 2, 3);
+  // Save the selection before the asynchronous copy. A scroll or fold can
+  // otherwise put a different page (or a gap) under the same rectangle.
+  const el = paper && paperEl(), pages = [], P = el && el.getBoundingClientRect();
+  const vis = P && { l: Math.max(R.x, P.left), t: Math.max(R.y, P.top), r: Math.min(R.x + R.w, P.left + el.clientWidth), b: Math.min(R.y + R.h, P.top + el.clientHeight) };
+  if (vis) for (const pg of state().pages) {
+    if (!pg.canvas || !pg.s) continue;
+    const b = pg.canvas.getBoundingClientRect();
+    if (b.right <= vis.l || b.left >= vis.r || b.bottom <= vis.t || b.top >= vis.b) continue;
+    pages.push({ pg, b, scale: pg.s * k });
+  }
   let out = null;
   try {
     const h2c = (await PARTS.h2c()).default;
@@ -96,17 +106,13 @@ async function area(R, marks, paper) {
       ignoreElements: el => el.hasAttribute && (el.hasAttribute('data-sniplayer') || (el.classList && el.classList.contains('toasts'))), onclone: doc => clean(doc, paper) });
   } catch (e) { console.error(e); }
   if (!out) { out = document.createElement('canvas'); out.width = Math.ceil(R.w * k); out.height = Math.ceil(R.h * k); const x = out.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, out.width, out.height); }
-  if (!paper) return out;
+  if (!pages.length) return out;
   // the pages under the area, drawn again from the file: covers painted in, and the marks only if she wants them
-  const el = paperEl(); if (!el) return out;
-  const P = el.getBoundingClientRect(), ctx = out.getContext('2d');
+  const ctx = out.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);   // html2canvas leaves its own scale on the canvas
-  const vis = { l: Math.max(R.x, P.left), t: Math.max(R.y, P.top), r: Math.min(R.x + R.w, P.left + el.clientWidth), b: Math.min(R.y + R.h, P.top + el.clientHeight) };
-  for (const pg of state().pages) {
-    if (!pg.canvas || !pg.s) continue;
-    const b = pg.canvas.getBoundingClientRect();
-    if (b.right <= vis.l || b.left >= vis.r || b.bottom <= vis.t || b.top >= vis.b) continue;
-    const c = await snipPage(pg, pg.s * k, marks);
+  for (const { pg, b, scale } of pages) {
+    if (!state().pages.includes(pg)) continue;
+    const c = await snipPage(pg, scale, marks);
     ctx.save();
     ctx.beginPath(); ctx.rect((vis.l - R.x) * k, (vis.t - R.y) * k, (vis.r - vis.l) * k, (vis.b - vis.t) * k); ctx.clip();
     ctx.drawImage(c, (b.left - R.x) * k, (b.top - R.y) * k, b.width * k, b.height * k);
@@ -118,6 +124,12 @@ async function area(R, marks, paper) {
 // The copy html2canvas draws from: no student name or file name, names in Word papers covered the way anonymous grading covers them,
 // and colors it can't read written the plain way.
 function clean(doc, paper) {
+  // Never leave a copy of the on-screen paper underneath a fresh, covered
+  // rendering. These canvases belong to the screenshot helper's clone.
+  for (const c of doc.querySelectorAll('.mk-paper canvas[data-page]')) {
+    c.style.visibility = 'hidden';
+    c.width = c.height = 0;
+  }
   const st = batch && batch.students[cur];
   if (st && paper) {
     for (const el of doc.querySelectorAll('.markscreen .who, .mk-solo [data-raw]')) el.style.visibility = 'hidden';
