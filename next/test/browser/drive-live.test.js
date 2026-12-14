@@ -12,7 +12,7 @@ const { withInk, measure, requestMinute, steadyMinute } = require('./live-mark-b
 
 const keys = ['Alpha Fixture', 'Beta Fixture'], paths = keys.map(k => k + '/Draft.pdf');
 const pause = ms => new Promise(r => setTimeout(r, ms));
-let browser, site, id, bins, seed;
+let browser, site, id, otherId, bins, seed;
 before(async () => {
   // The test launcher blocks DNS (including .local). Use local candidates
   // directly for the real data channel between isolated browser stores.
@@ -29,6 +29,7 @@ before(async () => {
     await p.goto(site.url); await appReady(p); await openZip(p, zipOf(bins));
     await p.evaluate(() => __gs.saveNow()); await settle(p);
     id = await p.evaluate(() => __gs.state().batch.id);
+    otherId = await p.evaluate((path, size) => __gs.batchIdOf([{ path, file: { size } }]), paths[0], bins[paths[0]].length);
     const work = await p.evaluate(k => JSON.parse(localStorage.getItem(k)), id);
     assert.deepEqual(work.s, {});
     const entries = paths.map(path => ({ path, data: { __b: path } }));
@@ -71,7 +72,7 @@ async function device(t, D, phone = false, old = false, serve) {
   // A foldable phone used open for marking. The width is not its identity.
   await p.setViewport({ width: phone ? 980 : 1440, height: 860, hasTouch: phone, isMobile: phone });
   await p.goto(site.url + 'blank');
-  await plant(p, { ...seed, idb: D.idb || seed.idb, ls: { ...seed.ls, 'gs.phone': phone ? '1' : '0', 'gsc.dev': phone ? 'mobile' : 'desk' } });
+  await plant(p, { ...seed, idb: D.idb || seed.idb, ls: { ...seed.ls, ...D.ls, 'gs.phone': phone ? '1' : '0', 'gsc.dev': phone ? 'mobile' : 'desk' } });
   if (old) {
     await p.goto(site.url); await appReady(p);
     await p.evaluate(async id => { await __gs.gIn(); await __gs.syncNow(); await __gs.reopenKept(id); }, id);
@@ -450,6 +451,179 @@ function builtAt(sha) {
     return files[name] ? { contentType: mime[name.split('.').pop()] || 'application/octet-stream', body: Buffer.from(files[name]) } : { status: 404 };
   };
   return { serve, meta: JSON.parse(Buffer.from(files['dist/meta.json'])) };
+}
+
+// Use the normal focus sync while staying on the current screen. In
+// Settings press Sync now and check the actual "synced" line as well.
+async function syncHere(p, D) {
+  const before = calls(D, p, 'read').length;
+  const at = await p.evaluate(() => localStorage.getItem('gs.syncAt'));
+  const button = await p.$('[data-svsync]');
+  if (button) {
+    await p.waitForSelector('[data-svsync]:not([disabled])');
+    await p.click('[data-svsync]');
+  } else await p.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await until(() => calls(D, p, 'read').length > before, 'this device read the file');
+  await p.waitForFunction(at => localStorage.getItem('gs.syncAt') !== at, { timeout: 10000 }, at);
+  if (button) await p.waitForFunction(() => document.querySelector('[data-svstate]')?.textContent === 'synced');
+}
+const scoreButton = '.mk-crit[data-row="0"] [data-v="3"]';
+const scoreThree = p => p.$eval(scoreButton, el => el.click());
+const gradeOnScreen = p => p.evaluate(selector => [
+  document.querySelector(selector)?.getAttribute('aria-pressed') === 'true', document.querySelector('.mk-cmt')?.value,
+], scoreButton);
+const storedStudent = p => p.evaluate((id, key) => new Promise((resolve, reject) => {
+  const open = indexedDB.open('grading-studio-keep');
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const db = open.result, read = db.transaction('work').objectStore('work').get(id);
+    read.onerror = () => { db.close(); reject(read.error); };
+    read.onsuccess = () => { db.close(); resolve(read.result?.s?.[key] || null); };
+  };
+}), id, keys[0]);
+async function reopen(p, which = id) {
+  await p.evaluate(id => { location.hash = '#/mark/' + encodeURIComponent(id); }, which);
+  await p.waitForFunction(id => window.__mark?.ready && __mark.read && __mark.state().batch?.id === id &&
+    __mark.state().pages[0]?.bmp && document.querySelector('.mk-cmt'), {}, which);
+}
+function addSecondAssignment(D) {
+  D.idb = structuredClone(seed.idb);
+  const stores = D.idb['grading-studio-keep'].stores, work = stores.work[0][1];
+  stores.papers.push([otherId, { id: otherId, label: 'Another draft', entries: [stores.papers[0][1].entries[0]] }]);
+  stores.meta.push([otherId, { id: otherId, name: 'Another draft', t: work.t, papers: true, n: 1 }]);
+  stores.work.push([otherId, structuredClone(work)]);
+}
+// GS_CLOSED_BUILD=<commit> runs these same assertions against an archived
+// build on BOTH sides. No reload, no application hooks to force the merge.
+for (const [where, route, selector] of [
+  ['Home', 'home', '.hello'], ['a class', 'class/c1', '.classpage .clh'],
+  ['Settings', 'settings/saving', '[data-svsync]'], ['another assignment'],
+]) test('a closed paper takes the phone score and comment while the laptop is on ' + where, async t => {
+  const D = fakeDrive();
+  if (process.env.GS_CLOSED_BUILD) D.build = builtAt(process.env.GS_CLOSED_BUILD);
+  if (!route) addSecondAssignment(D);
+  if (route === 'class/c1') D.ls = { 'gs.lib': JSON.stringify({ ...JSON.parse(seed.ls['gs.lib']),
+    classes: [{ id: 'c1', name: 'Example class', units: [], names: [] }] }) };
+  const { a, b } = await pair(t, D);
+  await a.evaluate(() => { window.detached = __mark.state().batch; });
+  if (route) {
+    await a.evaluate(route => { location.hash = '#/' + route; }, route);
+    await a.waitForSelector(selector, { visible: true });
+    assert.equal(await a.$('.markscreen'), null);
+  } else await reopen(a, otherId);
+  await scoreThree(b);
+  await comment(b, 'Phone feedback');
+  await b.evaluate(() => __mark.saved());
+  await syncHere(b, D);
+  const remote = onDrive(D).g;
+  assert.deepEqual([remote.rubric[0], remote.comment], [3, 'Phone feedback']);
+  await syncHere(a, D);
+  // Check the full save *before* reopening could trigger another sync.
+  const saved = (await storedStudent(a))?.g;
+  assert.equal(await a.evaluate(() => window.detached.students[0].grade.comment), '', 'a detached batch was not updated');
+  await reopen(a);
+  assert.equal(await a.evaluate(() => !!window.detached && window.detached !== __mark.state().batch), true, 'same tab, new batch');
+  const shown = await gradeOnScreen(a);
+  assert.deepEqual({ stored: [saved?.rubric[0], saved?.comment], shown },
+    { stored: [3, 'Phone feedback'], shown: [true, 'Phone feedback'] }, 'the completed sync updated storage and the reopened screen');
+});
+
+test('leaving with a delayed save keeps both sync and an immediate reopen behind that save', async t => {
+  const { a, b, D } = await pair(t);
+  await lockSave(a);
+  try {
+    await comment(a, 'Last change before leaving');
+    await a.evaluate(() => { window.detached = __mark.state().batch; location.hash = '#/home'; });
+    await a.waitForSelector('.hello');
+    await until(() => saveWaiting(a), 'the leaving save is waiting on the write lock');
+    const reads = calls(D, a, 'read').length;
+    await a.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await a.evaluate(id => { location.hash = '#/mark/' + encodeURIComponent(id); }, id);
+    await a.waitForSelector('.markscreen');
+    await pause(350);
+    assert.equal(await a.evaluate(() => __mark.ready), false, 'the reopen did not read the pre-save copy');
+    assert.equal(calls(D, a, 'read').length, reads, 'sync is waiting too');
+  } finally { await a.evaluate(() => window.unlock()); }
+  await reopen(a);
+  assert.deepEqual(await gradeOnScreen(a), [false, 'Last change before leaving']);
+  await until(() => onDrive(D)?.g.comment === 'Last change before leaving', 'last change sent');
+  await until(async () => (await gradeOnScreen(b))[1] === 'Last change before leaving', 'last change visible');
+  await scoreThree(b);
+  await syncHere(b, D);
+  await until(async () => (await gradeOnScreen(a))[0], 'the new screen still receives edits');
+  assert.deepEqual(await gradeOnScreen(a), [true, 'Last change before leaving']);
+});
+
+test('a direct receipt queued on the save lock cannot update a detached batch', async t => {
+  const { a, b, D } = await direct(t);
+  await lockSave(a);
+  try {
+    await scoreThree(b);
+    await until(() => saveWaiting(a), 'the incoming record is waiting');
+    await a.evaluate(() => { window.detached = __mark.state().batch; location.hash = '#/home'; });
+    await a.waitForSelector('.hello');
+  } finally { await a.evaluate(() => window.unlock()); }
+  await until(() => onDrive(D)?.g.rubric[0] === 3, 'phone score on Drive');
+  await syncHere(a, D);
+  assert.equal((await storedStudent(a)).g.rubric[0], 3);
+  assert.equal(await a.evaluate(() => window.detached.students[0].grade.rubric[0] ?? null), null);
+  await reopen(a);
+  assert.deepEqual(await gradeOnScreen(a), [true, '']);
+});
+
+// The old open-row skip left the phone's version in Drive and the
+// laptop working from its earlier copy. Recreate exactly that split
+// during an edit, then let the laptop finish AFTER it has read Drive.
+for (const mode of ['different pages', 'score and comment', 'competing comments']) {
+  test('an edit completed after reading the phone change preserves both versions for ' + mode, async t => {
+    const { a, b, D } = await pair(t);
+    const conflict = mode === 'competing comments', pages = mode === 'different pages';
+    if (pages) {
+      await a.click('.mk-tools [data-tool="pen"]');
+      await a.mouse.move(...await point(a));
+      await a.mouse.down();
+    } else await a.focus('.mk-cmt');
+    if (pages) await tick(b, 2);
+    else if (conflict) await comment(b, 'Phone note');
+    else await scoreThree(b);
+    await b.evaluate(() => __mark.saved());
+    await syncHere(b, D);
+    if (pages) assert.equal(onDrive(D).f[paths[0]][2].length, 1);
+    else if (conflict) assert.equal(onDrive(D).g.comment, 'Phone note');
+    else assert.equal(onDrive(D).g.rubric[0], 3);
+    const revision = D.etag;
+    await a.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await until(() => calls(D, a, 'read').some(c => c.revision === revision), 'laptop read the phone change');
+    await pause(180);
+    assert.equal(await storedStudent(a), null, 'local work is still at the earlier revision');
+    if (pages) {
+      await a.mouse.move(...await point(a, 0, 245), { steps: 5 });
+      await a.mouse.up();
+      await until(async () => await ink(a, 2) && await ink(b), 'both pages visible on both devices');
+      const saved = onDrive(D).f[paths[0]];
+      assert.equal(saved[0].length, 1);
+      assert.equal(saved[2].length, 1);
+      return;
+    }
+    assert.equal(await a.evaluate(() => document.activeElement === document.querySelector('.mk-cmt')), true);
+    await a.keyboard.type('Laptop note');
+    await a.keyboard.press('Escape');
+    if (!conflict) {
+      await until(async () => (await gradeOnScreen(a))[0] && (await gradeOnScreen(b))[1] === 'Laptop note', 'both fields visible');
+      assert.deepEqual([onDrive(D).g.rubric[0], onDrive(D).g.comment], [3, 'Laptop note']);
+      return;
+    }
+    await a.evaluate(() => __mark.saved());
+    await a.evaluate(() => { location.hash = '#/settings/saving'; });
+    await a.waitForSelector('[data-svdrivedecide]', { timeout: 6500 });
+    await a.click('[data-svdrivedecide]');
+    await a.waitForSelector('.cf-row');
+    const rows = await a.$$eval('.cf-row', rows => rows.map(r => r.textContent));
+    assert.equal(rows.length, 1);
+    assert.ok(rows[0].includes('Laptop note') && rows[0].includes('Phone note'));
+    assert.equal((await storedStudent(a)).g.comment, 'Laptop note');
+    assert.equal(onDrive(D).g.comment, 'Phone note');
+  });
 }
 
 // An additional release check when both builds are in git. A shallow CI

@@ -120,7 +120,7 @@ function fakeDrive(opts = {}) {
       if (blob && D.failGet) return json({ error: { message: 'Backend Error' } }, 500);
       if (blob) return r.respond({ status: 200, headers: cors, contentType: 'application/octet-stream', body: D.blobs[blob[1]].body });
       if (/drive\/v3\/files\/f1\?fields=id,version/.test(u)) { if (D.readAt != null && D.readAt !== D.etag) D.refused++; D.readAt = null; return json({ id: 'f1', version: String(D.etag) }); }
-      if (/drive\/v3\/files\/f1\?alt=media/.test(u)) { D.readAt = D.etag; const out = json(JSON.parse(D.body), 200, D.noTag ? {} : { ETag: '"' + D.etag + '"' }); if (D.afterRead) { const f = D.afterRead; D.afterRead = null; f(); } return out; }
+      if (/drive\/v3\/files\/f1\?alt=media/.test(u)) { call.revision = D.readAt = D.etag; const out = json(JSON.parse(D.body), 200, D.noTag ? {} : { ETag: '"' + D.etag + '"' }); if (D.afterRead) { const f = D.afterRead; D.afterRead = null; f(); } return out; }
       if (/upload\/drive\/v3\/files\/f1\?uploadType=media/.test(u) && r.method() === 'PATCH') {
         const body = r.postData() || await r.fetchPostData();
         if (call.match && call.match !== '"' + D.etag + '"') { D.refused++; return json({}, 412); }
