@@ -116,29 +116,13 @@ async function say(p, button, words = 'Well done') {
   await p.evaluate(w => window.say(w), words); await frames(p);
 }
 async function choose(p, trigger, label) {
+  await p.tap(trigger);
   const items = '.pop [role=menuitem]';
-  for (let attempt = 0; attempt < 2; attempt++) {
-    await p.tap(trigger);
-    await p.waitForSelector(items);
-    const n = await p.$$eval(items, (a, words) => a.findIndex(e => e.textContent.includes(words)), label);
-    if (n < 0) {
-      if (attempt === 0 && !(await p.$(items))) { await frames(p); continue; }
-      assert.ok(n >= 0, label);
-    }
-    const el = (await p.$$(items))[n];
-    if (!el) {
-      if (attempt === 0) { await frames(p); continue; }
-      assert.fail(`Menu "${label}" closed between locating item #${n} and tapping it (failed twice)`);
-    }
-    try {
-      await el.tap();
-    } catch (err) {
-      if (attempt === 0 && !(await p.$(items))) { await frames(p); continue; }
-      throw new Error(`Menu "${label}" item #${n} could not be tapped: ${err.message}`);
-    }
-    await frames(p);
-    return;
-  }
+  await p.waitForSelector(items);
+  const n = await p.$$eval(items, (a, words) => a.findIndex(e => e.textContent.includes(words)), label);
+  assert.ok(n >= 0, label);
+  await (await p.$$(items))[n].tap();
+  await frames(p);
 }
 async function selectWords(p, f = .5) {
   await p.$$eval('.wdoc .wp [data-ri]', (runs, f) => {
