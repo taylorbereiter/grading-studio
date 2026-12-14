@@ -19,12 +19,13 @@ import { devId } from '../shared/tabs.js';
 import { onSaved } from '../shared/saved.js';
 import { openHold, flushOpen } from '../app/openwork.js';
 import { sampleOn } from '../app/sample.js';
+import { driveClock } from './drive-clock.js';
 
 const SYNC_NAME = 'grading-studio-sync.json';
 // A phone's screen (src/phone.js PHONE): it sends no papers and makes no copies of big lessons for itself.
 export const PHONE = typeof screen !== 'undefined' && (() => { try { const k = localStorage.getItem('gs.phone'); if (k === '1' || k === '0') return k === '1'; return Math.min(screen.width, screen.height) < 600 && matchMedia('(pointer: coarse)').matches; } catch { return false; } })();
 const engine = () => import('../engines/merge.js');
-export const S = { state: '', t: null, busy: null, again: false, file: null, libVer: 0, onDone: new Set() };
+export const S = { state: '', busy: null, again: false, file: null, libVer: 0, onDone: new Set() };
 const coord = (k, v) => { try { lsSet(k, JSON.stringify(v)); } catch (e) { if (e && e.name === 'ReadOnly') throw e; } };
 export const paused = () => /^signin/.test(S.state || '');
 // The papers going up after the marks: sending, full (her Drive is full, so papers stay here), notsent, or '' when done.
@@ -35,26 +36,35 @@ export const syncAt = () => +lsJson('gs.syncAt', 0) || 0;
 // a library save made here, not a merge's (so a save during a sync is merged in again rather than written over)
 onSaved(e => { if (e.kind === 'library' && !e.from) S.libVer++; });
 
-const ver = async () => syncRevision((await (await gsync('files/' + S.file.id + '?fields=id,version')).json()).version);
+const ver = async () => syncRevision((await (await gsync('files/' + S.file.id + '?fields=id,version', { cache: 'no-store' })).json()).version);
 async function read() {
   if (!S.file) S.file = syncListing(await (await gsync('files?spaces=appDataFolder&fields=nextPageToken,incompleteSearch,files(id)&q=' + encodeURIComponent("name='" + SYNC_NAME + "' and trashed=false"))).json());
   if (!S.file) return null;
   S.file.ver = await ver();
-  const r = await gsync('files/' + S.file.id + '?alt=media');
+  const r = await gsync('files/' + S.file.id + '?alt=media', { cache: 'no-store' });
+  S.file.tag = r.headers.get('ETag');
   return syncGrading(await r.json());
 }
 async function write(body) {
   if (S.file) {
-    if (S.file.ver && await ver() !== S.file.ver) throw Object.assign(new Error('changed on another device'), { status: 412 });
-    const r = await gsync('https://www.googleapis.com/upload/drive/v3/files/' + S.file.id + '?uploadType=media&fields=id,version', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
+    if (!S.file.ver || await ver() !== S.file.ver) throw Object.assign(new Error('changed on another device'), { status: 412 });
+    // The version read and PATCH are separate requests. Where Drive also
+    // exposes a strong validator for the bytes we read, guard that gap too.
+    const headers = { 'Content-Type': 'application/json' };
+    if (S.file.tag?.startsWith('"')) headers['If-Match'] = S.file.tag;
+    const r = await gsync('https://www.googleapis.com/upload/drive/v3/files/' + S.file.id + '?uploadType=media&fields=id,version', { method: 'PATCH', headers, body });
     let v = ''; try { v = String((await r.clone().json()).version || ''); } catch {}
-    S.file.ver = v || await ver();
+    // Only the upload response identifies OUR revision. A later GET might
+    // already see another writer. If omitted, read the bytes again next time.
+    S.file.ver = v && syncRevision(v);
+    S.file.tag = r.headers.get('ETag');
     return;
   }
   const fd = new FormData();
   fd.append('metadata', new Blob([JSON.stringify({ name: SYNC_NAME, parents: ['appDataFolder'] })], { type: 'application/json' }));
   fd.append('file', new Blob([body], { type: 'application/json' }));
-  S.file = { id: (await (await gsync('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body: fd })).json()).id };
+  const made = await (await gsync('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,version', { method: 'POST', body: fd })).json();
+  S.file = { id: made.id, ver: made.version && syncRevision(made.version) };
 }
 const libNow = () => { const l = library.json(null); if (!l) return { classes: [], loose: { id: '', units: [] } }; l.classes ||= []; for (const c of l.classes) { c.units ||= []; c.names ||= []; } l.loose ||= { id: '', units: [] }; return l; };
 const dvAdded = files => Object.fromEntries(Object.entries(files || {}).map(([id, f]) => [id, Object.fromEntries(Object.entries(f.added || {}).map(([k, r]) => [k, r.added || 0]))]));
@@ -106,7 +116,6 @@ async function once(choice) {
     for (const [k, v] of Object.entries(M.mergeLs(carryLs(), B.ls, k => Object.keys(tomb).some(id => k.includes(id))))) takeLs(k, v);
     if (got.pt) { const m = M.planTimeMerge(planTime.json(null), got.pt); if (m.toA) takeLs('gsp.planTime', JSON.stringify(m.out)); }
     if (got.tn) { const m = M.taughtInMerge(taughtIn.json(null), got.tn); if (m.toA) takeLs('gsp.taughtIn', JSON.stringify(m.out)); }
-    if (open && rows.some(r => r.id === open && r.toA)) S.again = false;   // nothing to push for it until it is closed and merged
   }
   // What goes up: the merged copy. A row's own "papers" says where they are kept, so it stays on each device.
   const out = { app: 'Grading Studio sync', v: 1, t: now, lib: libNow(), work: {}, meta: {}, tomb, ls: carryLs() };
@@ -114,8 +123,15 @@ async function once(choice) {
   for (const id of ids) {
     if (tomb[id]) continue;
     const row = rows.find(r => r.id === id), w = row ? row.work : A.work[id], m = row ? row.meta : A.meta[id];
-    if (w) out.work[id] = w;
-    if (m) { const { papers, size, ...rest } = m; out.meta[id] = rest; }
+    // Taking a change in bumps the local work and list times. Do not echo
+    // those times (or the open student) back and wake the other device.
+    const there = got?.work[id], same = there && row && !row.toB && JSON.stringify(w?.gone) === JSON.stringify(there.gone);
+    if (w) out.work[id] = same ? there : w;
+    if (m) {
+      const { papers, size, ...rest } = m;
+      if (same && got.meta[id]) rest.t = got.meta[id].t;
+      out.meta[id] = rest;
+    }
   }
   delete out.ls['gs.lib'];
   // The other device may have repaired a missing local copy. Check the
@@ -141,23 +157,54 @@ async function once(choice) {
   S.onDone.forEach(f => f());
   P.upSoon();
 }
+// The revision we have actually reconciled. Reading a new version number
+// alone (or a failed download) is never enough to advance it.
+let checked, checking = false, generation = 0;
+const visible = () => GOK && G.email && !sampleOn() && !document.hidden && navigator.onLine !== false;
+const clock = driveClock({ visible, marking: () => /^#\/mark\//.test(location.hash), poll, send: () => syncNow() });
+function failed(e) {
+  console.warn(e);
+  const auth = e?.why === 'signin' || e?.why === 'closed';
+  setState(auth ? 'signin' : e?.why === 'away' ? 'away' : navigator.onLine === false ? 'offline' : 'not');
+  if (e?.status || e instanceof TypeError) clock.backoff(e?.retryAfter || 0);
+}
+async function poll() {
+  if (!visible() || checking || S.busy || paused() || !gLive() || !S.file) return;
+  const started = generation;
+  checking = true;
+  try {
+    const v = await ver();
+    if (started !== generation || !visible()) return;
+    if (v !== checked) { clock.activity(); syncNow(); }
+    else clock.watch();
+  } catch (e) { if (started === generation) failed(e); }
+  finally { checking = false; }
+}
 export function syncNow(choice) {
   if (!G.email || sampleOn()) return Promise.resolve();
   if (S.busy && choice) return S.busy.then(() => syncNow(choice));
   if (S.busy) { S.again = true; return S.busy; }
-  clearTimeout(S.t); S.t = null;
+  if (navigator.onLine === false) { setState('offline'); return Promise.resolve(); }
+  if (clock.waiting()) { clock.watch(); return Promise.resolve(); }
+  clock.start();
+  const started = ++generation;
   S.busy = (async () => {
-    for (let tries = 1; ; tries++) {
-      try { await once(choice); return; } catch (e) {
+    for (let tries = 1; started === generation; tries++) {
+      try {
+        await once(choice);
+        if (started === generation) { checked = S.file?.ver; clock.success(); }
+        return;
+      } catch (e) {
+        if (started !== generation) return;
         // the other device saved first: merge again with what it saved, a little later each time, and stop after a few tries
         if (e && e.status === 412 && tries < 5) { await new Promise(r => setTimeout(r, 500 * 2 ** tries + Math.random() * 500)); continue; }
-        console.warn(e); setState(e && (e.why === 'signin' || e.why === 'closed') ? 'signin' : e && e.why === 'away' ? 'away' : 'not'); return;
+        failed(e); return;
       }
     }
   })().finally(() => { S.busy = null; if (S.again) { S.again = false; syncNow(); } });
   return S.busy;
 }
-export function syncSoon() { if (!G.email || sampleOn()) return; clearTimeout(S.t); setState('saving'); S.t = setTimeout(syncNow, 15000); }
+export function syncSoon() { if (!G.email || sampleOn()) return; if (!clock.waiting() && !paused()) setState('saving'); clock.save(); }
 export async function signIn() {
   if (sampleOn()) return 'sample';
   if (!gcid()) return 'setup';
@@ -174,6 +221,7 @@ export async function signIn() {
 const PLAN_NAME = 'grading-studio-plan.json', PLAN_KEYS = ['setup', 'units', 'bank', 'activities', 'words', 'deflook'], PLAN_BIG = 2e6;
 const PF = { file: null };
 export function resetSync() {
+  ++generation; checked = undefined; clock.reset(); S.again = false;
   S.questions = S.file = PF.file = null;
   S.state = '';
 }
@@ -276,17 +324,21 @@ async function planApply(A, M, big, liteL = {}) {
   await takePlan({ put, del, keys, had, seenKv: Object.fromEntries(Object.entries(A.kv).map(([k, x]) => [k, x.v])), out: planOutV });
 }
 
-/* when it runs (src/app/drive.js): soon after a save, on coming back to the page, every five minutes while in front, and as the
-   page is left with the key there is. Nothing asks Google for a new key while the page is out of sight. */
+/* Full syncs still run on returning and every five minutes. Between those,
+   only a local save or a changed revision needs the whole file. */
 let started = false;
 export function startDrive() {
   if (started || typeof window === 'undefined') return; started = true;
   const back = () => {
-    if (!G.email || sampleOn()) return;
+    if (!visible()) return;
+    clock.activity();
     if (gAuto() && !G_REDIRECT && G.token && G.exp - Date.now() < 15 * 60000 && !back.busy) { back.busy = true; gRenew().catch(() => {}).finally(() => { back.busy = false; syncNow(); }); return; }
     syncNow();
   };
-  const leave = () => { G.quiet = true; if (S.t && G.email && gLive() && !sampleOn()) syncNow(); };
+  const leave = () => { G.quiet = true; clock.stop(); if (clock.pending() && G.email && gLive() && !sampleOn()) syncNow(); };
+  for (const k of ['pointerdown', 'keydown', 'wheel', 'hashchange']) window.addEventListener(k, clock.activity, { capture: true, passive: true });
+  window.addEventListener('offline', () => { clock.stop(); if (G.email && !sampleOn()) setState('offline'); });
+  window.addEventListener('online', back);
   window.addEventListener('focus', back);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { G.quiet = false; back(); } else leave(); });
   window.addEventListener('pagehide', leave);

@@ -1,7 +1,7 @@
 // A stand-in for Google (copied from test/drive-sync.test.js fakeDrive): Google's sign-in script, as far as the app uses it, and
 // Drive's answers from memory, so a test never reaches a real account. Two pages hooked to the same one share one Drive.
 function fakeDrive() {
-  const D = { body: null, plan: null, planV: 0, etag: 0, readAt: null, blobs: {}, n: 0, writes: 0, refused: 0, afterRead: null, seq: [] };
+  const D = { body: null, plan: null, planV: 0, etag: 0, readAt: null, blobs: {}, n: 0, writes: 0, refused: 0, afterRead: null, seq: [], calls: [] };
   D.hook = async page => {
     await page.evaluateOnNewDocument(() => {
       // Google's sign-in script, as far as the app uses it: a key straight away, for whatever was asked
@@ -16,9 +16,14 @@ function fakeDrive() {
       const u = r.url();
       if (!/googleapis\.com|accounts\.google\.com/.test(u)) return r.continue();
       if (/alt=media/.test(u) && /files\/f1/.test(u)) D.reads = (D.reads || 0) + 1;
-      const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match', 'Access-Control-Allow-Methods': 'GET, POST, PATCH', 'Access-Control-Expose-Headers': 'ETag' };
+      const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, Cache-Control, Pragma', 'Access-Control-Allow-Methods': 'GET, POST, PATCH', 'Access-Control-Expose-Headers': 'ETag, Retry-After' };
       const json = (o, status = 200, h = {}) => r.respond({ status, headers: { ...cors, ...h }, contentType: 'application/json', body: JSON.stringify(o) });
       if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' });
+      const op = !u.includes('/files/f1?') ? 'other' : r.method() === 'PATCH' ? 'write' : u.includes('alt=media') ? 'read' : 'version';
+      const call = { op, page, at: Date.now(), method: r.method(), match: r.headers()['if-match'] };
+      D.calls.push(call);
+      const failure = D.intercept && await D.intercept(call);
+      if (failure) return json({ error: { message: 'Simulated failure' } }, failure.status, failure.headers);
       if (/\/about\?/.test(u)) return json({ user: { emailAddress: 'teacher@example.com' } });
       if (/drive\/v3\/files\?spaces=appDataFolder/.test(u) && /\.dat/.test(decodeURIComponent(u))) return json({ files: Object.entries(D.blobs).map(([id, b]) => ({ id, name: b.name })) });
       // the Planner's own file (src/app/drive.js, planSync)
@@ -33,7 +38,9 @@ function fakeDrive() {
       if (/drive\/v3\/files\/f1\?fields=id,version/.test(u)) { if (D.readAt != null && D.readAt !== D.etag) D.refused++; D.readAt = null; return json({ id: 'f1', version: String(D.etag) }); }
       if (/drive\/v3\/files\/f1\?alt=media/.test(u)) { D.readAt = D.etag; const out = json(JSON.parse(D.body), 200, { ETag: '"' + D.etag + '"' }); if (D.afterRead) { const f = D.afterRead; D.afterRead = null; f(); } return out; }
       if (/upload\/drive\/v3\/files\/f1\?uploadType=media/.test(u) && r.method() === 'PATCH') {
-        D.body = r.postData() || await r.fetchPostData(); D.etag++; D.writes++; D.readAt = null; D.seq.push('sync'); return json({ id: 'f1' });
+        const body = r.postData() || await r.fetchPostData();
+        if (call.match && call.match !== '"' + D.etag + '"') { D.refused++; return json({}, 412); }
+        D.body = body; D.etag++; D.writes++; D.readAt = null; D.seq.push('sync'); return json({ id: 'f1', version: String(D.etag) }, 200, { ETag: '"' + D.etag + '"' });
       }
       if (/upload\/drive\/v3\/files\?uploadType=multipart/.test(u)) {
         const raw = r.content ? await r.content() : null, bin = raw ? Buffer.from(raw).toString('latin1') : null;   // a paper's bytes as they are (a PDF isn't text)
@@ -45,7 +52,7 @@ function fakeDrive() {
         }
         if (/grading-studio-plan\.json/.test(t)) { const b = t.split(/\r\n/)[0], parts = t.split(b); D.plan = parts[2].slice(parts[2].indexOf('\r\n\r\n') + 4, -2); D.planV++; D.planMade = (D.planMade || 0) + 1; return json({ id: 'f2' }); }
         const i = t.indexOf('{"app"'), j = t.lastIndexOf('}');
-        D.body = t.slice(i, j + 1); D.etag++; D.writes++; D.readAt = null; D.seq.push('sync'); return json({ id: 'f1' });
+        D.body = t.slice(i, j + 1); D.etag++; D.writes++; D.readAt = null; D.seq.push('sync'); return json({ id: 'f1', version: String(D.etag) });
       }
       return json({ error: { message: 'not in this test: ' + u } }, 404);
     };
