@@ -28,7 +28,7 @@ import '../plan/present-lines.js';
 import { rosterNamesForPresent } from '../../crossings.js';
 import { nameKey } from '../../planning/plan.js';
 import { Slide, SLIDE_CSS } from '../plan/slide.jsx';
-import { engine, tplPending, tplReady, onTpl } from '../../planning/engine.js';
+import { engine, tplPending, tplReady, tplWaiting, onTpl } from '../../planning/engine.js';
 import { exampleUrl, isExample } from '../plan/examples.js';
 import '../plan/lines.js';
 
@@ -159,15 +159,24 @@ function resumeAt(l, slot) {
   const ts = (l.taught || []).filter(x => !slot || x.classId === slot.classId), x = ts[ts.length - 1];
   return x && x.slide < l.slides.length && x.slide < x.of ? x.slide - 1 : 0;
 }
+const TPL_WAIT_MS = 1200;
 export function Session({ p, l, slot, explicitClass, explicitDay, start, onSlide, onClose }) {
   engine(p);
   const [tplOk, setTplOk] = useState(() => !tplPending());
   useEffect(() => {
     if (tplOk) return;
     let alive = true;
-    tplReady().then(() => { if (alive) setTplOk(true); });
-    return () => { alive = false; };
+    const done = () => { if (alive) setTplOk(true); };
+    const id = setTimeout(done, TPL_WAIT_MS);
+    tplReady().then(done);
+    return () => { alive = false; clearTimeout(id); };
   }, [tplOk]);
+  useEffect(() => {
+    if (tplOk) return;
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [tplOk, onClose]);
   const [progress, setProgress] = useState(null);
   // Keep the deck and its class together if another window edits the lesson while it is on screen.
   const [lesson] = useState(l);
@@ -176,7 +185,9 @@ export function Session({ p, l, slot, explicitClass, explicitDay, start, onSlide
     engine(p);
     return prSlotNow(lesson) || slot;
   });
-  if (!tplOk) return <div class="present" role="dialog" aria-modal="true" aria-busy="true" aria-label={t('plan.presenting', { title: lesson.title })} />;
+  if (!tplOk) return <div class="present" role="dialog" aria-modal="true" aria-busy="true" aria-label={t('plan.presenting', { title: lesson.title })}>
+    <div class="prbar" role="toolbar" aria-label={t('plan.presenting', { title: lesson.title })}><span class="grow" /><IconButton icon="x" label={t('plan.end_present')} onClick={onClose} /></div>
+  </div>;
   if (progress) return <GotTo p={p} {...progress} onClose={onClose} />;
   return <Present p={p} l={lesson} slot={selected} start={start ?? resumeAt(lesson, selected)} className={classOf(p, selected?.classId)?.name || ''}
     onClose={(i, result) => { onSlide(i); if (result) setProgress(result); else onClose(); }} />;
@@ -190,7 +201,7 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
   const [panel, setPanel] = useState(''), [blank, setBlank] = useState(false), [typed, setTyped] = useState('');
   const [tm, setTm] = useState(() => PT.timer()), [pick, setPick] = useState(''), [groups, setGroups] = useState([]), [gsize, setGsize] = useState(4);
   const [ticks, setTicks] = useState(() => new Set()), [now, setNow] = useState(() => new Date()), [isFull, setIsFull] = useState(false);
-  const box = useRef(null), st = useRef({}), pop = useRef(null), [out, setOut] = useState(false), far = useRef(i), began = useRef(Date.now()); st.current = { ...st.current, i, panel, typed, gsize, blank }; far.current = Math.max(far.current, i);
+  const box = useRef(null), st = useRef({}), pop = useRef(null), popTimer = useRef(0), popTimedOut = useRef(false), [out, setOut] = useState(false), far = useRef(i), began = useRef(Date.now()); st.current = { ...st.current, i, panel, typed, gsize, blank }; far.current = Math.max(far.current, i);
   // The slide shown before this one, kept under it while the new one comes in.
   const seen = useRef({ at: i, was: -1 }); if (seen.current.at !== i) seen.current = { at: i, was: seen.current.at };
   // The touch toolbar has its own row. Measure the space left for the slide, including
@@ -271,7 +282,7 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
   st.current.links = links; st.current.agenda = ticks.size ? [ticks.size, total] : null;
   // The class screen window: the slide drawn the same way, scaled to the window, kept in step below. F there (or its own button)
   // puts that window on its whole screen.
-  function shut() { const w = pop.current; pop.current = null; setOut(false); try { if (w && !w.closed) w.close(); } catch {} }
+  function shut() { if (popTimer.current) { clearTimeout(popTimer.current); popTimer.current = 0; } popTimedOut.current = false; const w = pop.current; pop.current = null; setOut(false); try { if (w && !w.closed) w.close(); } catch {} }
   function popFull() { const w = pop.current; if (!w || w.closed) return; const d = w.document; try { if (d.fullscreenElement) d.exitFullscreen().catch(() => {}); else d.documentElement.requestFullscreen().catch(() => {}); } catch {} }
   function popOut(key) {
     if (pop.current && !pop.current.closed) return shut();
@@ -287,23 +298,30 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
     pop.current = w; setOut(true); setPanel('notes');
     try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch {}
   }
-  function paint() {
+  function paint(allowPending = false) {
     const w = pop.current; if (!w) return;
-    if (w.closed) { pop.current = null; setOut(false); return; }
+    if (w.closed) { shut(); return; }
     const fitEl = w.document.getElementById('fit'); if (!fitEl) return;
     const { i: at, blank: off } = st.current, sl = l.slides[at];
     if (off || !sl) { fitEl.innerHTML = ''; return; }
     engine(p);
-    if (tplPending()) { tplReady().then(() => paint()); return; }
+    if (tplPending() && !allowPending && !popTimedOut.current) {
+      if (!popTimer.current) {
+        popTimer.current = setTimeout(() => { popTimer.current = 0; popTimedOut.current = true; paint(true); }, TPL_WAIT_MS);
+        tplReady().then(() => { if (popTimer.current) { clearTimeout(popTimer.current); popTimer.current = 0; } paint(); });
+      }
+      return;
+    }
+    const wait = tplWaiting();
     const ex = sl.img && isExample(sl.img.src) ? sl.img.src : '', shown = ex ? { ...sl, img: { ...sl.img, src: exampleUrl(ex) || '' } } : sl;
     let html = ''; try { html = engine(p).slideHtml(shown, l, false); } catch (e) { console.error(e); }
     const k = Math.min(fitEl.clientWidth / 1280, fitEl.clientHeight / 720);
-    fitEl.innerHTML = '<div style="width:' + Math.floor(1280 * k) + 'px;height:' + Math.floor(720 * k) + 'px;overflow:hidden;position:relative"><div class="ls-slide" style="transform:scale(' + k + ');transform-origin:0 0">' + html + '</div></div>'; // not-words
+    fitEl.innerHTML = '<div style="width:' + Math.floor(1280 * k) + 'px;height:' + Math.floor(720 * k) + 'px;overflow:hidden;position:relative"><div class="ls-slide' + (wait ? ' tpl-wait' : '') + '" style="transform:scale(' + k + ');transform-origin:0 0">' + html + '</div></div>'; // not-words
     // long text made smaller to fit, as on her own screen (plan/slide.jsx; src/planner/present.js copies the fitted slide)
     try { engine(p).slideFit(fitEl.querySelector('.ls-slide'), 'show'); } catch (e) { console.error(e); }
   }
   useEffect(() => { paint(); }, [i, blank, out]);
-  useEffect(() => onTpl(() => paint()), []);
+  useEffect(() => onTpl(() => { popTimedOut.current = false; paint(); }), []);
   // Ending Present leaves a running timer in the corner of the app (plan/ptimer-float.jsx).
   function end() {
     try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch {}

@@ -15,6 +15,8 @@ const onDisk = require('./site-path');
 const ROOT = path.join(__dirname, '..', '..', '..');
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', woff2: 'font/woff2', webp: 'image/webp', png: 'image/png', webmanifest: 'application/manifest+json' };
 let pptxDelayMs = 0;
+let pptxHold = null; // when non-null: array of deferred send callbacks held until released
+function releasePptx() { const q = pptxHold; pptxHold = null; if (q) for (const fn of q) fn(); }
 function serve() {
   const srv = http.createServer((req, res) => {
     let p = decodeURIComponent(req.url.split('?')[0]);
@@ -24,10 +26,13 @@ function serve() {
     const f = onDisk(p);
     if (!ok || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
     const send = () => {
+      if (res.writableEnded || res.destroyed) return;
       res.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
       res.end(fs.readFileSync(f));
     };
-    if (pptxDelayMs > 0 && pptxChunks.some(c => p.endsWith('/' + c))) setTimeout(send, pptxDelayMs);
+    const isPptx = pptxChunks.some(c => p.endsWith('/' + c));
+    if (isPptx && pptxHold) pptxHold.push(send);
+    else if (isPptx && pptxDelayMs > 0) setTimeout(send, pptxDelayMs);
     else send();
   });
   return new Promise(r => srv.listen(0, '127.0.0.1', () => { srv.unref(); r({ url: 'http://localhost:' + srv.address().port + '/', close: () => new Promise(d => { srv.closeAllConnections(); srv.close(d); }) }); }));
@@ -104,6 +109,7 @@ before(async () => {
 });
 after(async () => {
   pptxDelayMs = 0;
+  releasePptx();
   await browser.close();
   await srv.close();
   try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
@@ -365,6 +371,136 @@ test('with planpptx failing, typing in the lesson editor does not re-render ever
     }, { timeout: 20000 });
     await p2.close();
   } finally {
+    await ctx.close();
+  }
+});
+
+test('stalled planpptx: Present shows first slide words within cap in pending look and repaints when chunk arrives', async () => {
+  const ctx = await browser.createBrowserContext();
+  pptxHold = [];
+  try {
+    const p1 = await ctx.newPage();
+    await p1.goto(srv.url + 'blank', { waitUntil: 'domcontentloaded' });
+    await seedLessonWithTemplate(p1, TPL_A_B64);
+    await p1.close();
+
+    const p2 = await ctx.newPage();
+    const pageErrors = [];
+    p2.on('pageerror', e => pageErrors.push(e.message));
+    await p2.setViewport({ width: 1366, height: 900 });
+    await p2.goto(srv.url + 'next/#/lesson/les-tpl/present', { waitUntil: 'domcontentloaded' });
+    await p2.waitForSelector('.present', { timeout: 10000 });
+    const tWait = Date.now();
+    // Must NOT hang on blank screen: slide words must appear within cap (~1200 ms) + modest slack.
+    await p2.waitForFunction(() => {
+      const sl = document.querySelector('.present .ls-slide');
+      return !!sl && /Cells and Microscopes/i.test(sl.textContent || '');
+    }, { timeout: 2500 });
+    const elapsed = Date.now() - tWait;
+    assert.ok(elapsed < 2200, 'Present showed first slide within wait cap (' + elapsed + ' ms)');
+
+    const pendingState = await p2.evaluate(() => {
+      const sl = document.querySelector('.present .ls-slide'), w = sl && sl.querySelector('.ls-wood');
+      return {
+        hasWait: !!sl && sl.classList.contains('tpl-wait'),
+        woodDisplay: w ? getComputedStyle(w).display : null,
+        hasBlob: !!w && /url\(["']?blob:/.test(w.style.backgroundImage || ''),
+      };
+    });
+    assert.equal(pendingState.hasWait, true, 'stalled Present slide renders in tpl-wait pending look');
+    assert.equal(pendingState.woodDisplay, 'none', 'built-in wood layer stays hidden while stalled');
+    assert.equal(pendingState.hasBlob, false, 'background not yet arrived while stalled');
+
+    // Now answer the stalled request -> Present must repaint with her template background.
+    releasePptx();
+    await p2.waitForFunction(() => {
+      const w = document.querySelector('.present .ls-slide .ls-wood');
+      return !!w && getComputedStyle(w).display !== 'none' && /url\(["']?blob:/.test(w.style.backgroundImage || '');
+    }, { timeout: 15000 });
+    assert.deepEqual(pageErrors, []);
+    await p2.close();
+  } finally {
+    releasePptx();
+    await ctx.close();
+  }
+});
+
+test('stalled planpptx: Escape closes Present during the waiting state', async () => {
+  const ctx = await browser.createBrowserContext();
+  pptxHold = [];
+  try {
+    const p1 = await ctx.newPage();
+    await p1.goto(srv.url + 'blank', { waitUntil: 'domcontentloaded' });
+    await seedLessonWithTemplate(p1, TPL_A_B64);
+    await p1.close();
+
+    const p2 = await ctx.newPage();
+    const pageErrors = [];
+    p2.on('pageerror', e => pageErrors.push(e.message));
+    await p2.setViewport({ width: 1366, height: 900 });
+    await p2.goto(srv.url + 'next/#/lesson/les-tpl/present', { waitUntil: 'domcontentloaded' });
+    await p2.waitForSelector('.present[aria-busy="true"]', { timeout: 10000 });
+
+    // Press Escape while still waiting -> Present closes immediately.
+    await p2.keyboard.press('Escape');
+    await p2.waitForFunction(() => !document.querySelector('.present'), { timeout: 2000 });
+    assert.deepEqual(pageErrors, []);
+    await p2.close();
+  } finally {
+    releasePptx();
+    await ctx.close();
+  }
+});
+
+test('stalled planpptx: pop-out class window shows slide within cap in pending look and repaints when chunk arrives', async () => {
+  const ctx = await browser.createBrowserContext();
+  pptxHold = [];
+  try {
+    const p1 = await ctx.newPage();
+    await p1.goto(srv.url + 'blank', { waitUntil: 'domcontentloaded' });
+    await seedLessonWithTemplate(p1, TPL_A_B64);
+    await p1.close();
+
+    const p2 = await ctx.newPage();
+    const pageErrors = [];
+    p2.on('pageerror', e => pageErrors.push(e.message));
+    await p2.setViewport({ width: 1366, height: 900 });
+    await p2.goto(srv.url + 'next/#/lesson/les-tpl/present', { waitUntil: 'domcontentloaded' });
+    await p2.waitForSelector('.present .ls-slide', { timeout: 3000 });
+
+    const popP = new Promise(res => ctx.once('targetcreated', async t => { res(await t.page()); }));
+    await p2.click('[data-pb="out"]');
+    const pop = await popP;
+    const tOpen = Date.now();
+    await pop.waitForFunction(() => {
+      const sl = document.querySelector('#fit .ls-slide');
+      return !!sl && /Cells and Microscopes/i.test(sl.textContent || '');
+    }, { timeout: 2500 });
+    const elapsed = Date.now() - tOpen;
+    assert.ok(elapsed < 2200, 'pop-out class window showed slide within wait cap (' + elapsed + ' ms)');
+
+    const popPending = await pop.evaluate(() => {
+      const sl = document.querySelector('#fit .ls-slide'), w = sl && sl.querySelector('.ls-wood');
+      return {
+        hasWait: !!sl && sl.classList.contains('tpl-wait'),
+        woodDisplay: w ? getComputedStyle(w).display : null,
+        hasBlob: !!w && /url\(["']?blob:/.test(w.style.backgroundImage || ''),
+      };
+    });
+    assert.equal(popPending.hasWait, true, 'stalled pop-out slide renders in tpl-wait pending look');
+    assert.equal(popPending.woodDisplay, 'none', 'pop-out hides default wood layer while stalled');
+    assert.equal(popPending.hasBlob, false);
+
+    // Answer the stalled request -> pop-out repaints with her template background.
+    releasePptx();
+    await pop.waitForFunction(() => {
+      const w = document.querySelector('#fit .ls-slide .ls-wood');
+      return !!w && getComputedStyle(w).display !== 'none' && /url\(["']?blob:/.test(w.style.backgroundImage || '');
+    }, { timeout: 15000 });
+    assert.deepEqual(pageErrors, []);
+    await p2.close();
+  } finally {
+    releasePptx();
     await ctx.close();
   }
 });
