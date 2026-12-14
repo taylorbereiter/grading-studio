@@ -475,6 +475,36 @@ test('a direct undo back to blank before the first local save still supersedes t
   assert.deepEqual(await a.evaluate((id, key) => JSON.parse(localStorage.getItem(id)).s[key].v, id, keys[0]), sent[1].message.v);
 });
 
+test('an edit during the full write recognises its own quick copy and still goes directly', async t => {
+  const { a, b, D, sent } = await direct(t);
+  // Hold just the completion notification. The quick copy and window
+  // stamp are already visible, but saveWork is still waiting on IndexedDB.
+  await a.evaluate(() => {
+    const proto = IDBTransaction.prototype;
+    const descriptor = Object.getOwnPropertyDescriptor(proto, 'oncomplete');
+    Object.defineProperty(proto, 'oncomplete', { ...descriptor, set(fn) {
+      if (this.db.name !== 'grading-studio-keep' || this.mode !== 'readwrite' || !this.objectStoreNames.contains('work')) {
+        return descriptor.set.call(this, fn);
+      }
+      Object.defineProperty(proto, 'oncomplete', descriptor);
+      descriptor.set.call(this, e => { window.finishWrite = () => fn.call(this, e); });
+    } });
+  });
+  await tick(a);
+  await a.waitForFunction(() => !!window.finishWrite, { timeout: 4000 });
+  try {
+    await tick(a, 0, 270);
+    await until(async () => await ink(b) === 2, 'second mark sent during the first full write', 900);
+    assert.equal(sent.length, 2);
+    assert.ok(sent[1].message.v.desk > sent[0].message.v.desk);
+  } finally { await a.evaluate(() => window.finishWrite()); }
+  await a.evaluate(() => __mark.saved());
+  const saved = await a.evaluate((id, k) => JSON.parse(localStorage.getItem(id)).s[k], id, keys[0]);
+  assert.deepEqual(saved.v, sent[1].message.v);
+  await until(() => onDrive(D)?.f[paths[0]]?.[0]?.length === 2, 'both marks on Drive');
+  assert.deepEqual(onDrive(D).v, saved.v);
+});
+
 test('both devices can make a second round of concurrent edits to a directly merged record', async t => {
   const { a, b, D, sent, deliver } = await direct(t);
   // Make the two sends genuinely concurrent. Keep the Drive out of this

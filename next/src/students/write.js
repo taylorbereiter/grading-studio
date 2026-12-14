@@ -78,7 +78,7 @@ export async function saveWork(id, change, { fresh = false, hold = null, sent } 
         }
       }
     } else M.stampData(M.revsOf(prev), data, tabs.devId(), Date.now(), seen);
-    const r = await writeWork(id, out, M);
+    const r = await writeWork(id, out, M, hold);
     if (tomb) { const tb = json('gs.tomb', {}) || {}; delete tb[id]; deleted.setJson(tb); again.delete(id); saved({ kind: 'setting', id: 'gs.tomb', side: 'students', from: 'local' }); }
     if (hold && hold.left === left) { hold.bad = !r.full; if (!r.superseded) hold.seen = tabs.savedStamp(id); }
     if (!r.superseded && (r.quick || r.full)) saved({ kind: 'work', id, side: 'students', data: out, before: prev });
@@ -136,14 +136,18 @@ export function saveWorkLeaving(id, change, { hold = null } = {}) {
   saved({ kind: 'work', id, side: 'students', data, before: prev });
   return true;
 }
-async function writeWork(id, data, M, incoming) {
+async function writeWork(id, data, M, hold, incoming) {
   const idx = quickList.json({});
   const qid = id.replace(/^gs\.b\./, '');
   const old = textStrict(id), raw = JSON.stringify(data);
   const put = () => { try { quick.setText(qid, raw); return true; } catch (e) { if (e?.name === 'ReadOnly') throw e; return false; } };
   let ok = put();
   const stamp = tabs.stamp(id, data.t);
-  incoming?.(stamp);
+  // A new stroke can finish before IndexedDB does. Recognise our own
+  // quick copy at once, without accepting any *other* tab's next stamp.
+  // A received revision also becomes the screen's base at this point.
+  if (hold && (incoming || ok && stamp === tabs.TAB + ':' + data.t)) hold.seen = stamp;
+  incoming?.();
   const current = () => tabs.savedStamp(id) === stamp && textStrict(id) === (ok ? raw : old);
   // A list row is not proof that the full copy includes a final edit. Verify
   // the actual durable record and re-read the quick copy AFTER the await.
@@ -203,10 +207,7 @@ export function receiveWork(hold, decide) {
     const { data, apply, retry } = change;
     data.t = Math.max(+prev.t + 1 || 0, data.t || Date.now());
     const left = hold.left;
-    const r = await writeWork(id, data, M, stamp => {
-      hold.seen = stamp;
-      apply();
-    });
+    const r = await writeWork(id, data, M, hold, apply);
     if (r.superseded || hold.left !== left) return false;
     hold.seen = tabs.savedStamp(id);
     if (!r.full) { retry(); throw new CannotSave('incoming', id); }
