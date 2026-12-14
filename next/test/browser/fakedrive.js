@@ -14,6 +14,7 @@ function fakeDrive() {
     page.on('request', r => answer(r).catch(e => { console.error(e); r.respond({ status: 500, body: String(e) }).catch(() => {}); }));
     const answer = async r => {
       const u = r.url();
+      if (D.module && u.endsWith('/' + D.module.file)) return r.respond({ status: 200, contentType: 'text/javascript', body: D.module.js });
       if (!/googleapis\.com|accounts\.google\.com/.test(u)) return r.continue();
       if (/alt=media/.test(u) && /files\/f1/.test(u)) D.reads = (D.reads || 0) + 1;
       const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, Cache-Control, Pragma', 'Access-Control-Allow-Methods': 'GET, POST, PATCH', 'Access-Control-Expose-Headers': 'ETag, Retry-After' };

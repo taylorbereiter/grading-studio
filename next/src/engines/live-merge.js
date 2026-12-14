@@ -8,7 +8,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const keys = (...maps) => new Set(maps.flatMap(x => Object.keys(x || {})));
 const vector = r => r?.v || (recHash(r) ? { ['~' + recHash(r)]: 1 } : {});
 export const validVector = v => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 &&
-  Object.values(v).every(n => Number.isSafeInteger(n) && n > 0);
+  Object.entries(v).every(([k, n]) => k && !Object.hasOwn(Object.prototype, k) && Number.isSafeInteger(n) && n > 0);
 
 // The shared vector must be EXACTLY the intersection. Using an older copy
 // would resurrect a mark both had seen before one device erased it.
@@ -94,8 +94,8 @@ export function joinStudent(a, b, bases) {
 // Eviction merely makes an ambiguous edit a question again. Do not treat
 // a missing download as evidence that a student's record was blank.
 export function liveHistory() {
-  let id, copies = [];
-  const clear = () => { id = null; copies = []; };
+  let id, copies = [], recent = [];
+  const clear = () => { id = null; copies = []; recent = []; };
   function remember(batch, work) {
     if (id !== batch) clear();
     if (!batch || !work) return;
@@ -103,6 +103,13 @@ export function liveHistory() {
     if (copies[0]?.s === work.s) return;
     copies.unshift({ shape: paperShape(work), s: work.s });
     copies.length = Math.min(4, copies.length);
+  }
+  // An edit can already be the parent of another edit before either
+  // whole-file sync completes. Never infer blanks from a partial message.
+  function note({ batch, shape, student, record }) {
+    if (id !== batch) return;
+    recent.unshift({ shape, student, record });
+    if (recent.length > 24) recent.pop();
   }
   // Both the Drive file and a single incoming record pass this point
   // before mergeWork compares their vectors. Never change the input bytes
@@ -116,10 +123,11 @@ export function liveHistory() {
     for (const [key, r] of Object.entries(remote.s || {})) {
       const a = local.s?.[key];
       if (!a) continue;
-      const both = joinStudent(a, r, bases.map(c => c.s?.[key]));
+      const records = recent.filter(c => c.shape === shape && c.student === key).map(c => c.record);
+      const both = joinStudent(a, r, records.concat(bases.map(c => c.s?.[key])));
       if (both) (joined ||= { ...remote.s })[key] = both;
     }
     if (joined) return { ...remote, s: joined };
   }
-  return { clear, remember, combine };
+  return { clear, remember, note, combine };
 }

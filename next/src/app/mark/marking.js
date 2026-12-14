@@ -184,9 +184,10 @@ export function endOnce() { const o = state().once; if (!o) return; use({ once: 
 
 // Saving: partners kept in step first (src/app/keep.js saveSoon), the same half-second wait as the current app, then the record saveNow builds goes to saveWork in place of the saved one.
 // groupSync comes with the group engine (mark/group.jsx), loaded with the file tools; until then there are no group changes to share
-let groupSync = () => {};
+let groupSync = () => {}, edit;
 export const useGroupSync = f => { groupSync = f; };
-function saveSoon(quiet) { groupSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; K.saveNow(); }, 500); const prev = saveState; saveState = 'saving'; if (!quiet || prev !== 'saving') tell(); }
+export const onEdit = f => { edit = f; };
+function saveSoon(quiet) { groupSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; K.saveNow(); }, 500); const prev = saveState; saveState = 'saving'; edit?.(); if (!quiet || prev !== 'saving') tell(); }
 let W0 = null, leaving = false;
 // What goes on each save before it is stamped (src/folder.js stampWork): a Word paper edited in the app, and what was taken off, so a
 // copy elsewhere doesn't bring it back. The stamps themselves, and the merge with another window's save, are students/write.js saveWork's.

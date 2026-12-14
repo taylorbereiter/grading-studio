@@ -2,10 +2,10 @@
 // record changes the existing student and canvases, never the viewer,
 // current page, editor, selection of another mark, zoom or scroll.
 import { state, use } from '../../engines/gcore.js';
-import { hashOf, recHash, revsOf } from '../../engines/merge.js';
+import { hashOf, recHash, revsOf, stampData } from '../../engines/merge.js';
 import { paperShape, studentShape } from '../../engines/live-merge.js';
-import { savedStamp } from '../../shared/tabs.js';
-import { menuAt, saveLabel } from './marking.js';
+import { devId, savedStamp, live } from '../../shared/tabs.js';
+import { menuAt, onEdit, saveLabel } from './marking.js';
 import { redraw } from './paper.js';
 import { rebase, retain } from './rebase.js';
 
@@ -32,6 +32,46 @@ function marks(st) {
     if (Object.values(file.marks).some(a => a.length)) f[file.path] = file.marks;
   }
   return f;
+}
+
+// Publish only the changed student, at the same commit point as Undo.
+// Reserve the usual vector now. The local save will compare against it
+// without waiting for the link or treating a delivery as a saved copy.
+// A drag or a comment still being typed is sent once, on completion.
+export function publish(active, shape, send) {
+  const pending = new Map();
+  const flush = () => {
+    if (!pending.size || editing()) return;
+    const b = active();
+    for (const message of pending.values()) if (message.batch === b?.id) send(message);
+    pending.clear();
+  };
+  const finish = () => { if (pending.size) queueMicrotask(flush); };
+  const events = ['pointerup', 'pointercancel', 'focusout'];
+  for (const event of events) window.addEventListener(event, finish, true);
+  onEdit(() => {
+    try {
+      const b = active(), s = state();
+      if (!b || b !== s.batch || !b.revs || b.behind || b.reopening || b.bad || !live() || savedStamp(b.id) !== b.seen) return;
+      const st = b.students[s.cur];
+      if (!st) return;
+      const key = st.key, old = b.published?.[key] || b.revs.s[key];
+      const r = { h: {}, ...b.lastS?.[key], f: marks(st), g: st.grade };
+      if (recHash(r) === (old?.h || '')) return;
+      const record = copy(r), data = { s: { [key]: record } };
+      const base = revsOf(null);
+      if (old) base.s[key] = old;
+      const rev = stampData(base, data, devId(), Date.now()).s[key];
+      b.published = { ...b.published, [key]: rev };
+      pending.set(key, { batch: b.id, student: key, record, v: record.v, shape: shape() });
+      flush();
+    } catch (e) { console.warn(e); }   // the ordinary save always runs
+  });
+  return () => {
+    onEdit(null);
+    for (const event of events) window.removeEventListener(event, finish, true);
+    pending.clear();
+  };
 }
 
 // Prepare and validate EVERY changed student before changing anything.

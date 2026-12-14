@@ -69,6 +69,37 @@ async function pair(t, D = fakeDrive()) {
   const b = await device(t, D, true);
   return { a, b, D };
 }
+
+// Replace just the lazy transport in this test's browser. Each context
+// still has separate storage, app code, writing, merge and Drive requests.
+// There is no testing hook in the shipped app.
+async function direct(t) {
+  const D = fakeDrive(), hook = D.hook, devices = [], sent = [];
+  const { outputs } = require('../../../dist/meta.json');
+  const [file] = Object.entries(outputs).find(([, o]) => o.entryPoint === 'next/src/whole/live-transport.js');
+  D.module = { file: path.basename(file), js: `
+    export function connect() {
+      return {
+        state: () => 'direct',
+        send: message => { window.bridge(message).catch(() => {}); return true; },
+        onRecord: f => { window.deliver = f; },
+        stop: () => { window.deliver = null; }
+      };
+    }` };
+  const deliver = ({ to, message }) => to.evaluate(m => window.deliver(m), message);
+  D.hook = async p => {
+    devices.push(p);
+    await p.exposeFunction('bridge', message => {
+      const event = { from: p, to: devices.find(page => page !== p), message };
+      sent.push(event);
+      if (!D.drop) return deliver(event);
+    });
+    await hook(p);
+  };
+  const both = await pair(t, D);
+  for (const p of devices) await p.waitForFunction(() => !!window.deliver, { timeout: 4000 });
+  return { ...both, sent, deliver };
+}
 const onDrive = (D, student = 0) => D.file().work[id].s[keys[student]];
 const calls = (D, page, op) => D.calls.filter(x => x.page === page && x.op === op);
 async function point(p, page = 0, x = 160) {
@@ -334,4 +365,133 @@ test('an offline edit stays here and is sent on reconnect without another edit',
   assert.equal(onDrive(D), undefined);
   await a.setOfflineMode(false);
   await until(() => onDrive(D)?.f[paths[0]]?.[0].length, 'reconnected', 4000);
+});
+
+test('direct ink reaches the other canvas before the local debounce, with the exact revision saved later', async t => {
+  const { a, b, D, sent } = await direct(t);
+  await watchInk(b);
+  await a.evaluate(() => window.addEventListener('pointerdown', e => {
+    if (e.target.matches('canvas')) window.edited = performance.timeOrigin + performance.now();
+  }, true));
+  const rev = D.etag;
+  await tick(a);
+  await b.waitForFunction(() => window.sawInk, { timeout: 1000 });
+  const delay = Math.round(await b.evaluate(() => window.sawInk) - await a.evaluate(() => window.edited));
+  t.diagnostic('Direct stub edit to visible ink ' + delay + ' ms');
+  assert.ok(delay >= 0 && delay < 200);
+  assert.equal(D.etag, rev);
+  assert.equal(sent.length, 1);
+  const stored = p => p.evaluate((id, k) => JSON.parse(localStorage.getItem(id) || '{}').s?.[k]?.v, id, keys[0]);
+  assert.equal(await stored(a), undefined, 'sender has not saved yet');
+  assert.deepEqual(await stored(b), sent[0].message.v, 'recipient saved independently');
+  await until(() => stored(a), 'sender saved normally');
+  assert.deepEqual(await stored(a), sent[0].message.v);
+  await until(() => onDrive(D)?.v, 'record became durable');
+  assert.deepEqual(onDrive(D).v, sent[0].message.v);
+  await pause(2000);
+  assert.equal(D.etag, rev + 1, 'no second upload of the same revision');
+});
+
+test('direct scores, comments, undo and redo do not wait on Drive, and a late message is harmless', async t => {
+  const { a, b, D, sent, deliver } = await direct(t);
+  await a.evaluate(() => document.querySelector('.mk-crit[data-row="0"] [data-v="3"]').click());
+  const score = () => b.evaluate(() => __mark.state().batch.students[0].grade.rubric[0]);
+  await until(async () => await score() === 3, 'score on phone', 900);
+  await comment(a, 'Example');
+  await until(async () => await b.$eval('.mk-cmt', el => el.value) === 'Example', 'comment on phone', 900);
+  assert.equal(sent.length, 2, 'send once on leaving the box');
+  await tick(a);
+  await until(() => ink(b), 'check on phone', 900);
+  const old = sent.at(-1);
+  await undo(a);
+  await until(async () => !await ink(b), 'undo on phone', 900);
+  await deliver(old); await pause(130);
+  assert.equal(await ink(b), 0);
+  await undo(a, true);
+  await until(() => ink(b), 'redo on phone', 900);
+  await until(() => onDrive(D)?.f[paths[0]], 'all edits became durable');
+  assert.equal(onDrive(D).g.comment, 'Example');
+  assert.equal(onDrive(D).g.rubric[0], 3);
+});
+
+test('Drive reconciles a lost direct message', async t => {
+  const { a, b, D, sent } = await direct(t);
+  D.drop = true;
+  const start = await tick(a);
+  await until(() => sent.length === 1, 'record offered to link', 500);
+  assert.equal(await ink(b), 0);
+  await until(() => ink(b), 'Drive delivered the dropped message', 5000);
+  t.diagnostic('Dropped direct message to visible Drive fallback ' + (Date.now() - start) + ' ms');
+  assert.deepEqual(onDrive(D).v, sent[0].message.v);
+});
+
+test('a direct message mid-stroke waits, then both the complete stroke and the incoming mark survive', async t => {
+  const { a, b, D, sent } = await direct(t);
+  await b.click('.mk-tools [data-tool="pen"]');
+  const [x, y] = await point(b, 0, 285);
+  await b.mouse.move(x, y); await b.mouse.down(); await b.mouse.move(x + 45, y + 40, { steps: 8 });
+  await tick(a);
+  await until(() => sent.length === 1, 'link sent the check', 500);
+  await pause(120);
+  assert.equal(await ink(b), 0, 'stroke remains in progress');
+  await b.mouse.move(x + 65, y - 55, { steps: 10 }); await b.mouse.up();
+  await until(async () => await ink(b) === 2 && await ink(a) === 2, 'both edits appeared after lifting the pen', 1350);
+  const marks = await b.evaluate(() => __mark.state().pages[0].marks());
+  assert.ok(marks.some(m => m.t === 'pen' && m.pts.length > 2 && m.pts.at(-1)[1] < m.pts[0][1]));
+  await until(() => onDrive(D)?.f[paths[0]]?.[0]?.length === 2, 'both marks reached Drive');
+  await undo(b);
+  await until(async () => await ink(a) === 1 && await ink(b) === 1, 'undo with direct ink', 900);
+  assert.equal(await a.evaluate(() => __mark.state().pages[0].marks()[0].t), 'check');
+});
+
+test('a direct undo back to blank before the first local save still supersedes the original ink', async t => {
+  const { a, b, D, sent, deliver } = await direct(t);
+  await tick(a);
+  await until(() => ink(b), 'initial check', 450);
+  await undo(a);
+  await until(async () => !await ink(b), 'the check was erased', 800);
+  assert.equal(sent.length, 2);
+  assert.ok(sent[1].message.v.desk > sent[0].message.v.desk);
+  await deliver(sent[0]);
+  await until(() => onDrive(D)?.v, 'the blank record was uploaded');
+  assert.deepEqual(onDrive(D).v, sent[1].message.v);
+  assert.deepEqual(onDrive(D).f, {});
+  assert.equal(await ink(b), 0);
+  assert.deepEqual(await a.evaluate((id, key) => JSON.parse(localStorage.getItem(id)).s[key].v, id, keys[0]), sent[1].message.v);
+});
+
+test('both devices can make a second round of concurrent edits to a directly merged record', async t => {
+  const { a, b, D, sent, deliver } = await direct(t);
+  // Make the two sends genuinely concurrent. Keep the Drive out of this
+  // proof by delaying the very next full download until after both rounds.
+  D.drop = true;
+  let resume;
+  const gate = new Promise(r => { resume = r; });
+  D.intercept = async c => { if (c.op === 'read') await gate; };
+  try {
+    for (let i = 0; i < 2; i++) {
+      await Promise.all([tick(a, 0, 90 + i * 120), tick(b, 2, 90 + i * 120)]);
+      await until(() => sent.length === (i + 1) * 2, 'both sends were captured', 700);
+      await Promise.all(sent.slice(-2).map(deliver));
+      await until(async () => await ink(a, 2) === i + 1 && await ink(b) === i + 1, 'both accepted round ' + (i + 1), 1800);
+    }
+  } finally { resume(); }
+  await until(() => onDrive(D)?.f[paths[0]]?.[2]?.length === 2, 'the combined revision reached Drive');
+  assert.equal(onDrive(D).f[paths[0]][0].length, 2);
+});
+
+test('an open margin note is not committed, replaced or closed by direct ink', async t => {
+  const { a, b, D } = await direct(t);
+  await b.click('.mk-tools [data-tool="note"]');
+  await b.mouse.click(...await point(b, 0, 300));
+  await b.waitForSelector('.pop textarea');
+  await b.keyboard.type('Keep');
+  await tick(a);
+  await pause(200);
+  assert.equal(await b.evaluate(() => __mark.state().activeEditor.ta === document.activeElement), true);
+  await b.keyboard.type(' this');
+  await b.click('.pop [data-a="ok"]');
+  await until(async () => await ink(b) === 2 && await ink(a) === 2, 'note and check both appeared', 1600);
+  await until(() => onDrive(D)?.f[paths[0]]?.[0]?.length === 2, 'note and check stored');
+  assert.equal(onDrive(D).f[paths[0]][0].find(m => m.t === 'note').text, 'Keep this');
 });

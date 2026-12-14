@@ -20,7 +20,7 @@ import { onSaved } from '../shared/saved.js';
 import { flushOpen } from '../app/openwork.js';
 import { sampleOn } from '../app/sample.js';
 import { driveClock } from './drive-clock.js';
-import { activePaper, liveScreen, planLive, applyLive, rememberLive, resetLive, deferLive, waitingLive, marking, paperId, changePaper, afterClosing } from './live-work.js';
+import { activePaper, liveScreen, planLive, applyLive, rememberLive, resetLive, deferLive, waitingLive, marking, paperId, changePaper, afterClosing, startLive } from './live-work.js';
 
 const SYNC_NAME = 'grading-studio-sync.json';
 // A phone's screen (src/phone.js PHONE): it sends no papers and makes no copies of big lessons for itself.
@@ -178,6 +178,7 @@ async function once(choice) {
     if (t !== out.planT) { out.planT = t; await write(JSON.stringify(out)); }
   }
   rememberLive(out);
+  startLive(() => visible() && gLive(), syncSoon);
   S.questions = null;
   coord('gs.syncAt', now);
   setState('synced');

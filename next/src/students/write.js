@@ -44,7 +44,7 @@ export function check(what) {
 // download since, only what changed here goes in (src/saving.js saveBehind, tabMerge). Without a hold, change works on the newest copy.
 // A write and the read before it are one step for every window of the new app (the "gs-save" lock), so two never interleave.
 export async function saveWork(id, change, { fresh = false, hold = null } = {}) {
-  const left = hold?.left;
+  const left = hold?.left, sent = hold?.published;
   return oneAtATime(async () => {
     check(id);
     const tomb = (json('gs.tomb', {}) || {})[id];
@@ -67,7 +67,7 @@ export async function saveWork(id, change, { fresh = false, hold = null } = {}) 
       if (!hold.revs) hold.revs = M.revsOf(prev);
       if (!hold.bad) hold.wasOk = hold.revs;   // a change whose save failed still counts as this window's own, until one works
       const was = hold.wasOk, st = tabs.savedStamp(id);
-      hold.revs = M.stampData(hold.revs, data, tabs.devId(), Date.now(), seen);
+      stampOpen(M, hold, data, sent, seen);
       if (prev && (hold.behind || (st && st !== hold.seen))) {
         if (!hold.behind && !M.tabDiffers(was, prev)) hold.seen = st;   // it saved nothing new
         else {
@@ -88,6 +88,21 @@ export async function saveWork(id, change, { fresh = false, hold = null } = {}) 
 // The read and write of a save as one step across this browser's windows of the new app. Windows of the current app don't ask;
 // the stamps and the merge above keep their work, as they always have between two of its own windows.
 const oneAtATime = fn => (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) ? navigator.locks.request('gs-save', fn) : fn();
+// A direct message may have left before this save's half-second wait.
+// Use that exact revision, including for an undo back to blank. Stamping
+// identical ink again would create a false fork with the peer's next edit.
+// Keep the original revisions for detecting changes in another tab.
+function stampOpen(M, hold, data, sent, seen) {
+  let base = hold.revs;
+  if (sent) {
+    base = { ...base, s: { ...base.s } };
+    for (const [key, r] of Object.entries(sent)) {
+      if (Object.entries(base.s[key]?.v || {}).every(([k, n]) => r.v[k] >= n)) base.s[key] = r;
+    }
+    if (hold.published === sent) delete hold.published;
+  }
+  hold.revs = M.stampData(base, data, tabs.devId(), Date.now(), seen);
+}
 // Leaving the page (the tab closing or reloading), as the current app's saveNow(true) on beforeunload: there is no time to wait, so
 // only the quick copy is written, at once. It may already have been pruned: in that case we need the revisions of an opened
 // download and an unchanged window stamp. An older queued save must never replace the copy we write on the way out.
@@ -109,7 +124,7 @@ export function saveWorkLeaving(id, change, { hold = null } = {}) {
   if (hold && hold.revs) {
     if (!hold.bad) hold.wasOk = hold.revs;
     const was = hold.wasOk;
-    hold.revs = M.stampData(hold.revs, data, tabs.devId(), Date.now(), null);
+    stampOpen(M, hold, data, hold.published, null);
     if (behind) {
       if (hold.behind || M.tabDiffers(was, prev)) { const m = M.tabMerge(data, was, prev); if (!m.changed) return true; data = m.data; }
     }
