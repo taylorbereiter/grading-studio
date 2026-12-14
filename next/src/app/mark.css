@@ -93,6 +93,12 @@
 :root:has(.markscreen){overscroll-behavior-x:none}
 :root[data-mkfs=all] .mk-paper{margin-left:0;padding-left:64px}
 .mk-paper .pg{position:relative;touch-action:none}
+.mk-paper canvas[data-page]{-webkit-touch-callout:none}
+@media (pointer:coarse){
+  /* Stamp stays in reach as the other tools scroll past, even on the cover. */
+  .mk-tools{scroll-padding-top:46px}
+  .mk-tools [data-tool=stamp]{order:-1;position:sticky;top:0;z-index:1;background:var(--s);box-shadow:0 0 0 2px var(--s)}
+}
 .mk-paper .pg[data-tool=select] canvas{cursor:default}
 .mk-paper .pg[data-tool=text] canvas{cursor:text}
 .mk-paper .pg canvas{cursor:crosshair}
