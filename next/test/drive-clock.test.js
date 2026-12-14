@@ -73,3 +73,23 @@ test('an idle screen makes a few checks a minute and a direct link never needs f
   tick(2000);
   assert.equal(calls.at(-1), 'version');
 });
+
+test('a linked tab finishes its startup check, then keeps the next check 20 seconds away', async t => {
+  const { calls, state, clock, tick } = await fixture(t);
+  state.direct = true;
+  tick(2000);  // already scheduled before the link came up
+  assert.deepEqual(calls, ['version']);
+  const linked = clock.polling();
+  assert.equal(linked.interval, 20000);
+  for (let i = 0; i < 10; i++) { clock.activity(); tick(800); }
+  assert.deepEqual(clock.polling(), linked);
+  tick(11999);
+  assert.deepEqual(calls, ['version']);
+  tick(1);
+  assert.deepEqual(calls, ['version', 'version']);
+  state.direct = false;
+  clock.activity();
+  assert.equal(clock.polling().interval, 2000);
+  tick(2000);
+  assert.deepEqual(calls, ['version', 'version', 'version']);
+});

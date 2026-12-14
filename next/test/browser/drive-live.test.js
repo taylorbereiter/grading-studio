@@ -1633,12 +1633,51 @@ test('a conflict choice during a quota pause applies once when the retry is due'
 
 test('scrolling while directly connected does not turn on rapid polling', async t => {
   const { a, b, D } = await direct(t);
-  D.calls.length = 0;
-  for (let i = 0; i < 6; i++) {
-    await a.evaluate(() => window.dispatchEvent(new WheelEvent('wheel')));
-    await pause(800);
+  const devices = [[a, 'laptop'], [b, 'phone']];
+  const snapshot = p => p.evaluate(() => ({ ...drive.S.polling, now: performance.now() }));
+  await Promise.all(devices.map(async ([p]) => {
+    await observeDrive(p);
+    // Even a direct link owes a startup list. Wait for its reply and
+    // the next ordinary check to be scheduled before counting anything.
+    await p.waitForFunction(() => !drive.S.busy && drive.S.polling.interval === 20000 &&
+      Number.isFinite(drive.S.polling.next) && document.querySelector('[data-live=direct]'));
+    assert.ok(calls(D, p, 'version').some(c => c.paired), 'startup list completed');
+  }));
+  await a.mouse.move(...await point(a));
+  await a.evaluate(() => {
+    window.wheels = 0;
+    document.querySelector('.mk-paper').addEventListener('wheel', () => ++window.wheels, { passive: true });
+  });
+  const before = await Promise.all(devices.map(([p]) => snapshot(p)));
+  const start = Date.now();
+  for (let i = 1; i <= 6; i++) {
+    await a.mouse.wheel({ deltaY: 40 });
+    await a.waitForFunction(n => window.wheels >= n, {}, i);
   }
-  for (const p of [a, b]) assert.ok(calls(D, p, 'version').length <= 1);
+  const after = await Promise.all(devices.map(([p]) => snapshot(p)));
+  const elapsed = Date.now() - start;
+  // A full sync also reads version metadata. Only the paired list is
+  // a scheduled poll. Include both in the failure trace for each device.
+  const versions = devices.map(([p]) => calls(D, p, 'version').filter(c => c.at >= start));
+  const report = devices.map(([, name], i) => {
+    const all = versions[i], times = all.map(c => (c.paired ? 'poll' : 'metadata') + ' +' + (c.at - start) + ' ms');
+    return name + ' in ' + elapsed + ' ms, ' + all.length + ' version calls ' + times.join(', ') +
+      ', interval ' + after[i].interval + ' ms, next check in ' + Math.round(after[i].next - after[i].now) + ' ms';
+  }).join('\n');
+  const ordinary = (initial, end) => end.interval === 20000 && Number.isFinite(end.next) &&
+    end.next >= initial.next && end.next - end.now <= end.interval;
+  for (const [i, end] of after.entries()) {
+    const due = before[i].next, allowed = end.now < due ? 0 : 1 + Math.floor((end.now - due) / 20000);
+    assert.ok(versions[i].filter(c => c.paired).length <= allowed, report);
+    assert.ok(ordinary(before[i], end), report);
+    if (!versions[i].length) assert.equal(end.next, due, report);
+  }
+  // A brief loss really should restore rapid polling, even after the
+  // connection is back. The same check must reject that schedule.
+  await a.evaluate(() => { window.setLink('none'); window.setLink('direct'); });
+  const rapid = await snapshot(a);
+  assert.equal(rapid.interval, 2000, report);
+  assert.equal(ordinary(after[0], rapid), false, report);
 });
 
 test('the Drive metadata validator is never sent as an upload precondition', async t => {

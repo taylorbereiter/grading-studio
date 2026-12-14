@@ -32,7 +32,9 @@ const SYNC_NAME = 'grading-studio-sync.json';
 // A phone's screen (src/phone.js PHONE): it sends no papers and makes no copies of big lessons for itself.
 import { PHONE } from '../shared/phone.js'; export { PHONE };
 const engine = () => import('../engines/merge.js');
-export const S = { state: '', busy: null, again: false, file: null, libVer: 0, onDone: new Set() };
+export const S = { state: '', busy: null, again: false, file: null, libVer: 0, onDone: new Set(),
+  get polling() { return clock.polling(); },
+};
 const coord = (k, v) => { try { lsSet(k, JSON.stringify(v)); } catch (e) { if (e && e.name === 'ReadOnly') throw e; } };
 export const paused = () => /^signin/.test(S.state || '');
 // The papers going up after the marks: sending, full (her Drive is full, so papers stay here), notsent, or '' when done.

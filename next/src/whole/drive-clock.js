@@ -55,5 +55,6 @@ export function driveClock({ visible, marking, direct = () => false, poll, send,
   }
   function reset() { start(); batch = -Infinity; retry = failures = 0; last = now(); }
   return { activity, save, start, watch, success, backoff, reset, stop: () => clearTimeout(timer),
+    polling: () => ({ interval: interval(), next: check }),
     pending: () => first !== undefined, waiting: () => retry > now() };
 }
