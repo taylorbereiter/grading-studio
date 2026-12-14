@@ -1,8 +1,9 @@
 // Behavioral tests for Home counts engine split (students/home-counts.js, students/home-next.js, students/todo-auto.js):
 // - home-counts attendance totals match engines/gbook.js attRec/attDayCount across taken, off, absent, late, excused, and disabled cases.
-// - home-next does not load gcore/ginsight when there is no recent finished rubric set, and dynamically loads them to compute rows when one exists.
+// - home-next does not load gcore/gbook when there is no recent finished rubric set, dynamically loads gcore/gbook when one exists, and never loads ginsight/gdraw.
+// - engines/gbook.js pastScore matches engines/ginsight.js pastScore across rubric, points, sheet, typed percent, missing, and excused cases.
 // - todo-auto skips loading students/book.js when no class has a roster yet.
-// - dist/meta.json proves home-counts and home-next do not statically import gbook/ginsight.
+// - dist/meta.json proves home-counts does not statically import gbook, and home-next has no static or direct dynamic import reaching ginsight/gdraw.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), os = require('os'), path = require('path'), { pathToFileURL } = require('url');
@@ -118,11 +119,7 @@ test('home-counts attendance matches gbook attRec/attDayCount and never loads gb
   assert.ok(offRes.teach.rows.every(r => r.att === null), 'att: false disables all attendance lines');
 });
 
-test('home-next skips loading gcore/ginsight when no recent rubric exists and loads them dynamically when one does', async () => {
-  const origDoc = globalThis.document, origImg = globalThis.Image;
-  globalThis.document = { createElement: () => ({ getContext: () => null }) };
-  globalThis.Image = class { set src(_) {} };
-  try {
+test('home-next skips loading gcore/gbook when no recent rubric exists, loads them dynamically when one does, and never loads ginsight/gdraw', async () => {
   const mod = await importBundled(`
     export { nextCard } from './students/home-next.js';
     export const setWork = w => { globalThis.__testWork = w; };
@@ -143,26 +140,42 @@ test('home-next skips loading gcore/ginsight when no recent rubric exists and lo
         `,
         loader: 'js',
       }));
-      b.onResolve({ filter: /^\.\.\/engines\/ginsight\.js$/ }, args => ({
-        path: path.join(SRC, 'engines', 'ginsight.js'),
-        namespace: 'spy-gi',
-        pluginData: { real: path.join(SRC, 'engines', 'ginsight.js') },
+      b.onResolve({ filter: /^\.\.\/engines\/gbook\.js$/ }, () => ({
+        path: path.join(SRC, 'engines', 'gbook.js'),
+        namespace: 'spy-gb',
+        pluginData: { real: path.join(SRC, 'engines', 'gbook.js') },
       }));
-      b.onLoad({ filter: /.*/, namespace: 'spy-gi' }, args => ({
-        contents: `globalThis.__giHits = (globalThis.__giHits || 0) + 1;\n` + fs.readFileSync(args.pluginData.real, 'utf8'),
+      b.onLoad({ filter: /.*/, namespace: 'spy-gb' }, args => ({
+        contents: `globalThis.__gbHits = (globalThis.__gbHits || 0) + 1;\n` + fs.readFileSync(args.pluginData.real, 'utf8'),
         resolveDir: path.dirname(args.pluginData.real),
+        loader: 'js',
+      }));
+      b.onResolve({ filter: /(^|\/)ginsight\.js$/ }, () => {
+        globalThis.__giResolved = (globalThis.__giResolved || 0) + 1;
+        return { path: 'fail-gi', namespace: 'hn-ban' };
+      });
+      b.onResolve({ filter: /(^|\/)gdraw\.js$/ }, () => {
+        globalThis.__gdResolved = (globalThis.__gdResolved || 0) + 1;
+        return { path: 'fail-gd', namespace: 'hn-ban' };
+      });
+      b.onLoad({ filter: /.*/, namespace: 'hn-ban' }, () => ({
+        contents: 'throw new Error("home-next must not load ginsight or gdraw");',
         loader: 'js',
       }));
     },
   }]);
 
-  globalThis.__giHits = 0;
+  globalThis.__gbHits = 0;
+  globalThis.__giResolved = 0;
+  globalThis.__gdResolved = 0;
   const now = Date.now();
   const empty = await mod.nextCard({ classes: [] }, new Map(), { mark: [], back: [], old: [] }, now);
   assert.equal(empty, null);
-  assert.equal(globalThis.__giHits, 0, 'ginsight is not loaded when no recent finished set exists');
+  assert.equal(globalThis.__gbHits, 0, 'gbook is not loaded when no recent finished set exists');
+  assert.equal(globalThis.__giResolved, 0, 'ginsight is never resolved by home-next');
+  assert.equal(globalThis.__gdResolved, 0, 'gdraw is never resolved by home-next');
 
-  // Now provide a recent finished rubric set and verify workStat computes exact averages dynamically.
+  // Now provide a recent finished rubric set and verify workStat computes exact averages dynamically without touching ginsight/gdraw or DOM.
   mod.setWork({
     setup: { mode: 'rubric', criteria: ['Ideas', 'Evidence'], top: 4 },
     s: {
@@ -178,96 +191,117 @@ test('home-next skips loading gcore/ginsight when no recent rubric exists and lo
   assert.equal(card.flat, false);
   assert.equal(card.rows[0].name, 'Ideas');
   assert.equal(card.rows[1].low, 3);
-  assert.equal(globalThis.__giHits, 1, 'ginsight loaded once on demand');
+  assert.equal(globalThis.__gbHits, 1, 'gbook loaded once on demand');
+  assert.equal(globalThis.__giResolved, 0, 'ginsight is never resolved even with a recent finished rubric');
+  assert.equal(globalThis.__gdResolved, 0, 'gdraw is never resolved even with a recent finished rubric');
+});
+
+test('gbook.pastScore matches ginsight.pastScore across rubric, points, sheet, typed percent, missing, and excused cases', async () => {
+  const origDoc = globalThis.document, origImg = globalThis.Image;
+  globalThis.document = { createElement: () => ({ getContext: () => null }) };
+  globalThis.Image = class { set src(_) {} };
+  try {
+    const mod = await importBundled(`
+      export { pastScore as gbPastScore } from './engines/gbook.js';
+      export { pastScore as giPastScore } from './engines/ginsight.js';
+    `);
+    const suRub = { mode: 'rubric', criteria: ['Ideas', 'Evidence'], top: 4 };
+    const suPts = { mode: 'points', max: 20 };
+    const cases = [
+      [suRub, { rubric: [4, 2] }],
+      [suRub, { rubric: [3, null] }],
+      [suRub, { rubric: [4, 4], pk: 95 }],
+      [suRub, { status: 'missing' }],
+      [suRub, { status: 'excused' }],
+      [suRub, { sheet: 6 }],
+      [suPts, { points: 17 }],
+      [suPts, { points: '', sheet: 15 }],
+      [suPts, { read: { score: 18, max: 20 } }],
+    ];
+    for (const [su, g] of cases) {
+      assert.deepEqual(mod.gbPastScore(su, g), mod.giPastScore(su, g));
+    }
   } finally {
     globalThis.document = origDoc;
     globalThis.Image = origImg;
   }
 });
 
-test('home-next starts gcore/ginsight imports in parallel before newestWork resolves and handles null work', async () => {
-  const origDoc = globalThis.document, origImg = globalThis.Image;
-  globalThis.document = { createElement: () => ({ getContext: () => null }) };
-  globalThis.Image = class { set src(_) {} };
-  try {
-    const mod = await importBundled(`
-      export { nextCard } from './students/home-next.js';
-      export const setPromise = p => { globalThis.__workPromise = p; };
-    `, [{
-      name: 'spy-parallel',
-      setup(b) {
-        b.onResolve({ filter: /^\.\/index\.js$/ }, () => ({ path: 'stub-p-idx', namespace: 'hp' }));
-        b.onLoad({ filter: /^stub-p-idx$/, namespace: 'hp' }, () => ({
-          contents: 'export const newestWork = () => globalThis.__workPromise;',
-          loader: 'js',
-        }));
-        b.onResolve({ filter: /^\.\/counts\.js$/ }, () => ({ path: 'stub-p-c', namespace: 'hp' }));
-        b.onLoad({ filter: /^stub-p-c$/, namespace: 'hp' }, () => ({
-          contents: `
-            export const stateOf = () => ({ of: 3, done: 3, left: 0, fm: false });
-            export const whereOf = () => ({ cls: { name: 'Grade 9' }, it: null });
-            export const canOpen = () => true;
-          `,
-          loader: 'js',
-        }));
-        b.onResolve({ filter: /^\.\.\/engines\/gcore\.js$/ }, () => ({
-          path: path.join(SRC, 'engines', 'gcore.js'),
-          namespace: 'spy-pgc',
-          pluginData: { real: path.join(SRC, 'engines', 'gcore.js') },
-        }));
-        b.onLoad({ filter: /.*/, namespace: 'spy-pgc' }, args => ({
-          contents: `globalThis.__pGcHits = (globalThis.__pGcHits || 0) + 1;\n` + fs.readFileSync(args.pluginData.real, 'utf8'),
-          resolveDir: path.dirname(args.pluginData.real),
-          loader: 'js',
-        }));
-        b.onResolve({ filter: /^\.\.\/engines\/ginsight\.js$/ }, () => ({
-          path: path.join(SRC, 'engines', 'ginsight.js'),
-          namespace: 'spy-pgi',
-          pluginData: { real: path.join(SRC, 'engines', 'ginsight.js') },
-        }));
-        b.onLoad({ filter: /.*/, namespace: 'spy-pgi' }, args => ({
-          contents: `globalThis.__pGiHits = (globalThis.__pGiHits || 0) + 1;\n` + fs.readFileSync(args.pluginData.real, 'utf8'),
-          resolveDir: path.dirname(args.pluginData.real),
-          loader: 'js',
-        }));
-      },
-    }]);
+test('home-next starts gcore/gbook imports in parallel before newestWork resolves and handles null work', async () => {
+  const mod = await importBundled(`
+    export { nextCard } from './students/home-next.js';
+    export const setPromise = p => { globalThis.__workPromise = p; };
+  `, [{
+    name: 'spy-parallel',
+    setup(b) {
+      b.onResolve({ filter: /^\.\/index\.js$/ }, () => ({ path: 'stub-p-idx', namespace: 'hp' }));
+      b.onLoad({ filter: /^stub-p-idx$/, namespace: 'hp' }, () => ({
+        contents: 'export const newestWork = () => globalThis.__workPromise;',
+        loader: 'js',
+      }));
+      b.onResolve({ filter: /^\.\/counts\.js$/ }, () => ({ path: 'stub-p-c', namespace: 'hp' }));
+      b.onLoad({ filter: /^stub-p-c$/, namespace: 'hp' }, () => ({
+        contents: `
+          export const stateOf = () => ({ of: 3, done: 3, left: 0, fm: false });
+          export const whereOf = () => ({ cls: { name: 'Grade 9' }, it: null });
+          export const canOpen = () => true;
+        `,
+        loader: 'js',
+      }));
+      b.onResolve({ filter: /^\.\.\/engines\/gcore\.js$/ }, () => ({
+        path: path.join(SRC, 'engines', 'gcore.js'),
+        namespace: 'spy-pgc',
+        pluginData: { real: path.join(SRC, 'engines', 'gcore.js') },
+      }));
+      b.onLoad({ filter: /.*/, namespace: 'spy-pgc' }, args => ({
+        contents: `globalThis.__pGcHits = (globalThis.__pGcHits || 0) + 1;\n` + fs.readFileSync(args.pluginData.real, 'utf8'),
+        resolveDir: path.dirname(args.pluginData.real),
+        loader: 'js',
+      }));
+      b.onResolve({ filter: /^\.\.\/engines\/gbook\.js$/ }, () => ({
+        path: path.join(SRC, 'engines', 'gbook.js'),
+        namespace: 'spy-pgb',
+        pluginData: { real: path.join(SRC, 'engines', 'gbook.js') },
+      }));
+      b.onLoad({ filter: /.*/, namespace: 'spy-pgb' }, args => ({
+        contents: `globalThis.__pGbHits = (globalThis.__pGbHits || 0) + 1;\n` + fs.readFileSync(args.pluginData.real, 'utf8'),
+        resolveDir: path.dirname(args.pluginData.real),
+        loader: 'js',
+      }));
+    },
+  }]);
 
-    globalThis.__pGcHits = 0;
-    globalThis.__pGiHits = 0;
-    const now = Date.now();
-    let resolveWork;
-    mod.setPromise(new Promise(r => { resolveWork = r; }));
-    const m = { id: 'w-par', name: 'Essay parallel', t: now - 1000 };
-    const pending = mod.nextCard({ classes: [] }, new Map([['w-par', m]]), { mark: [], back: [m], old: [] }, now);
+  globalThis.__pGcHits = 0;
+  globalThis.__pGbHits = 0;
+  const now = Date.now();
+  let resolveWork;
+  mod.setPromise(new Promise(r => { resolveWork = r; }));
+  const m = { id: 'w-par', name: 'Essay parallel', t: now - 1000 };
+  const pending = mod.nextCard({ classes: [] }, new Map([['w-par', m]]), { mark: [], back: [m], old: [] }, now);
 
-    // Yield microtasks/macrotask while newestWork is still unresolved: imports must have started already.
-    await new Promise(r => setTimeout(r, 15));
-    assert.equal(globalThis.__pGcHits, 1, 'gcore import started before newestWork resolved');
-    assert.equal(globalThis.__pGiHits, 1, 'ginsight import started before newestWork resolved');
+  // Yield microtasks/macrotask while newestWork is still unresolved: imports must have started already.
+  await new Promise(r => setTimeout(r, 15));
+  assert.equal(globalThis.__pGcHits, 1, 'gcore import started before newestWork resolved');
+  assert.equal(globalThis.__pGbHits, 1, 'gbook import started before newestWork resolved');
 
-    resolveWork({
-      setup: { mode: 'rubric', criteria: ['Ideas', 'Evidence'], top: 4 },
-      s: {
-        'Ada Madeup': { g: { rubric: [4, 2] } },
-        'Ben Mock': { g: { rubric: [3, 1] } },
-        'Cleo Fake': { g: { rubric: [4, 2] } },
-      },
-    });
-    const card = await pending;
-    assert.ok(card, 'returns rubric summary card once work resolves');
-    assert.equal(card.low, 1);
-    assert.deepEqual(card.rows.map(r => [r.name, r.avg, r.low]), [['Ideas', 3.7, 0], ['Evidence', 1.7, 3]]);
+  resolveWork({
+    setup: { mode: 'rubric', criteria: ['Ideas', 'Evidence'], top: 4 },
+    s: {
+      'Ada Madeup': { g: { rubric: [4, 2] } },
+      'Ben Mock': { g: { rubric: [3, 1] } },
+      'Cleo Fake': { g: { rubric: [4, 2] } },
+    },
+  });
+  const card = await pending;
+  assert.ok(card, 'returns rubric summary card once work resolves');
+  assert.equal(card.low, 1);
+  assert.deepEqual(card.rows.map(r => [r.name, r.avg, r.low]), [['Ideas', 3.7, 0], ['Evidence', 1.7, 3]]);
 
-    // Null work still returns null cleanly.
-    const mNull = { id: 'w-null', name: 'Missing work', t: now - 500 };
-    mod.setPromise(Promise.resolve(null));
-    const empty = await mod.nextCard({ classes: [] }, new Map([['w-null', mNull]]), { mark: [], back: [mNull], old: [] }, now);
-    assert.equal(empty, null, 'null download returns null');
-  } finally {
-    globalThis.document = origDoc;
-    globalThis.Image = origImg;
-  }
+  // Null work still returns null cleanly.
+  const mNull = { id: 'w-null', name: 'Missing work', t: now - 500 };
+  mod.setPromise(Promise.resolve(null));
+  const empty = await mod.nextCard({ classes: [] }, new Map([['w-null', mNull]]), { mark: [], back: [mNull], old: [] }, now);
+  assert.equal(empty, null, 'null download returns null');
 });
 
 test('todo-auto does not load students/book.js when no class has a roster', async () => {
@@ -291,7 +325,7 @@ test('todo-auto does not load students/book.js when no class has a roster', asyn
   assert.equal(globalThis.__bookLoaded, 0, 'book.js is not imported when all rosters are empty');
 });
 
-test('built dist/meta.json has no static import from home-counts to gbook or home-next to ginsight', () => {
+test('built dist/meta.json has no static import from home-counts to gbook and no static or direct dynamic import from home-next to ginsight or gdraw', () => {
   const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist', 'meta.json'), 'utf8'));
   const staticInputs = entry => {
     const seen = new Set(), stack = [entry], ins = new Set();
@@ -310,4 +344,12 @@ test('built dist/meta.json has no static import from home-counts to gbook or hom
   assert.ok(hcOut && hnOut, 'home-counts and home-next chunks exist in dist/meta.json');
   assert.equal(staticInputs(hcOut).has('next/src/engines/gbook.js'), false, 'home-counts chunk does not statically pull gbook.js');
   assert.equal(staticInputs(hnOut).has('next/src/engines/ginsight.js'), false, 'home-next chunk does not statically pull ginsight.js');
+  assert.equal(staticInputs(hnOut).has('next/src/engines/gdraw.js'), false, 'home-next chunk does not statically pull gdraw.js');
+  const hnDyn = (meta.outputs[hnOut].imports || []).filter(i => i.kind === 'dynamic-import');
+  const dynInputs = new Set();
+  for (const d of hnDyn) for (const k of staticInputs(d.path)) dynInputs.add(k);
+  assert.equal(dynInputs.has('next/src/engines/ginsight.js'), false, 'home-next direct dynamic imports do not pull ginsight.js');
+  assert.equal(dynInputs.has('next/src/engines/gdraw.js'), false, 'home-next direct dynamic imports do not pull gdraw.js');
+  assert.equal(dynInputs.has('next/src/engines/gcore.js'), true, 'home-next direct dynamic imports reach gcore.js');
+  assert.equal(dynInputs.has('next/src/engines/gbook.js'), true, 'home-next direct dynamic imports reach gbook.js');
 });

@@ -222,9 +222,12 @@ function buildSeed() {
     }
     units.push({ id: 'u' + (u + 1), name: `Unit ${u + 1}: Study`, items });
   }
-  // Empty assignment slots for bringing in our 5-page ZIP and 30-student ZIP
+  // Empty assignment slots for bringing in our 5-page ZIP and 30-student ZIP, plus active-teacher kept downloads (finished rubric within 30 days, in-progress set, older set)
   units[0].items.push({ id: 'i_m5', name: 'Multi-page essay', classId: 'c1', type: 'sum', due: isoOffset(now, -2) });
   units[0].items.push({ id: 'i_zip', name: 'Class essay 30', classId: 'c1', type: 'sum', due: todayIso });
+  units[0].items.push({ id: 'i_rub1', name: 'Poetry analysis', classId: 'c1', type: 'sum', due: isoOffset(now, -3), batchId: 'gs.b.rub1' });
+  units[0].items.push({ id: 'i_prog1', name: 'Argument draft', classId: 'c1', type: 'ic', due: isoOffset(now, -1), batchId: 'gs.b.prog1' });
+  units[1].items.push({ id: 'i_old1', name: 'Short story', classId: 'c1', type: 'sum', due: isoOffset(now, -40), batchId: 'gs.b.old1' });
 
   const lib = {
     classes: [
@@ -291,7 +294,26 @@ function buildSeed() {
     { id: 'U3', course: 'Grade 10', title: 'Unit 1: Narrators', start: isoOffset(now, -14), atlas: '', color: '', files: [], updated: Date.now() - 864e5, weeks: Array.from({ length: 5 }, (_, i) => ({ focus: 'Focus ' + (i + 1), notes: '', standards: '' })) },
   ];
 
-  return { ls: { 'gs.lib': JSON.stringify(lib) }, plan: { setup: planSetup, lessons, units: planUnits } };
+  const tRub = Date.now() - 2 * 864e5, tProg = Date.now() - 864e5, tOld = Date.now() - 38 * 864e5;
+  const rubWork = (t, rows) => ({
+    t,
+    setup: { mode: 'rubric', criteria: ['Ideas', 'Organization', 'Language'], top: 4 },
+    s: Object.fromEntries(NAMES30.slice(0, rows.length).map((n, i) => [n, { g: { rubric: rows[i] } }])),
+  });
+  const keepWork = {
+    'gs.b.rub1': rubWork(tRub, [[4, 3, 2], [3, 3, 2], [4, 4, 3], [3, 2, 1], [4, 3, 2], [3, 3, 2], [4, 3, 3], [3, 2, 2], [4, 4, 2], [3, 3, 1], [4, 3, 2], [3, 2, 2]]),
+    'gs.b.prog1': rubWork(tProg, [[4, 3, 3], [3, 3, 2], [null, null, null], [null, null, null]]),
+    'gs.b.old1': rubWork(tOld, [[4, 4, 3], [3, 3, 3], [4, 3, 3], [3, 3, 2], [4, 4, 3], [3, 2, 3]]),
+  };
+  const keepMeta = [
+    ['gs.b.rub1', { id: 'gs.b.rub1', name: 'Poetry analysis', n: 12, scored: 12, t: tRub, asg: 'i_rub1', papers: 1 }],
+    ['gs.b.prog1', { id: 'gs.b.prog1', name: 'Argument draft', n: 4, scored: 2, t: tProg, asg: 'i_prog1', papers: 1 }],
+    ['gs.b.old1', { id: 'gs.b.old1', name: 'Short story', n: 6, scored: 6, t: tOld, asg: 'i_old1', papers: 1 }],
+  ];
+  const ls = { 'gs.lib': JSON.stringify(lib) };
+  for (const [k, v] of Object.entries(keepWork)) ls[k] = JSON.stringify(v);
+
+  return { ls, keep: { meta: keepMeta, work: Object.entries(keepWork) }, plan: { setup: planSetup, lessons, units: planUnits } };
 }
 
 async function plantSeed(page, seed) {
@@ -299,6 +321,24 @@ async function plantSeed(page, seed) {
     localStorage.clear();
     sessionStorage.clear();
     for (const [k, v] of Object.entries(seed.ls)) localStorage.setItem(k, v);
+    // grading-studio-keep (active teacher kept downloads: finished rubric within 30 days + in-progress + older)
+    if (seed.keep) {
+      await new Promise((res, rej) => {
+        const r = indexedDB.open('grading-studio-keep', 2);
+        r.onupgradeneeded = () => {
+          const db = r.result;
+          for (const st of ['papers', 'work', 'meta', 'edits']) if (!db.objectStoreNames.contains(st)) db.createObjectStore(st);
+        };
+        r.onsuccess = () => {
+          const db = r.result, tx = db.transaction(['meta', 'work'], 'readwrite');
+          for (const [k, v] of seed.keep.meta) tx.objectStore('meta').put(v, k);
+          for (const [k, v] of seed.keep.work) tx.objectStore('work').put(v, k);
+          tx.oncomplete = () => { db.close(); res(); };
+          tx.onerror = () => { db.close(); rej(tx.error); };
+        };
+        r.onerror = () => rej(r.error);
+      });
+    }
     // gs-lessons
     await new Promise((res, rej) => {
       const r = indexedDB.open('gs-lessons', 1);
@@ -417,6 +457,7 @@ async function runSpeed(throttle, opts, srv, seed, zip5Path, zip30Path, launch) 
         await p.goto(srv.url + '#/home');
         await p.waitForSelector('[data-shell-nav]', { timeout: 60000 });
         await p.waitForSelector('[data-home="say"]', { timeout: 60000 });
+        await p.waitForSelector('[data-home="next"] .bars', { timeout: 60000 });
         await p.waitForSelector('.home .ctable', { timeout: 60000 });
         await nextPaint(p);
         times.push(Date.now() - t0);
@@ -474,6 +515,7 @@ async function runSpeed(throttle, opts, srv, seed, zip5Path, zip30Path, launch) 
           await p.goto(srv.url + '#/home');
           await p.waitForSelector('[data-shell-nav]', { timeout: 60000 });
           await p.waitForSelector('[data-home="say"]', { timeout: 60000 });
+          await p.waitForSelector('[data-home="next"] .bars', { timeout: 60000 });
           await p.waitForSelector('.home .ctable', { timeout: 60000 });
           await nextPaint(p);
           times.push(Date.now() - t0);
