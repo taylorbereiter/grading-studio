@@ -118,6 +118,50 @@ test('without folder upload or linking, files, ZIPs and manual backups remain av
   } finally { await p.ctx.close(); }
 });
 
+test('Present fits the slide above every control, including when the toolbar wraps', async () => {
+  const p = await phone();
+  try {
+    await p.evaluateOnNewDocument(() => { delete Element.prototype.requestFullscreen; });
+    await h.open(p, 'lesson/L2');
+    await p.tap('[data-focus=present]');
+    await p.waitForSelector('.prstage.on .slidebox');
+    assert.equal(await p.$('[data-pb=full]'), null);
+    await p.tap('.prbar button[aria-label="Next slide"]');
+    const slide = '.prstage.on .slidebox', label = await p.$eval(slide, e => e.getAttribute('aria-label'));
+    const controls = await p.$$eval('.prbar button', all => all.map(b => '.prbar button[aria-label=' + JSON.stringify(b.ariaLabel) + ']'));
+    assert.ok(controls.length >= 10);
+    for (const [w, ...heights] of sizes) for (const height of heights) {
+      await resize(p, w, height);
+      await check(p, slide, ...controls);
+      assert.ok(await p.$eval(slide, (e, label) => {
+        const s = e.getBoundingClientRect(), bar = document.querySelector('.prbar');
+        return e.getAttribute('aria-label') === label && s.bottom <= bar.getBoundingClientRect().top + 1 &&
+          s.width >= Math.min(innerWidth, (innerHeight - bar.offsetHeight) * 16 / 9) - 2 &&
+          +getComputedStyle(bar).opacity === 1;
+      }, label), 'the same slide fills the space above the controls at ' + w + 'x' + height);
+    }
+    await p.tap('[data-pb=timer]');
+    await p.waitForSelector('[data-own=m]');
+    await p.type('[data-own=m]', '3');
+    for (const [w, height] of sizes) {
+      await resize(p, w, height);
+      await reach(p, '[data-tp=own]');
+      await check(p, '[data-pb=timer]', '[data-own=m]');
+      assert.ok(await p.$eval('[data-own=m]', e => e === document.activeElement && e.value === '3'));
+    }
+    await p.tap('[data-pb=overview]');
+    await p.waitForSelector('[data-ov="4"]');
+    await resize(p, 594, 368);
+    await reach(p, '[data-ov="4"]');
+    await p.tap('[data-ov="4"]');
+    await p.waitForSelector('.pr-overview', { hidden: true });
+    assert.notEqual(await p.$eval(slide, e => e.getAttribute('aria-label')), label);
+    await p.tap('.prbar button[aria-label="Stop presenting"]');
+    await p.waitForSelector('.present', { hidden: true });
+    assert.deepEqual(p.errors, []);
+  } finally { await p.ctx.close(); }
+});
+
 test('a menu, a score sheet and Find stay reachable in short views and above a simulated keyboard', async () => {
   const p = await phone();
   try {

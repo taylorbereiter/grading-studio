@@ -204,6 +204,25 @@
   .lt{font-size:var(--t5)}
   .filters{flex-wrap:nowrap;overflow-x:auto}
 }
+/* Lesson header */
+@media (max-width:1023px){
+  .lessonpage .lh{flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .lh .crumbs{flex:1 1 42px;min-width:0}
+  .lh .crumbs .link{min-height:40px;max-width:100%;overflow-wrap:anywhere}
+  .lh .seg,.lbar .seg{max-width:100%;flex-wrap:wrap}
+  .lh .seg button,.lbar .seg button{height:auto;min-height:36px;white-space:normal;padding-inline:8px}
+  .lessonpage .when,.lessonpage .lbar{flex-wrap:wrap;gap:6px}
+  .lessonpage .lt,.lessonpage .when{overflow-wrap:anywhere}
+}
+@media (max-width:1023px) and (pointer:coarse){
+  .lh .btn.icon{width:40px;min-height:40px}
+}
+@media (max-width:480px){
+  /* The class and date are already on the line underneath. Retain the link's accessible name. */
+  .lh .crumbs a:has(.dot){width:40px;justify-content:center}
+  .lh .crumbs a .dot{display:none}
+  .lh .crumbs a [data-raw]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
 /* lesson editor */
 .editor{display:flex;flex-direction:column;gap:16px}
 .ed-top{max-width:560px}
@@ -675,6 +694,44 @@ html.still .prstage.on{animation:none}
 .presenter .prbar{opacity:1}
 .presenter .prclock:not(.big){left:28px;right:auto;bottom:24px}
 .presenter .prtyped{left:36px;top:36px}
+/* Keep the teacher's controls in view and reserve the rest of the window for the slide.
+   Grid placement also bounds the absolute panels and overview above the controls. */
+@media (max-width:1023px){
+  .present{top:var(--view-top,0px);bottom:auto;height:var(--view-h,100dvh);grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  .present .pr-cur{grid-area:1/1;place-self:stretch;grid-template:minmax(0,1fr)/minmax(0,1fr);min-height:0;overflow:hidden}
+  .present .prbar{grid-area:2/1;place-self:end center;position:relative;inset:auto;opacity:1;flex-wrap:wrap;justify-content:center;gap:2px;
+    width:fit-content;max-width:100%;max-height:calc(var(--view-h,100dvh) * .46);overflow:auto;padding:4px 5px;border-radius:var(--r2)}
+  .prbar>.num{margin:0 3px;font-size:var(--t1);white-space:normal;text-align:center}
+  .prbar .btn.icon{flex:none;width:42px;height:42px}
+  .prpanel,.prclock,.prtyped,.pr-overview{grid-area:1/1/2/2}
+  .prpanel{top:8px;right:8px;width:min(360px,100% - 16px);max-width:none;max-height:calc(100% - 16px);
+    padding:14px;overflow-wrap:anywhere;font-size:16px;overscroll-behavior:contain;z-index:5}
+  .pragenda button,.prlinks a,.prtimer .btn,.prtimer .own input{min-height:40px}
+  .prtimer .btn{min-width:40px}.prtimer .sw{min-height:32px}
+  .prtimer b{font-size:clamp(40px,12vw,62px)}
+  .pr-overview{padding:18px;gap:18px;z-index:5}
+  .prclock:not(.big),.presenter .prclock:not(.big){left:auto;right:8px;bottom:8px;font-size:24px}
+  .prclock.big{font-size:min(18vw,30dvh);padding:10px 16px;max-width:100%}
+  .present.presenter{grid-template-rows:auto auto minmax(0,1fr) auto;padding:6px;gap:6px}
+  .presenter .pr-cur{grid-area:1/1/4/2}
+  .presenter .prbar{grid-area:4/1/5/-1}
+  .presenter .pr-meta{flex-wrap:wrap;gap:4px}.pr-meta b{font-size:20px}.pr-meta>span{font-size:14px}
+  .pr-next{gap:2px;max-width:min(100%,36dvh)}
+  .presenter .prpanel{margin:0;padding:10px;width:auto;font-size:16px}
+  .presenter .pr-overview,.presenter .prclock.big{grid-area:1/1/4/-1}
+}
+@media (max-width:759px){.prbar .prtime{display:none}}
+@media (min-width:520px) and (max-width:659px){
+  .prbar>.num{display:none}
+  .prbar .btn.icon{width:calc((100vw - 36px) / 13);max-width:42px}
+}
+@media (max-width:519px){
+  .prbar>.num{max-width:72px;line-height:1.25}
+  .present.presenter{grid-template-rows:minmax(0,min(53vw,42%)) auto minmax(0,1fr) auto;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .presenter .pr-cur{grid-area:1/1/2/-1}
+  .presenter .pr-meta{grid-area:2/1}.presenter .pr-next{grid-area:3/1;overflow:auto}
+  .presenter .prpanel{grid-area:2/2/4/3}
+}
 
 /* calendar: a lesson lifts a little under the pointer; where a dragged lesson may land is marked; today stands out */
 .lc{transition:background-color var(--d1),box-shadow var(--d1),transform var(--d1) var(--ease)}
