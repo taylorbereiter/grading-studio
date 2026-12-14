@@ -96,6 +96,18 @@ test('wire framing: control frames, unknown versions and unserialisable inputs',
   assert.equal(wire.encodeMessage(2, undefined), null);
 });
 
+test('live-link exports the public seam including poke()', async () => {
+  const ll = await import('../src/whole/live-link.js');
+  for (const name of ['start', 'stop', 'poke', 'send', 'onMessage', 'state', 'onState', 'createLiveLink']) {
+    assert.equal(typeof ll[name], 'function', 'exports ' + name);
+  }
+  assert.equal(ll.SIGNAL_VERSION, 1);
+  assert.equal(ll.WIRE_VERSION, 1);
+  // Calling poke() while stopped ('off') is a safe no-op returning false.
+  assert.equal(ll.state(), 'off');
+  assert.equal(ll.poke(), false);
+});
+
 test('live-link builds as a separate lazy chunk with zero growth to first load', async () => {
   const budgets = require('../budgets.json');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-livelink-budget-'));

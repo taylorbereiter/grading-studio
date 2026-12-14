@@ -52,11 +52,15 @@ const DEFAULTS = {
   maxReqsPerAttempt: 24,
   pollNegotiatingMs: 250,
   pollConnectingMs: 300,
-  pollIdleConnectMs: 800,
+  pollIdleConnectMs: 1200,
   // Zero Drive polling while direct or hidden.
   pollDirectMs: 0,
-  connectWindowMs: 15000,
-  backoffStepsMs: [15000, 30000, 60000, 120000],
+  // Exceeds lone-tab probe interval (15 s) + handshake so a late joiner never gives up before the lone tab wakes.
+  connectWindowMs: 22000,
+  // Lone visible tab reads Drive at most once per 15.2 s (<= 4 req/min, 0 writes while alone).
+  backoffStepsMs: [15200],
+  // Minimum interval between effective poke() calls so callers cannot spin Drive.
+  pokeCooldownMs: 5000,
   // Multi-second ICE gather wait with immediate early exit on 'complete' + trickle for late candidates.
   iceGatherTimeoutMs: 2500,
   trickleFlushMs: 250,
@@ -183,11 +187,14 @@ export function createLiveLink(options = {}) {
   let tickBusy = false;
   let tickQueued = false;
   let lastPresenceAt = 0;
+  let lastPokeAt = 0;
 
   // peerId (endpointId) -> PeerEntry
   const peers = new Map();
   // Recently dropped peers waiting for fast reconnect without presence clobber.
   const reconnectPeers = new Map();
+  // Peer endpoint+gen pairs that already failed to connect so a dead tab's stale entry doesn't re-trigger connecting.
+  const deadPeerGens = new Map();
   // Last offer gen we already answered per peer, so a dropped channel never re-answers a stale offer.
   const answeredOfferGens = new Map();
   // Pre-gathered standby LAN offer created in parallel with initial Drive discovery.
@@ -245,6 +252,16 @@ export function createLiveLink(options = {}) {
   }
 
   function enterNone() {
+    const now = nowFn();
+    // Only blacklist peers that were previously open, dropped, and failed to reconnect — so a dead tab's
+    // lingering Drive entry cannot pull us back into 'connecting', without blinding us to a slow new peer.
+    for (const [rid, info] of reconnectPeers) {
+      if (info && info.gen) deadPeerGens.set(rid, { gen: info.gen, at: now });
+    }
+    for (const [pid, p] of peers) {
+      if (p.state !== 'open') closePeer(pid);
+    }
+    reconnectPeers.clear();
     setState('none');
     backoffIdx = Math.min(backoffIdx + 1, cfg.backoffStepsMs.length - 1);
   }
@@ -315,10 +332,10 @@ export function createLiveLink(options = {}) {
     if (curState === 'none') {
       const idx = Math.min(backoffIdx, cfg.backoffStepsMs.length - 1);
       const base = cfg.backoffStepsMs[idx];
-      return base + Math.floor(Math.random() * Math.min(2000, base * 0.1));
+      return base + Math.floor(Math.random() * Math.min(500, base * 0.05));
     }
     if (idlePolls <= 4) return cfg.pollConnectingMs;
-    return Math.min(cfg.pollIdleConnectMs, cfg.pollConnectingMs + (idlePolls - 4) * 100);
+    return Math.min(cfg.pollIdleConnectMs, cfg.pollConnectingMs + (idlePolls - 4) * 150);
   }
 
   // --- Rate-limited, serialized Drive signaling helpers ---
@@ -693,6 +710,7 @@ export function createLiveLink(options = {}) {
     if (peer.closed) return;
     const peerId = peer.id;
     const wasOpen = peer.wasOpen;
+    const lastRemoteGen = peer.remotePeerGen || peer.remoteGen;
     closePeer(peerId);
     recomputeState();
     if (!started || !canRun()) return;
@@ -700,12 +718,12 @@ export function createLiveLink(options = {}) {
       enterConnecting();
       if (myId < peerId) {
         // Offerer immediately issues a fresh offer (toGen: null) using cached lastDoc to avoid an extra read RTT.
-        reconnectPeers.set(peerId, nowFn());
+        reconnectPeers.set(peerId, { since: nowFn(), gen: lastRemoteGen });
         startOffer(peerId, null, false, lastDoc, fileVer).catch(() => {});
         schedulePoll(cfg.pollNegotiatingMs);
       } else {
         // Answerer polls for the offerer's fresh offer; falls back to presence refresh if none arrives.
-        reconnectPeers.set(peerId, nowFn());
+        reconnectPeers.set(peerId, { since: nowFn(), gen: lastRemoteGen });
         lastPresenceAt = nowFn();
         schedulePoll(cfg.pollNegotiatingMs);
       }
@@ -837,7 +855,7 @@ export function createLiveLink(options = {}) {
         doc.peers[myId] = { v: SIGNAL_VERSION, dev: myDevId, at: now, gen: myGen };
         lastPresenceAt = now;
         return true;
-      }, { baseDoc: lastDoc, baseVer: fileVer });
+      });
       metrics.trickleSent += batch.length;
     } catch {
       // Re-queue if still negotiating so a slow candidate isn't lost on a transient error.
@@ -876,6 +894,7 @@ export function createLiveLink(options = {}) {
       sdpSnapshotted: false,
       localPublished: false,
       remoteGen: '',
+      remotePeerGen: '',
       remoteOfferGen: '',
       remoteApplied: false,
       appliedIceCount: 0,
@@ -933,6 +952,7 @@ export function createLiveLink(options = {}) {
     if (pre) standbyOffer = null;
     const peer = createPeerEntry(peerId, 'offerer', useStun, pre ? pre.pc : null);
     peer.remoteGen = remoteGen;
+    peer.remotePeerGen = remoteGen || (baseDoc && baseDoc.peers && baseDoc.peers[peerId] && baseDoc.peers[peerId].gen) || '';
     peer.localOfferGen = makeGen();
     const dc = pre ? pre.dc : peer.pc.createDataChannel(CHANNEL_LABEL, { ordered: true });
     attachChannel(peer, dc);
@@ -980,6 +1000,19 @@ export function createLiveLink(options = {}) {
     const existing = peers.get(peerId);
     if (existing && !existing.closed && existing.remoteOfferGen === off.gen) {
       await applyRemoteIce(existing, off.ice);
+      // Self-heal if our published answer was clobbered by a concurrent multi-device or trickle write.
+      const sigKey = myId + '>' + peerId;
+      const mySig = baseDoc && baseDoc.sig && baseDoc.sig[sigKey];
+      const answerMissing = existing.localPublished && existing.state !== 'open' && (!mySig || mySig.toGen !== off.gen);
+      if (answerMissing && existing.pc && existing.pc.localDescription) {
+        const sdp = existing.pc.localDescription.sdp;
+        await updateSignalDoc((doc, now) => {
+          doc.peers[myId] = { v: SIGNAL_VERSION, dev: myDevId, at: now, gen: myGen };
+          doc.sig[sigKey] = { v: SIGNAL_VERSION, gen: myGen, toGen: off.gen, kind: 'answer', sdp, ice: [], stun: !!off.stun, at: now };
+          lastPresenceAt = now;
+          return true;
+        });
+      }
       return;
     }
     if (answeredOfferGens.get(peerId) === off.gen) return;
@@ -987,6 +1020,7 @@ export function createLiveLink(options = {}) {
     const peer = createPeerEntry(peerId, 'answerer', !!off.stun);
     peer.remoteOfferGen = off.gen;
     peer.remoteGen = off.gen;
+    peer.remotePeerGen = (baseDoc && baseDoc.peers && baseDoc.peers[peerId] && baseDoc.peers[peerId].gen) || '';
     peer.pc.ondatachannel = ev => attachChannel(peer, ev.channel);
 
     try {
@@ -1057,6 +1091,10 @@ export function createLiveLink(options = {}) {
     const tasks = [];
     let sawActiveRemote = false;
 
+    for (const [id, d] of deadPeerGens) {
+      if (now - d.at > cfg.signalTtlMs) deadPeerGens.delete(id);
+    }
+
     for (const [peerId, info] of Object.entries(doc.peers || {})) {
       if (peerId === myId || !isValidEndpointId(peerId)) continue;
       if (!info || typeof info !== 'object') continue;
@@ -1066,6 +1104,8 @@ export function createLiveLink(options = {}) {
       // Never open a WebRTC peer connection to another tab of the same browser/device.
       const remoteDev = typeof info.dev === 'string' && info.dev ? info.dev : devOfEndpoint(peerId);
       if (remoteDev === myDevId) continue;
+      const dead = deadPeerGens.get(peerId);
+      if (dead && dead.gen === info.gen) continue;
 
       sawActiveRemote = true;
 
@@ -1129,19 +1169,21 @@ export function createLiveLink(options = {}) {
     tickBusy = true;
     try {
       const now = nowFn();
-      // If we are waking from 'none' backoff for a light probe, grant a fresh small request budget.
-      if (curState === 'none' && attemptReqs >= cfg.maxReqsPerAttempt) {
-        attemptReqs = Math.max(0, cfg.maxReqsPerAttempt - 4);
+      // A lone tab waking from 'none' backoff gets a fresh request budget for its single read-only probe
+      // (and for a full connect attempt if a remote peer is discovered).
+      if (curState === 'none') {
+        attemptReqs = 0;
       }
       // If a fast reconnect wait exceeds 1.5s (e.g. remote restarted from scratch), fall back to full presence refresh.
-      for (const [rid, since] of reconnectPeers) {
+      for (const [rid, info] of reconnectPeers) {
+        const since = typeof info === 'number' ? info : info.since;
         if (now - since > 1500) {
           reconnectPeers.delete(rid);
+          if (info && info.gen) deadPeerGens.set(rid, { gen: info.gen, at: now });
           myGen = makeGen();
           lastPresenceAt = 0;
         }
       }
-      const needsPresence = !lastPresenceAt || now - lastPresenceAt > cfg.peerActiveMs * 0.5;
       let doc;
       let docVer = null;
       let sawRemote = false;
@@ -1155,23 +1197,6 @@ export function createLiveLink(options = {}) {
           const proc = await processDoc(res.doc, res.ver);
           sawRemote = proc.sawActiveRemote;
         }
-      } else if (needsPresence && !hasOpenPeer()) {
-        const res = await readSignalDoc();
-        incompatible = res.incompatible;
-        if (!incompatible) {
-          doc = res.doc;
-          docVer = res.ver;
-          const proc = await processDoc(doc, docVer);
-          sawRemote = proc.sawActiveRemote;
-          const mine = doc.peers && doc.peers[myId];
-          if (!hasOpenPeer() && !proc.wroteSignal && (!mine || mine.gen !== myGen)) {
-            doc = await updateSignalDoc((d, t) => {
-              d.peers[myId] = { v: SIGNAL_VERSION, dev: myDevId, at: t, gen: myGen };
-              lastPresenceAt = t;
-              return true;
-            }, res.exists ? { baseDoc: doc, baseVer: docVer } : { knownMissing: true });
-          }
-        }
       } else {
         const forceRelist = createdByMe && !hasOpenPeer();
         const res = await readSignalDoc({ forceRelist });
@@ -1182,7 +1207,11 @@ export function createLiveLink(options = {}) {
           const proc = await processDoc(doc, docVer);
           sawRemote = proc.sawActiveRemote;
           const mine = doc.peers && doc.peers[myId];
-          if (!hasOpenPeer() && !proc.wroteSignal && (!mine || mine.gen !== myGen)) {
+          const mineFresh = !!(mine && mine.gen === myGen && typeof mine.at === 'number' && (now - mine.at) < cfg.peerActiveMs * 0.5);
+          // Write/refresh presence while connecting or immediately upon discovering a peer from 'none',
+          // but stay strictly read-only (0 writes) when alone in 'none'.
+          const shouldPublishPresence = (curState === 'connecting' || sawRemote) && !hasOpenPeer() && !proc.wroteSignal && !mineFresh;
+          if (shouldPublishPresence) {
             doc = await updateSignalDoc((d, t) => {
               d.peers[myId] = { v: SIGNAL_VERSION, dev: myDevId, at: t, gen: myGen };
               lastPresenceAt = t;
@@ -1202,6 +1231,11 @@ export function createLiveLink(options = {}) {
           recomputeState();
         } else if (sawRemote && curState === 'none') {
           enterConnecting();
+          // Ensure an active handshake triggered right after waking has time to finish (still bounded by maxReqsPerAttempt).
+          connectDeadline = Math.max(connectDeadline, nowFn() + 6000);
+        } else if (curState === 'connecting' && sawRemote && hasNegotiatingPeer() && attemptReqs < cfg.maxReqsPerAttempt && !reconnectPeers.size) {
+          // Do not abort an active in-flight handshake just because discovery happened near the end of connectWindowMs.
+          connectDeadline = Math.max(connectDeadline, nowFn() + 4000);
         } else if (curState === 'connecting' && (nowFn() >= connectDeadline || attemptReqs >= cfg.maxReqsPerAttempt)) {
           enterNone();
         } else if (curState === 'none') {
@@ -1244,6 +1278,7 @@ export function createLiveLink(options = {}) {
     }
     // Reset attempt budget and backoff so unlocking the phone reconnects promptly.
     lastPresenceAt = 0;
+    deadPeerGens.clear();
     enterConnecting();
     prepareStandbyOffer();
     schedulePoll(0);
@@ -1331,6 +1366,7 @@ export function createLiveLink(options = {}) {
     myId = myDevId + ':' + getTabId();
     myGen = makeGen();
     lastPresenceAt = 0;
+    lastPokeAt = 0;
     retryAfterUntil = 0;
     rateLimitStreak = 0;
     enterConnecting();
@@ -1348,6 +1384,7 @@ export function createLiveLink(options = {}) {
     if (unsubGoogle) { unsubGoogle(); unsubGoogle = null; }
     closeAllPeers();
     reconnectPeers.clear();
+    deadPeerGens.clear();
     answeredOfferGens.clear();
     fileId = null;
     fileVer = null;
@@ -1356,6 +1393,7 @@ export function createLiveLink(options = {}) {
     sawMultiFile = false;
     createdByMe = false;
     lastPresenceAt = 0;
+    lastPokeAt = 0;
     attemptReqs = 0;
     retryAfterUntil = 0;
     rateLimitStreak = 0;
@@ -1400,6 +1438,24 @@ export function createLiveLink(options = {}) {
     return curState;
   }
 
+  // Hint from the sync layer that another device may have just arrived.
+  // Resets backoff and attempt budget and runs a probe immediately when in 'none' or 'connecting'.
+  // No-op when 'off', hidden, offline, settled 'direct', or within pokeCooldownMs of the last effective poke.
+  function poke() {
+    if (!started || !canRun() || !isVisible() || !isOnline()) return false;
+    if (curState === 'off' || isSettledDirect()) return false;
+    const now = nowFn();
+    if (lastPokeAt && now - lastPokeAt < cfg.pokeCooldownMs) return false;
+    lastPokeAt = now;
+    lastPresenceAt = 0;
+    deadPeerGens.clear();
+    enterConnecting();
+    connectDeadline = Math.max(connectDeadline, now + 6000);
+    prepareStandbyOffer();
+    schedulePoll(0);
+    return true;
+  }
+
   function stats() {
     let queuedBytes = 0;
     let openPeers = 0;
@@ -1438,13 +1494,14 @@ export function createLiveLink(options = {}) {
     return peers;
   }
 
-  return { start, stop, send, onMessage, state, onState, stats, _dropPeers, _debugPeers };
+  return { start, stop, poke, send, onMessage, state, onState, stats, _dropPeers, _debugPeers };
 }
 
 const defaultLink = createLiveLink();
 
 export const start = () => defaultLink.start();
 export const stop = () => defaultLink.stop();
+export const poke = () => defaultLink.poke();
 export const send = message => defaultLink.send(message);
 export const onMessage = fn => defaultLink.onMessage(fn);
 export const state = () => defaultLink.state();

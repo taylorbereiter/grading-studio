@@ -100,8 +100,29 @@ test('honours HTTP 429 Retry-After and recovers cleanly to direct', async () => 
 
 test('trickle ICE delivers late candidates arriving after initial SDP publish', async () => {
   const D = fakeDrive({ signalLatencyMs: 30 });
-  // Force initial gather timeout to 1 ms so SDP publishes before host candidates arrive;
-  // candidates must arrive via trickle ICE in doc.sig[...].ice and still connect.
+  // Strip embedded a=candidate lines from initial offer/answer SDPs in Drive so the ONLY way
+  // WebRTC can connect is via late-arriving trickle candidates in doc.sig[...].ice.
+  const origHook = D.hook;
+  D.hook = async page => {
+    await origHook(page);
+    const strip = () => {
+      for (const s of D.signals) {
+        try {
+          const doc = JSON.parse(s.body);
+          let changed = false;
+          for (const sig of Object.values(doc.sig || {})) {
+            if (sig && typeof sig.sdp === 'string' && /^a=candidate:/m.test(sig.sdp)) {
+              sig.sdp = sig.sdp.replace(/^a=candidate:.*\r?\n/gm, '');
+              changed = true;
+            }
+          }
+          if (changed) s.body = JSON.stringify(doc);
+        } catch {}
+      }
+    };
+    const origPush = D.signalReqLog.push.bind(D.signalReqLog);
+    D.signalReqLog.push = (...args) => { strip(); return origPush(...args); };
+  };
   const opts = { iceGatherTimeoutMs: 1, trickleFlushMs: 40, minDriveGapMs: 60, pollNegotiatingMs: 80 };
   const a = await harness.openDevice(D, { devId: 'd100000000001', linkOpts: opts });
   const b = await harness.openDevice(D, { devId: 'd200000000002', linkOpts: opts });
@@ -116,6 +137,7 @@ test('trickle ICE delivers late candidates arriving after initial SDP publish', 
       b.page.evaluate(() => window.__link.stats()),
     ]);
     assert.ok(sa.trickleSent + sb.trickleSent > 0, 'late candidates were trickled through Drive');
+    assert.ok(sa.trickleApplied + sb.trickleApplied > 0, 'late candidates were applied via addIceCandidate');
     assert.ok(await a.page.evaluate(() => window.__link.send({ kind: 'viaTrickle' })));
     await b.page.waitForFunction(() => window.__inbox.some(x => x.msg && x.msg.kind === 'viaTrickle'), { polling: 20, timeout: 5000 });
     assert.deepEqual([a.errors, b.errors], [[], []]);
@@ -474,5 +496,165 @@ test('hidden tab, offline/online, zero polling when hidden or direct, sample/sig
     assert.equal(await u2.page.evaluate(() => window.__link.stats().openPeers), 0);
   } finally {
     await Promise.all([u1.close(), u2.close()]);
+  }
+});
+
+test('late joiner connects cleanly after device A sat alone in none (both roles), with lone tab <= 4 req/min and 0 writes', async () => {
+  // Exact ratios of defaults (connectWindowMs=22000, backoff=15200, peerActiveMs=45000, signalTtlMs=60000),
+  // scaled by 1/10 so the test stays fast while exercising the full stale-presence + max-backoff path.
+  const scaled = {
+    connectWindowMs: 3200,
+    backoffStepsMs: [1520],
+    peerActiveMs: 4500,
+    signalTtlMs: 6000,
+    minDriveGapMs: 80,
+    pollConnectingMs: 120,
+    pollIdleConnectMs: 250,
+    pollNegotiatingMs: 120,
+  };
+
+  for (const [idA, idB, label] of [
+    ['d100000000001', 'd200000000002', 'A<B (A=offerer)'],
+    ['d200000000002', 'd100000000001', 'A>B (A=answerer)'],
+  ]) {
+    const D = fakeDrive({ signalLatencyMs: 200 });
+    const a = await harness.openDevice(D, { devId: idA, linkOpts: scaled });
+    try {
+      await a.page.evaluate(() => window.__link.start());
+      await a.page.waitForFunction(() => window.__link.state() === 'none', { polling: 20, timeout: 6000 });
+      const writesAtNone = D.signalWrites;
+      const reqsAtNone = D.signalReqs;
+      // Sit in 'none' past peerActiveMs (4.5s) so A's original presence is completely stale and A is in steady lone probing.
+      await new Promise(r => setTimeout(r, 4800));
+      const loneWrites = D.signalWrites - writesAtNone;
+      const loneReqs = D.signalReqs - reqsAtNone;
+      assert.equal(loneWrites, 0, label + ': lone tab in none makes 0 Drive writes');
+      assert.ok(loneReqs >= 2 && loneReqs <= 4, label + ': lone tab probes steadily (saw ' + loneReqs + ' reads in 4.8s)');
+
+      // Now device B joins late with NO visibility change on either side.
+      const b = await harness.openDevice(D, { devId: idB, linkOpts: scaled });
+      try {
+        const tStartB = performance.now();
+        await b.page.evaluate(() => window.__link.start());
+        await Promise.all([waitDirect(a.page, 8000), waitDirect(b.page, 8000)]);
+        const elapsed = performance.now() - tStartB;
+        console.log(`Late join (${label}, scaled 1/10, 200 ms Drive): ${elapsed.toFixed(0)} ms (lone writes=${loneWrites}, lone reads=${loneReqs})`);
+        assert.ok(elapsed < 4500, label + ' late join took ' + elapsed.toFixed(0) + ' ms');
+        assert.ok(await b.page.evaluate(lbl => window.__link.send({ kind: 'lateHello', label: lbl }), label));
+        await a.page.waitForFunction(
+          lbl => window.__inbox.some(x => x.msg && x.msg.kind === 'lateHello' && x.msg.label === lbl),
+          { polling: 20, timeout: 4000 },
+          label,
+        );
+        assert.deepEqual([a.errors, b.errors], [[], []]);
+      } finally {
+        await b.close();
+      }
+    } finally {
+      await a.close();
+    }
+  }
+});
+
+test('poke() wakes a lone tab in none to reach direct within 4 s at 200 ms Drive, self-rate-limits, and ignores off/hidden/direct', async () => {
+  const D = fakeDrive({ signalLatencyMs: 200 });
+  const visInit = () => {
+    window.__fakeHidden = false;
+    Object.defineProperty(document, 'visibilityState', { get: () => (window.__fakeHidden ? 'hidden' : 'visible'), configurable: true });
+  };
+  // Long backoff (60 s) so A could NEVER connect within 4 s without poke().
+  const aOpts = { connectWindowMs: 800, backoffStepsMs: [60000], pokeCooldownMs: 3000 };
+  const a = await harness.openDevice(D, { devId: 'd100000000001', linkOpts: aOpts, initScript: visInit });
+  const b = await harness.openDevice(D, { devId: 'd200000000002' });
+  try {
+    // 1. Before start ('off'): poke() is a no-op.
+    assert.equal(await a.page.evaluate(() => window.__link.poke()), false);
+    assert.equal(D.signalReqs, 0);
+
+    await a.page.evaluate(() => window.__link.start());
+    await a.page.waitForFunction(() => window.__link.state() === 'none', { polling: 20, timeout: 5000 });
+
+    // 2. While hidden: poke() is a no-op and makes 0 Drive calls.
+    const reqsBeforeHiddenPoke = D.signalReqs;
+    await a.page.evaluate(() => { window.__fakeHidden = true; document.dispatchEvent(new Event('visibilitychange')); });
+    assert.equal(await a.page.evaluate(() => window.__link.poke()), false);
+    assert.equal(D.signalReqs, reqsBeforeHiddenPoke);
+    // Restore visible flag silently (without firing visibilitychange) so ONLY poke() triggers the wake.
+    await a.page.evaluate(() => { window.__fakeHidden = false; });
+
+    // 3. Start B, then poke() A -> both reach direct within 4 s at 200 ms Drive.
+    const t0 = performance.now();
+    await b.page.evaluate(() => window.__link.start());
+    const poked1 = await a.page.evaluate(() => window.__link.poke());
+    assert.equal(poked1, true, 'first poke() accepted');
+    // Immediate repeat poke() within cooldown is ignored.
+    const poked2 = await a.page.evaluate(() => window.__link.poke());
+    assert.equal(poked2, false, 'repeat poke() ignored during cooldown');
+
+    await Promise.all([waitDirect(a.page, 5000), waitDirect(b.page, 5000)]);
+    const elapsed = performance.now() - t0;
+    console.log(`poke() late-join wake (200 ms Drive): ${elapsed.toFixed(0)} ms`);
+    assert.ok(elapsed < 4000, 'poke() reached direct in ' + elapsed.toFixed(0) + ' ms (target < 4000 ms)');
+
+    // 4. While settled direct: poke() is a no-op and triggers 0 Drive calls.
+    await new Promise(r => setTimeout(r, 150));
+    const reqsAtDirect = D.signalReqs;
+    assert.equal(await a.page.evaluate(() => window.__link.poke()), false);
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(D.signalReqs, reqsAtDirect, 'poke() while settled direct makes 0 Drive calls');
+    assert.deepEqual([a.errors, b.errors], [[], []]);
+  } finally {
+    await Promise.all([a.close(), b.close()]);
+  }
+});
+
+test('abrupt tab close (no clean close): A falls back to none, then reconnects cleanly when B reopens later', async () => {
+  const D = fakeDrive({ signalLatencyMs: 200 });
+  const scaled = {
+    connectWindowMs: 3200,
+    backoffStepsMs: [1520],
+    peerActiveMs: 4500,
+    signalTtlMs: 6000,
+    minDriveGapMs: 80,
+    pollConnectingMs: 120,
+    pollIdleConnectMs: 250,
+    pollNegotiatingMs: 120,
+  };
+  const a = await harness.openDevice(D, { devId: 'd100000000001', linkOpts: scaled });
+  const b1 = await harness.openDevice(D, { devId: 'd200000000002', linkOpts: scaled });
+  try {
+    await Promise.all([
+      a.page.evaluate(() => window.__link.start()),
+      b1.page.evaluate(() => window.__link.start()),
+    ]);
+    await Promise.all([waitDirect(a.page, 10000), waitDirect(b1.page, 10000)]);
+
+    // Close B's browser context abruptly WITHOUT calling b1.__link.stop().
+    await b1.ctx.close();
+
+    // A detects the dead peer, tries briefly, and falls back cleanly to 'none' (without looping on B1's entry).
+    await a.page.waitForFunction(() => window.__link.state() === 'none', { polling: 30, timeout: 12000 });
+    const writesAtNone = D.signalWrites;
+    await new Promise(r => setTimeout(r, 1800));
+    assert.equal(await a.page.evaluate(() => window.__link.state()), 'none', 'A stayed calmly in none rather than chasing dead B1');
+    assert.equal(D.signalWrites, writesAtNone, '0 writes while alone in none');
+
+    // Later, B opens again in a fresh browser context and reconnects within the same late-join bound.
+    const b2 = await harness.openDevice(D, { devId: 'd200000000002', linkOpts: scaled });
+    try {
+      const tReopen = performance.now();
+      await b2.page.evaluate(() => window.__link.start());
+      await Promise.all([waitDirect(a.page, 8000), waitDirect(b2.page, 8000)]);
+      const elapsed = performance.now() - tReopen;
+      console.log(`Abrupt-close mirror reopen (scaled 1/10, 200 ms Drive): ${elapsed.toFixed(0)} ms`);
+      assert.ok(elapsed < 4500, 'reopened B took ' + elapsed.toFixed(0) + ' ms');
+      assert.ok(await b2.page.evaluate(() => window.__link.send({ kind: 'imBack' })));
+      await a.page.waitForFunction(() => window.__inbox.some(x => x.msg && x.msg.kind === 'imBack'), { polling: 20, timeout: 4000 });
+      assert.deepEqual([a.errors, b2.errors], [[], []]);
+    } finally {
+      await b2.close();
+    }
+  } finally {
+    await a.close();
   }
 });
