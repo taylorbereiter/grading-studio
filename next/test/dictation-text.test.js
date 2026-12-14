@@ -15,6 +15,11 @@ test('English commands, spacing, capitals, literal names and existing punctuatio
     ['nice,work.why?', 'Nice, work. Why?'],
     ['the period after the war', 'The period after the war.'],
     ['a comma splice needs a full stop', 'A comma splice needs a full stop.'],
+    ['the time period we studied', 'The time period we studied.'],
+    ['use open quote evidence close quote here', 'Use “evidence” here.'],
+    ['see e.g. the example', 'See e.g. the example.'],
+    ['iPhone is a brand', 'iPhone is a brand.'],
+    ['read example.com', 'Read example.com.'],
     ['add a new paragraph', 'Add a new paragraph.'],
     ['write literal comma twice', 'Write comma twice.'],
     ['check literal period and literal question mark', 'Check period and question mark.'],
@@ -48,6 +53,7 @@ test('locale rules are conservative', () => {
     ['ja', 'そのまま', '続き', 'そのまま'], ['ko', '좋아요', '', '좋아요'],
     ['de', 'das Haus ist groß', '', 'Das Haus ist groß'], ['de', 'Buch', 'ein', ' Buch'],
     ['fr-FR', 'bravo! pourquoi? note: oui; non', '', 'Bravo\u00a0! Pourquoi\u00a0? Note\u00a0: oui\u00a0; non'],
+    ['fr', 'à 10:30', '', 'À 10:30'], ['es', 'Qué tal?', '', '¿Qué tal?'],
     ['es', 'qué bien! dónde?', '', '¡Qué bien! ¿Dónde?'], ['es', '¿Qué tal?', '', '¿Qué tal?'],
     ['pt-BR', 'muito bem. ótimo', '', 'Muito bem. Ótimo'], ['it', 'come va', '', 'come va']
   ]) assert.equal(say(words, left, '', lang), expected, lang);

@@ -20,6 +20,10 @@ function punctuation(s, before) {
     if (literal) return word;
     if (marks[key] === '.' && !i && before.trimEnd().endsWith('.')) return '';
     const left = (before + ' ' + s.slice(0, i)).trimEnd(), right = s.slice(i + all.length).trimStart();
+    if (key.startsWith('close ') && left.toLowerCase().includes(key.replace('close ', 'open '))) return marks[key];
+    if (key.startsWith('open ') && right.toLowerCase().includes(key.replace('open ', 'close ')) &&
+      !/\b(the|a|an|word|say)$/i.test(left)) return marks[key];
+    if (key === 'period' && /\b(time|class|historical|trial|short|long|whole|entire|school|early|late|third|fourth|fifth|sixth)$/i.test(left)) return word;
     // Language lessons often talk about the punctuation itself. Leave ambiguous instructions alone.
     if (/\b(a|an|the|each|every|your|my|its|their|which|second|first|final|last|missing|use|add|needs?|insert|write|after|before|about|say|word|called|is|of|for|in|with|without|another|next|put|at|by|to|during|remove|delete|include|and|or)$/i.test(left)
       || /^(splice|splices|usage|after|before|between|instead|means|is|goes|belongs|should|marks?|rules?|here|of|in history|at the end)\b/i.test(right)
@@ -33,16 +37,24 @@ function format(raw, before, lang) {
   const s = raw.trim();
   if (!s || !/^(en|es|de|fr|pt|zh|ja|ko)$/.test(lang)) return s;
   if (noGap(lang)) return s;
-  if (/^[“"‘'(\[¿¡]*\p{Lu}/u.test(s) && ends.test(s) && !/[ \t]{2}| [,.]/.test(s)) return s;
+  if (lang !== 'fr' && lang !== 'es' && /^[“"‘'(\[¿¡]*\p{Lu}/u.test(s) && ends.test(s) && !/[ \t]{2}| [,.]/.test(s)) return s;
   let v = s.replace(/[ \t]+/g, ' ');
   if (lang === 'en') v = punctuation(v, before).replace(/\bi\b/g, 'I');
   v = v.replace(/[ \t]*\n[ \t]*/g, '\n').replace(/[ \t]+([,.!?;:)\]”])/gu, '$1')
     .replace(/([(\[“])[ \t]+/gu, '$1').replace(/([,;:!?])(?=\p{L})/gu, '$1 ')
-    .replace(/(\p{Ll}\.)(?=\p{Ll})/gu, '$1 ');
-  if (lang === 'fr') v = v.replace(/([^\s])\s*([?!:;])/g, (_, c, m) => /[?!]/.test(c) ? c + m : c + '\u00a0' + m);
+    .replace(/(\p{Ll}{2,}\.)(?=\p{Ll})/gu, (dot, _, at, text) => {
+      const next = text.slice(at + dot.length);
+      return /^(?:com|org|net|edu|gov|io|co|uk|tw|pdf|docx?|html|js|txt)\b/i.test(next) || dot === 'www.' ? dot : dot + ' ';
+    });
+  if (lang === 'fr') v = v.replace(/([^\s])[ \t\u00a0]*([?!:;])/g, (_, c, m, i) =>
+    /[?!]/.test(c) || (m === ':' && /[\d/]/.test(v[i + _.length])) ? _ : c + '\u00a0' + m);
   if (lang !== 'ko') {
-    if (begins(before)) v = v.replace(/^([\s“"‘'(\[¿¡]*)(\p{Ll})/u, (_, p, c) => p + c.toLocaleUpperCase(lang));
-    v = v.replace(/((?:[.!?][”"’)']* +|\n+)[“"‘'(\[¿¡]*)(\p{Ll})/gu, (_, p, c) => p + c.toLocaleUpperCase(lang));
+    const capital = (all, p, c, at) => {
+      if (/\p{Lu}/u.test(v[at + all.length] || '') || /^(?:e\.g|i\.e|mr|dr|mrs|ms|prof)$/i.test(v.slice(0, at).split(/\s/).pop())) return all;
+      return p + c.toLocaleUpperCase(lang);
+    };
+    if (begins(before)) v = v.replace(/^([\s“"‘'(\[¿¡]*)(\p{Ll})/u, capital);
+    v = v.replace(/((?:[.!?][”"’)']* +|\n+)[“"‘'(\[¿¡]*)(\p{Ll})/gu, capital);
     if (lang === 'es') v = v.replace(/([^.!?¿¡\n]+)([?!])/g, (m, clause, mark, at) => {
       if (!begins(before + v.slice(0, at))) return m;
       return clause.replace(/^(\s*)/, '$1' + (mark === '?' ? '¿' : '¡')) + mark;

@@ -102,6 +102,7 @@ async function paper(t) {
   await p.goto(srv.url + 'next/#/mark/' + encodeURIComponent(id));
   await p.waitForFunction(() => window.__mark?.ready && document.querySelector('.mk-cbox .mic'), { timeout: 60000 });
   if (await p.$('[data-repx]')) await p.click('[data-repx]');
+  p.setDefaultTimeout(8000);
   return p;
 }
 const overall = '.mk-cbox .mic';
@@ -240,6 +241,10 @@ for (const [width, height] of [[382, 580], [669, 867]]) {
     await openMic(p, overall, true);
     await p.evaluate(() => rec.say('good start', false));
     await reach(p, overall, '.mk-cmt');
+    assert.ok(await p.$eval('.mk-cbox .dictation-preview', e => {
+      const a = e.getBoundingClientRect(), b = e.parentElement.querySelector('textarea').getBoundingClientRect();
+      return a.width > 0 && a.height > 0 && a.top >= b.bottom - 44 && a.bottom <= b.bottom && a.left >= b.left && a.right < b.right - 44;
+    }), 'interim words in the editor padding');
     await p.evaluate(() => { rec.say('good start'); rec.onend(); });
     assert.equal(await comment(p), 'Good start.');
     const k = kit(); k.srv = srv;
@@ -282,3 +287,24 @@ for (const exit of ['next student', 'close editor', 'route change', 'pagehide'])
     assert.equal(await p.$('.dictation-preview'), null);
   });
 }
+
+test('rich-text notes keep one step for a long dictation', async t => {
+  const p = await paper(t);
+  await p.waitForSelector('[data-pmore]'); await p.click('[data-pmore]');
+  await p.waitForSelector('[role^="menuitem"]');
+  await kit().item(p, 'Typed notes');
+  await p.waitForSelector('.mk-tn .tned');
+  const mic = '.mk-tnmic .mic', box = '.mk-tn .tned', n = await steps(p);
+  await openMic(p, mic);
+  await p.evaluate(() => {
+    rec.say('first thought');
+    const now = Date.now;
+    Date.now = () => now() + 5000;
+    rec.say(' and another');
+    rec.onend();
+  });
+  assert.equal(await p.$eval(box, e => e.textContent.trim()), 'First thought and another.');
+  assert.equal(await steps(p), n + 1);
+  await p.click('[data-undo]');
+  await p.waitForFunction(s => !document.querySelector(s)?.textContent.trim(), {}, box);
+});
