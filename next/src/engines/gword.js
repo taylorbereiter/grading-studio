@@ -2,7 +2,7 @@
 /* eslint-disable */
 import { batch, cur, setup, pages, tr, saveSoon, fflate, toast, renderList, gradeMarksChanged, groupJust, store, SCALE12, rowTop, rowsMax, rowScaleOf, maxPoints, percentWith, gradeOf, xcSay, ownGrade, fmtNum, noScore, ibSetup } from './gcore.js';
 import { one } from './ganon.js';
-import { rgb, draw, stampHidden } from './gdraw.js';
+import { rgb, draw, stampHidden } from './gpaint.js';
 
 // src/app/start.js
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

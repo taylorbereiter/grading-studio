@@ -2,7 +2,8 @@
 /* eslint-disable */
 import { batch, docs, tr, saveSoon, pdfjsLib, nameFlagsShow } from './gcore.js';
 import { anonOn, shownName, anonRx, wordAlts, runAlts, initialAlts, altsRx, namesNow, ownNames } from './ganon.js';
-import { vpRot, skewXf, viewable, fileByPath } from './gdraw.js';
+import { vpRot, skewXf } from './gpaint.js';
+import { viewable, fileByPath } from './gdraw.js';
 import { boxKey } from './gopen.js';
 import { shareState, autoCovers, ownCovers, sameSpot, keptCovers, ensureCounts, wordScore, nameFindOn, paperKey, coverList, coverSig } from './gexport.js';
 import { textOf } from './greport.js';
