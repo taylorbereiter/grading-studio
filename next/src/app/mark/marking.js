@@ -130,7 +130,7 @@ export const leftPoints = () => { ptsVisit = slideFor = null; };
 export function setStatus(k) { const st = open(); if (!st) return; K.gradeSnap(st); K.setStatus(st, k); tell(); }
 export function setComment(text, { quiet, dictated } = {}) {
   const st = open(); if (!st) return;
-  if (dictated && text !== st.grade.comment) K.gradeSnap(st);
+  if (dictated && !dictated.snapped && text !== st.grade.comment) { K.gradeSnap(st); dictated.snapped = true; }
   st.grade.comment = text; K.touchGrade(st);
   const was = saveState;
   saveSoon(quiet && was === 'saving');

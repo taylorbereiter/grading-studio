@@ -86,15 +86,18 @@ select.input{appearance:none;padding-right:30px;background-image:none;cursor:poi
 .dfield textarea.input{padding-right:44px}
 .dfield .mic{position:absolute;right:7px;bottom:7px}
 .dfield.listening textarea{padding-bottom:44px}
-@media(max-width:700px){.mic.on.mic{width:var(--h2);padding:0;overflow:hidden}.mic.on .lv,.mic.on span:last-child:not(.mi0){display:none}}
 
 /* dictation */
 .mic{height:var(--h2);min-width:var(--h2);border-radius:var(--rf);display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--mute);background:var(--s);box-shadow:0 0 0 1px var(--line-2);transition:background var(--d),color var(--d),box-shadow var(--d);padding:0;flex:none;font-size:var(--t1);white-space:nowrap}
-.dictation-preview{position:fixed;z-index:9999;left:50%;transform:translateX(-50%);max-width:min(38rem,92vw);max-height:18vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 14px;border-radius:var(--r2);color:var(--ink);background:var(--s);border:1px solid var(--acc);pointer-events:none}
 .mic:hover{color:var(--ink);box-shadow:0 0 0 1px var(--line-3)}
 .mic .mi0{display:grid;place-items:center;width:var(--h2)}
 .mic.on{background:var(--acc);color:var(--white);box-shadow:0 0 0 4px var(--acc-ring);padding:0 12px 0 4px}
-.mic.on .mi0{width:22px}
+.mic.on .mi0{width:22px;flex:none}
+.dictation-preview{display:inline-block;white-space:nowrap;overflow:hidden;max-width:10em;vertical-align:middle;pointer-events:none}
+.dfield .dictation-preview{position:absolute;left:12px;right:52px;max-width:none;bottom:10px;color:var(--acc-ink);font-size:var(--t2)}
+.pop .dictation-preview{float:right;color:var(--acc-ink);max-width:50%}
+.mic.on:has(.dictation-preview)>span:not(.mi0,.dictation-preview),.micat .mic.on span:not(.mi0),.dfield .mic.on span:not(.mi0){display:none}
+.micat .mic.on,.dfield .mic.on{padding:0;width:var(--h2)}
 .mic .lv{display:inline-flex;align-items:center;gap:2px;height:14px}
 .mic .lv i{width:2.5px;border-radius:2px;background:currentColor;height:4px;animation:lvl 700ms var(--ease) infinite alternate}
 .mic .lv i:nth-child(2){animation-delay:-.25s}.mic .lv i:nth-child(3){animation-delay:-.5s}.mic .lv i:nth-child(4){animation-delay:-.12s}

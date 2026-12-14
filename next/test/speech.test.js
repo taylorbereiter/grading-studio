@@ -26,7 +26,7 @@ test('a revised interim tail keeps its unchanged beginning and a final is emitte
   send(1, ['we could', true]);
   send(1, ['we could', true], [' compare', true], [' this', true]);
   mic.stop();
-  assert.deepEqual(text, [['', 'we can'], ['', 'we could'], ['we could', ' compare'], ['', ''], [' compare this', '']]);
+  assert.deepEqual(text, [['', 'we can'], ['', 'we could'], ['we could', ' compare'], ['', ''], [' compare', ''], [' this', '']]);
 });
 test('a recognition error followed by end closes the mic exactly once', () => {
   const { r, ends } = fake();
@@ -39,7 +39,7 @@ test('only use an available pack, without requesting one', async () => {
   for (const status of ['available', 'downloadable', 'downloading', 'unavailable', 'reject', 'throw']) {
     let request, installs = 0;
     const { r, mic } = fake({ available(o) {
-      request = o;
+      request ||= o;
       if (status === 'throw') throw Error();
       if (status === 'reject') return Promise.reject(Error());
       return Promise.resolve(status);
@@ -83,4 +83,12 @@ test('stop accepts one last result and ignores late events', () => {
   send(1, ['done', true], ['late', true]); r.onend();
   assert.deepEqual(text, [['done', '']]);
   assert.deepEqual(ends, [null]);
+});
+test('an already available standard pack still works if dictation quality is unsupported', async () => {
+  const { r, mic } = fake({ available: o => o.quality ? 'unavailable' : 'available' });
+  await tick();
+  assert.equal(r.processLocally, true);
+  assert.equal(r.quality, 'command');
+  assert.equal(r.unspokenPunctuation, true);
+  mic.stop();
 });

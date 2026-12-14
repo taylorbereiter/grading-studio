@@ -82,7 +82,7 @@ export function TextBox({ label, hint, value, onInput, rows = 4, dictate = true,
   const id = useId(), ta = useRef(), [listening, setListening] = useState(false);
   return <Field label={label} hint={hint} id={id}>
     <span class={'dfield' + (listening ? ' listening' : '')}>
-      <textarea id={id} ref={ta} class="input" rows={rows} value={value} onInput={e => onInput && onInput(e.currentTarget.value)} aria-describedby={hint ? id + '-h' : undefined} {...rest} />
+      <textarea id={id} ref={ta} class="input" rows={rows} value={value} onInput={e => onInput && onInput(e.currentTarget.value, e.dictated)} aria-describedby={hint ? id + '-h' : undefined} {...rest} />
       {dictate && <Mic target={() => ta.current} onListening={setListening} />}</span>
   </Field>;
 }

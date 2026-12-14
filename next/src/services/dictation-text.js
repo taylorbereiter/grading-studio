@@ -14,11 +14,12 @@ const gap = (a, b, lang) => {
   return ' ';
 };
 
-function punctuation(s) {
+function punctuation(s, before) {
   return s.replace(command, (all, literal, word, i) => {
     const key = word.toLowerCase();
     if (literal) return word;
-    const left = s.slice(0, i).trimEnd(), right = s.slice(i + all.length).trimStart();
+    if (marks[key] === '.' && !i && before.trimEnd().endsWith('.')) return '';
+    const left = (before + ' ' + s.slice(0, i)).trimEnd(), right = s.slice(i + all.length).trimStart();
     // Language lessons often talk about the punctuation itself. Leave ambiguous instructions alone.
     if (/\b(a|an|the|each|every|your|my|its|their|which|second|first|final|last|missing|use|add|needs?|insert|write|after|before|about|say|word|called|is|of|for|in|with|without|another|next|put|at|by|to|during|remove|delete|include|and|or)$/i.test(left)
       || /^(splice|splices|usage|after|before|between|instead|means|is|goes|belongs|should|marks?|rules?|here|of|in history|at the end)\b/i.test(right)
@@ -34,7 +35,7 @@ function format(raw, before, lang) {
   if (noGap(lang)) return s;
   if (/^[“"‘'(\[¿¡]*\p{Lu}/u.test(s) && ends.test(s) && !/[ \t]{2}| [,.]/.test(s)) return s;
   let v = s.replace(/[ \t]+/g, ' ');
-  if (lang === 'en') v = punctuation(v).replace(/\bi\b/g, 'I');
+  if (lang === 'en') v = punctuation(v, before).replace(/\bi\b/g, 'I');
   v = v.replace(/[ \t]*\n[ \t]*/g, '\n').replace(/[ \t]+([,.!?;:)\]”])/gu, '$1')
     .replace(/([(\[“])[ \t]+/gu, '$1').replace(/([,;:!?])(?=\p{L})/gu, '$1 ')
     .replace(/(\p{Ll}\.)(?=\p{Ll})/gu, '$1 ');
@@ -52,6 +53,10 @@ function format(raw, before, lang) {
 
 // A final is a recognition boundary, not a sentence boundary. Only a real pause or Stop can supply a missing period.
 const unfinished = /\b(a|an|the|and|or|but|if|because|for|from|on|at|with|without|of|in|into|to|that|which|where|when|while|although|so|your|their|my|our|this is|you can|you should|could|would|should|than|is|are|was|were|i)\s*$/i;
+export function needsStop(before, after, lang) {
+  return /^en(-|$)/i.test(lang) && !after.trim() && /[\p{L}\d]$/u.test(before) &&
+    (!unfinished.test(before) || /\b(read|carry|go|keep|move) on$/i.test(before));
+}
 export function dictate(phrases, before = '', after = '', locale = 'en') {
   const lang = locale.toLowerCase().split('-')[0];
   let out = '';
@@ -61,7 +66,7 @@ export function dictate(phrases, before = '', after = '', locale = 'en') {
     if (v[0] === '.' && (before + out).trimEnd().endsWith('.')) v = v.slice(1).trimStart();
     if (v.startsWith('\n') && out && lang === 'en' && /[\p{L}\d]$/u.test(out) && !unfinished.test(out)) out += '.';
     out += gap(before + out, v, lang) + v;
-    if (lang === 'en' && end && !after.trim() && /[\p{L}\d]$/u.test(out) && (!unfinished.test(out) || /\b(read|carry|go|keep|move) on$/i.test(out))) out += '.';
+    if (end && needsStop(out, after, lang)) out += '.';
   }
   if (out.endsWith('.') && after.startsWith('.') && !out.endsWith('..')) out = out.slice(0, -1);
   return out + gap(out, after, lang);

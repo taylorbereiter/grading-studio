@@ -3,10 +3,11 @@ async function preferLocal(C, r) {
   let timer;
   try {
     const options = { langs: [r.lang], processLocally: true };
-    if ('quality' in r) options.quality = 'dictation';
-    const status = await Promise.race([C.available(options), new Promise(resolve => { timer = setTimeout(resolve, 350); })]);
-    if (status === 'available') {
-      if (options.quality) r.quality = options.quality;
+    const wait = new Promise(resolve => { timer = setTimeout(resolve, 350); });
+    const ready = async opts => await Promise.race([C.available(opts), wait]) === 'available';
+    const better = 'quality' in r && await ready({ ...options, quality: 'dictation' });
+    if (better || await ready(options)) {
+      if (better) r.quality = 'dictation';
       r.processLocally = true;
       if ('unspokenPunctuation' in r) r.unspokenPunctuation = true;
     }
@@ -39,14 +40,16 @@ export function run(C, r, { onText, onEnd, onPause }) {
     if (ended) return;
     if (!stopping) clearTimeout(watchdog);
     // Results are cumulative. resultIndex can be inside the interim suffix, which can also shrink.
-    let fin = '', mid = '';
+    const parts = [];
+    let mid = '';
     for (let i = finals; i < e.results.length; i++) {
       const x = e.results[i];
-      if (x.isFinal) { fin += x[0].transcript; finals = i + 1; }
+      if (x.isFinal) { parts.push(x[0].transcript); finals = i + 1; }
       else mid += x[0].transcript;
     }
     if (mid) clearTimeout(pause); else waitForPause();
-    onText?.(fin, mid);
+    for (const words of parts.slice(0, -1)) onText?.(words, '');
+    onText?.(parts.at(-1) || '', mid);
   };
   r.onerror = e => finish(stopping ? null : e.error || 'error', true);
   r.onend = () => finish(stopping || finals ? null : 'no-speech');

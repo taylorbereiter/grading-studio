@@ -79,13 +79,13 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
     if (now) go(); else timer.current = setTimeout(go, 400);
   };
   const n = d.slides.length, i = Math.max(0, Math.min(cur, n - 1)), s = d.slides[i];
-  const setSlide = (patch, now) => {
+  const setSlide = (patch, now, session) => {
     const curD = dRef.current, sl = { ...curD.slides[i], ...patch };
     for (const k in patch) if (patch[k] === undefined) delete sl[k];
     const slides = curD.slides.slice(); slides[i] = sl;
     let next = { ...curD, slides };
     if ('title' in patch && X) next = X.linkTitles(next, i);
-    put(next, now, 'slide:' + (sl.id || i) + ':' + Object.keys(patch).join(','));
+    put(next, now, session || 'slide:' + (sl.id || i) + ':' + Object.keys(patch).join(','));
   };
   const at = (k, j) => { const next = copy(dRef.current); k(next.slides, next); put(next, true); if (typeof j === 'number') setCur(j); };
   const add = (layout = E.deckAdd()) => at(sl => sl.splice(i + 1, 0, E.normSlide({ layout, fmt: 2 })), i + 1);
@@ -171,15 +171,15 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
           <IconButton icon="copy" label={t('plan.duplicate')} onClick={dup} data-stage="dup" />
           <Menu label={t('plan.slide_actions')} items={[...(X ? [{ id: 'addly', label: X ? X.words.addLayout() : '', icon: 'plus', onSelect: () => setLy('add') }, { id: 'want', label: X.words.slideAsk(ai), icon: 'assist', onSelect: () => setAsking(true) }] : []), { id: 'dup', label: t('plan.duplicate'), icon: 'copy', onSelect: dup }, { id: 'ask', label: t('plan.redo_with', { name: ai }), icon: 'assist', onSelect: () => onAsk(i) }, { id: 'del', label: t('common.delete'), icon: 'trash', disabled: n < 2, onSelect: del }]}
             trigger={q => <IconButton icon="dots" label={t('plan.slide_actions')} {...q} />} /></div>
-        <div class="ed-notes"><TextBox key={i} label={t('plan.speaker_notes')} value={s.notes} onInput={v => setSlide({ notes: v })} rows={3} /></div>
+        <div class="ed-notes"><TextBox key={i} label={t('plan.speaker_notes')} value={s.notes} onInput={(v, session) => setSlide({ notes: v }, false, session)} rows={3} /></div>
       </div>
       <div class="ed-form"><div class="ed-col">
         <Button class="lybtn" icon="slides" onClick={() => setLy('change')} data-focus="layout">{X ? X.words.layoutN(LAYOUT_LINE[s.layout] ? t(LAYOUT_LINE[s.layout]) : s.layout) : ''}</Button>
         <TextInput label={t('plan.slide_title')} value={s.title} onInput={v => setSlide({ title: v })} data-box="title" />
-        {(MORE[s.layout] || []).map(x => x === 'body2' ? <R.RichBox key={i + x} label={t(BOX_LINE[x])} value={s[x] || ''} onInput={v => setSlide({ [x]: v })} data-box={x} />
+        {(MORE[s.layout] || []).map(x => x === 'body2' ? <R.RichBox key={i + x} label={t(BOX_LINE[x])} value={s[x] || ''} onInput={(v, session) => setSlide({ [x]: v }, false, session)} data-box={x} />
           : <TextInput label={t(BOX_LINE[x])} value={s[x] || ''} onInput={v => setSlide({ [x]: v })} data-box={x} />)}
-        {!NO_BODY.includes(s.layout) && (s.layout === 'title' ? <TextBox key={i} label={t('plan.box_sub')} hint={t('plan.sub_hint')} value={s.body} onInput={v => setSlide({ body: v })} rows={3} data-box="body" />
-          : <R.RichBox key={i + 'body'} label={t('plan.box_body')} hint={t('edit.body_hint')} value={s.body} onInput={v => setSlide({ body: v })} data-focus="slide-body" data-box="body" />)}
+        {!NO_BODY.includes(s.layout) && (s.layout === 'title' ? <TextBox key={i} label={t('plan.box_sub')} hint={t('plan.sub_hint')} value={s.body} onInput={(v, session) => setSlide({ body: v }, false, session)} rows={3} data-box="body" />
+          : <R.RichBox key={i + 'body'} label={t('plan.box_body')} hint={t('edit.body_hint')} value={s.body} onInput={(v, session) => setSlide({ body: v }, false, session)} data-focus="slide-body" data-box="body" />)}
         </div><div class="ed-col">
         {k && <div class="boxtools" role="group" aria-label={t('edit.box_tools')}>
           <Select label={t('edit.box_pick')} value={k} options={keys.map(x => ({ value: x, label: t(BOXN[x]) }))} onChange={setBox} data-focus="box-pick" />

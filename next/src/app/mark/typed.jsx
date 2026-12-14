@@ -42,7 +42,17 @@ function wire(box) {
   const tnIn = e => { const ed = e.target.closest && e.target.closest('.tned'); return ed && box.contains(ed) && N.tnGetSt() === st0() ? ed : null; };
   const on = (k, f, o) => { box.addEventListener(k, f, o); return () => box.removeEventListener(k, f, o); };
   const offs = [
-    on('input', e => { if (tnIn(e) && !N.tnIsQuiet()) N.tnSync(e.dictated ? 'insertFromDictation' : e.inputType || ''); }),
+    on('input', e => {
+      if (!tnIn(e) || N.tnIsQuiet()) return;
+      if (!e.dictated) return N.tnSync(e.inputType || '');
+      // tnSync joins consecutive typing for 1.5 seconds. Keep only this session's own step open
+      // across longer pauses, never a hand edit that happened before the mic was pressed.
+      const top = state().undoStack.at(-1), join = top && top.voice === e.dictated;
+      if (join) top.t = Date.now();
+      N.tnSync(join ? 'insertText' : 'insertFromDictation');
+      const step = state().undoStack.at(-1);
+      if (step?.what === 'typed notes') step.voice = e.dictated;
+    }),
     on('beforeinput', e => {
       if (!tnIn(e)) return;
       const ty = e.inputType;

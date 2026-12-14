@@ -1,7 +1,6 @@
-// Loaded only on a mic press. One session is one edit, so neither tentative words nor individual
-// recogniser fragments become saved comments or undo steps. Keyboard dictation is ordinary input.
+// Each final phrase goes through normal input immediately. Only tentative words stay in the mic.
 import { listen } from './speech.js';
-import { dictate } from './dictation-text.js';
+import { dictate, needsStop } from './dictation-text.js';
 import { getLocale, t } from '../i18n/t.js';
 import { toast } from '../ui/overlay.jsx';
 import { suggestion } from './dictation-review.js';
@@ -11,8 +10,9 @@ export function begin(job, done) {
   current?.finish();
   const { el, button, onInsert } = job;
   const lang = el.lang || el.parentElement?.closest('[lang]:not(html)')?.lang || getLocale();
-  const plain = typeof job.value === 'string', phrases = [];
-  let range = job.range, interim = '', ended = false, changed = false, observer, mic;
+  const plain = typeof job.value === 'string', session = { dictation: true };
+  let range = job.range, ended = false, changed = false, writing = false, observer, mic;
+  let last = '', start, reviewable = true;
   if (!plain) {
     if (!el.isContentEditable) return done(true);
     if (!range || !el.contains(range.commonAncestorContainer)) {
@@ -21,23 +21,17 @@ export function begin(job, done) {
       range.collapse(false);
     }
   }
-  const output = document.createElement('output');
-  output.setAttribute('aria-live', 'polite');
+  const output = document.createElement('span');
+  output.setAttribute('aria-hidden', 'true');
   output.className = 'dictation-preview';
   output.dataset.raw = '';
+  const preview = button.closest('.dfield') || button.closest('.pop')?.querySelector('.lbl') || button;
   const valid = () => button.isConnected && el.isConnected && !el.disabled && !el.readOnly;
-  const preview = () => {
-    output.textContent = [dictate(phrases, '', '', lang), interim].filter(Boolean).join(' ');
-    if (!output.textContent) return output.remove();
-    if (!output.isConnected) (button.closest('dialog') || document.body).appendChild(output);
-    const r = el.getBoundingClientRect();
-    output.style.top = r.top > innerHeight - r.bottom ? '8px' : 'auto';
-    output.style.bottom = output.style.top === 'auto' ? '8px' : 'auto';
-    output.scrollTop = output.scrollHeight;
-  };
-  // Follow user edits, not focus. If an edit overlaps the selected text, never replace the new typing.
+
+  // Rebase our own caret after a hand edit. Never restore an earlier copy of the box.
   const input = () => {
-    changed = true;
+    if (writing) return;
+    changed = true; last = ''; reviewable = false;
     if (!plain) { range.collapse(false); return; }
     const old = job.value, next = el.value;
     let i = 0, j = 0;
@@ -47,36 +41,44 @@ export function begin(job, done) {
     else if (i < job.b) job.a = job.b = next.length - j;
     job.value = next;
   };
-  const commit = () => {
-    if (!phrases.length || !valid()) return;
-    let before, after;
-    if (plain) {
-      if (job.value !== el.value) return; // replaced from outside (another record)
-      before = el.value.slice(0, job.a); after = el.value.slice(job.b);
-    } else {
-      if (!el.contains(range.commonAncestorContainer)) return;
-      const part = document.createRange();
-      part.selectNodeContents(el); part.setEnd(range.startContainer, range.startOffset); before = part.toString();
-      part.selectNodeContents(el); part.setStart(range.endContainer, range.endOffset); after = part.toString();
-    }
-    const text = dictate(phrases, before, after, lang);
+  const context = () => {
+    if (plain) return [el.value.slice(0, job.a), el.value.slice(job.b)];
+    const part = document.createRange();
+    part.selectNodeContents(el); part.setEnd(range.startContainer, range.startOffset);
+    const before = part.toString();
+    part.selectNodeContents(el); part.setStart(range.endContainer, range.endOffset);
+    return [before, part.toString()];
+  };
+  const insert = words => {
+    if (!valid() || (!plain && !el.contains(range.commonAncestorContainer))) return;
+    if (plain && job.value !== el.value) input();
+    const [before, after] = context();
+    // A pause may only append to our own, still unchanged, final phrase.
+    const text = words ? dictate([{ words }], before, after, lang)
+      : last && before.endsWith(last) && needsStop(before, after, lang) ? '.' : '';
     if (!text) return;
-    let richNode;
     const put = () => {
       let inserted = false;
-      const tag = e => { e.dictated = true; inserted = true; };
+      const tag = e => { e.dictated = session; inserted = true; };
       el.addEventListener('input', tag, true);
+      writing = true;
       try {
         if (plain) {
-          // Use the native undo stack only when the browser already has this exact selection.
+          if (/^[.,!?;:]/.test(text)) job.a -= before.match(/[ \t]*$/)[0].length;
+          start ??= job.a;
+          // Native undo where the browser already owns the right selection. Never focus to insert.
           if (!changed && el.matches(':focus') && el.selectionStart === job.a && el.selectionEnd === job.b)
             document.execCommand('insertText', false, text);
           if (!inserted) el.setRangeText(text, job.a, job.b, changed ? 'preserve' : 'end');
+          job.value = el.value;
+          job.a = job.b = Math.max(0, job.value.length - after.length - (text.endsWith(' ') ? 1 : 0));
+          if (!changed) el.setSelectionRange(job.a, job.a);
         } else {
           const sel = getSelection();
           if (!changed && el.matches(':focus')) {
             sel.removeAllRanges(); sel.addRange(range);
             document.execCommand('insertText', false, text);
+            if (inserted && sel.rangeCount) range = sel.getRangeAt(0).cloneRange();
           }
           if (!inserted) {
             range.deleteContents();
@@ -85,33 +87,28 @@ export function begin(job, done) {
               if (i) fragment.append(document.createElement('br'));
               fragment.append(line);
             }
-            const last = fragment.lastChild;
-            if (fragment.childNodes.length === 1) richNode = last;
-            range.insertNode(fragment); range.setStartAfter(last); range.collapse(true);
+            const tail = fragment.lastChild;
+            range.insertNode(fragment); range.setStartAfter(tail); range.collapse(true);
             if (!changed && sel.rangeCount && el.contains(sel.anchorNode)) { sel.removeAllRanges(); sel.addRange(range); }
           }
         }
         if (!inserted) el.dispatchEvent(new Event('input', { bubbles: true }));
-      } finally { el.removeEventListener('input', tag, true); }
+        last = text;
+      } finally { writing = false; el.removeEventListener('input', tag, true); }
     };
     if (onInsert) onInsert(put); else put();
-    if (!globalThis.Proofreader) return;
-    if (!plain && !richNode) {
-      const node = getSelection()?.anchorNode;
-      if (node?.nodeType === 3 && el.contains(node) && node.data === text) richNode = node;
-    }
-    // Only offer a correction when the exact span can still be identified.
+  };
+  const review = () => {
+    if (!globalThis.Proofreader || !reviewable || !plain || start == null || job.a <= start) return;
+    const before = job.value.slice(0, start), text = job.value.slice(start, job.a), after = job.value.slice(job.a);
     const original = text.trim();
     let expected = text;
-    const matches = () => valid() && !current && (plain ? el.value === before + expected + after :
-      richNode && el.contains(richNode) && richNode.data === expected);
-    if (!matches()) return;
+    const matches = () => valid() && !current && el.value === before + expected + after;
     const replace = v => {
       if (!matches()) return false;
-      if (plain) el.setRangeText(v, before.length, before.length + expected.length, 'end');
-      else richNode.data = v;
+      el.setRangeText(v, before.length, before.length + expected.length, 'end');
       expected = v;
-      el.dispatchEvent(Object.assign(new Event('input', { bubbles: true }), { dictated: true }));
+      el.dispatchEvent(Object.assign(new Event('input', { bubbles: true }), { dictated: { dictation: true } }));
       return true;
     };
     suggestion(globalThis.Proofreader, original, lang).then(fix => {
@@ -121,19 +118,17 @@ export function begin(job, done) {
       } } });
     });
   };
-  const pause = () => { if (phrases.length && !interim) phrases.at(-1).end = true; };
+  const pause = () => { if (!output.textContent) insert(); };
   const finish = (err, discard = false) => {
     if (ended) return;
     ended = true; current = null;
     observer?.disconnect(); output.remove();
-    el.removeEventListener('input', input);
     document.removeEventListener('pointerdown', outside, true);
     document.removeEventListener('keydown', keys, true);
-    window.removeEventListener('pagehide', leave);
+    window.removeEventListener('pagehide', leave, true);
     mic?.cancel();
-    try {
-      if (!discard) { interim = ''; pause(); commit(); }
-    } finally { done(err); }
+    try { if (!discard && valid()) { insert(); if (!err) review(); } }
+    finally { el.removeEventListener('input', input); done(err); }
   };
   const leave = () => finish();
   const outside = e => { if (!button.contains(e.target) && !el.contains(e.target)) leave(); };
@@ -149,15 +144,15 @@ export function begin(job, done) {
   el.addEventListener('input', input);
   document.addEventListener('pointerdown', outside, true);
   document.addEventListener('keydown', keys, true);
-  window.addEventListener('pagehide', leave);
+  window.addEventListener('pagehide', leave, true);
   observer = new MutationObserver(() => { if (!valid()) job.cancel(); });
   observer.observe(document.body, { childList: true, subtree: true });
   try {
     mic = listen({ lang, onEnd: finish, onPause: pause, onText: (words, mid) => {
       if (!valid()) return job.cancel();
-      if (words.trim()) phrases.push({ words });
-      interim = mid;
-      preview();
+      if (words.trim()) insert(words);
+      output.textContent = mid;
+      if (mid) { preview.appendChild(output); output.scrollLeft = output.scrollWidth; } else output.remove();
     } });
     if (!mic) finish(true);
   } catch { finish(true); }

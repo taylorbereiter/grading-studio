@@ -91,7 +91,7 @@ export function RichBox({ label, hint, value, onInput, ...rest }) {
   const el = useRef(), last = useRef(null), id = useId(), [on, setOn] = useState({});
   useLayoutEffect(() => { if (value !== last.current) { el.current.innerHTML = T.rtHtml(value || '', true) || rtEmpty(); last.current = value; } }, [value]);
   const state = () => setOn(rtState(el.current));
-  const changed = () => { const v = rtValue(el.current); last.current = v; onInput(v); state(); };
+  const changed = e => { const v = rtValue(el.current); last.current = v; onInput(v, e?.dictated); state(); };
   return <div class="fld rtfield">
     <span class="lab" id={id}>{label}</span>
     <RtTools on={on} run={cmd => { rtRun(el.current, cmd); changed(); }} labelledby={id}><span class="grow" /><Mic target={() => el.current} /></RtTools>

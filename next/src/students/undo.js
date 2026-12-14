@@ -43,13 +43,14 @@ export async function libraryChange(label, change, alone) {
   const before = library.json(null);
   const after = await saveLibrary(change);
   if (!before || sig(before) === sig(after)) return after;
-  const t = Date.now(), join = !alone && t - joinT < 1000 && t - joinT0 < 3000;
-  if (!join) { joinT0 = t; run = { before }; }
+  const t = Date.now(), session = alone?.dictation ? alone : null;
+  const join = session ? run?.session === session : !alone && !run?.session && t - joinT < 1000 && t - joinT0 < 3000;
+  if (!join) { joinT0 = t; run = { before, session }; }
   joinT = t;
   // only what this step changed goes back (or forward): a change saved since from anywhere else stays (H-004). Saves joined into
   // one step share one record, so its patch runs from before the first of them.
   const g = run; g.back = patch(after, g.before, LIB_TOP); g.fwd = patch(g.before, after, LIB_TOP);
-  undo.record({ label, group: alone ? undefined : 'library:' + joinT0, undo: () => saveLibrary(l => apply(l, g.back)), redo: () => saveLibrary(l => apply(l, g.fwd)) });
+  undo.record({ label, group: session || (alone ? undefined : 'library:' + joinT0), undo: () => saveLibrary(l => apply(l, g.back)), redo: () => saveLibrary(l => apply(l, g.fwd)) });
   return after;
 }
 export const libraryForget = () => undo.forget();
