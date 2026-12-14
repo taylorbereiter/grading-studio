@@ -32,7 +32,7 @@ function simulate() {
     abort() { this.stop(); }
   };
 }
-async function paper(h, size, quiz = false) {
+async function paper(h, size, quiz = false, zoom = 1) {
   const p = await h.fresh(1366, {}, { 'gs.bank': ['Check this', 'Read again', 'Try a new ending', 'Explain why'] });
   p.setDefaultTimeout(6000);
   const picture = await p.evaluate(() => {
@@ -60,6 +60,7 @@ async function paper(h, size, quiz = false) {
     await g.saveNow(); return batch.id;
   }, quiz);
   await settle(p); await p.goto(h.srv.url + 'blank');
+  if (zoom !== 1) await p.evaluate(z => sessionStorage.setItem('gsn.mark.zoom', String(z)), zoom);
   await p.evaluateOnNewDocument(simulate);
   if (size) await resize(p, size);
   await h.open(p, 'mark/' + encodeURIComponent(id));

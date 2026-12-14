@@ -10,6 +10,7 @@
 // the function that takes it all away again.
 import { prefs } from '../../students/prefs.js';
 import { input, keepTyping } from './focus.js';
+import { watchEditors } from './editor-view.js';
 
 // A touch on an editor control leaves the keyboard as it is. Cancel only the
 // default focus transfer, including the compatibility mousedown after a tap.
@@ -58,6 +59,7 @@ export function touchMenu(e) {
 }
 
 export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) {
+  const stopWatching = watchEditors(P);
   const tch = { f: new Map(), mode: '', z0: 1, d0: 0, glide: 0, v: [0, 0], last: 0, far: 0 };
   const fingerMoves = () => { const m = touchMode(); return m === 'move' || (m === 'auto' && penSeen); };
   const pts = () => [...tch.f.values()];
@@ -74,6 +76,9 @@ export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) 
   };
   const down = e => {
     cancelAnimationFrame(tch.glide);
+    // A drag to highlight words can suppress the next compatibility mouse
+    // click. Remember only a fresh finger press inside the comment field.
+    tch.field = e.isPrimary && e.pointerType === 'touch' && e.target.matches('.pop.on-paper textarea') ? e : null;
     if (e.pointerType === 'pen') {
       // Her hand often lands a moment before the pencil does. Whatever it began (a line, or moving the page) stops here.
       if (!penSeen) { penSeen = true; prefs.set('gs.penSeen', true); }
@@ -117,6 +122,11 @@ export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) 
     if (tch.mode === 'two' && tch.f.size === 2 && tch.d0 > 20) { const k = dist() / tch.d0; if (Math.abs(k - 1) > 0.04 || zoom() !== tch.z0) setZoom(tch.z0 * k); }
   };
   const up = e => {
+    const press = tch.field;
+    tch.field = null;
+    if (press && e.type === 'pointerup' && e.pointerId === press.pointerId && e.target === press.target &&
+        Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) <= 8 && document.activeElement !== e.target)
+      e.target.focus({ preventScroll: true });
     if (e.pointerType === 'pen') { penDown = Math.max(0, penDown - 1); penUpAt = performance.now(); return; }
     if (!tch.f.delete(e.pointerId)) return;
     if (tch.mode === 'one' && e.type === 'pointerup' && e.timeStamp - tch.last < 80) glide();
@@ -133,7 +143,7 @@ export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) 
   // A menu or an editor can appear under the finger before the compatibility
   // click. A lift must not choose a stamp, insert a saved comment or start typing.
   const release = e => {
-    if (e.target.matches('canvas,.pg-link') && document.querySelector('.mk-menu,.mk-paper .pop,.mk-paper .ed')) e.preventDefault();
+    if (e.cancelable && e.target.matches('canvas,.pg-link') && document.querySelector('.mk-menu,.mk-paper .pop,.mk-paper .ed')) e.preventDefault();
   };
   P.addEventListener('contextmenu', context, true);
   P.addEventListener('touchend', release, { passive: false });
@@ -141,6 +151,7 @@ export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) 
   addEventListener('pointermove', move, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
   return () => {
     cancelAnimationFrame(tch.glide);
+    stopWatching();
     P.removeEventListener('contextmenu', context, true);
     P.removeEventListener('touchend', release); P.removeEventListener('pointerdown', down, true);
     removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true);
