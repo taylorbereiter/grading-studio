@@ -215,7 +215,8 @@ section.now .empty{padding-bottom:22px}
 @media (min-width:801px) and (max-width:1023px){
   .shell:not(.folded,.marking){grid-template-columns:calc(198px * var(--uz,1)) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
   .side>*{flex-shrink:0}
-  .side .grow{min-height:14px}
+  /* The Focus runner inserts its button here after the shell has been drawn. */
+  .side .grow{flex:1 0 auto;padding-bottom:12px}
   .side .find .fk{display:none}
   .side .brand{padding:2px 0 6px;font-size:var(--t2)}
   .side .bpick{gap:4px;padding-inline:0}

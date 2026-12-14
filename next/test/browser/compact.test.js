@@ -65,10 +65,13 @@ test('Today, To do, class list and supporting pages fit both bar heights, with w
         await p.$eval('main', e => { e.scrollTop = 0; });
         await check(p, ...buttons, w > 800 ? '.side .find' : '.tabbar button.tb');
         if (route === 'home') {
-          if (w > 800) assert.ok(await p.evaluate(() => {
-            const classes = document.querySelector('.side .sclasses'), next = classes.nextElementSibling.nextElementSibling;
-            return next.getBoundingClientRect().top > classes.lastElementChild.getBoundingClientRect().bottom;
-          }), 'the lower navigation must clear the class list');
+          if (w > 800) {
+            await p.waitForSelector('.side .fcnav', { visible: true });
+            assert.ok(await p.evaluate(() => {
+              const focus = document.querySelector('.side .fcnav'), next = focus.closest('.grow').nextElementSibling;
+              return next.getBoundingClientRect().top >= focus.getBoundingClientRect().bottom + 10;
+            }), 'the lower navigation must clear the Focus button below the classes');
+          }
           if (w === 594) assert.ok(await p.$eval('.tabbar', e => e.clientHeight <= 46));
           await reach(p, '[data-now-present]');
           await check(p, '[data-now-edit]', '.now .acts a:nth-of-type(2)');
