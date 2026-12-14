@@ -101,18 +101,26 @@ function qzCropKey(st, q) {
     (L ? JSON.stringify(L) : '') + '|' + (f ? rotOf(f, p) + ',' + skewOf(f, p) : '');
 }
 // src/quiz.js
-async function qzPage(st, n, wide = 1600) {
+async function qzPage(st, n, wide = 1600, preview) {
   const [path, p] = quizPages(st)[n] || [];
   const f = path && fileByPath(st, path);
   if (!f) return null;
   await workerReady;
-  const js = await qzDoc(f), page = await js.getPage(p + 1), v1 = vpRot(f, p, page, 1), k = wide / v1.width;
+  const js = await qzDoc(f), page = await js.getPage(p + 1), v1 = vpRot(f, p, page, 1);
+  // Only the new app's answer cards supply a width function. Classic and
+  // the automatic bubble reader always get their original pixel width.
+  const width = typeof wide === 'function' ? wide({ W: v1.width, H: v1.height }, 1600) : wide;
+  const k = width / v1.width;
   const c = document.createElement('canvas'); c.width = Math.ceil(v1.width * k); c.height = Math.ceil(v1.height * k);
-  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-  await page.render({ canvasContext: ctx, ...vpDraw(f, p, page, k), annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
-  page.cleanup();
-  qzSize.set(st.key + '|' + n, { W: v1.width, H: v1.height });
-  return { c, W: v1.width, H: v1.height, f, p };
+  try {
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    const task = page.render({ canvasContext: ctx, ...vpDraw(f, p, page, k), annotationMode: pdfjsLib.AnnotationMode.ENABLE });
+    if (preview) preview.track(task, c);
+    await task.promise;
+    qzSize.set(st.key + '|' + n, { W: v1.width, H: v1.height });
+    return { c, W: v1.width, H: v1.height, f, p };
+  } catch (e) { c.width = c.height = 0; throw e; }
+  finally { page.cleanup(); }
 }
 // src/quiz.js
 function qzRect(st, q) {
@@ -122,31 +130,34 @@ function qzRect(st, q) {
   return { x: x0, y: y0, w: Math.max(0.001, x1 - x0), h: Math.max(0.001, y1 - y0) };
 }
 // src/quiz.js
-function qzCut(st, n) {
+function qzCut(st, n, widthForPage) {
   const run = qzQueue.then(async () => {
     const want = batch.quiz.qs.filter(q => q.n === n && !qzCrops.has(qzCropKey(st, q)));
     if (!want.length) return;
     let pg;
-    try { pg = await qzPage(st, n); } catch (e) { console.error(e); return; }
+    try { pg = await qzPage(st, n, widthForPage); } catch (e) { console.error(e); return; }
     if (!pg) return;
-    const L = lightForPage(st, pg.f, pg.p);
-    for (const q of want) {
-      const r = qzRect(st, q), sx = Math.round(r.x * pg.c.width), sy = Math.round(r.y * pg.c.height), sw = Math.max(1, Math.round(r.w * pg.c.width)), sh = Math.max(1, Math.round(r.h * pg.c.height));
-      const c = document.createElement('canvas'); c.width = sw; c.height = sh;
-      const ctx = c.getContext('2d'); ctx.drawImage(pg.c, sx, sy, sw, sh, 0, 0, sw, sh);
-      if (L) lightCanvas(ctx, sw, sh, L);
-      const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.86));
-      if (blob) qzCrops.set(qzCropKey(st, q), { url: URL.createObjectURL(blob), r });
-    }
-    pg.c.width = pg.c.height = 0;
+    try {
+      const L = lightForPage(st, pg.f, pg.p);
+      for (const q of want) {
+        const r = qzRect(st, q), sx = Math.round(r.x * pg.c.width), sy = Math.round(r.y * pg.c.height), sw = Math.max(1, Math.round(r.w * pg.c.width)), sh = Math.max(1, Math.round(r.h * pg.c.height));
+        const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+        try {
+          const ctx = c.getContext('2d'); ctx.drawImage(pg.c, sx, sy, sw, sh, 0, 0, sw, sh);
+          if (L) lightCanvas(ctx, sw, sh, L);
+          const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.86));
+          if (blob) qzCrops.set(qzCropKey(st, q), { url: URL.createObjectURL(blob), r });
+        } finally { c.width = c.height = 0; }
+      }
+    } finally { pg.c.width = pg.c.height = 0; }
   });
   qzQueue = run.catch(() => {});
   return run;
 }
 // src/quiz.js
-async function qzCrop(st, q) {
+async function qzCrop(st, q, widthForPage) {
   const k = qzCropKey(st, q);
-  if (!qzCrops.has(k)) await qzCut(st, q.n);
+  if (!qzCrops.has(k)) await qzCut(st, q.n, widthForPage);
   return qzCrops.get(k) || null;
 }
 // src/quiz.js

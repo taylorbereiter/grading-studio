@@ -13,9 +13,9 @@ function anonShuffle() {
   batch.anon = { ...(batch.anon || {}), order: k };
 }
 // src/app/anon.js
-async function anonCovers(st, pg) {
+async function anonCovers(st, pg, required) {
   try { const vp = vpRot(pg.file, pg.idx, pg.page, 1); return keptCovers(await autoCovers(pg.page, vp, anonRx(st), skewXf(pg.file, pg.idx, vp)), pg.file.path, pg.idx, pg.W, pg.H).concat(ownCovers(pg.file.path, pg.idx, pg.W, pg.H)); }
-  catch { return ownCovers(pg.file.path, pg.idx, pg.W, pg.H); }
+  catch (e) { if (required) throw e; return ownCovers(pg.file.path, pg.idx, pg.W, pg.H); }
 }
 // src/names.js
 const NOT_LATIN = /(?![\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}])\p{L}/u;

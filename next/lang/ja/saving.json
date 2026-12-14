@@ -1,7 +1,4 @@
 {
- "saving.live_connected": "別の端末と接続中",
- "saving.live_received": "最終受信 {time}",
- "saving.live_close": "同期を完了するにはこの答案を閉じてください",
  "saving.where_h": "作業の保存先",
  "saving.w_sample": "サンプル(見ている間だけ保存)",
  "saving.w_sample_tip": "ここにご自身のデータはありません。サンプルを終了すると消去されます",

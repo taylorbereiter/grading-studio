@@ -1,7 +1,4 @@
 {
- "saving.live_connected": "Dispositivo conectado",
- "saving.live_received": "Recibido a las {time}",
- "saving.live_close": "Cierra este trabajo para terminar de sincronizar",
  "saving.where_h": "Dónde se guarda tu trabajo",
  "saving.w_sample": "Ejemplo, se guarda solo mientras lo exploras",
  "saving.w_sample_tip": "Nada de esto es tu trabajo. Sal del ejemplo y se borra",

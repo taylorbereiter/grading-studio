@@ -8,7 +8,9 @@ import { useState, useEffect, useRef, useMemo } from 'preact/hooks';
 import { Button } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { state, maxPoints, fmtNum, pdfjsLib } from '../../engines/gcore.js';
-import { shownName, anonOn, anonRx, scrub, fileByPath } from '../../engines/gdraw.js';
+import { shownName, anonOn, anonRx, scrub, fileByPath, vpRot, sideFor } from '../../engines/gdraw.js';
+import { displayScale } from './canvas.js';
+import { previews } from './previews.js';
 import * as I from '../../engines/ginsight.js';
 import './paper-lines.js';
 
@@ -79,6 +81,7 @@ export function Consistency({ E, onOpen }) {
 // One column per paper, each turning its own pages, drawn as an assistant would see them (names covered in anonymous grading).
 function Same({ v, E, onOpen, onBack }) {
   const b = state().batch, su = state().setup, list = I.consData().groups.get(v) || [];
+  const [view] = useState(previews);
   const back = useRef(null);
   useEffect(() => { if (back.current) back.current.focus(); }, []);
   return <div class="cs cs-same" data-cssameview>
@@ -93,34 +96,33 @@ function Same({ v, E, onOpen, onBack }) {
         <div class="cs-ch"><button type="button" class="link" onClick={() => onOpen(i)}><b data-raw>{shownName(st, i)}</b></button>
           {rows && <div class="mute hsm" data-raw>{rows}</div>}
           {cm && <div class="cs-cm" data-raw>{rx ? scrub(cm, rx) : cm}</div>}</div>
-        <Pages st={st} rx={rx} E={E} />
+        <Pages st={st} rx={rx} E={E} view={view} />
       </div>;
     })}</div>
   </div>;
 }
 
-function Pages({ st, rx, E }) {
+function Pages({ st, rx, E, view }) {
   const pages = useMemo(() => E.X.shareDocs(st).flatMap(d => d.pages), [st]);
   const [at, setAt] = useState(0), [bad, setBad] = useState(false), spot = useRef(null);
   useEffect(() => {
     if (!pages.length || !spot.current) return;
-    let live = true, js = null; setBad(false);
-    (async () => {
+    const el = spot.current;
+    return view.watch(el, async (limit, request) => {
+      await E.load();
+      const [path, p] = pages[at], f = fileByPath(st, path);
+      const js = await pdfjsLib.getDocument({ data: f.data.slice(), isEvalSupported: false }).promise;
       try {
-        await E.load();
-        const [path, p] = pages[at], f = fileByPath(st, path);
-        js = await pdfjsLib.getDocument({ data: f.data.slice(), isEvalSupported: false }).promise;
-        if (!live || !spot.current) return;   // Back pressed while the file was opening
-        const w = spot.current.clientWidth || 380, dpr = window.devicePixelRatio || 1;
-        const pg = await js.getPage(p + 1), v1 = pg.getViewport({ scale: 1 }), k = Math.min(1.6, w / v1.width);
-        const r = await E.X.sharePage(st, f, js, p, k * dpr, rx);
-        if (!live || !spot.current) return;
+        if (!el.isConnected) return;
+        const pg = await js.getPage(p + 1), { width: W, height: H } = vpRot(f, p, pg, 1);
+        const k = Math.min(1.6, (el.clientWidth || 380) / W);
+        const scale = displayScale(W + sideFor(W), H, k * (devicePixelRatio || 1), limit);
+        const r = await E.X.sharePage(st, f, js, p, scale, rx, null, null, request);
         Object.assign(r.c.style, { width: '100%', height: 'auto', display: 'block', background: '#fff' });
-        spot.current.replaceChildren(r.c);
-      } catch (e) { if (live) { console.error(e); setBad(true); } }
-      finally { if (js) js.destroy(); }
-    })();
-    return () => { live = false; };
+        el.style.aspectRatio = (W + r.side) + '/' + H;
+        return r.c;
+      } finally { js.destroy(); }
+    }, () => setBad(true));
   }, [at, pages]);
   if (!pages.length) return <p class="mute hsm">{t(st.files.length ? 'paper.cs_no_pdf' : 'paper.cs_no_paper')}</p>;
   return <>

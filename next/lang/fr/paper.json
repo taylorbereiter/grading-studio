@@ -283,6 +283,7 @@
  },
  "paper.cc_took": "Cache retiré. {key} le remet.",
  "paper.cc_cant": "Cette page n’a pas pu être affichée.",
+ "paper.cc_skip": "Passer cette copie",
  "paper.cc_all": "Toutes {n}",
  "paper.cc_todo": "Non vérifiées {n}",
  "paper.cc_flagged": "Signalées {n}",

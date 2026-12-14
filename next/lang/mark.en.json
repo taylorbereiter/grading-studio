@@ -1,4 +1,7 @@
 {
+ "mark.live_connected": "Device connected",
+ "mark.live_received": "Received at {time}",
+ "mark.live_close": "Close this paper to finish syncing",
  "mark.tabs": "Marking steps",
  "mark.mark": "Mark",
  "mark.grades": "Grades",

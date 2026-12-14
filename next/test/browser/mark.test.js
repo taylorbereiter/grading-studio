@@ -125,7 +125,26 @@ const compare = (p, pages) => p.evaluate(async (png, pixels, pages) => {
   }
   return { now, was, extra: s.pages.map(q => q.file.path + '|' + q.idx).filter(k => !pages.some(w => w.key === k)) };
 }, png, pixels, pages);
-const nextReady = (p, i) => p.waitForFunction(i => { const M = window.__mark, s = M && M.state(); if (!(s && s.batch && s.cur === i && M.ready)) return false; const st = s.batch.students[i]; return s.pages.every(pg => st.files.includes(pg.file) && pg.canvas && pg.bmp); }, { timeout: 60000 }, i);
+async function nextReady(p, i) {
+  await p.waitForFunction(i => {
+    const M = window.__mark, s = M && M.state();
+    if (!(s && s.batch && s.cur === i && M.ready)) return false;
+    return s.pages.every(pg => s.batch.students[i].files.includes(pg.file) && pg.canvas && pg.s > 0);
+  }, { timeout: 60000 }, i);
+  // As in mainDrawn, a page below a long reading or Word file may not have
+  // pixels until it is in view. Still require every page to actually draw.
+  const count = await p.evaluate(() => __mark.state().pages.length);
+  for (let n = 0; n < count; n++) {
+    await p.evaluate(n => {
+      const pg = __mark.state().pages[n];
+      if (!pg.bmp) pg.canvas.scrollIntoView({ block: 'center' });
+    }, n);
+    await p.waitForFunction(n => {
+      const pg = __mark.state().pages[n];
+      return pg.bmp?.width > 0 && pg.canvas.width > 0;
+    }, { timeout: 15000 }, n);
+  }
+}
 
 test('work saved before saved-data versions (the legacy fixture) opens in the new app and every student draws as in the current app', async () => {
   const ctx = await browser.createBrowserContext(), errors = [];

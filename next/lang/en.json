@@ -75,6 +75,7 @@
  "look.midnight": "Midnight",
  "look.midnight_about": "Dark",
  "app.name": "Grading Studio",
+ "app.stopped": "This screen stopped working.",
  "app.title": "Grading Studio",
  "app.chunk_failed": "This screen could not be loaded. Check the internet connection and try again.",
  "nav.main": "Main",

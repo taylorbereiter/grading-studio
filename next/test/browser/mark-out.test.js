@@ -262,9 +262,11 @@ test('Insights > Consistency says what the current app says about the same work,
     const n = await p.$$eval('[data-cscol]', l => l.length);
     assert.ok(n >= 2, 'a column for each paper with that score');
     await p.waitForFunction(() => document.querySelector('[data-cspage] canvas'), { timeout: 60000 });
+    await p.$eval('[data-cspage] canvas', c => { window.compared = c; });
     assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-csback')), true, 'Back has the focus');
     await p.keyboard.press('Enter');
     await p.waitForSelector('[data-cons] [data-csay]', { timeout: 30000 });
+    await p.waitForFunction(() => !compared.width && !compared.height, { timeout: 2000 });
   }
   assert.deepEqual(errors, []);
   await ctx.close();

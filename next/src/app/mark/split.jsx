@@ -190,7 +190,13 @@ function Lighting({ me, onSet, onClose }) {
   const auto = () => {
     const p = me.Lsel === 'sel' && me.sel.size ? Math.min(...me.sel) : me.raw.findIndex(Boolean);
     if (p < 0 || !me.raw[p]) return toast(t('setup.s_still'));
-    const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); set({ ...now(), ...D.lightAuto({ bmp: c }) }); }; im.src = me.raw[p];
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+      try { c.getContext('2d').drawImage(im, 0, 0); set({ ...now(), ...D.lightAuto({ bmp: c }) }); }
+      finally { c.width = c.height = 0; }
+    };
+    im.src = me.raw[p];
   };
   const reset = () => { if (me.Lsel === 'sel') return set(D.LIGHT0); const all = [...Array(me.n).keys()]; me.L = null; me.Lp = {}; onSet(all); tick(k => k + 1); };
   const ROWS = [['b', 'setup.l_b', -60, 60], ['c', 'setup.l_c', 0, 400], ['d', 'setup.l_d', 0, 100], ['s', 'setup.l_s', 0, 100]];

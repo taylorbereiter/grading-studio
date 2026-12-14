@@ -237,7 +237,7 @@ const GRADING = [
   ]],
   ['gdraw', [
     // drawing marks on a page, shared by the screen and the export (src/app/draw.js, marking.js, stamps.js, lighting.js)
-    'FONT', 'AT_END', 'drawMarks', 'layoutNotes', 'textLayout', 'wrapText', 'bboxOf', 'sideFor', 'sideScreen', 'drawStamp', 'stampBox', 'strokePath', 'drawHls',
+    'FONT', 'AT_END', 'drawMarks', 'layoutNotes', 'textLayout', 'wrapText', 'bboxOf', 'sideFor', 'sideScreen', 'drawStamp', 'stampBox', 'strokePath', 'drawHls', 'hlSheet',
     'stickersReady', 'STICKERS', 'lightLut', 'lightCanvas', 'draw', 'marksMine', 'loadLines', 'anonOn', 'shownName', 'viewBytes', 'impHas', 'fileSeq', 'layoutOf', 'docIn', 'docAuto', 'fileByPath', 'viewable', 'vpRot', 'vpDraw', 'skewXf', 'rotOf', 'skewOf',
     // Arrange pages (src/app/arrange.js, files.js, lighting.js): the paper as turned in, how files line up, which pages lighting touches
     'defaultLayout', 'seqSig', 'pageLit', 'setPageLit', 'lightLive',
@@ -406,7 +406,7 @@ export const tnRngSet = r => { tnRng = r; };
   ['gex', [
     // strong examples from a paper (src/examples.js): one Quick mark answer cut from the clean page with every cover painted in, the
     // pages of a paper that can be kept, the score written on a picture; the boxes, the dialog and the saving are the new app's
-    'exAnswerPic', 'exItems', 'exScoreText', 'exScoreMarks', 'exScoreOn', 'exScoreTop', 'exJpg', 'coverRx', 'exWho', 'exFrom', 'exTitleNow',
+    'exAnswerPic', 'exCovers', 'exItems', 'exScoreText', 'exScoreMarks', 'exScoreOn', 'exScoreTop', 'exJpg', 'coverRx', 'exWho', 'exFrom', 'exTitleNow',
   ], '', [], null],
   ['gqmake', [
     // A quiz made here (src/quizmake.js, src/quizread.js): typed questions printed with bubbles and a code on each page, the code
