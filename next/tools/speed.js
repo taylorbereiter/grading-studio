@@ -946,8 +946,9 @@ async function runSpeed(throttle, opts, srv, seed, zip5Path, zip30Path, launch) 
 // ---------------- reporting & ceilings ----------------
 // Pass/fail regression ceilings (--check): deterministic size ceilings catch bundle regressions immediately,
 // while runtime ceilings allow ~2.5-3x headroom for a slow or shared machine without masking real regressions.
+const BUDGETS = require('../budgets.json');
 const CEILINGS = {
-  'static.firstLoadGz': { label: 'First-load JS (gzip)', unit: 'B', ceiling: 50000 },
+  'static.firstLoadGz': { label: 'First-load JS (gzip)', unit: 'B', ceiling: BUDGETS.firstLoad },
   'static.allHeadCssGz': { label: 'Head CSS (gzip)', unit: 'B', ceiling: 22000 },
   'static.firstLoadChunks': { label: 'First-load JS chunks', unit: 'chunks', ceiling: 16 },
   '1x.coldHome.ms.median': { label: 'Cold open -> Home (1x)', unit: 'ms', ceiling: 800 },
