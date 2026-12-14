@@ -1,1 +1,0 @@
-import{U as p,h as e,i as u,pa as a}from"./chunk-4TOTKIJI.js";import{U as s}from"./chunk-4RAMT5VB.js";var f={};function S(t,r=!0){let[,c]=e(0);return u(()=>{r&&!f[t]&&a[t]().then(o=>{f[t]=o,c(i=>i+1)},o=>{console.error(o),p(s("app.chunk_failed"))})},[t,r]),f[t]||null}export{S as a};
