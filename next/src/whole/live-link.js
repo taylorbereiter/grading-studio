@@ -42,6 +42,7 @@ const DEFAULTS = {
   connectWindowMs: 15000,
   backoffStepsMs: [15000, 30000, 60000, 120000],
   iceGatherTimeoutMs: 1500,
+  iceGraceMs: 30,
   lanAttemptTimeoutMs: 4000,
   peerActiveMs: 45000,
   signalTtlMs: 60000,
@@ -602,14 +603,16 @@ export function createLiveLink(options = {}) {
     };
   }
 
-  function waitIceGather(pc) {
+  function waitIceGather(pc, useStun = false) {
     if (pc.iceGatheringState === 'complete') return Promise.resolve();
     return new Promise(resolve => {
       let done = false;
+      let graceTimer = null;
       const finish = () => {
         if (done) return;
         done = true;
         clearTimeout(timer);
+        if (graceTimer) clearTimeout(graceTimer);
         pc.removeEventListener('icegatheringstatechange', onState);
         pc.removeEventListener('icecandidate', onCand);
         resolve();
@@ -618,7 +621,12 @@ export function createLiveLink(options = {}) {
         if (pc.iceGatheringState === 'complete') finish();
       };
       const onCand = e => {
-        if (!e.candidate) finish();
+        if (!e.candidate) { finish(); return; }
+        const c = e.candidate.candidate || '';
+        const usable = useStun ? c.includes('typ srflx') : c.includes('typ host');
+        if (usable && !graceTimer) {
+          graceTimer = setTimeout(finish, cfg.iceGraceMs);
+        }
       };
       const timer = setTimeout(finish, cfg.iceGatherTimeoutMs);
       pc.addEventListener('icegatheringstatechange', onState);
@@ -696,7 +704,7 @@ export function createLiveLink(options = {}) {
         const offer = await peer.pc.createOffer();
         if (peer.closed) return;
         await peer.pc.setLocalDescription(offer);
-        await waitIceGather(peer.pc);
+        await waitIceGather(peer.pc, useStun);
         if (peer.closed || !peer.pc.localDescription) return;
       }
       const sdp = peer.pc.localDescription.sdp;
@@ -742,7 +750,7 @@ export function createLiveLink(options = {}) {
       const ans = await peer.pc.createAnswer();
       if (peer.closed) return;
       await peer.pc.setLocalDescription(ans);
-      await waitIceGather(peer.pc);
+      await waitIceGather(peer.pc, !!off.stun);
       if (peer.closed || !peer.pc.localDescription) return;
       const sdp = peer.pc.localDescription.sdp;
       const sigKey = myId + '>' + peerId;
