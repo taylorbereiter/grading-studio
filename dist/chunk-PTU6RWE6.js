@@ -1,0 +1,1 @@
+var s=e=>"gs-view-"+e;function i(e){return navigator.locks?.request?new Promise((r,o)=>{navigator.locks.request(s(e),{mode:"shared"},()=>new Promise(t=>r(t))).catch(o)}):Promise.resolve(()=>{})}export{s as a,i as b};
