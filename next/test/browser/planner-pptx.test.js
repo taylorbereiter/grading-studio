@@ -457,6 +457,43 @@ test('stalled planpptx: Escape closes Present during the waiting state', async (
   }
 });
 
+test('stalled planpptx: Escape pressed on the mount microtask closes Present before post-paint effects run', async () => {
+  const ctx = await browser.createBrowserContext();
+  pptxHold = [];
+  try {
+    const p1 = await ctx.newPage();
+    await p1.goto(srv.url + 'blank', { waitUntil: 'domcontentloaded' });
+    await seedLessonWithTemplate(p1, TPL_A_B64);
+    await p1.close();
+
+    const p2 = await ctx.newPage();
+    const pageErrors = [];
+    p2.on('pageerror', e => pageErrors.push(e.message));
+    await p2.setViewport({ width: 1366, height: 900 });
+    await p2.evaluateOnNewDocument(() => {
+      window.__escPrevented = null;
+      const mo = new MutationObserver(() => {
+        if (document.querySelector('.present[aria-busy="true"]') && !window.__escSent) {
+          window.__escSent = true;
+          const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+          window.dispatchEvent(ev);
+          window.__escPrevented = ev.defaultPrevented;
+        }
+      });
+      document.addEventListener('DOMContentLoaded', () => mo.observe(document.documentElement, { childList: true, subtree: true }));
+    });
+    await p2.goto(srv.url + 'next/#/lesson/les-tpl/present', { waitUntil: 'domcontentloaded' });
+    await p2.waitForFunction(() => window.__escSent === true, { timeout: 10000 });
+    await p2.waitForFunction(() => !document.querySelector('.present'), { timeout: 2000 });
+    assert.equal(await p2.evaluate(() => window.__escPrevented), true, 'waiting-state Escape handler must be attached synchronously in useLayoutEffect');
+    assert.deepEqual(pageErrors, []);
+    await p2.close();
+  } finally {
+    releasePptx();
+    await ctx.close();
+  }
+});
+
 test('stalled planpptx: pop-out class window shows slide within cap in pending look and repaints when chunk arrives', async () => {
   const ctx = await browser.createBrowserContext();
   pptxHold = [];

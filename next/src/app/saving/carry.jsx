@@ -51,8 +51,13 @@ function useDownloadCheck() {
 /* Take my work with me */
 export function Take({ S, onClose }) {
   const [select, download] = useDownloadCheck();
-  const [p, setP] = useState(['', '']), [err, setErr] = useState(''), [lack, setLack] = useState([]), [run, setRun] = useState(null), [end, setEnd] = useState(null), stop = useRef(false);
-  useEffect(() => { S.take().then(m => m.papersLacking()).then(setLack, e => console.error(e)); }, []);
+  const [p, setP] = useState(['', '']), [err, setErr] = useState(''), [lack, setLack] = useState(null), [run, setRun] = useState(null), [end, setEnd] = useState(null), stop = useRef(false);
+  // Wait for the missing-papers check before showing the box (as Remove does below), so the warning never shifts the button under a click.
+  useEffect(() => {
+    let live = true;
+    S.take().then(m => m.papersLacking()).then(l => live && setLack(l), e => { console.error(e); if (live) setLack([]); });
+    return () => { live = false; };
+  }, []);
   const go = async () => {
     const e = passOk(p[0], p[1]); if (e) return setErr(e);
     const T = await S.take();
@@ -73,6 +78,7 @@ export function Take({ S, onClose }) {
   if (download) return download;
   if (end) return <Said title={t('saving.take')} text={end.text} more={end.more} btn={end.fail ? t('saving.close') : ''} onClose={onClose} />;
   if (run) return <Busy title={t('saving.take')} text={run.of ? t('saving.packing_n', { n: size(run.n), of: size(run.of) }) : t('saving.packing')} n={run.n} of={run.of} stop={() => { stop.current = true; }} />;
+  if (lack === null) return null;
   return <Dialog open title={t('saving.take')} onClose={onClose}
     actions={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={go} data-ok>{t('saving.take_go')}</Button></>}>
     <p>{t('saving.take_about')}</p><p class="mute">{t('saving.pass_about')}</p>
