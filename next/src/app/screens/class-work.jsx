@@ -20,7 +20,7 @@ import { onSaved } from '../../shared/saved.js';
 import '../mark/lines.js';
 import '../mark/setup-lines.js';
 import { useSaving } from '../../services/saving.js';
-import { dropOf, canUploadFolder } from '../dropped.js';
+import { dropOf, oneFolder, canUploadFolder } from '../dropped.js';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const lc = (label, fn) => PARTS.gradeUndo().then(U => U.libraryChange(t(label), fn, true)).catch(e => { console.error(e); toast(t('mark.cannot')); });
@@ -76,8 +76,8 @@ function Details({ it, st }) {
     {open && <div class="wgo">{[['mark', t('setup.w_open')], ['grades', t('setup.w_grades')], ['insights', t('setup.w_insights')], ['return', t('setup.w_return')]].map(([k, l]) => <a class="btn sm" href={href('mark', m.id, k === 'mark' ? null : k)} data-wgo={k}>{l}</a>)}</div>}
   </div>;
 }
-// Files from a picker or a drop: each with the path it had (a folder keeps its folders, as the current app reads them).
-const entriesOf = files => [...files].map(f => ({ path: f.webkitRelativePath || f.name, file: f }));
+// Only the picker includes the download folder in every path. Drops and matched entries are already relative.
+const picked = files => oneFolder([...files].map(f => ({ path: f.webkitRelativePath || f.name, file: f })));
 
 // A card or a unit dragged within the tab: its own kind of drag, so dropped papers still come in as papers.
 const CARD = 'application/x-gs-card', UNIT = 'application/x-gs-unit';
@@ -141,7 +141,8 @@ export default function ClassWork({ classId, sub }) {
       // a newer copy of a download she has worked on: asked whether her marks and scores come over, when it isn't plainly the same one
       const carry = e => new Promise(done => setAsk({ e, done: v => { setAsk(null); done(v); } }));
       const drive = fromDrive.current; fromDrive.current = null;
-      const r = await O.bringIn(list[0] && list[0].file ? list : entriesOf(list), { assignment: it, label: it ? it.name : '', carry, drive });
+      const got = list[0].file ? { list, label: '' } : picked(list);
+      const r = await O.bringIn(got.list, { assignment: it, label: it ? it.name : got.label, carry, drive });
       if (r && cls) (await PARTS.bringin()).classAfter(r.batch.id, cls.id);
       if (r && pv) (await PARTS.bringin()).partnersAfter(r.batch.id, pv);
       if (r && r.changed) toast(t('setup.c_changed_toast', { n: r.changed }), { ms: 7000 });
