@@ -8,6 +8,34 @@ const frames = p => p.evaluate(async () => {
   await document.fonts.ready;
   for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
 });
+async function still(p, selectors, afterMs = 100) {
+  await p.evaluate((sels, minMs) => new Promise((resolve, reject) => {
+    const t0 = performance.now(), limit = t0 + 4000;
+    let prev = null, same = 0;
+    const snap = () => {
+      const out = [];
+      for (const s of sels) {
+        const e = document.querySelector(s);
+        if (!e) return null;
+        const r = e.getBoundingClientRect();
+        out.push([Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(','));
+      }
+      return out.join('|');
+    };
+    const step = () => {
+      const now = performance.now();
+      if (now > limit) return reject(new Error('Layout did not settle for ' + sels.join(', ')));
+      if (now - t0 >= minMs) {
+        const cur = snap();
+        same = cur && cur === prev ? same + 1 : 0;
+        prev = cur;
+        if (same >= 3) return resolve();
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }), selectors, afterMs);
+}
 async function resize(p, [width, height]) {
   await p.setViewport({ width, height, isMobile: true, hasTouch: true });
   await frames(p);
@@ -88,13 +116,29 @@ async function say(p, button, words = 'Well done') {
   await p.evaluate(w => window.say(w), words); await frames(p);
 }
 async function choose(p, trigger, label) {
-  await p.tap(trigger);
   const items = '.pop [role=menuitem]';
-  await p.waitForSelector(items);
-  const n = await p.$$eval(items, (a, words) => a.findIndex(e => e.textContent.includes(words)), label);
-  assert.ok(n >= 0, label);
-  await (await p.$$(items))[n].tap();
-  await frames(p);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await p.tap(trigger);
+    await p.waitForSelector(items);
+    const n = await p.$$eval(items, (a, words) => a.findIndex(e => e.textContent.includes(words)), label);
+    if (n < 0) {
+      if (attempt === 0 && !(await p.$(items))) { await frames(p); continue; }
+      assert.ok(n >= 0, label);
+    }
+    const el = (await p.$$(items))[n];
+    if (!el) {
+      if (attempt === 0) { await frames(p); continue; }
+      assert.fail(`Menu "${label}" closed between locating item #${n} and tapping it (failed twice)`);
+    }
+    try {
+      await el.tap();
+    } catch (err) {
+      if (attempt === 0 && !(await p.$(items))) { await frames(p); continue; }
+      throw new Error(`Menu "${label}" item #${n} could not be tapped: ${err.message}`);
+    }
+    await frames(p);
+    return;
+  }
 }
 async function selectWords(p, f = .5) {
   await p.$$eval('.wdoc .wp [data-ri]', (runs, f) => {
@@ -104,4 +148,4 @@ async function selectWords(p, f = .5) {
     const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
   }, f);
 }
-module.exports = { frames, sizes, resize, keyboard, simulate, paper, point, say, choose, selectWords };
+module.exports = { frames, still, sizes, resize, keyboard, simulate, paper, point, say, choose, selectWords };
