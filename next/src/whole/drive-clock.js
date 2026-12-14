@@ -39,8 +39,9 @@ export function driveClock({ visible, marking, poll, send, now = () => performan
   }
   function success() { retry = failures = 0; watch(); }
   function backoff(after = 0) {
+    if (typeof after === 'string') after = /^\d+$/.test(after) ? Number(after) * 1000 : Date.parse(after) - Date.now();
     const ms = Math.min(300000, 5000 * 2 ** Math.min(failures++, 6) + Math.random() * 1000);
-    retry = now() + Math.max(ms, after);
+    retry = now() + Math.max(ms, Number.isFinite(after) ? after : 0);
     schedule();
   }
   function reset() { start(); retry = failures = 0; last = now(); }

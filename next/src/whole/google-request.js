@@ -35,7 +35,7 @@ export async function gfetch(url, opt = {}, interactive, sync, again) {
   if (r.status === 401 && !again) { G.token = null; G.exp = 0; keep(); return gfetch(url, opt, interactive, sync, true); }
   if (!r.ok) {
     const e = err('drive'), after = r.headers.get('Retry-After');
-    if (after) e.retryAfter = /^\d+$/.test(after) ? Number(after) * 1000 : Date.parse(after) - Date.now();
+    if (after) e.retryAfter = after;
     e.status = r.status; e.message = 'Google Drive said ' + r.status + ': ' + ((await r.text()).match(/"message":\s*"([^"]+)/) || [, ''])[1]; throw e;
   }
   return r;

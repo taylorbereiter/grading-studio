@@ -43,9 +43,9 @@ test('a burst shares one upload and a continuous run cannot postpone it indefini
 
 test('a quota pause covers new saves, retries get farther apart, and success resets the delay', async t => {
   const { calls, clock, tick } = await fixture(t);
-  clock.backoff(8000); tick(2000); clock.save(); tick(5999); assert.deepEqual(calls, []);
+  clock.backoff('8'); tick(2000); clock.save(); tick(5999); assert.deepEqual(calls, []);
   tick(1); assert.deepEqual(calls, ['sync']);
   clock.backoff(); tick(9999); assert.equal(calls.length, 1);
   tick(1001); assert.equal(calls.length, 2);
-  clock.success(); clock.backoff(); tick(6000); assert.equal(calls.length, 3);
+  clock.success(); clock.backoff('invalid'); tick(6000); assert.equal(calls.length, 3);
 });
