@@ -22,11 +22,8 @@ export async function nextCard(lib, kept, g, now = Date.now()) {
   if (!m) return null;
   let s = seen.get(m.id);
   if (!s || s.t !== m.t) {
-    const d = await newestWork(m.id);
-    if (d) {
-      const [GC, GI] = await Promise.all([import('../engines/gcore.js'), import('../engines/ginsight.js')]);
-      s = { t: m.t, v: workStat(d, GC, GI) };
-    } else s = { t: m.t, v: null };
+    const [d, GC, GI] = await Promise.all([newestWork(m.id), import('../engines/gcore.js'), import('../engines/ginsight.js')]);
+    s = { t: m.t, v: d ? workStat(d, GC, GI) : null };
     seen.set(m.id, s);
   }
   if (!s.v || !s.v.rows.length) return null;

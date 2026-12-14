@@ -185,6 +185,91 @@ test('home-next skips loading gcore/ginsight when no recent rubric exists and lo
   }
 });
 
+test('home-next starts gcore/ginsight imports in parallel before newestWork resolves and handles null work', async () => {
+  const origDoc = globalThis.document, origImg = globalThis.Image;
+  globalThis.document = { createElement: () => ({ getContext: () => null }) };
+  globalThis.Image = class { set src(_) {} };
+  try {
+    const mod = await importBundled(`
+      export { nextCard } from './students/home-next.js';
+      export const setPromise = p => { globalThis.__workPromise = p; };
+    `, [{
+      name: 'spy-parallel',
+      setup(b) {
+        b.onResolve({ filter: /^\.\/index\.js$/ }, () => ({ path: 'stub-p-idx', namespace: 'hp' }));
+        b.onLoad({ filter: /^stub-p-idx$/, namespace: 'hp' }, () => ({
+          contents: 'export const newestWork = () => globalThis.__workPromise;',
+          loader: 'js',
+        }));
+        b.onResolve({ filter: /^\.\/counts\.js$/ }, () => ({ path: 'stub-p-c', namespace: 'hp' }));
+        b.onLoad({ filter: /^stub-p-c$/, namespace: 'hp' }, () => ({
+          contents: `
+            export const stateOf = () => ({ of: 3, done: 3, left: 0, fm: false });
+            export const whereOf = () => ({ cls: { name: 'Grade 9' }, it: null });
+            export const canOpen = () => true;
+          `,
+          loader: 'js',
+        }));
+        b.onResolve({ filter: /^\.\.\/engines\/gcore\.js$/ }, () => ({
+          path: path.join(SRC, 'engines', 'gcore.js'),
+          namespace: 'spy-pgc',
+          pluginData: { real: path.join(SRC, 'engines', 'gcore.js') },
+        }));
+        b.onLoad({ filter: /.*/, namespace: 'spy-pgc' }, args => ({
+          contents: `globalThis.__pGcHits = (globalThis.__pGcHits || 0) + 1;\n` + fs.readFileSync(args.pluginData.real, 'utf8'),
+          resolveDir: path.dirname(args.pluginData.real),
+          loader: 'js',
+        }));
+        b.onResolve({ filter: /^\.\.\/engines\/ginsight\.js$/ }, () => ({
+          path: path.join(SRC, 'engines', 'ginsight.js'),
+          namespace: 'spy-pgi',
+          pluginData: { real: path.join(SRC, 'engines', 'ginsight.js') },
+        }));
+        b.onLoad({ filter: /.*/, namespace: 'spy-pgi' }, args => ({
+          contents: `globalThis.__pGiHits = (globalThis.__pGiHits || 0) + 1;\n` + fs.readFileSync(args.pluginData.real, 'utf8'),
+          resolveDir: path.dirname(args.pluginData.real),
+          loader: 'js',
+        }));
+      },
+    }]);
+
+    globalThis.__pGcHits = 0;
+    globalThis.__pGiHits = 0;
+    const now = Date.now();
+    let resolveWork;
+    mod.setPromise(new Promise(r => { resolveWork = r; }));
+    const m = { id: 'w-par', name: 'Essay parallel', t: now - 1000 };
+    const pending = mod.nextCard({ classes: [] }, new Map([['w-par', m]]), { mark: [], back: [m], old: [] }, now);
+
+    // Yield microtasks/macrotask while newestWork is still unresolved: imports must have started already.
+    await new Promise(r => setTimeout(r, 15));
+    assert.equal(globalThis.__pGcHits, 1, 'gcore import started before newestWork resolved');
+    assert.equal(globalThis.__pGiHits, 1, 'ginsight import started before newestWork resolved');
+
+    resolveWork({
+      setup: { mode: 'rubric', criteria: ['Ideas', 'Evidence'], top: 4 },
+      s: {
+        'Ada Madeup': { g: { rubric: [4, 2] } },
+        'Ben Mock': { g: { rubric: [3, 1] } },
+        'Cleo Fake': { g: { rubric: [4, 2] } },
+      },
+    });
+    const card = await pending;
+    assert.ok(card, 'returns rubric summary card once work resolves');
+    assert.equal(card.low, 1);
+    assert.deepEqual(card.rows.map(r => [r.name, r.avg, r.low]), [['Ideas', 3.7, 0], ['Evidence', 1.7, 3]]);
+
+    // Null work still returns null cleanly.
+    const mNull = { id: 'w-null', name: 'Missing work', t: now - 500 };
+    mod.setPromise(Promise.resolve(null));
+    const empty = await mod.nextCard({ classes: [] }, new Map([['w-null', mNull]]), { mark: [], back: [mNull], old: [] }, now);
+    assert.equal(empty, null, 'null download returns null');
+  } finally {
+    globalThis.document = origDoc;
+    globalThis.Image = origImg;
+  }
+});
+
 test('todo-auto does not load students/book.js when no class has a roster', async () => {
   const mod = await importBundled(`
     export { autoLines } from './students/todo-auto.js';
