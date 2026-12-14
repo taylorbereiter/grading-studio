@@ -7,6 +7,7 @@
 // No saved work is read or written here.
 
 import { addLines } from '../i18n/t.js';
+import { wrapLoaders } from './css.js';
 
 // [pattern, chunk, nav]: pattern pieces starting with ":" are named parts; nav is the sidebar item the route lights up.
 export const ROUTES = [
@@ -195,6 +196,7 @@ export const PARTS = {
   share: () => import('./mark/share.jsx'),
   // the assignments for the command bar (students/find-rows.js), read each time it opens
   asgRows: () => import('../students/find-rows.js'),
+  cmdbar: () => import('../ui/cmdbar.jsx'),
 };
 export const CHUNKS = {
   home: () => import('./screens/home.jsx'),
@@ -212,8 +214,8 @@ export const CHUNKS = {
   library: () => import('./screens/library.jsx'),
   mark: () => import('./screens/mark.jsx'),
 };
-// A screen or part is handed over once the chosen language's lines it brought with it have arrived (i18n/t.js addLines).
-for (const o of [PARTS, CHUNKS]) for (const k in o) { const f = o[k]; o[k] = () => f().then(m => addLines.ready().then(() => m)); }
+// A screen or part is handed over once its derived stylesheets and language lines have arrived (app/css.js, i18n/t.js).
+wrapLoaders(PARTS, CHUNKS, addLines.ready);
 
 export function parse(hash) {
   const path = String(hash || '').replace(/^#\/?/, '').replace(/\/+$/, '').split('?')[0];

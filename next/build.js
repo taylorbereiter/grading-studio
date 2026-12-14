@@ -740,12 +740,170 @@ function setters(text, names) {
 }
 function writeIf(rel, text) { const f = path.join(NEXT, rel); if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== text) fs.writeFileSync(f, text); }
 
+const LAZY_CSS = ['plan-css', 'mark-css', 'class-css', 'todo-css'];
+const CSS_ORDER = ['tokens', 'parts-css', 'shell-css', 'plan-css', 'mark-css', 'class-css', 'todo-css', 'focus-css', 'pages-css'];
+const LAZY_CSS_SRC = { 'plan-css': 'src/app/plan.css', 'mark-css': 'src/app/mark.css', 'class-css': 'src/app/class.css', 'todo-css': 'src/app/todo.css' };
+const EAGER_CSS_SRC = ['src/ui/parts.css', 'src/app/shell.css', 'src/app/focus/focus.css', 'src/app/pages.css'];
+const UTIL_SEL_RX = /^\.(?:dot(?:\.big)?|grow|sub|t3|t4|saved(?:\s+\.i|\s+\.sv-w|:has\(\.sv-w\)\s+\.i)?|slidebox(?:\s+\.ls-slide)?|st(?:\.st-(?:ready|none|new))?|aimark(?:\s+\.mute)?|link(?::hover)?|strip(?:\s+button(?:\.on)?)?|home\s+\.first|vh|nb-vid)$/;
+
+function splitTopCss(s) {
+  const out = []; let cur = '', par = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '(') par++; else if (ch === ')' && par > 0) par--;
+    if (ch === ',' && par === 0) { out.push(cur); cur = ''; } else cur += ch;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+function parseCssSelectors(css) {
+  const nc = css.replace(/\/\*[\s\S]*?\*\//g, ''), sels = [];
+  let cur = '', depth = 0;
+  for (let i = 0; i < nc.length; i++) {
+    const ch = nc[i];
+    if (ch === '{') {
+      const t = cur.trim();
+      if (/^@(?:media|supports|container|layer)\b/.test(t)) { cur = ''; continue; }
+      if (depth === 0 && t && !t.startsWith('@')) {
+        for (const p of splitTopCss(t)) {
+          const s = p.trim(); if (!s) continue;
+          const noFn = s.replace(/:(?:not|is|where|has)\([^()]*\)/g, '');
+          const srcSel = /\.[a-zA-Z_-]|\[data-|#[a-zA-Z_-]/.test(noFn) ? noFn : s;
+          const classes = [...new Set([...srcSel.matchAll(/\.([a-zA-Z_-][\w-]*)/g)].map(m => m[1]))];
+          const head = srcSel.split(/[\s>+~]/)[0];
+          const headClasses = [...new Set([...head.matchAll(/\.([a-zA-Z_-][\w-]*)/g)].map(m => m[1]))];
+          sels.push({
+            classes,
+            headClasses,
+            attrs: [...new Set([...srcSel.matchAll(/\[(data-[a-zA-Z0-9_-]+)/g)].map(m => m[1]))],
+            ids: [...new Set([...srcSel.matchAll(/#([a-zA-Z_-][\w-]*)/g)].map(m => m[1]))],
+          });
+        }
+      }
+      depth++; cur = '';
+    } else if (ch === '}') { if (depth > 0) depth--; cur = ''; } else if (depth === 0) cur += ch;
+  }
+  return sels;
+}
+function extractEmittedDom(src) {
+  const cls = new Set(), prefixes = new Set(), attrs = new Set(), ids = new Set();
+  const addTokens = s => { for (const w of s.split(/\s+/)) if (/^[a-zA-Z_-][\w-]*$/.test(w)) cls.add(w); };
+  const addPrefixes = expr => {
+    for (const q of expr.matchAll(/['"`]([^'"`]*?)['"`]\s*\+/g)) {
+      const m = /(?:^|[\s])([a-zA-Z_-][\w-]*-)$/.exec(q[1]);
+      if (m) prefixes.add(m[1]);
+    }
+    for (const q of expr.matchAll(/`([^`]*\$\{[^`]+)`/g)) {
+      for (const m of q[1].matchAll(/(?:^|[\s])([a-zA-Z_-][\w-]*-)\$\{/g)) prefixes.add(m[1]);
+    }
+  };
+  for (const m of src.matchAll(/\bclass(?:Name)?\s*=\s*["']([^"']+)["']/g)) addTokens(m[1]);
+  for (const m of src.matchAll(/\bclass(?:Name)?\s*=\s*\{([^}]+)\}/g)) {
+    addPrefixes(m[1]);
+    for (const q of m[1].matchAll(/['"`]([^'"`]+)['"`]/g)) for (const w of q[1].split(/[\s${}?:()]+/)) if (/^[a-zA-Z_-][\w-]*$/.test(w)) cls.add(w);
+  }
+  for (const m of src.matchAll(/classList\.(?:add|toggle|remove|contains)\s*\(([^)]+)\)/g)) {
+    addPrefixes(m[1]);
+    for (const q of m[1].matchAll(/['"]([a-zA-Z_-][\w-]*)['"]/g)) cls.add(q[1]);
+  }
+  for (const m of src.matchAll(/\.className\s*=\s*([^;,\n]+)/g)) {
+    addPrefixes(m[1]);
+    for (const q of m[1].matchAll(/['"]([^'"]+)['"]/g)) addTokens(q[1]);
+  }
+  for (const m of src.matchAll(/\bel\(\s*['"][a-z0-9-]+['"]\s*,\s*['"]([^'"]+)['"]/g)) addTokens(m[1]);
+  for (const m of src.matchAll(/class=\\?"([^"\\']+?)\\?"/g)) addTokens(m[1]);
+  for (const m of src.matchAll(/\b(data-[a-zA-Z0-9_-]+)/g)) attrs.add(m[1]);
+  for (const m of src.matchAll(/\.dataset\.([a-zA-Z0-9_]+)/g)) attrs.add('data-' + m[1].replace(/[A-Z]/g, c => '-' + c.toLowerCase()));
+  for (const m of src.matchAll(/\bid\s*=\s*["']([a-zA-Z_-][\w-]*)["']/g)) ids.add(m[1]);
+  return { cls, prefixes, attrs, ids };
+}
+// Build-time fail-closed coverage verifier: throws if any boot module or any route/part uses a root class,
+// dynamic class prefix, or complete selector from a lazy sheet that is not requested by that route/part.
+function verifyCssCoverage({ lazyHeadClasses, lazySels, baseCssCls, baseDom, bootSources, entries }) {
+  const errors = [];
+  for (const { file, src } of bootSources) {
+    const e = extractEmittedDom(src);
+    for (const sheet of LAZY_CSS) {
+      const owned = lazyHeadClasses[sheet];
+      for (const c of e.cls) if (owned.has(c) && !baseCssCls.has(c)) errors.push(`boot ${file} uses .${c} from lazy ${sheet}`);
+      for (const p of e.prefixes) for (const c of owned) if (c.startsWith(p) && !baseCssCls.has(c)) { errors.push(`boot ${file} uses prefix "${p}*" matching .${c} from lazy ${sheet}`); break; }
+    }
+  }
+  for (const { label, mask, sources } of entries) {
+    const cls = new Set(), prefixes = new Set(), attrs = new Set(), ids = new Set();
+    for (const { src } of sources) {
+      const e = extractEmittedDom(src);
+      e.cls.forEach(x => cls.add(x)); e.prefixes.forEach(x => prefixes.add(x)); e.attrs.forEach(x => attrs.add(x)); e.ids.forEach(x => ids.add(x));
+    }
+    const allCls = new Set([...baseDom.cls, ...cls]), allAttrs = new Set([...baseDom.attrs, ...attrs]), allIds = new Set([...baseDom.ids, ...ids]);
+    for (let li = 0; li < LAZY_CSS.length; li++) {
+      if (mask & (1 << li)) continue;
+      const sheet = LAZY_CSS[li], owned = lazyHeadClasses[sheet];
+      for (const c of cls) if (owned.has(c) && !baseCssCls.has(c)) errors.push(`${label} uses .${c} from lazy ${sheet} without requesting it`);
+      for (const p of prefixes) for (const c of owned) if (c.startsWith(p) && !baseCssCls.has(c)) { errors.push(`${label} uses prefix "${p}*" matching .${c} from lazy ${sheet} without requesting it`); break; }
+      for (const sel of lazySels[sheet]) {
+        if (!sel.classes.length && !sel.attrs.length && !sel.ids.length) continue;
+        if (!sel.classes.every(c => allCls.has(c)) || !sel.attrs.every(a => allAttrs.has(a)) || !sel.ids.every(i => allIds.has(i))) continue;
+        if (sel.classes.some(c => cls.has(c) && !baseCssCls.has(c)) || sel.attrs.some(a => attrs.has(a) && a !== 'data-raw') || sel.ids.some(i => ids.has(i))) {
+          errors.push(`${label} matches selector (${sel.classes.join('.') || sel.attrs.join(',') || sel.ids.join(',')}) in lazy ${sheet} without requesting it`);
+          break;
+        }
+      }
+    }
+  }
+  if (errors.length) throw new Error('Lazy CSS coverage check failed:\n  ' + errors.slice(0, 20).join('\n  '));
+}
+function extractPlanUtilCss() {
+  const raw = fs.readFileSync(path.join(NEXT, 'src/app/plan.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const kept = [];
+  let cur = '', depth = 0, body = '', capture = false;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '{') {
+      if (depth === 0) {
+        const sel = cur.trim();
+        if (/^@(?:media|supports|container|layer)\b/.test(sel)) { cur = ''; continue; }
+        capture = sel && !sel.startsWith('@') && sel.split(',').every(p => UTIL_SEL_RX.test(p.trim()));
+        body = sel + '{';
+      } else if (capture) body += ch;
+      depth++; cur = '';
+    } else if (ch === '}') {
+      depth = Math.max(0, depth - 1);
+      if (capture) { body += ch; if (depth === 0) { kept.push(body.replace(/\s+/g, ' ').replace(/\s*([{:;,}])\s*/g, '$1')); capture = false; } }
+      cur = '';
+    } else if (depth === 0) cur += ch;
+    else if (capture) body += ch;
+  }
+  return kept.join('');
+}
+
 async function build() {
   writeEngines();
   fs.rmSync(DIST, { recursive: true, force: true });
-  const r = await esbuild.build({
-    entryPoints: { main: path.join(NEXT, 'src/main.js'), proof: path.join(NEXT, 'src/proof.js'), parts: path.join(NEXT, 'src/ui/index.js'), gallery: path.join(NEXT, 'src/gallery/main.jsx'),
-      'parts-css': path.join(NEXT, 'src/ui/parts.css'), 'gallery-css': path.join(NEXT, 'src/gallery/gallery.css'), 'shell-css': path.join(NEXT, 'src/app/shell.css'), 'plan-css': path.join(NEXT, 'src/app/plan.css'), 'mark-css': path.join(NEXT, 'src/app/mark.css'), 'class-css': path.join(NEXT, 'src/app/class.css'), 'todo-css': path.join(NEXT, 'src/app/todo.css'), 'focus-css': path.join(NEXT, 'src/app/focus/focus.css'), 'pages-css': path.join(NEXT, 'src/app/pages.css') },
+  const uiDir = path.join(NEXT, 'src/ui');
+  const uiSubs = ['controls.jsx', 'popups.jsx', 'overlay.jsx', 'cmdbar.jsx', 'services.jsx', 'icons.js', 'looks.js'];
+  const uiOwner = {};
+  for (const f of uiSubs) {
+    const src = fs.readFileSync(path.join(uiDir, f), 'utf8');
+    for (const m of src.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|var|class)\s+(\w+)/gm)) if (!uiOwner[m[1]]) uiOwner[m[1]] = f;
+    for (const m of src.matchAll(/^export\s*\{([^}]+)\}(?!\s*from)/gm)) for (const part of m[1].split(',')) {
+      const name = (part.split(/\s+as\s+/)[1] || part).trim(); if (name && !uiOwner[name]) uiOwner[name] = f;
+    }
+  }
+  const rewriteUiBarrel = (filePath, src) => {
+    if (path.dirname(filePath) === uiDir || !/from\s*['"][.\/]+ui\/(?:index\.js|services\.jsx)['"]/.test(src)) return src;
+    return src.replace(/import\s*\{([^}]+)\}\s*from\s*(['"])([.\/]+ui\/)(?:index\.js|services\.jsx)\2/g, (full, names, q, pre) => {
+      const groups = {};
+      for (const raw of names.split(',')) {
+        const s = raw.trim(); if (!s) continue;
+        const orig = s.split(/\s+as\s+/)[0].trim(), f = uiOwner[orig];
+        if (!f) return full;
+        (groups[f] ||= []).push(s);
+      }
+      return Object.entries(groups).map(([f, list]) => `import { ${list.join(', ')} } from ${q}${pre}${f}${q}`).join(';\n');
+    });
+  };
+  const sharedOpts = {
     // pdf.js's worker, as text, so the Beside drawer's Books can start it from a blob: address (it loads only when a book is opened).
     plugins: [{ name: 'lines-json', setup(b) {
       // The English area already ships with its screen. Ship only each translation's values, in the same key
@@ -763,19 +921,283 @@ async function build() {
           import { unpackArea } from '../../src/i18n/unpack-area.js';
           export default unpackArea(english, ${JSON.stringify(values)}, ${JSON.stringify(translated['@locale'] || null)});` };
       });
+    } }, { name: 'keys-strip', setup(b) {
+      // Runtime only needs key names, sides, kinds, formats and DB store names — not documentation prose (keys.js stays full on disk for tests and docs).
+      b.onLoad({ filter: /[\\/]next[\\/]src[\\/]shared[\\/]keys\.js$/ }, async a => {
+        const k = await import(require('url').pathToFileURL(a.path).href);
+        const sym = { students: 'S', planning: 'P', shared: 'H', work: 'W', pref: 'F', coord: 'C', cache: 'A', legacy: 'L', json: 'J', text: 'T' };
+        const enc = list => '[' + list.map(e => '[' + JSON.stringify(e[0]) + ',' + sym[e[1]] + ',' + sym[e[2]] + ',' + sym[e[3]] + ']').join(',') + ']';
+        const dbs = '{' + Object.entries(k.DATABASES).map(([n, d]) => JSON.stringify(n) + ':{version:' + d.version + ',side:' + sym[d.side] + ',stores:{' + Object.keys(d.stores).map(s => JSON.stringify(s) + ':1').join(',') + '}}').join(',') + '}';
+        const caches = '[' + k.CACHES.map(e => '[' + JSON.stringify(e[0]) + ',' + sym[e[1]] + ',' + sym[e[2]] + ']').join(',') + ']';
+        return { loader: 'js', contents:
+          'const S="students",P="planning",H="shared",W="work",F="pref",C="coord",A="cache",L="legacy",J="json",T="text";\n' +
+          'export const LOCAL=' + enc(k.LOCAL) + ';\n' +
+          'export const SESSION=' + enc(k.SESSION) + ';\n' +
+          'export const DATABASES=' + dbs + ';\n' +
+          'export const CACHES=' + caches + ';\n' +
+          'export function entryFor(key,list=LOCAL){let best=null;for(const e of list)if(e[0]===key||(e[0].endsWith(".")&&key.startsWith(e[0])&&(!best||e[0].length>best[0].length))){if(e[0]===key)return e;best=e;}return best;}\n' +
+          'export const toEntry=e=>e&&{name:e[0],side:e[1],kind:e[2],format:e[3]};\n' };
+      });
+    } }, { name: 'ui-barrel', setup(b) {
+      // Rewrite named imports from ui/index.js directly to their sub-modules so esbuild splitting doesn't bundle
+      // unused ui/services.jsx, ui/cmdbar.jsx or ui/popups.jsx into screens that only use controls/overlay/icons.
+      b.onLoad({ filter: /[\\/]next[\\/]src[\\/].*\.jsx?$/ }, a => {
+        if (path.dirname(a.path) === uiDir) return null;
+        const src = fs.readFileSync(a.path, 'utf8'), out = rewriteUiBarrel(a.path, src);
+        return out === src ? null : { contents: out, loader: a.path.endsWith('.jsx') ? 'jsx' : 'js' };
+      });
     } }, { name: 'pdf-worker', setup(b) {
       // The path is kept relative to the repository so the build is the same on every machine.
       b.onResolve({ filter: /^pdfjs-worker-text$/ }, () => ({ path: 'node_modules/pdfjs-dist/build/pdf.worker.min.js', namespace: 'pdfw' }));
       b.onLoad({ filter: /.*/, namespace: 'pdfw' }, a => ({ contents: fs.readFileSync(path.join(ROOT, a.path), 'utf8'), loader: 'text' }));
     } }],
     loader: { '.woff2': 'file', '.json': 'json', '.webp': 'file' }, assetNames: '[name]-[hash]',
-    outdir: DIST, bundle: true, splitting: true, format: 'esm', target: ['chrome109', 'safari16'], minify: !process.env.GS_NEXT_DEBUG,
-    chunkNames: 'chunk-[hash]', entryNames: '[name]', metafile: true, absWorkingDir: ROOT, legalComments: 'none', logLevel: 'warning',
+    outdir: DIST, bundle: true, format: 'esm', target: ['chrome109', 'safari16'], minify: !process.env.GS_NEXT_DEBUG,
+    entryNames: '[name]', absWorkingDir: ROOT, legalComments: 'none', logLevel: 'warning',
     // An array-valued define injects its initializer into every chunk. Only the language picker needs the list.
     jsxFactory: 'h', jsxFragment: 'Fragment', define: { __GS_LANGS_JSON__: JSON.stringify(JSON.stringify(langList())), __GS_DATA_V__: String(dataVersion()), __GS_APP_VERSION__: JSON.stringify(VERSION), __GS_GCID__: JSON.stringify(process.env.GCID || require('../site.json').googleClientId || ''),
       // where this copy lives and where it is moving to (site.json), only while a move is on, as build.js writes it for the current app
       __GS_MOVE__: (site => JSON.stringify(site.movingTo ? { address: site.address || '', movingTo: site.movingTo } : null))(require('../site.json')) },
+  };
+  // Build main, proof, and gallery in one splitting graph (with virtual:first-hub isolating main.js's first-load chunks)
+  // so proof and gallery share chunks with main and all four outputs stay in meta.json on the exact same budget population as main.
+  const mainEntries = { main: path.join(NEXT, 'src/main.js'), proof: path.join(NEXT, 'src/proof.js'), gallery: path.join(NEXT, 'src/gallery/main.jsx'),
+    'parts-css': path.join(NEXT, 'src/ui/parts.css'), 'gallery-css': path.join(NEXT, 'src/gallery/gallery.css'), 'shell-css': path.join(NEXT, 'src/app/shell.css'), 'plan-css': path.join(NEXT, 'src/app/plan.css'), 'mark-css': path.join(NEXT, 'src/app/mark.css'), 'class-css': path.join(NEXT, 'src/app/class.css'), 'todo-css': path.join(NEXT, 'src/app/todo.css'), 'focus-css': path.join(NEXT, 'src/app/focus/focus.css'), 'pages-css': path.join(NEXT, 'src/app/pages.css') };
+  const cssStubPlugin = { name: 'css-stub', setup(b) {
+    b.onResolve({ filter: /^virtual:css-map$/ }, () => ({ path: 'virtual:css-map', namespace: 'cssmap' }));
+    b.onLoad({ filter: /.*/, namespace: 'cssmap' }, () => ({ contents: 'export const CSS_ORDER=[],LAZY_CSS=[],CSS_FILES={},CHUNK_CSS={},PART_CSS={};', loader: 'js' }));
+  } };
+  // Pass 1 (in-memory): find the exact set of source modules statically loaded by main.js so we can route lazy chunks'
+  // static imports of those modules through one shared hub, collapsing ~40 tiny first-load chunks into ~11 files.
+  const probe = await esbuild.build({ ...sharedOpts, plugins: [...sharedOpts.plugins, cssStubPlugin], entryPoints: mainEntries, splitting: true, chunkNames: 'chunk-[hash]', metafile: true, write: false });
+  // Derive content-hashed filenames for lazy route CSS and fail-closed CHUNK_CSS / PART_CSS maps from the actual module graph.
+  const crypto = require('crypto');
+  const cssFiles = {};
+  for (const name of LAZY_CSS) {
+    const f = probe.outputFiles.find(x => path.basename(x.path) === name + '.css');
+    const hash = crypto.createHash('sha256').update(f.contents).digest('hex').slice(0, 8);
+    cssFiles[name] = name + '-' + hash + '.css';
+  }
+  const planUtilCss = extractPlanUtilCss();
+  const baseCssCls = new Set();
+  for (const sel of parseCssSelectors(planUtilCss)) for (const c of sel.classes) baseCssCls.add(c);
+  for (const rel of EAGER_CSS_SRC) {
+    for (const sel of parseCssSelectors(fs.readFileSync(path.join(NEXT, rel), 'utf8'))) for (const c of sel.classes) baseCssCls.add(c);
+  }
+  const lazySels = Object.fromEntries(LAZY_CSS.map(n => [n, parseCssSelectors(fs.readFileSync(path.join(NEXT, LAZY_CSS_SRC[n]), 'utf8'))]));
+  const lazyHeadClasses = Object.fromEntries(LAZY_CSS.map(n => [n, new Set(lazySels[n].flatMap(s => s.headClasses))]));
+  const routerSrc = fs.readFileSync(path.join(NEXT, 'src/app/router.js'), 'utf8');
+  const parseRouterMap = varName => {
+    const m = new RegExp('export const ' + varName + '\\s*=\\s*\\{([\\s\\S]*?)\\n\\};').exec(routerSrc), out = {};
+    for (const row of m[1].matchAll(/(\w+)\s*:\s*\(\)\s*=>\s*import\(\s*['"]([^'"]+)['"]\s*\)/g)) out[row[1]] = row[2];
+    return out;
+  };
+  const partsMap = parseRouterMap('PARTS'), chunksMap = parseRouterMap('CHUNKS');
+  const AREA_SHEET = [
+    [/^next\/src\/app\/plan\//, 0], [/^next\/src\/app\/screens\/(?:calendar|lesson|present|library)/, 0],
+    [/^next\/src\/app\/mark\//, 1], [/^next\/src\/app\/screens\/mark/, 1],
+    [/^next\/src\/app\/class\//, 2], [/^next\/src\/app\/screens\/class/, 2],
+    [/^next\/src\/app\/screens\/todo/, 3],
+  ];
+  const collectReachable = (metaOuts, startChunk, stopSet, firstSet, firstInps) => {
+    const visited = new Set(), files = new Set();
+    const walk = c => {
+      if (!c || visited.has(c) || firstSet.has(c)) return;
+      visited.add(c);
+      const o = metaOuts[c]; if (!o) return;
+      for (const inp of Object.keys(o.inputs || {})) if (!inp.includes(':') && !firstInps.has(inp)) files.add(inp);
+      for (const imp of o.imports || []) {
+        if (!imp.path.endsWith('.js')) continue;
+        if (imp.kind === 'dynamic-import' && stopSet.has(imp.path)) continue;
+        walk(imp.path);
+      }
+    };
+    walk(startChunk);
+    return files;
+  };
+  const deriveCssMaps = () => {
+    const outs = probe.metafile.outputs, firstSet = new Set(['dist/main.js']);
+    { const w = k => { const o = outs[k]; if (!o) return; for (const imp of o.imports || []) if (imp.kind === 'import-statement' && !firstSet.has(imp.path)) { firstSet.add(imp.path); w(imp.path); } }; w('dist/main.js'); }
+    const firstInps = new Set();
+    for (const c of firstSet) for (const inp of Object.keys(outs[c]?.inputs || {})) if (!inp.includes(':')) firstInps.add(inp);
+    const baseDom = { cls: new Set(['i']), attrs: new Set(['data-raw']), ids: new Set() };
+    for (const inp of firstInps) {
+      if (!inp.startsWith('next/src/') || !/\.(?:js|jsx)$/.test(inp)) continue;
+      const e = extractEmittedDom(fs.readFileSync(path.join(ROOT, inp), 'utf8'));
+      e.cls.forEach(x => baseDom.cls.add(x)); e.attrs.forEach(x => baseDom.attrs.add(x)); e.ids.forEach(x => baseDom.ids.add(x));
+    }
+    const entryToChunk = new Map();
+    for (const [f, o] of Object.entries(outs)) if (o.entryPoint) entryToChunk.set(o.entryPoint.replace(/\\/g, '/'), f);
+    const resolveRel = rel => path.relative(ROOT, path.resolve(NEXT, 'src/app', rel)).replace(/\\/g, '/');
+    const stopSet = new Set([...Object.values(partsMap), ...Object.values(chunksMap)].map(r => entryToChunk.get(resolveRel(r))).filter(Boolean));
+    const forEntries = map => {
+      const res = {};
+      for (const [key, rel] of Object.entries(map)) {
+        const start = entryToChunk.get(resolveRel(rel)); if (!start) continue;
+        const files = collectReachable(outs, start, stopSet, firstSet, firstInps);
+        const cls = new Set(), prefixes = new Set(), attrs = new Set(), ids = new Set();
+        let mask = 0;
+        for (const f of files) {
+          if (!f.startsWith('next/src/') || !/\.(?:js|jsx)$/.test(f) || f.endsWith('engines/slidecss.js')) continue;
+          for (const [rx, li] of AREA_SHEET) if (rx.test(f)) mask |= (1 << li);
+          const e = extractEmittedDom(fs.readFileSync(path.join(ROOT, f), 'utf8'));
+          e.cls.forEach(x => cls.add(x)); e.prefixes.forEach(x => prefixes.add(x)); e.attrs.forEach(x => attrs.add(x)); e.ids.forEach(x => ids.add(x));
+        }
+        const allCls = new Set([...baseDom.cls, ...cls]), allAttrs = new Set([...baseDom.attrs, ...attrs]), allIds = new Set([...baseDom.ids, ...ids]);
+        for (let li = 0; li < LAZY_CSS.length; li++) {
+          if (mask & (1 << li)) continue;
+          const sheet = LAZY_CSS[li], owned = lazyHeadClasses[sheet];
+          // Fail closed: any root class token, dynamic prefix matching a root class, or complete selector -> load sheet.
+          let hit = false;
+          for (const c of cls) if (owned.has(c) && !baseCssCls.has(c)) { hit = true; break; }
+          if (!hit) for (const p of prefixes) for (const c of owned) if (c.startsWith(p) && !baseCssCls.has(c)) { hit = true; break; }
+          if (!hit) for (const sel of lazySels[sheet]) {
+            if (!sel.classes.length && !sel.attrs.length && !sel.ids.length) continue;
+            if (!sel.classes.every(c => allCls.has(c)) || !sel.attrs.every(a => allAttrs.has(a)) || !sel.ids.every(i => allIds.has(i))) continue;
+            if (sel.classes.some(c => cls.has(c) && !baseCssCls.has(c)) || sel.attrs.some(a => attrs.has(a) && a !== 'data-raw') || sel.ids.some(i => ids.has(i))) { hit = true; break; }
+          }
+          if (hit) mask |= (1 << li);
+        }
+        if (mask) res[key] = mask;
+      }
+      return res;
+    };
+    return { chunkCss: forEntries(chunksMap), partCss: forEntries(partsMap), baseDom };
+  };
+  const { chunkCss, partCss, baseDom } = deriveCssMaps();
+  const cssMapSource = 'export const CSS_ORDER=' + JSON.stringify(CSS_ORDER) + ';\n' +
+    'export const LAZY_CSS=' + JSON.stringify(LAZY_CSS) + ';\n' +
+    'export const CSS_FILES=' + JSON.stringify(cssFiles) + ';\n' +
+    'export const CHUNK_CSS=' + JSON.stringify(chunkCss) + ';\n' +
+    'export const PART_CSS=' + JSON.stringify(partCss) + ';\n';
+  const cssMapPlugin = { name: 'css-map', setup(b) {
+    b.onResolve({ filter: /^virtual:css-map$/ }, () => ({ path: 'virtual:css-map', namespace: 'cssmap' }));
+    b.onLoad({ filter: /.*/, namespace: 'cssmap' }, () => ({ contents: cssMapSource, loader: 'js' }));
+  } };
+  const firstFiles = new Set();
+  {
+    const outs = probe.metafile.outputs, seen = new Set(['dist/main.js']);
+    const walk = k => {
+      const o = outs[k]; if (!o) return;
+      for (const inp of Object.keys(o.inputs || {})) if (!inp.endsWith('next/src/main.js') && !inp.includes(':')) firstFiles.add(path.resolve(ROOT, inp));
+      for (const imp of o.imports || []) if (imp.kind === 'import-statement' && !seen.has(imp.path)) { seen.add(imp.path); walk(imp.path); }
+    };
+    walk('dist/main.js');
+  }
+  // Map every static import from non-first files into firstFiles to a single virtual hub module (preserving live ESM bindings and tree-shaking).
+  const hubExports = new Map();
+  let hubSeq = 0;
+  const hubFor = abs => { let e = hubExports.get(abs); if (!e) { e = { id: 'f' + (++hubSeq), named: new Set(), ns: false, def: false }; hubExports.set(abs, e); } return e; };
+  const resolveImport = (fromFile, spec) => {
+    if (spec.startsWith('.')) {
+      const base = path.resolve(path.dirname(fromFile), spec);
+      for (const cand of [base, base + '.js', base + '.jsx', path.join(base, 'index.js')]) if (fs.existsSync(cand) && fs.statSync(cand).isFile()) return cand;
+      return null;
+    }
+    if (spec === 'preact' || spec === 'preact/hooks' || spec === 'preact/compat') {
+      const sub = spec === 'preact' ? 'dist/preact.mjs' : spec === 'preact/hooks' ? 'hooks/dist/hooks.mjs' : 'compat/dist/compat.mjs';
+      const p = path.join(ROOT, 'node_modules/preact', sub);
+      return fs.existsSync(p) ? p : null;
+    }
+    return null;
+  };
+  const rewriteToHub = (filePath, src) => src.replace(/^import\s+([^\n;]+?)\s+from\s+(['"])([^'"]+)\2\s*;?/gm, (full, clause, q, spec) => {
+    const target = resolveImport(filePath, spec);
+    if (!target || !firstFiles.has(target)) return full;
+    const c = clause.trim(), e = hubFor(target), specs = [];
+    if (c.startsWith('* as ')) {
+      e.ns = true;
+      specs.push(`${e.id}_ns as ${c.slice(5).trim()}`);
+    } else if (c.startsWith('{')) {
+      for (const raw of c.slice(1, -1).split(',')) {
+        const s = raw.trim(); if (!s) continue;
+        const [orig, alias] = s.split(/\s+as\s+/).map(x => x.trim());
+        e.named.add(orig);
+        specs.push(`${e.id}_${orig} as ${alias || orig}`);
+      }
+    } else {
+      const comma = c.indexOf(',');
+      const defName = (comma < 0 ? c : c.slice(0, comma)).trim();
+      e.def = true;
+      specs.push(`${e.id}_def as ${defName}`);
+      if (comma >= 0) {
+        const rest = c.slice(comma + 1).trim();
+        if (rest.startsWith('* as ')) { e.ns = true; specs.push(`${e.id}_ns as ${rest.slice(5).trim()}`); }
+        else if (rest.startsWith('{')) for (const raw of rest.slice(1, -1).split(',')) {
+          const s = raw.trim(); if (!s) continue;
+          const [orig, alias] = s.split(/\s+as\s+/).map(x => x.trim());
+          e.named.add(orig);
+          specs.push(`${e.id}_${orig} as ${alias || orig}`);
+        }
+      }
+    }
+    return `import { ${specs.join(', ')} } from "virtual:first-hub";`;
   });
+  const rewritten = new Map(), mainAbs = path.resolve(NEXT, 'src/main.js'), keysAbs = path.resolve(NEXT, 'src/shared/keys.js');
+  for (const inp of Object.keys(probe.metafile.inputs || {})) {
+    if (inp.includes(':') || !/\.(?:js|jsx)$/.test(inp) || !inp.startsWith('next/src/')) continue;
+    const abs = path.resolve(ROOT, inp);
+    if (abs === keysAbs || !fs.existsSync(abs)) continue;
+    const orig = fs.readFileSync(abs, 'utf8');
+    let out = rewriteUiBarrel(abs, orig);
+    if (!firstFiles.has(abs) && abs !== mainAbs) out = rewriteToHub(abs, out);
+    else if (abs === mainAbs) out = 'import "virtual:first-hub";\n' + out;
+    if (out !== orig) rewritten.set(abs, out);
+  }
+  const hubLines = [];
+  for (const [abs, e] of hubExports) {
+    const spec = JSON.stringify(abs);
+    if (e.ns) hubLines.push(`export * as ${e.id}_ns from ${spec};`);
+    if (e.def) hubLines.push(`export { default as ${e.id}_def } from ${spec};`);
+    if (e.named.size) hubLines.push(`export { ${[...e.named].map(n => `${n} as ${e.id}_${n}`).join(', ')} } from ${spec};`);
+  }
+  const hubSource = hubLines.join('\n');
+  const hubPlugin = { name: 'first-hub', setup(b) {
+    b.onResolve({ filter: /^virtual:first-hub$/ }, () => ({ path: 'virtual:first-hub', namespace: 'firsthub' }));
+    b.onLoad({ filter: /[\\/]next[\\/]src[\\/].*\.jsx?$/ }, a => {
+      const out = rewritten.get(path.resolve(a.path));
+      return out != null ? { contents: out, loader: a.path.endsWith('.jsx') ? 'jsx' : 'js' } : null;
+    });
+    b.onLoad({ filter: /.*/, namespace: 'firsthub' }, () => ({ contents: hubSource, loader: 'js', resolveDir: ROOT }));
+  } };
+  const mainPlugins = sharedOpts.plugins.filter(p => p.name !== 'ui-barrel');
+  mainPlugins.splice(2, 0, hubPlugin, cssMapPlugin);
+  const r = await esbuild.build({
+    ...sharedOpts,
+    plugins: mainPlugins,
+    entryPoints: mainEntries,
+    splitting: true, chunkNames: 'chunk-[hash]', metafile: true,
+  });
+  // Independent build-time CSS coverage verification against the final emitted bundle graph.
+  {
+    const outs = r.metafile.outputs, firstSet = new Set(['dist/main.js']);
+    { const w = k => { const o = outs[k]; if (!o) return; for (const imp of o.imports || []) if (imp.kind === 'import-statement' && !firstSet.has(imp.path)) { firstSet.add(imp.path); w(imp.path); } }; w('dist/main.js'); }
+    const firstInps = new Set();
+    for (const c of firstSet) for (const inp of Object.keys(outs[c]?.inputs || {})) if (!inp.includes(':')) firstInps.add(inp);
+    const readSrcs = set => [...set].filter(f => f.startsWith('next/src/') && /\.(?:js|jsx)$/.test(f) && !f.endsWith('engines/slidecss.js')).map(f => ({ file: f, src: fs.readFileSync(path.join(ROOT, f), 'utf8') }));
+    const entryToChunk = new Map();
+    for (const [f, o] of Object.entries(outs)) if (o.entryPoint) entryToChunk.set(o.entryPoint.replace(/\\/g, '/'), f);
+    const resolveRel = rel => path.relative(ROOT, path.resolve(NEXT, 'src/app', rel)).replace(/\\/g, '/');
+    const stopSet = new Set([...Object.values(partsMap), ...Object.values(chunksMap)].map(rel => entryToChunk.get(resolveRel(rel))).filter(Boolean));
+    const entries = [];
+    for (const [kind, map, cssMask] of [['CHUNKS', chunksMap, chunkCss], ['PARTS', partsMap, partCss]]) {
+      for (const [k, rel] of Object.entries(map)) {
+        const start = entryToChunk.get(resolveRel(rel)); if (!start) continue;
+        entries.push({ label: `${kind}.${k}`, mask: cssMask[k] || 0, sources: readSrcs(collectReachable(outs, start, stopSet, firstSet, firstInps)) });
+      }
+    }
+    verifyCssCoverage({ lazyHeadClasses, lazySels, baseCssCls, baseDom, bootSources: readSrcs(firstInps), entries });
+  }
+  for (const name of LAZY_CSS) {
+    const srcPath = path.join(DIST, name + '.css'), dstPath = path.join(DIST, cssFiles[name]);
+    const actualHash = crypto.createHash('sha256').update(fs.readFileSync(srcPath)).digest('hex').slice(0, 8);
+    if (name + '-' + actualHash + '.css' !== cssFiles[name]) throw new Error('Lazy CSS hash drift for ' + name);
+    fs.renameSync(srcPath, dstPath);
+    const oldKey = 'dist/' + name + '.css', newKey = 'dist/' + cssFiles[name];
+    if (r.metafile.outputs[oldKey]) { r.metafile.outputs[newKey] = r.metafile.outputs[oldKey]; delete r.metafile.outputs[oldKey]; }
+  }
+  const rp = await esbuild.build({ ...sharedOpts, entryPoints: { parts: path.join(NEXT, 'src/ui/index.js') }, metafile: true });
+  Object.assign(r.metafile.outputs, rp.metafile.outputs);
   // Each language's chunk with its letters written as themselves, not as \\u escapes: about 10 KB smaller squeezed. Only these
   // chunks: done for the whole app it makes some screens larger. A module is always read as UTF-8, so the letters arrive whole.
   for (const [f, o] of Object.entries(r.metafile.outputs)) {
@@ -798,11 +1220,13 @@ async function build() {
   const look = '<script>(function(){var L=' + JSON.stringify(tokens.LOOKS) + ',v=null;try{v=JSON.parse(localStorage.getItem("gs.look"))}catch(e){}if(L.indexOf(v)<0){var d=null;try{d=JSON.parse(localStorage.getItem("gs.theme"))}catch(e){}v=d==="dark"?"midnight":' + JSON.stringify(tokens.DEFAULT_LOOK) + '}document.documentElement.dataset.look=v})()</script>\n';
   // Settings > Display > Phone layout off (gs.phone "0", as the current app keeps it): a phone lays the page out as a computer would.
   const PHONE_VIEW = '<script>try{if(localStorage.getItem("gs.phone")==="0"&&Math.min(screen.width,screen.height)<600)document.querySelector("meta[name=viewport]").content="width=1100"}catch(e){}</script>\n';
-  const partsPage = (title, entry, css, style, body) => '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="data:,"><title>' + title + '</title>\n' +
+  const partsPage = (title, entry, css, style, body, utilCss = '') => '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="data:,"><title>' + title + '</title>\n' +
     '<script>' + sample + '</script>\n' + look + (entry === 'main' ? PHONE_VIEW : '') +
-    '<link rel="stylesheet" href="dist/tokens.css"><link rel="stylesheet" href="dist/parts-css.css">' + css.map(c => '<link rel="stylesheet" href="dist/' + c + '.css">').join('') + (style ? '<style>' + style + '</style>' : '') + '\n' +
+    '<link rel="stylesheet" href="dist/tokens.css"><link rel="stylesheet" href="dist/parts-css.css">' +
+    css.map(c => (c === 'shell-css' && utilCss ? '<link rel="stylesheet" href="dist/' + c + '.css"><style id="gs-util">' + utilCss + '</style>' : '<link rel="stylesheet" href="dist/' + c + '.css">')).join('') +
+    (style ? '<style>' + style + '</style>' : '') + '\n' +
     '<script type="module" src="dist/' + entry + '.js"></script></head><body>' + body + '</body></html>\n';
-  fs.writeFileSync(path.join(OUT, 'index.html'), partsPage('Grading Studio', 'main', ['shell-css', 'plan-css', 'mark-css', 'class-css', 'todo-css', 'focus-css', 'pages-css'], '.wrap{max-width:640px;margin:0 auto;padding:48px 16px}h1{font-size:var(--t5);margin:0 0 12px}.wrap p{color:var(--mute)}.state{color:var(--ink);border-top:1px solid var(--line);padding-top:12px}', '<div id="app"></div>').replace('<link rel="icon" href="data:,">', () => rootHead()));
+  fs.writeFileSync(path.join(OUT, 'index.html'), partsPage('Grading Studio', 'main', ['shell-css', 'focus-css', 'pages-css'], '.wrap{max-width:640px;margin:0 auto;padding:48px 16px}h1{font-size:var(--t5);margin:0 0 12px}.wrap p{color:var(--mute)}.state{color:var(--ink);border-top:1px solid var(--line);padding-top:12px}', '<div id="app"></div>', planUtilCss).replace('<link rel="icon" href="data:,">', () => rootHead()));
   fs.writeFileSync(path.join(OUT, 'gallery.html'), partsPage('Parts gallery', 'gallery', ['gallery-css'], '', '<div id="app"></div>'));
   fs.writeFileSync(path.join(OUT, 'proof.html'), page('Saved-work proof', 'proof', '<p>Saved-work proof page. Used by the checks, not by teachers.</p>'));
   fs.writeFileSync(path.join(OUT, 'planner.html'), PLANNER_PAGE);
@@ -812,5 +1236,5 @@ async function build() {
   const sizes = Object.entries(r.metafile.outputs).map(([f, o]) => path.basename(f) + ' ' + (o.bytes / 1024).toFixed(1) + ' KB').join(', ');
   console.log('new app: ' + sizes);
 }
-module.exports = { writeEngines };
+module.exports = { writeEngines, parseCssSelectors, extractEmittedDom, verifyCssCoverage };
 if (require.main === module) build().catch(e => { console.error(e); process.exit(1); });
