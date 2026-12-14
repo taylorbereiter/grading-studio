@@ -88,3 +88,15 @@ test('the last paper can supply an example only while its saved copy is unchange
   values['gsc.forgot.draft'] = '3';
   assert.equal(work.exampleWork(), null);
 });
+
+test('an unsaved paper reopened from memory gives up each view lock exactly once', async () => {
+  const batch = { id: 'draft' }, released = [];
+  const leave = work.setOpenWork(batch, async () => false, () => released.push(1));
+  await assert.rejects(leave(), /not saved/);
+  assert.deepEqual(released, []);
+  const close = work.setOpenWork(batch, async () => true, () => released.push(2));
+  assert.deepEqual(released, [1]);
+  await close();
+  await leave();
+  assert.deepEqual(released, [1, 2]);
+});

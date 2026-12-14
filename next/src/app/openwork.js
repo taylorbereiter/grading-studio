@@ -9,7 +9,11 @@ export const closingWork = () => !!current?.closing;
 
 export function setOpenWork(batch, save, unlock) {
   last = null;
+  const previous = current;
   const screen = current = batch && { batch, save, unlock };
+  // A failed close can reopen its unsaved batch from memory. The new
+  // screen already holds the paper, so give up the previous share now.
+  previous?.unlock?.();
   if (!screen) return;
   return async () => {
     if (current !== screen) return;
@@ -36,8 +40,8 @@ export async function flushOpen() {
   try {
     finishing = save(screen);
     await finishing;
-    screen.unlock?.();
     if (current !== screen) return;
+    screen.unlock?.();
     const { id, seen, opened } = screen.batch;
     last = { id, seen, opened };
     current = null;
