@@ -450,5 +450,6 @@
  "prefs.ai_all": "Assistants et leurs liens…",
  "prefs.su_see": "La lire d’abord",
  "prefs.su_see_h": "La consigne pour votre assistant",
- "prefs.su_file": "Choisir un fichier…"
+ "prefs.su_file": "Choisir un fichier…",
+ "prefs.su_file_hint": "Un fichier Markdown (.md), .json ou .txt convient, tant que le bloc de configuration s’y trouve."
 }

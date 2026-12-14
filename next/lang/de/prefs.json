@@ -451,5 +451,6 @@
  "prefs.ai_all": "Assistenten und ihre Links…",
  "prefs.su_see": "Zuerst lesen",
  "prefs.su_see_h": "Der Prompt für Ihren Assistenten",
- "prefs.su_file": "Datei wählen…"
+ "prefs.su_file": "Datei wählen…",
+ "prefs.su_file_hint": "Eine Markdown-Datei (.md), eine .json- oder eine .txt-Datei geht, solange der Einrichtungsblock darin steht."
 }

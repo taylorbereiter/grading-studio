@@ -451,5 +451,6 @@
  "prefs.ai_all": "Asistentes y sus enlaces…",
  "prefs.su_see": "Leerla primero",
  "prefs.su_see_h": "La instrucción para tu asistente",
- "prefs.su_file": "Elegir un archivo…"
+ "prefs.su_file": "Elegir un archivo…",
+ "prefs.su_file_hint": "Sirve un archivo Markdown (.md), .json o .txt, siempre que lleve dentro el bloque de configuración."
 }

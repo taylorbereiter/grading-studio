@@ -310,23 +310,42 @@ const STP_STUDENT = /^(students?|student_?(names|list|data|info)|rosters?|class_
 // src/setupin.js
 const stpCount = v => Array.isArray(v) ? v.length : stpObj(v) ? Object.keys(v).length : v == null || v === '' ? 0 : 1;
 // src/setupin.js
+function stpCloseAt(s, i) {
+  let d = 0, q = false;
+  for (let k = i; k < s.length; k++) {
+    const c = s[k];
+    if (q) { if (c === '\\') k++; else if (c === '"' || c === '\u201d') q = false; continue; }
+    if (c === '"' || c === '\u201c') q = true;
+    else if (c === '{') d++;
+    else if (c === '}' && --d === 0) return k + 1;
+  }
+  return -1;
+}
+// src/setupin.js
 function stpParse(text) {
-  text = String(text || '');
+  text = String(text || '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
   if (!text.trim()) return { err: 'Nothing to read yet. Paste the setup text first.' };
   if (text.length > STP_MAX) return { err: 'That is too long to be a setup. A setup is a few pages of text at most.' };
-  const tries = [];
-  for (const m of text.matchAll(/```[a-zA-Z0-9]*\s*\n?([\s\S]*?)```/g)) tries.push(m[1]);
-  const a = text.indexOf('{'), b = text.lastIndexOf('}');
-  if (a >= 0 && b > a) tries.push(text.slice(a, b + 1));
-  const loose = s => s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/,(\s*[}\]])/g, '$1');
+  const tries = [], one = t => { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) tries.push(t.slice(a, b + 1)); };
+  // the block itself: from the { before "gradingStudioSetup" to its matching }, wherever it sits
+  for (const m of text.matchAll(/["\u201c]gradingStudioSetup["\u201d]/g)) {
+    for (let i = text.lastIndexOf('{', m.index), n = 0; i >= 0 && n < 40; i = text.lastIndexOf('{', i - 1), n++) {
+      const e = stpCloseAt(text, i); if (e > m.index) { tries.push(text.slice(i, e)); break; }
+    }
+  }
+  // code fences that start a line (``` or ~~~, any info string), then inline fences, then the whole text
+  for (const m of text.matchAll(/^[ \t]*(`{3,}|~{3,})[^\n]*\n([\s\S]*?)^[ \t]*\1[ \t]*$/gm)) one(m[2]);
+  for (const m of text.matchAll(/```[a-zA-Z0-9]*\s*\n?([\s\S]*?)```/g)) one(m[1]);
+  one(text);
+  const loose = s => s.replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/,(\s*[}\]])/g, '$1');
   let seen = false;
   for (const t of tries) for (const s of [t, loose(t)]) {
-    let j; try { j = JSON.parse(s.slice(s.indexOf('{'))); } catch { continue; }
+    let j; try { j = JSON.parse(s); } catch { continue; }
     if (!stpObj(j)) continue;
     seen = true;
     if (j.gradingStudioSetup != null) return { j };
   }
-  return { err: seen ? 'That text isn’t a Grading Studio setup: it has no "gradingStudioSetup" line. Ask your assistant for the setup block again, using the prompt above.' : 'No setup found in that text. A setup starts with { and ends with }. If your assistant cut it short, ask it for the whole block again.' };
+  return { err: seen ? 'That text isn\u2019t a Grading Studio setup: it has no "gradingStudioSetup" line. Ask your assistant for the setup block again, using the prompt above.' : 'No setup found in that text. A setup starts with { and ends with }. If your assistant cut it short, ask it for the whole block again.' };
 }
 // src/setupin.js
 const STP_DAYS = { mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2, wed: 3, weds: 3, wednesday: 3, thu: 4, thur: 4, thurs: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6, sun: 0, sunday: 0 };
@@ -812,7 +831,7 @@ RULES
 2. Start from what you already know about me: this conversation, your memory of earlier ones, and any files or notes I have shared. Do not ask me for something you already know.
 3. Then ask me only for what is missing, two or three questions at a time, in plain words. If I say "skip" or don't know, leave that part out. Every part is optional.
 4. Never invent or guess a date, a time, a weight or a boundary. Leave out what you don't know: the app keeps its own setting for anything missing.
-5. When you have what you need, tell me in a few plain sentences what the setup says and ask if it is right. After I agree, reply with the setup as ONE code block of JSON, with nothing after it.
+5. When you have what you need, tell me in a few plain sentences what the setup says and ask if it is right. After I agree, reply with the setup as ONE code block of JSON, with nothing after it. If you can make files, you may give it instead as a Markdown file (.md) that I upload: any headings and notes you like, and the same ONE code block of JSON, marked json, with no other code block of JSON in the file.
 
 WHAT TO FIND OUT
 - My classes: each one's name as I want to see it, the days and times it meets, and its page in my school's system if I have the link. Give two sections of the same course the same "course" (like "English 12"): they share a lesson deck and are linked, so an assignment and its strong examples can be shared between them.
