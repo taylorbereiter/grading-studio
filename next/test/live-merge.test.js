@@ -132,6 +132,8 @@ test('the first edit of a legacy score is never treated as a fork from blank', (
   const b = edit(null, 'phone', r => { r.g.points = '5'; });
   for (const [x, y] of [[a, b], [b, a]]) {
     assert.equal(live.joinStudent(x, y, [undefined]), null);
+    assert.equal(live.joinStudent(x, y, [{ ...blank(), v: {}, g: { at: 1 } }]), null,
+      'an older record with no vector is not evidence of blank ancestry');
     assert.equal(merge.mergeWork({ s: { fixture: x } }, { s: { fixture: y } }).ask.length, 1);
   }
 });

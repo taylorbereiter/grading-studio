@@ -30,8 +30,8 @@ export function validStudent(r) {
 function fork(a, b, base) {
   // A legacy hash is evidence of a previous record. An empty slot in
   // one device's history cannot tell us which fields were cleared there.
-  if (!base && [...keys(a, b)].some(k => k.startsWith('~'))) return false;
   const v = vector(base);
+  if (!Object.keys(v).length && [...keys(a, b)].some(k => k.startsWith('~'))) return false;
   let left = false, right = false;
   for (const k of keys(a, b, v)) {
     const x = a[k] || 0, y = b[k] || 0;
