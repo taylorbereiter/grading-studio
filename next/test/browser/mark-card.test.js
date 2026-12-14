@@ -57,9 +57,6 @@ function edges(at, typing) {
 for (const zoom of [1.37, 1, 2]) test('touch cards stay on the paper at ' + Math.round(100 * zoom) + '%', async () => {
   const p = await paper(h, sizes[3], false, zoom);
   try {
-    await p.waitForFunction(() => localStorage.getItem('gs.openSeen') || document.querySelector('[data-repx]'));
-    if (await p.$('[data-repx]')) await p.tap('[data-repx]');
-    await p.waitForSelector('.mk-opened', { hidden: true });
     assert.ok((await p.$eval('[data-zoom0]', el => el.textContent)).includes(String(Math.round(100 * zoom))));
     for (const size of [sizes[3], ...sizes.slice(0, 3), small]) {
       await resize(p, size);
