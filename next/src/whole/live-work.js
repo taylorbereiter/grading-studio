@@ -164,8 +164,8 @@ function listen(link, ui, enabled, syncSoon) {
   };
 }
 
-export function pokeLive() {
-  try { connection?.link?.poke?.(); } catch (e) { console.warn(e); }
+export function pokeLive(signal) {
+  try { connection?.link?.poke?.(signal); } catch (e) { console.warn(e); }
 }
 export async function startLive(enabled, syncSoon) {
   if (connection || !marking() || !enabled()) return;

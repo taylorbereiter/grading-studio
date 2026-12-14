@@ -57,7 +57,7 @@ async function checkFiles() {
   const files = result?.files?.filter(f => f.name === SYNC_NAME);
   const file = syncListing({ ...result, files });
   if (!file || file.id !== S.file?.id) throw new Error('Changed Drive listing');
-  const signal = result.files.filter(f => f.name === name).map(f => f.id + ':' + f.version).sort().join(',');
+  const signal = result.files.filter(f => f.name === name).map(f => f.id + ':' + f.version);
   return { version: syncRevision(files[0].version), signal };
 }
 async function read(check) {
@@ -255,7 +255,11 @@ async function poll() {
     if (signal !== undefined) {
       // The initial listing commonly contains our own offer. The link
       // is already searching then. Don't restart it on that first sight.
-      if (signalSeen !== undefined && signal !== signalSeen || v !== checked) pokeLive();
+      if (v !== checked) pokeLive();
+      else if (signalSeen) {
+        const fresh = signal.filter(x => !signalSeen.includes(x));
+        if (fresh.length || signal.length !== signalSeen.length) pokeLive(fresh.length === 1 ? fresh[0] : undefined);
+      }
       signalSeen = signal;
     }
     if (v !== checked) { clock.activity(); syncNow(); }
