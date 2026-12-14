@@ -34,7 +34,7 @@
  "dictate.start": "Dicter",
  "dictate.stop": "Arrêter la dictée",
  "dictate.listening": "À l’écoute",
- "dictate.failed": "La dictée s’est arrêtée. Vérifiez que le navigateur a le droit d’utiliser le micro.",
+ "dictate.failed": "Dictée arrêtée. Vous pouvez utiliser le micro du clavier.",
  "file.from_computer": "Depuis cet ordinateur",
  "file.from_drive_pick": "Depuis Google Drive",
  "file.link": "Lien",

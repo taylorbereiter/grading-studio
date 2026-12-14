@@ -34,7 +34,7 @@
  "dictate.start": "받아쓰기",
  "dictate.stop": "받아쓰기 중지",
  "dictate.listening": "듣는 중",
- "dictate.failed": "받아쓰기가 멈췄어요. 브라우저가 마이크를 쓸 수 있는지 확인하세요.",
+ "dictate.failed": "받아쓰기가 멈췄어요. 키보드의 마이크를 사용할 수 있어요.",
  "file.from_computer": "이 컴퓨터에서",
  "file.from_drive_pick": "Google Drive에서",
  "file.from_drive": "Google 드라이브",

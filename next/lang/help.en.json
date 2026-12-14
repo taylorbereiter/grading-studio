@@ -84,7 +84,7 @@
  "help.scan_split_w": "scanner pdf photocopier pages separate paper handwritten",
  "help.tools_q": "What are the marking tools?",
  "help.tools_a1": "The strip down the left edge of the paper has Select, Pen, Highlight, Circle, Text, Comment, Check and Eraser, then Undo and Redo. Point at a tool for its name and its key.",
- "help.tools_a2": "A right-click on the paper offers almost any tool for one use, so the tool you are on stays picked.",
+ "help.tools_a2": "Tap Stamps and stickers, then the paper, or right-click to use a tool once. Your current tool stays selected.",
  "help.tools_a3": "Press **?** for every key.",
  "help.tools_w": "pen highlighter draw write annotate circle eraser undo keys shortcuts",
  "help.comment_q": "How do I write a comment on the paper?",

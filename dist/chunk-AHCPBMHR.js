@@ -1,0 +1,1 @@
+var o={touch:!1,micTouch:!1},u=()=>o.touch&&document.activeElement?.matches("input,textarea,[contenteditable=true]");function c(t,e){o.touch||t.focus(e)}var n=t=>({focus:e=>c(t,e)});export{o as a,u as b,c,n as d};

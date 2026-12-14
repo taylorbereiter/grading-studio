@@ -127,8 +127,9 @@ export function setPoints(raw, box) {
 // the points box left, or a score slider taken up again (pressed, or reached with the keyboard): the next change is a step of its own
 export const leftPoints = () => { ptsVisit = slideFor = null; };
 export function setStatus(k) { const st = open(); if (!st) return; K.gradeSnap(st); K.setStatus(st, k); tell(); }
-export function setComment(text, { quiet } = {}) {
+export function setComment(text, { quiet, dictated } = {}) {
   const st = open(); if (!st) return;
+  if (dictated && !dictated.snapped && text !== st.grade.comment) { K.gradeSnap(st); dictated.snapped = true; }
   st.grade.comment = text; K.touchGrade(st);
   const was = saveState;
   saveSoon(quiet && was === 'saving');
@@ -244,8 +245,8 @@ export function bind(pg, wrap) {
   pg.bound = true; c._boundPg = pg;
   K.bindPage(pg); reach(pg);
 }
-// The marks a tablet can't right-click for (inventory 294): a finger or a pencil held still for half a second opens the same menu as a
-// right-click, and the Stamp tool in the strip opens it wherever she taps. A right-click still works.
+// A tap with Stamp reaches the whole right-click menu (inventory 294). A finger or
+// pencil pausing at the start of a stroke belongs to the tool that's already in hand.
 let stampOn = false;
 export const stampTool = () => stampOn;
 export function setStampTool(on) { K.commitEditors(); stampOn = !!on; if (on && state().once) endOnce(); tell(); }
@@ -255,17 +256,8 @@ function menuHere(pg, cx, cy) {
   K.commitEditors(); if (state().once) endOnce(); openMenu(pg, x, y, cx, cy); return true;
 }
 function reach(pg) {
-  const c = pg.canvas; let tm = 0, at = null;
-  const stop = () => { clearTimeout(tm); tm = 0; at = null; };
   // the Stamp tool: before the current app's own handling, so no mark is started
   pg.wrap.addEventListener('pointerdown', e => { if (!stampOn || e.target !== pg.canvas || e.button !== 0) return; e.preventDefault(); e.stopPropagation(); menuHere(pg, e.clientX, e.clientY); }, true);
-  c.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'mouse' || e.button !== 0) return; stop();
-    at = { x: e.clientX, y: e.clientY, id: e.pointerId };
-    tm = setTimeout(() => { const a = at; stop(); if (!a) return; c.dispatchEvent(new Event('gsdrop')); menuHere(pg, a.x, a.y); }, 550);
-  });
-  c.addEventListener('pointermove', e => { if (at && e.pointerId === at.id && Math.hypot(e.clientX - at.x, e.clientY - at.y) > 8) stop(); });
-  for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, stop);
 }
 
 // The hooks: called by the lifted code when it would, in the current app, redraw a panel, open an editor or say something.

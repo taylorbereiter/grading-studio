@@ -23,24 +23,24 @@ const save = (name, text) => { const a = document.createElement('a'); a.href = U
 const stateOf = e => (e.done ? ['ok', 'class.rp_done'] : e.text != null ? ['on', 'class.rp_edited'] : ['', 'class.rp_draft']);
 // The engine reads the class, the term and the library it is handed.
 const use = (x, term) => { B.bookUse({ lib: x.lib }); B.bkUse({ cls: x.c.id, term: term === '*' ? '*' : term }); };
-const putRep = (c, n, patch, term) => change(t('class.u_report'), l => { const k = classIn(l, c.id); if (!k || !k.names.includes(n)) return; B.bkUse({ cls: c.id, term }); B.rptPut(k, n, patch); });
+const putRep = (c, n, patch, term, session) => change(t('class.u_report'), l => { const k = classIn(l, c.id); if (!k || !k.names.includes(n)) return; B.bkUse({ cls: c.id, term }); B.rptPut(k, n, patch); }, session);
 const conf = l => { const r = { ...((l.book || {}).rep || {}) }; return r; };
 const putConf = part => change(t('class.u_report_opts'), l => { l.book = { ...(l.book || {}), rep: { ...conf(l), ...part } }; }, true);
 
 export function ReportsSheet({ x, cols, term, onClose }) {
-  const { c } = x, [stu, setStu] = useState(0), [words, setWords] = useState(false), [text, setText] = useState(null), wait = useRef(0), box = useRef(null);
+  const { c } = x, [stu, setStu] = useState(0), [words, setWords] = useState(false), [text, setText] = useState(null), wait = useRef(0), voice = useRef(), box = useRef(null);
   use(x, term);
   const rc = B.rptConf(), i = Math.max(0, Math.min(c.names.length - 1, stu)), n = c.names[i];
   const f = B.rptFacts(c, cols, x.conf, n), e = B.rptEntry(c, n), shown = text != null ? text : e.text != null ? e.text : B.rptDraft(c, n, f, rc, e.v);
   const done = c.names.filter(k => B.rptEntry(c, k).done).length;
-  const flush = () => { clearTimeout(wait.current); if (text != null && text !== (e.text != null ? e.text : null)) { const v = text; putRep(c, n, { text: v, t: Date.now() }, term); } };
+  const flush = () => { clearTimeout(wait.current); if (text != null && text !== (e.text != null ? e.text : null)) { const v = text; putRep(c, n, { text: v, t: Date.now() }, term, voice.current); } };
   // what was typed in the last moment is kept when the sheet closes or the tab is closed (src/reports.js pagehide rptKeep, audit H-066)
   const keep = useRef(null); keep.current = flush;
   useEffect(() => { const k = () => keep.current(), v = () => { if (document.visibilityState === 'hidden') k(); };
     leavingReady(); addEventListener('pagehide', k); document.addEventListener('visibilitychange', v);
     return () => { removeEventListener('pagehide', k); document.removeEventListener('visibilitychange', v); k(); }; }, []);
   const go = k => { flush(); setText(null); setStu(k); setTimeout(() => { const ta = box.current && box.current.querySelector('[data-rp-text]'); if (ta) ta.focus({ preventScroll: true }); }); };
-  const typed = v => { setText(v); clearTimeout(wait.current); wait.current = setTimeout(() => putRep(c, n, { text: v, t: Date.now() }, term), 400); };
+  const typed = (v, session) => { voice.current = session; setText(v); clearTimeout(wait.current); wait.current = setTimeout(() => putRep(c, n, { text: v, t: Date.now() }, term, session), 400); };
   const again = () => { const wasTyped = e.text != null; clearTimeout(wait.current); setText(null); putRep(c, n, { text: null, done: false, v: ((e.v || 0) + 1) % 60, t: Date.now() }, term).then(() => toast(t(wasTyped ? 'class.rp_again_lost' : 'class.rp_again'), { undo: () => undoList.undo() })); };
   const finish = async next => {
     clearTimeout(wait.current);
@@ -80,8 +80,8 @@ export function ReportsSheet({ x, cols, term, onClose }) {
             <TextInput label={t('class.rp_called')} value={B.rptCall(c, n)} maxLength={40} onChange={ev => { const v = ev.currentTarget.value.trim(); change(t('class.u_report'), l => { const k = classIn(l, c.id); if (k) B.setInfo(k, n, { call: v && v !== B.rptCall({ info: {} }, n) ? v : '' }); }, true); }} data-rp-call />
             <Select label={t('class.rp_pronoun')} value={B.rptPro(c, n)} onChange={v => change(t('class.u_report'), l => { const k = classIn(l, c.id); if (k) B.setInfo(k, n, { pro: v === 'they' ? '' : v }); }, true)} options={B.RPT_PROS.map(([k]) => ({ value: k, label: t(PRO[k]) }))} data-rp-pro /></div>
           <div class="rptfacts">{chips.map(s => <span class="tag">{s}</span>)}{f.missing.length > 0 && <span class="tag warn">{t('class.rp_missing', { n: f.missing.length })}</span>}</div>
-          <textarea class="input" rows="7" value={shown} aria-label={t('class.rp_for', { name: n })} spellcheck onInput={ev => typed(ev.currentTarget.value)} onBlur={flush} data-rp-text data-raw />
-          <div class="rptfoot"><span class="mute small" data-rp-count>{count(shown)}</span><span class="grow" /><Mic onText={w => typed((shown.trim() ? shown.replace(/\s*$/, ' ') : '') + w.trim())} />
+          <textarea class="input" rows="7" value={shown} aria-label={t('class.rp_for', { name: n })} spellcheck onInput={ev => typed(ev.currentTarget.value, ev.dictated)} onBlur={flush} data-rp-text data-raw />
+          <div class="rptfoot"><span class="mute small" data-rp-count>{count(shown)}</span><span class="grow" /><Mic key={n} target={() => box.current?.querySelector('[data-rp-text]')} />
             <Button size="sm" onClick={again} title={t('class.rp_again_say')} data-rp-again>{t('class.rp_draft_again')}</Button>
             <Button size="sm" icon="copy" onClick={() => copyText(shown).then(ok => toast(t(ok ? 'class.rp_copied' : 'class.copy_failed')))} data-rp-copy>{t('class.rp_copy')}</Button>
             {e.done ? <><Button size="sm" onClick={() => putRep(c, n, { done: false }, term)} data-rp-undone>{t('class.rp_not_done')}</Button><Button variant="primary" onClick={() => finish(true)} data-rp-next>{t('class.rp_next')}</Button></>

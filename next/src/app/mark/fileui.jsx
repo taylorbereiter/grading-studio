@@ -75,6 +75,7 @@ function impFind() {
 // (app/dropped.js), its files keeping their folders. Dragging a file over the folded list opens it so a name can be picked. A dropped
 // file never replaces the page. Not while a box is open over the screen.
 let dropHere = null, dropOn = null, dropWired = false;
+const isZip = e => /\.zip$/i.test(e.file.name);
 const hasFiles = e => !!e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
 const dropAt = e => { if (document.querySelector('dialog[open]') || !e.target.closest) return null; const r = e.target.closest('.mk-row[data-st]'); if (r) return { el: r, i: +r.dataset.st }; const p = e.target.closest('.mk-paper'); return p ? { el: p, i: -1 } : null; };
 const dropMark = el => { if (dropOn === el) return; if (dropOn) dropOn.classList.remove('drop-on'); dropOn = el; if (el) el.classList.add('drop-on'); };
@@ -90,7 +91,8 @@ function dropWire() {
     const read = dropOf(e.dataTransfer);   // read while the drop lasts, walked after
     try {
       const { list } = await read, bb = state().batch, st = x.i < 0 ? null : bb.students[x.i]; if (!list.length) return;
-      if (!st || (x.i === state().cur && list.length === 1)) { if (dropHere) await dropHere(list); return; }
+      // A ZIP dropped on any name needs the same folder check as Add a file, even on another student's row.
+      if (!st || list.some(isZip) || (x.i === state().cur && list.length === 1)) { if (dropHere) await dropHere(list, st); return; }
       const made = await C.addFiles(st, list);
       if (made.notKept) toast(t('setup.f_not_kept', { name: made.notKept[0] }));
       if (made.length) toast(t('setup.f_added', { n: made.length, name: shownName(st, x.i) }));
@@ -214,22 +216,22 @@ export function FilesFoot({ st, name }) {
   // A ZIP added to a student is opened and its files added; a ZIP with a folder per student goes to Bring in files (src/app/kept.js
   // addFiles, D-043).
   const [bring, setBring] = useState(null);
-  const addList = async files => {
+  const addList = async (files, target = st) => {
     if (!files.length) return;
     let list = files.map(file => ({ path: file.name, file }));
-    if (list.some(e => /\.zip$/i.test(e.file.name))) {
+    if (list.some(isZip)) {
       const B = await PARTS.bringin(), out = [];
       for (const e of list) {
-        if (!/\.zip$/i.test(e.file.name)) { out.push(e); continue; }
+        if (!isZip(e)) { out.push(e); continue; }
         const got = await B.expand([e.file]), tops = new Set(got.filter(g => g.path.split('/').length > 2).map(g => g.path.split('/')[1]));
         if (tops.size >= 2) return B.bringFiles(got, o => setBring({ B, ...o }));
         out.push(...got);
       }
       list = out;
     }
-    const made = await C.addFiles(st, list);
+    const made = await C.addFiles(target, list);
     if (made.notKept) toast(t('setup.f_not_kept', { name: made.notKept[0] }));
-    if (made.length) toast(t('setup.f_added', { n: made.length, name }));
+    if (made.length) toast(t('setup.f_added', { n: made.length, name: target === st ? name : shownName(target, state().batch.students.indexOf(target)) }));
     again(n => n + 1);
   };
   const add = () => pickFile(true, addList);
@@ -244,7 +246,7 @@ export function FilesFoot({ st, name }) {
     { label: t('setup.s_into'), icon: 'image', onSelect: scan }];
   if (drive) items.splice(1, 0, { label: t('file.from_drive_pick'), icon: 'drive', onSelect: drive });
   // a file dropped on the paper adds to this student, several at once go to Bring in files (src/app/wiring.js drop; A-098)
-  useEffect(() => { dropHere = list => (list.length > 1 ? PARTS.bringin().then(B => B.bringFiles(list, o => setBring({ B, ...o }))) : addList(list.map(e => e.file))); return () => { dropHere = null; }; });
+  useEffect(() => { dropHere = (list, target) => (!target && list.length > 1 ? PARTS.bringin().then(B => B.bringFiles(list, o => setBring({ B, ...o }))) : addList(list.map(e => e.file), target || st)); return () => { dropHere = null; }; });
   const none = !st.files.length;
   return <div class={'mk-ffoot' + (none ? ' none' : '')}>
     {/* nothing turned in yet (src/app/student.js nofile): what she can do, Add their file… first, and the other ways in the Add menu */}
