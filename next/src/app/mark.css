@@ -1476,3 +1476,23 @@ html.still .pdflk-play{animation:none}
   :root[data-mark-edit] .qmc .qmned{width:min(560px,calc(100vw - 12px))!important;grid-template-columns:auto 1fr}
   :root[data-mark-edit] .qmned textarea{grid-column:1/-1}
 }
+/* Touch editors use the paper's edges, even when the keyboard is down.
+   The middle of a short card scrolls independently of the field and actions. */
+@media (max-width:1023px){
+  :root .markscreen .mk-paper .on-paper{
+    position:fixed;inset:var(--edit-at)!important;margin:0;transform:none;
+    max-width:var(--edit-w);max-height:var(--edit-h);z-index:14
+  }
+  .mk-paper .ed.on-paper{overflow:auto}
+  .mk-paper .edh.on-paper{z-index:15}
+  .mk-paper .pop.on-paper{width:var(--edit-w);min-width:0;overscroll-behavior:contain}
+  .mk-paper .pop.on-paper .choices{padding:4px}
+  .mk-paper .pop.on-paper.short{padding:4px;gap:4px}
+  .mk-paper .pop.on-paper.short>.lbl{display:none}
+  :root .mk-paper .pop.on-paper.short textarea{min-height:0;height:clamp(30px,calc(var(--edit-h) - 86px),76px);resize:none;padding-block:2px;line-height:1.35}
+  /* Even with a line in the middle of the cover screen, leave a whole
+     row of choices beside the field, with the actions below both. */
+  .mk-paper .pop.on-paper.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr) auto;height:var(--edit-h)}
+  .mk-paper .pop.on-paper.split>.row,.mk-paper .wpop.split:has(>.chips:empty) textarea{grid-column:1/-1}
+  :root .mk-paper .pop.on-paper.split textarea{min-width:0;height:100%}
+}
