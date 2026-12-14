@@ -2,7 +2,7 @@
 // input can bring a slow check forward, but a long stroke or a run of saves
 // must never keep pushing it out. Nothing here opens Google's sign-in.
 export function driveClock({ visible, marking, poll, send, now = () => performance.now() }) {
-  let last = now(), first, timer, due = Infinity, check = Infinity, retry = 0, failures = 0;
+  let last = now(), first, batch = -Infinity, timer, due = Infinity, check = Infinity, retry = 0, failures = 0;
   const interval = () => marking() && now() - last < 90000 ? 2000 : now() - last < 300000 ? 10000 : 60000;
   function schedule() {
     clearTimeout(timer);
@@ -27,14 +27,18 @@ export function driveClock({ visible, marking, poll, send, now = () => performan
   }
   function save() {
     activity();
-    first ??= now();
-    due = marking() ? Math.min(first + 3000, now() + 900) : now() + 15000;
+    // An isolated edit can catch the other screen's next check. Keep
+    // coalescing a run of strokes, with at most one batch every 2 s.
+    const delay = first === undefined && last - batch >= 1500 ? 650 : 900;
+    first ??= last;
+    due = marking() ? Math.max(batch + 2000, Math.min(first + 3000, last + delay)) : last + 15000;
     schedule();
   }
   function start() {
     clearTimeout(timer);
     retry = 0;
     due = check = Infinity;
+    if (first !== undefined) batch = now();
     first = undefined;
   }
   function success() { retry = failures = 0; watch(); }
@@ -44,7 +48,7 @@ export function driveClock({ visible, marking, poll, send, now = () => performan
     retry = now() + Math.max(ms, Number.isFinite(after) ? after : 0);
     schedule();
   }
-  function reset() { start(); retry = failures = 0; last = now(); }
+  function reset() { start(); batch = -Infinity; retry = failures = 0; last = now(); }
   return { activity, save, start, watch, success, backoff, reset, stop: () => clearTimeout(timer),
     pending: () => first !== undefined, waiting: () => retry > now() };
 }
