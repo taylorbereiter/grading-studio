@@ -16,7 +16,6 @@ import { t } from '../../i18n/t.js';
 import { toast as uiToast } from '../../ui/index.js';
 import './lines.js';
 import '../engine-lines.js';   // the engines' own words (feedback page, typed notes' bar, Quick mark) in the language
-import { setOpenFlush } from '../openwork.js';
 
 let saveT = null, saveSeq = 0, listeners = new Set(), saveState = 'saved';
 const tell = () => listeners.forEach(f => f());
@@ -230,8 +229,14 @@ const again = (b, data) => async () => {
 // Waits for a save that is due and any under way (for leaving the screen, and for the checks).
 // Word edits waiting out their pause (mark/word.js) are written first.
 export const flushers = new Set();
-export async function saveNowDone() { await Promise.all([...flushers].map(f => f())); if (saveT) { clearTimeout(saveT); saveT = null; K.saveNow(); } while (saveState === 'saving') await new Promise(r => setTimeout(r, 30)); }
-setOpenFlush(saveNowDone);
+export async function saveNowDone() {
+  await Promise.all([...flushers].map(f => f()));
+  // A cancelled exit may leave only a quick copy. A storage guard
+  // may have cleared too. A retry still goes through every guard.
+  if (saveT || saveState === 'partly' || saveState.startsWith('cannot:')) { clearTimeout(saveT); saveT = null; K.saveNow(); }
+  while (saveState === 'saving') await new Promise(r => setTimeout(r, 30));
+  return saveState === 'saved';
+}
 
 // Every page on screen gets the current app's pointer handling once its canvas is there.
 // Track bound canvases directly on the DOM element too so the same canvas never receives duplicate pointer listeners.
