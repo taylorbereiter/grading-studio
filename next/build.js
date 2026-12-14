@@ -1158,7 +1158,8 @@ async function build() {
   }
   const hubLines = [];
   for (const [abs, e] of hubExports) {
-    const spec = JSON.stringify(abs);
+    // Kept relative to ROOT with forward slashes (resolveDir: ROOT below) so meta.json is identical on every machine.
+    const spec = JSON.stringify('./' + path.relative(ROOT, abs).replace(/\\/g, '/'));
     if (e.ns) hubLines.push(`export * as ${e.id}_ns from ${spec};`);
     if (e.def) hubLines.push(`export { default as ${e.id}_def } from ${spec};`);
     if (e.named.size) hubLines.push(`export { ${[...e.named].map(n => `${n} as ${e.id}_${n}`).join(', ')} } from ${spec};`);

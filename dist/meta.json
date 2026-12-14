@@ -24820,302 +24820,302 @@
    "format": "esm"
   },
   "firsthub:virtual:first-hub": {
-   "bytes": 14794,
+   "bytes": 10013,
    "imports": [
     {
      "path": "next/src/shared/idb.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\shared\\idb.js"
+     "original": "./next/src/shared/idb.js"
     },
     {
      "path": "next/src/shared/idb.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\shared\\idb.js"
+     "original": "./next/src/shared/idb.js"
     },
     {
      "path": "next/src/planning/write.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\planning\\write.js"
+     "original": "./next/src/planning/write.js"
     },
     {
      "path": "next/src/planning/write.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\planning\\write.js"
+     "original": "./next/src/planning/write.js"
     },
     {
      "path": "next/src/planning/folder.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\planning\\folder.js"
+     "original": "./next/src/planning/folder.js"
     },
     {
      "path": "next/src/planning/index.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\planning\\index.js"
+     "original": "./next/src/planning/index.js"
     },
     {
      "path": "next/src/planning/index.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\planning\\index.js"
+     "original": "./next/src/planning/index.js"
     },
     {
      "path": "next/src/shared/saved.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\shared\\saved.js"
+     "original": "./next/src/shared/saved.js"
     },
     {
      "path": "next/src/i18n/t.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\i18n\\t.js"
+     "original": "./next/src/i18n/t.js"
     },
     {
      "path": "next/src/students/index.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\students\\index.js"
+     "original": "./next/src/students/index.js"
     },
     {
      "path": "next/src/students/index.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\students\\index.js"
+     "original": "./next/src/students/index.js"
     },
     {
      "path": "next/src/shared/ls.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\shared\\ls.js"
+     "original": "./next/src/shared/ls.js"
     },
     {
      "path": "next/src/shared/ls.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\shared\\ls.js"
+     "original": "./next/src/shared/ls.js"
     },
     {
      "path": "next/src/shared/phone.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\shared\\phone.js"
+     "original": "./next/src/shared/phone.js"
     },
     {
      "path": "next/src/shared/keys.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\shared\\keys.js"
+     "original": "./next/src/shared/keys.js"
     },
     {
      "path": "next/src/shared/lock.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\shared\\lock.js"
+     "original": "./next/src/shared/lock.js"
     },
     {
      "path": "next/src/shared/tabs.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\shared\\tabs.js"
+     "original": "./next/src/shared/tabs.js"
     },
     {
      "path": "next/src/shared/tabs.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\shared\\tabs.js"
+     "original": "./next/src/shared/tabs.js"
     },
     {
      "path": "next/src/services/assistant.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\services\\assistant.js"
+     "original": "./next/src/services/assistant.js"
     },
     {
      "path": "next/src/services/undo.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\services\\undo.js"
+     "original": "./next/src/services/undo.js"
     },
     {
      "path": "next/src/services/undo.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\services\\undo.js"
+     "original": "./next/src/services/undo.js"
     },
     {
      "path": "next/src/crossings.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\crossings.js"
+     "original": "./next/src/crossings.js"
     },
     {
      "path": "next/src/crossings.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\crossings.js"
+     "original": "./next/src/crossings.js"
     },
     {
      "path": "node_modules/preact/dist/preact.mjs",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\node_modules\\preact\\dist\\preact.mjs"
+     "original": "./node_modules/preact/dist/preact.mjs"
     },
     {
      "path": "node_modules/preact/hooks/dist/hooks.mjs",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\node_modules\\preact\\hooks\\dist\\hooks.mjs"
+     "original": "./node_modules/preact/hooks/dist/hooks.mjs"
     },
     {
      "path": "next/src/ui/controls.jsx",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\ui\\controls.jsx"
+     "original": "./next/src/ui/controls.jsx"
     },
     {
      "path": "next/src/ui/services.jsx",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\ui\\services.jsx"
+     "original": "./next/src/ui/services.jsx"
     },
     {
      "path": "next/src/ui/overlay.jsx",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\ui\\overlay.jsx"
+     "original": "./next/src/ui/overlay.jsx"
     },
     {
      "path": "next/src/app/router.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\app\\router.js"
+     "original": "./next/src/app/router.js"
     },
     {
      "path": "next/src/app/router.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\app\\router.js"
+     "original": "./next/src/app/router.js"
     },
     {
      "path": "next/src/ui/icons.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\ui\\icons.js"
+     "original": "./next/src/ui/icons.js"
     },
     {
      "path": "next/src/ui/popups.jsx",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\ui\\popups.jsx"
+     "original": "./next/src/ui/popups.jsx"
     },
     {
      "path": "next/src/services/shortcuts.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\services\\shortcuts.js"
+     "original": "./next/src/services/shortcuts.js"
     },
     {
      "path": "next/src/services/shortcuts.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\services\\shortcuts.js"
+     "original": "./next/src/services/shortcuts.js"
     },
     {
      "path": "node_modules/preact/compat/dist/compat.mjs",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\node_modules\\preact\\compat\\dist\\compat.mjs"
+     "original": "./node_modules/preact/compat/dist/compat.mjs"
     },
     {
      "path": "next/src/app/colors.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\app\\colors.js"
+     "original": "./next/src/app/colors.js"
     },
     {
      "path": "next/src/services/size.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\services\\size.js"
+     "original": "./next/src/services/size.js"
     },
     {
      "path": "next/src/planning/plan.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\planning\\plan.js"
+     "original": "./next/src/planning/plan.js"
     },
     {
      "path": "next/src/services/saving.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\services\\saving.js"
+     "original": "./next/src/services/saving.js"
     },
     {
      "path": "next/src/shared/records.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\shared\\records.js"
+     "original": "./next/src/shared/records.js"
     },
     {
      "path": "next/src/services/clipboard.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\services\\clipboard.js"
+     "original": "./next/src/services/clipboard.js"
     },
     {
      "path": "next/src/services/commands.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\services\\commands.js"
+     "original": "./next/src/services/commands.js"
     },
     {
      "path": "next/src/app/saving/trouble.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\app\\saving\\trouble.js"
+     "original": "./next/src/app/saving/trouble.js"
     },
     {
      "path": "next/src/app/plan.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\app\\plan.js"
+     "original": "./next/src/app/plan.js"
     },
     {
      "path": "next/src/app/todo-add.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\app\\todo-add.js"
+     "original": "./next/src/app/todo-add.js"
     },
     {
      "path": "next/src/app/sample.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\app\\sample.js"
+     "original": "./next/src/app/sample.js"
     },
     {
      "path": "next/src/app/focus/bus.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\app\\focus\\bus.js"
+     "original": "./next/src/app/focus/bus.js"
     },
     {
      "path": "next/src/services/theme.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\services\\theme.js"
+     "original": "./next/src/services/theme.js"
     },
     {
      "path": "next/src/app/language.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\app\\language.js"
+     "original": "./next/src/app/language.js"
     },
     {
      "path": "next/src/app/update.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\app\\update.js"
+     "original": "./next/src/app/update.js"
     },
     {
      "path": "next/src/app/shell.jsx",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\app\\shell.jsx"
+     "original": "./next/src/app/shell.jsx"
     },
     {
      "path": "next/src/app/tone.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\app\\tone.js"
+     "original": "./next/src/app/tone.js"
     },
     {
      "path": "next/src/whole/folder.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\whole\\folder.js"
+     "original": "./next/src/whole/folder.js"
     },
     {
      "path": "next/src/shared/device.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\shared\\device.js"
+     "original": "./next/src/shared/device.js"
     },
     {
      "path": "next/src/shared/device.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\shared\\device.js"
+     "original": "./next/src/shared/device.js"
     },
     {
      "path": "next/src/whole/google.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\whole\\google.js"
+     "original": "./next/src/whole/google.js"
     },
     {
      "path": "next/src/whole/index.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\whole\\index.js"
+     "original": "./next/src/whole/index.js"
     },
     {
      "path": "next/src/ui/looks.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\ui\\looks.js"
+     "original": "./next/src/ui/looks.js"
     },
     {
      "path": "next/src/services/files.js",
      "kind": "import-statement",
-     "original": "C:\\Users\\Taylo\\.t3\\worktrees\\grading-studio\\t3-15aa05e1-0bb68110d2b6f564\\next\\src\\services\\files.js"
+     "original": "./next/src/services/files.js"
     }
    ],
    "format": "esm"
