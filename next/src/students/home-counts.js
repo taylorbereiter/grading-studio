@@ -1,15 +1,16 @@
 // Home: what the app worked out (crossings.js countsForHome hands it on; loaded with Home, never with the first screen). Names, ids
 // and counts only.
-import * as B from '../engines/gbook.js';
 import { lastBackup } from './index.js';
 
-// Attendance under each of today's classes (src/attend.js attTodayLine): the grading class of that name with a roster, taken today
-// or not, and how many were late or away. Nothing while attendance is switched off.
+// Attendance under each of today's classes (src/attend.js attRec, attOf, attDayCount, attTodayLine): the grading class of that name
+// with a roster, taken today or not, and how many were late or away. Nothing while attendance is switched off.
 const nk = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const attRec = (c, d) => { const r = c && c.att && c.att[d]; return r && !r.off ? r : null; };
+const attDayCount = (c, r) => { const o = { p: 0, l: 0, e: 0, a: 0 }; for (const n of c.names) o[(r.m && r.m[n]) || 'p']++; return o; };
 const attFor_ = (lib, today) => name => {
   if (lib.me && lib.me.att === false) return null;
   const k = nk(name), c = k && lib.classes.find(x => nk(x.name) === k && x.names.length); if (!c) return null;
-  const r = B.attRec(c, today), o = r ? B.attDayCount(c, today) : null;
+  const r = attRec(c, today), o = r ? attDayCount(c, r) : null;
   return { classId: String(c.id), taken: !!r, l: o ? o.l : 0, a: o ? o.a : 0, e: o ? o.e : 0 };
 };
 // Her own to-dos for the grading class of that name, not done and for today or before (src/todo.js todoClassNote).
@@ -47,12 +48,14 @@ export async function countsForHome(now = Date.now()) {
         return { id: l.id, title: l.title, n: l.n, ready: l.ready, done: l.done, got: got ? { slide: got.slide, of: got.of } : null, show: l.n > 0 && !(got && got.slide >= got.of) }; })(r.lessons[0]) : null,
       more: Math.max(0, r.lessons.length - 1), att: attFor(r.c.name), todo: todoFor(r.c.name) })) };
   }
-  // the lines To do works out (students/todo.js autoLines), so Home, To do and the sidebar count the same
-  const auto = await (await import('./todo-auto.js')).autoLines(now, { lib, kept, plan }), cname = id => String((lib.classes.find(c => String(c.id) === id) || {}).name || '');
+  // the lines To do works out (students/todo.js autoLines) and what the class needs next (src/today.js nextHtml), fetched in parallel
+  const [auto, next] = await Promise.all([
+    import('./todo-auto.js').then(m => m.autoLines(now, { lib, kept, plan })),
+    import('./home-next.js').then(m => m.nextCard(lib, kept, g, now)).catch(e => { console.error(e); return null; }),
+  ]);
+  const cname = id => String((lib.classes.find(c => String(c.id) === id) || {}).name || '');
   const toPlan = auto.filter(a => a.kind === 'plan').map(a => ({ in: a.in, key: a.key, classId: a.pid, className: a.pname, color: a.color, day: a.day, start: a.start, lesson: a.lesson }));
   const { old, look, backup } = lists(kept, g, C, sets(g.old));
-  // what the class needs next (src/today.js nextHtml): the newest finished rubric set's rows, as class averages
-  const next = await (await import('./home-next.js')).nextCard(lib, kept, g, now).catch(e => { console.error(e); return null; });
   const mark = sets(g.mark), back = sets(g.back), missing = auto.filter(a => a.kind === 'miss').map(a => ({ classId: a.classId, name: cname(a.classId), n: a.n }));
   // a sample class from before 11/13, beside her own (src/welcome.js hasSample, sampleNoteRender): its card on Home
   const os = lib.classes.find(c => c.sample), oldSample = os ? { id: String(os.id), asked: !lib.me || !!lib.me.hi } : null;
