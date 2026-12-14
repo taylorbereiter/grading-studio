@@ -1,0 +1,31 @@
+# Folding and resizing a paper
+
+The page list, the teacher's marks and the pictures on the screen have different lifetimes. A PDF page can still have text, links, marks and a position in the paper when both dimensions of its canvas are zero.
+
+## What owns the pixels
+
+- `app/screens/mark.jsx` keeps a stable canvas element per page. Its CSS size sets the scroll height. It remembers the page and fraction at the top of the view before a fold changes the spacing between pages.
+- `app/mark/paper-view.js` fits those elements as the view changes. It waits 120 ms after the last scale change before drawing at the new size. It draws visible pages first, then immediate neighbours if there is room. At most two paper renders run together. A pointer in the middle of a stroke keeps its drawing surface until the gesture ends.
+- `app/mark/paper.js` cancels obsolete tasks and zeros the backing stores. `app/mark/pdflinks.jsx` can keep parsed documents for eight students and read ahead to the next one. Only the open paper keeps display pictures.
+- `app/mark/previews.js` queues the nearby previews in Readings, Use as an example, Quick mark boxes, Check the covers, same-score comparisons and the Grade sheet. Layout slots remain when their pictures are released. The paper behind the Quick mark and covers dialogs gives back its own pictures. The shared Quick mark and cover engines let a preview cancel the render, including one that hasn't finished fetching its PDF page.
+
+### Display allowance
+
+Five million pixels are shared across the paper's visible canvases, with at most 4.5 million in one. Each can also have a background **or** its replacement in progress, and one copy with lighting applied. The highlighter uses one shared scratch sheet. Attached readings and the example preview share another four million pixels. Together these use up to 23.5 million pixels, leaving room for the score stamp within a target of 24 million (about 92 MiB of RGBA pixels). The page previews in a separate dialog share 12 million, with at most four million per preview. `app/mark/canvas.js` accounts for both dimensions rounding up to a whole pixel.
+
+This is a target for the app's display canvases. It does not measure total graphics memory, PDF.js internals, decoded images, temporary export surfaces or process memory. The target is 96 MB at four bytes per pixel, under 38% of the smaller of [WebKit's earlier 256 MB](https://bugs.webkit.org/show_bug.cgi?id=193960) and [384 MB](https://bugs.webkit.org/show_bug.cgi?id=195325) limits. They are historical comparisons only. [WebKit removed the aggregate canvas limit in 2023](https://github.com/WebKit/WebKit/pull/14375). [System memory pressure can still end a web process](https://bugs.webkit.org/show_bug.cgi?id=277848).
+
+## Working on a page without a picture
+
+- `screens/mark.jsx` (mount and scroll position), `screens/mark-tools.jsx` (binding), `mark/marking.js` (binding, menus, paste and stamp placement), `mark/editors.js`, `mark/pdflinks.jsx`, `mark/snip.jsx` and `engines/gmark.js` (gestures) use the stable element and its CSS bounds. The text lines in `gdraw.loadLines` and the link overlay come from the PDF. The covers and marks are applied again when the picture returns.
+- `engines/gdraw.js` skips drawing a page with no bitmap. `mark/light.jsx` and `engines/gfiles.js` check for a bitmap before sampling. The next paint reads the current settings and marks. The marks live on the file, independently of the display.
+- The Grade sheet reads stored marks and PDF text. Manual boxes use page fractions. Return and print in `engines/gexport.js`, screenshots in `engines/gsnip.js`, copied answers in `engines/gquiz.js` and examples in `class/exsave.jsx` render from the source at their own scales. Do not copy pixels from a display canvas for these outputs.
+- Use as an example counts covers from the PDF text and saved boxes on every page, even pages never scrolled into view. Saving a whole page still uses the original scale of up to 1600 pixels across the paper. A crop still uses up to 2400.
+
+## Repeating the check
+
+Build with `npm run next:build`. Run `node --test next/test/browser/duo-fold.test.js` for the regression tests. Set `GS_FOLDS=60` for longer pen and keyboard tests. The speech and visual viewport APIs are simulated. The renderer termination uses a disposable Chrome browser context.
+
+Run `node next/test/browser/folds.js out/folds 60 2 8 20 desktop` for a JSON record of each fold, the portrait screenshots and the desktop control. Other cases include `word photo quick home class` and `wide zoom boxes covers reading layers`. These runs use the same document through four sizes at device pixel ratio three. The desktop control opens a 20-page paper five times at 1440 × 900 and scrolls 56 CSS pixels per frame. Set `GS_RECORD_ONLY=1` to measure an older build without enforcing the new ceiling. Each sample includes free physical memory on the test computer. Set `GS_MIN_FREE_MIB=4000` to stop the run if it falls below 4,000 MiB.
+
+The browser reports exceptions even when the recovery screen is shown. Reload is always a manual choice. If the operating system terminates the process, only work that has reached storage can be recovered. Ordinary marking saves are scheduled 500 ms after the last change and still need time to finish writing. An unfinished stroke or open draft can be older than that.

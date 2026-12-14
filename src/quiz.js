@@ -84,18 +84,25 @@ function qzCropKey(st, q) {
     (L ? JSON.stringify(L) : '') + '|' + (f ? rotOf(f, p) + ',' + skewOf(f, p) : '');
 }
 // One page of one student, drawn at about 1600 pixels across. Returns the canvas and the page's size in points.
-async function qzPage(st, n, wide = 1600) {
+async function qzPage(st, n, wide = 1600, preview) {
   const [path, p] = quizPages(st)[n] || [];
   const f = path && fileByPath(st, path);
   if (!f) return null;
   await workerReady;
-  const js = await qzDoc(f), page = await js.getPage(p + 1), v1 = vpRot(f, p, page, 1), k = wide / v1.width;
+  const js = await qzDoc(f), page = await js.getPage(p + 1), v1 = vpRot(f, p, page, 1);
+  // Only answer cards and the on-screen preview use this. A copied answer
+  // (qzAnswerPic) still renders from the original at its full scale.
+  const k = Math.min(wide / v1.width, 4096 / v1.height, Math.sqrt(4_000_000 / (v1.width * v1.height)));
   const c = document.createElement('canvas'); c.width = Math.ceil(v1.width * k); c.height = Math.ceil(v1.height * k);
-  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-  await page.render({ canvasContext: ctx, ...vpDraw(f, p, page, k), annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
-  page.cleanup();
-  qzSize.set(st.key + '|' + n, { W: v1.width, H: v1.height });
-  return { c, W: v1.width, H: v1.height, f, p };
+  try {
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    const task = page.render({ canvasContext: ctx, ...vpDraw(f, p, page, k), annotationMode: pdfjsLib.AnnotationMode.ENABLE });
+    if (preview) preview.track(task, c);
+    await task.promise;
+    qzSize.set(st.key + '|' + n, { W: v1.width, H: v1.height });
+    return { c, W: v1.width, H: v1.height, f, p };
+  } catch (e) { c.width = c.height = 0; throw e; }
+  finally { page.cleanup(); }
 }
 // The part of this student's page an answer shows, as shares of the page: her box, moved by this student's shift, with room
 // around it, and always the spot where its mark goes.
@@ -113,16 +120,19 @@ function qzCut(st, n) {
     let pg;
     try { pg = await qzPage(st, n); } catch (e) { console.error(e); return; }
     if (!pg) return;
-    const L = lightForPage(st, pg.f, pg.p);
-    for (const q of want) {
-      const r = qzRect(st, q), sx = Math.round(r.x * pg.c.width), sy = Math.round(r.y * pg.c.height), sw = Math.max(1, Math.round(r.w * pg.c.width)), sh = Math.max(1, Math.round(r.h * pg.c.height));
-      const c = document.createElement('canvas'); c.width = sw; c.height = sh;
-      const ctx = c.getContext('2d'); ctx.drawImage(pg.c, sx, sy, sw, sh, 0, 0, sw, sh);
-      if (L) lightCanvas(ctx, sw, sh, L);
-      const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.86));
-      if (blob) qzCrops.set(qzCropKey(st, q), { url: URL.createObjectURL(blob), r });
-    }
-    pg.c.width = pg.c.height = 0;
+    try {
+      const L = lightForPage(st, pg.f, pg.p);
+      for (const q of want) {
+        const r = qzRect(st, q), sx = Math.round(r.x * pg.c.width), sy = Math.round(r.y * pg.c.height), sw = Math.max(1, Math.round(r.w * pg.c.width)), sh = Math.max(1, Math.round(r.h * pg.c.height));
+        const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+        try {
+          const ctx = c.getContext('2d'); ctx.drawImage(pg.c, sx, sy, sw, sh, 0, 0, sw, sh);
+          if (L) lightCanvas(ctx, sw, sh, L);
+          const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.86));
+          if (blob) qzCrops.set(qzCropKey(st, q), { url: URL.createObjectURL(blob), r });
+        } finally { c.width = c.height = 0; }
+      }
+    } finally { pg.c.width = pg.c.height = 0; }
   });
   qzQueue = run.catch(() => {});
   return run;

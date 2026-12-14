@@ -76,6 +76,7 @@ function lightAuto(pg) {
   const b = pg.bmp, s = Math.min(1, 400 / b.width), c = document.createElement('canvas'); c.width = Math.round(b.width * s); c.height = Math.round(b.height * s);
   const x = c.getContext('2d'); x.drawImage(b, 0, 0, c.width, c.height);
   const d = x.getImageData(0, 0, c.width, c.height).data, h = new Uint32Array(256); let n = 0;
+  c.width = c.height = 0;
   for (let i = 0; i < d.length; i += 4) { h[Math.round(d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11)]++; n++; }
   const pct = p => { let a = 0; for (let v = 0; v < 256; v++) { a += h[v]; if (a >= n * p) return v / 255; } return 1; };
   const lo = pct(.002), hi = pct(.5);   // the darkest writing, and the paper

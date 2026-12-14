@@ -1,6 +1,6 @@
 // The new Grading Studio. The theme is already on (next/index.html sets it before anything is drawn); this asks for the writing
 // lock, draws the shell, and looks for updates. While the sample is open but not made yet, it makes it first (whole/sample-build.js).
-import { h, render } from 'preact';
+import { Component, h, render } from 'preact';
 import './shared/phone.js';
 import { start } from './shared/lock.js';
 import { applyLook, savedLook } from './services/theme.js';
@@ -13,6 +13,31 @@ import { startWhole } from './whole/index.js';
 import { t, setMode } from './i18n/t.js';
 import { loadLanguage } from './app/language.js';
 
+// Stop further updates to a broken tree. Report the original error to the
+// browser just as we do for exceptions outside rendering.
+class App extends Component {
+  componentDidCatch(error) { this.setState({ failed: true }); reportError(error); }
+  render() { return !this.state.failed && h(Shell); }
+}
+
+// Independent of the failed tree. Keep the browser's error reporting and
+// never reload on our own.
+let failed = false;
+function recover(e) {
+  if (failed || /^ResizeObserver loop/.test(e.message)) return;
+  failed = true;
+  const main = document.createElement('main'), button = document.createElement('button');
+  main.setAttribute('role', 'alert');
+  button.className = 'btn pri';
+  button.textContent = t('update.reload');
+  button.onclick = () => location.reload();
+  main.append(t('app.stopped'), ' ', button);
+  document.body.replaceChildren(main);
+  button.focus();
+}
+addEventListener('error', recover);
+addEventListener('unhandledrejection', recover);
+
 // ?keys=1 shows every line as its key, so a check can find words that did not come through t() (next/test/browser/shell.test.js).
 if (/[?&]keys=1(&|$)/.test(location.search)) setMode('keys');
 applyLook(savedLook()); applySize();
@@ -23,7 +48,7 @@ loadLanguage().then(() => {
   const root = document.getElementById('app');
   if (fresh && sampleReady() && !(window.__gsSample && window.__gsSample.on) && /^#?\/?(home)?$/.test(location.hash)) PARTS.welcome().then(m => m.welcome(), e => console.error(e));
   // A linked Planner folder is read when the app opens and whenever she comes back to the window (app/plan/pfolder.jsx).
-  if (sampleReady()) { startWhole(); render(h(Shell), root); const on = start(); on.then(() => import('./app/plan/pfolder.jsx')).then(m => m.watchPlannerFolder(), e => console.error(e));
+  if (sampleReady()) { startWhole(); render(h(App), root); const on = start(); on.then(() => import('./app/plan/pfolder.jsx')).then(m => m.watchPlannerFolder(), e => console.error(e));
     on.then(() => import('./planning/taught-fold.js')).then(m => m.watchTaught(), e => console.error(e)); startUpdates();
     // A class timer still running from Present (here or in the current Planner) comes back in the corner after a refresh.
     try { if (localStorage.getItem('gsp.presentTimer')) PARTS.ptimer().then(m => m.showFloat(), e => console.error(e)); } catch {}

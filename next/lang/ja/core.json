@@ -76,6 +76,7 @@
  "look.midnight": "ミッドナイト",
  "look.midnight_about": "ダーク",
  "app.name": "Grading Studio",
+ "app.stopped": "この画面でエラーが発生しました。",
  "app.title": "Grading Studio",
  "app.chunk_failed": "この画面を読み込めませんでした。インターネット接続を確認して、もう一度お試しください。",
  "nav.main": "メイン",

@@ -76,6 +76,7 @@
  "look.midnight": "午夜",
  "look.midnight_about": "深色",
  "app.name": "Grading Studio",
+ "app.stopped": "此页面出现了错误。",
  "app.title": "Grading Studio",
  "app.chunk_failed": "无法加载这个页面。请检查网络连接后再试一次。",
  "nav.main": "主菜单",

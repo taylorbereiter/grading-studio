@@ -13,7 +13,8 @@ import { register, pieces } from '../../services/shortcuts.js';
 import { addCommand } from '../../services/commands.js';
 import { forget } from '../../services/undo.js';
 import { assistant } from '../../services/assistant.js';
-import { openPages, peekPages, renderPage, fitScale } from '../mark/paper.js';
+import { openPages, peekPages, fitScale } from '../mark/paper.js';
+import { paperView, renderPage } from '../mark/paper-view.js';
 import { installTouch, listenForInput } from '../mark/touch.js';
 import { use, gradeOf, maxPoints, fmtNum, state, rowSteps, rowTop, setupOver, DEFAULT_SETUP, SCALE12, SCALE_FIVES, noScore, xcSay, ibSetup, quizOn } from '../../engines/gcore.js';
 import { prefs } from '../../students/prefs.js';
@@ -117,15 +118,17 @@ function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, f
 }
 
 // One page: a canvas drawn by the current app's code at the scale the paper area allows.
-function Page({ pg, room, tall, zoom, FU, PL }) {
+function Page({ pg, room, tall, zoom, FU, PL, view }) {
   const ref = useRef(null), wrap = useRef(null);
   useLayoutEffect(() => {
-    if (!ref.current || !room) return;
     pg.canvas = ref.current;
     pg.wrapEl = wrap.current; if (MK) MK.M.bind(pg, wrap.current);
-    renderPage(pg, fitScale(pg, room, tall, (state().disp || {}).fit, zoom));
+    return view.mount(pg, ref.current);
+  }, [pg]);
+  useLayoutEffect(() => {
+    if (room) view.fit(pg, fitScale(pg, room, tall, (state().disp || {}).fit, zoom));
   }, [pg, room, tall, zoom]);
-  return <>{FU && pg.impTop && <FU.ImpNote pg={pg} />}{FU && <FU.ScanNote pg={pg} />}<div ref={wrap} class={'pg' + (pg.out ? ' out' : '')} data-tool={state().tool}><canvas ref={ref} data-page={pg.file.path + '|' + pg.idx} />{PL && <PL.PageLinks pg={pg} stamping={MK?.M.stampTool()} />}{FU && <FU.TurnChip pg={pg} />}{FU && <FU.LightChip pg={pg} />}{FU && <FU.Unskew pg={pg} />}</div></>;
+  return <>{FU && pg.impTop && <FU.ImpNote pg={pg} />}{FU && <FU.ScanNote pg={pg} />}<div ref={wrap} class={'pg' + (pg.out ? ' out' : '')} data-tool={state().tool}><canvas ref={ref} width="0" height="0" data-page={pg.file.path + '|' + pg.idx} />{PL && <PL.PageLinks pg={pg} stamping={MK?.M.stampTool()} />}{FU && <FU.TurnChip pg={pg} />}{FU && <FU.LightChip pg={pg} />}{FU && <FU.Unskew pg={pg} />}</div></>;
 }
 
 // The marking tools load as a part of their own (router.js PARTS.marking, screens/mark-tools.jsx) once the paper is open, so
@@ -232,9 +235,11 @@ function SideRubric({ st, onSetup }) {
   </div>;
 }
 
-function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, zoomAnchor }) {
+function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, zoomAnchor, hidden }) {
   const st = batch.students[cur], [got, setGot] = useState(() => peekPages(st)), area = useRef(null), [size, setSize] = useState([0, 0]), was = useRef(null);
   const reading = useRef(null), lastScroll = useRef({});
+  const [view] = useState(paperView);
+  useLayoutEffect(() => { view.hide(hidden); }, [hidden]);
   useEffect(() => (PL && area.current ? PL.watchMod(area.current) : undefined), [!!PL]);
   useEffect(() => {
     // Cached/prefetched students swap immediately with zero loading-spinner flash; same student after a file change stays steady.
@@ -243,7 +248,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     const cached = changedSt ? peekPages(st) : null;
     if (changedSt) {
       setGot(cached);
-      Object.assign(lastScroll.current, { top: 0, left: 0, applied: 0 });
+      Object.assign(lastScroll.current, { top: 0, left: 0, applied: 0, line: null });
       if (area.current) { area.current.scrollTop = 0; area.current.scrollLeft = 0; }
     }
     was.current = [batch, cur, ver];
@@ -252,7 +257,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     if (st) openPages(st, () => live, FU && FU.impAuto, { fresh: !changedSt }).then(r => { if (live) { setGot(r); seam.ready = true; } });
     return () => { live = false; };
   }, [batch, cur, ver]);
-  useEffect(() => (PL ? PL.prefetchSoon(batch, cur, got, size, zoom, order) : undefined), [!!PL, got, cur, size[0], size[1], zoom, order]);
+  useEffect(() => PL?.prefetchSoon(batch, cur, got, order), [!!PL, got, cur, order]);
   // A fold changes the fit scale. Keep the same point on the visible page at the top of the paper, even
   // halfway through a multi-page file. Headers, spaces between pages and other files don't scale with it.
   useLayoutEffect(() => {
@@ -263,6 +268,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     const pos = lastScroll.current = { w: el.clientWidth, h: el.clientHeight };
     if (here && here.canvas.isConnected) {
       const r = here.canvas.getBoundingClientRect(), p = el.getBoundingClientRect();
+      pos.line = here;
       el.scrollTop = pos.top = el.scrollTop + r.top - p.top + here.y * r.height;
       if (here.x != null) el.scrollLeft = pos.left = el.scrollLeft + r.left - p.left + here.x * r.width;
       pos.applied = el.scrollTop;
@@ -280,12 +286,24 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
   useEffect(() => {
     const el = area.current; if (!el) return;
     let raf = 0;
+    // Below a breakpoint, the padding and the gaps between pages also
+    // change. By the time ResizeObserver runs it is too late to reconstruct
+    // the old line from scrollTop alone. Remember it as the reader scrolls.
+    const lineAt = (top, left) => {
+      const p = el.getBoundingClientRect();
+      for (const canvas of el.querySelectorAll('.doc:not(.in-sp) canvas[data-page]')) {
+        const r = canvas.getBoundingClientRect(), dy = top - el.scrollTop + p.top - r.top;
+        if (dy >= 0 && dy < r.height) return { canvas, y: dy / r.height, x: left > 0 ? (left - el.scrollLeft + p.left - r.left) / r.width : null };
+        if (dy < 0) break;
+      }
+    };
     // When the view grows, the browser can clamp scrollTop before ResizeObserver runs.
     // Remember the requested line until the reader scrolls again, even if both pages fit.
     const remember = () => {
       const pos = lastScroll.current;
       if (pos.w !== el.clientWidth || pos.h !== el.clientHeight || pos.applied === el.scrollTop || el.closest('[data-mark-edit]')) return;
       pos.top = el.scrollTop; pos.left = el.scrollLeft; pos.applied = null;
+      pos.line = lineAt(pos.top, pos.left);
     };
     const measure = () => {
       raf = 0;
@@ -295,14 +313,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
       const cs = getComputedStyle(el), w = el.clientWidth - (parseFloat(cs.paddingLeft) || 18) - (parseFloat(cs.paddingRight) || 18), h = el.clientHeight;
       const pos = lastScroll.current, top = pos.top ?? el.scrollTop, left = pos.left ?? el.scrollLeft;
       if (pos.w && (pos.w !== el.clientWidth || pos.h !== h) && top > 0) {
-        const p = el.getBoundingClientRect();
-        for (const canvas of el.querySelectorAll('.doc:not(.in-sp) canvas[data-page]')) {
-          const r = canvas.getBoundingClientRect(), dy = top - el.scrollTop + p.top - r.top;
-          if (dy >= 0 && dy < r.height) {
-            reading.current = { canvas, y: dy / r.height, x: left > 0 ? (left - el.scrollLeft + p.left - r.left) / r.width : null };
-            break;
-          }
-        }
+        reading.current = pos.line?.canvas.isConnected ? pos.line : lineAt(top, left);
       }
       setSize(prev => (prev[0] === w && prev[1] === h ? prev : [w, h]));
     };
@@ -352,7 +363,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
         : <section key={docKey(c.d)} class={'doc' + cl(docKey(c.d))}>
           <header class="fhead"><span data-raw>{c.d.name}</span>{FU && <FU.AddTag st={st} f={st.files.find(f => f.path === (c.d.file || c.d.pages[0][0])) || {}} />}{!c.on && <span class="pill">{t(c.auto ? 'mark.left_out_auto' : 'mark.left_out')}</span>}{FU && <FU.CarryTag st={st} f={st.files.find(f => f.path === (c.d.file || c.d.pages[0][0])) || {}} />}<span class="grow" />{FU && !c.on && <FU.BackIn st={st} d={c.d} />}{FU && <FU.FileMenu st={st} path={c.d.file || c.d.pages[0][0]} name={c.d.name} d={c.d} on={c.on} auto={c.auto} />}</header>
           {PL && <PL.DocLinks st={st} pages={c.pages} M={MK && MK.M} />}
-          {c.pages.map(pg => <Page key={pg._id || (pg.file.path + '|' + pg.idx)} pg={pg} room={roomOf(docKey(c.d))} tall={tallOf(docKey(c.d))} zoom={zoom} FU={FU} PL={PL} />)}
+          {c.pages.map(pg => <Page key={pg._id || (pg.file.path + '|' + pg.idx)} pg={pg} view={view} room={roomOf(docKey(c.d))} tall={tallOf(docKey(c.d))} zoom={zoom} FU={FU} PL={PL} />)}
         </section>)}{FU && <FU.FilesFoot key={st.key} st={st} name={shownName(st, cur)} />}
         {at && <SideBar key="sp-bar" tabs={tabs} on={sel.key} at={at} onPick={spPick} onClose={spClose} onAt={spAt} onSize={spSize} />}
         {at && sel.tool && <SideRubric key="sp-rubric" st={st} onSetup={onSetup} />}</>}
@@ -689,7 +700,8 @@ export default function MarkScreen({ route, classes }) {
         {!solo && <StudentList batch={w.batch} cur={cur} onPick={pick} onReport={rep ? () => setRepList(true) : null} lf={lf} setLf={setLf} fold={fold} setFold={setFold} fm={fm} onHide={MK ? () => hideNames() : null} onShuffle={() => hideNames(true)} />}
         <div class="mk-mid" data-view-open={viewOpen ? '' : undefined}>
           {MK && <MK.Tools />}
-          <Paper batch={w.batch} cur={cur} zoom={zoom} ver={ver} FU={FU} ctl={spCtl} onSp={setSp} onZoom={zoomTo} onSetup={openSetup} order={order} zoomAnchor={zoomAnchor} />
+          <Paper batch={w.batch} cur={cur} zoom={zoom} ver={ver} FU={FU} ctl={spCtl} onSp={setSp} onZoom={zoomTo} onSetup={openSetup} order={order} zoomAnchor={zoomAnchor}
+            hidden={setupDlg?.k === 'qm' || setupDlg?.k === 'qb' || cvDlg?.k === 'check'} />
           {FU && light && <FU.LightPanel onClose={() => setLight(false)} />}
           <button type="button" class="btn mk-view" aria-label={t('mark.view_tools')} title={t('mark.view_tools')}
             aria-expanded={String(viewOpen)} onClick={() => setViewOpen(!viewOpen)}>{t('mark.zoom', { n: Math.round(zoom * 100) })}</button>

@@ -1,0 +1,444 @@
+// Real viewport resizes of one running document. All papers and work are synthetic.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { harness } = require('./e2harness');
+const { open, burst, sequence, resize, sleep, instrument } = require('./folds');
+const { frames, point, keyboard } = require('./mark-touch');
+const h = harness(before, after);
+const capture = (page, name) => process.env.GS_FOLD_SHOTS
+  ? page.screenshot({ path: process.env.GS_FOLD_SHOTS + '/' + name + '.png' }) : null;
+async function visit(kind, check, probe = instrument) {
+  const ctx = await h.browser.createBrowserContext(), p = await ctx.newPage(), errors = [];
+  p.on('pageerror', e => errors.push(String(e)));
+  p.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.location().url)) errors.push(m.text()); });
+  try {
+    await open(h, p, kind, probe);
+    assert.deepEqual(errors, []);
+    await check(p, errors);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+}
+const shown = (p, i) => p.waitForFunction(i => {
+  const pg = __mark.state().pages[i];
+  return pg?.bmp?.width && pg.canvas.width && !pg._task;
+}, { timeout: 5000 }, i);
+const saved = p => p.waitForFunction(() => document.querySelector('.mk-save')?.dataset.save === 'saved');
+const pick = async (p, i) => {
+  await p.$eval('.mk-row[data-st="' + i + '"]', b => b.click());
+  await p.waitForFunction(i => __mark.ready && __mark.state().cur === i, {}, i);
+  await shown(p, 0);
+};
+test('a long paper keeps full detail on screen, releases distant pages and bounds the live peak', () => visit('20', async p => {
+  await p.evaluate(() => { window.first = __mark.state().pages[0]; window.old = first.bmp; foldStats(); });
+  await burst(p, sequence[0], sequence[1]);
+  await sleep(400);
+  const peak = await p.evaluate(() => foldStats());
+  assert.ok(peak.peakPixels <= 24_000_000, JSON.stringify(peak));
+  assert.ok(Math.abs(peak.paper[0] - 3 * peak.paper[2]) <= 2, 'full DPR for normal portrait');
+  assert.deepEqual(await p.evaluate(() => [old.width, old.height]), [0, 0]);
+  // A mouse press on the margin that ends elsewhere isn't an active stroke.
+  // It mustn't keep this page in memory as the reader scrolls away.
+  await p.tap('.mk-tools [data-tool=pen]');
+  const margin = await p.evaluate(() => {
+    const r = first.canvas.getBoundingClientRect();
+    return { x: r.left + r.width * .94, y: r.top + r.height * .25 };
+  });
+  await p.mouse.move(margin.x, margin.y); await p.mouse.down();
+  await p.mouse.move(1, 1); await p.mouse.up();
+  await p.evaluate(() => __mark.state().pages[16].canvas.scrollIntoView({ block: 'center' }));
+  await shown(p, 16);
+  assert.deepEqual(await p.evaluate(() => [first.canvas.width, first.canvas.height, !!first.bmp]), [0, 0, false]);
+  await p.evaluate(() => { window.previous = __mark.state().pages[16].bmp; });
+  await pick(p, 1);
+  assert.deepEqual(await p.evaluate(() => [previous.width, previous.height]), [0, 0]);
+  await pick(p, 0);
+  assert.equal(await p.evaluate(() => __mark.state().pages[0].marks()[0].t), 'pen');
+}));
+test('a cached anonymous paper paints the current covers before it comes back into view', () => visit('8', async p => {
+  await p.$eval('[data-anonsw]', b => b.click());
+  await p.waitForSelector('[data-hnstart]');
+  await p.$eval('[data-hnstart]', b => b.click());
+  await p.waitForFunction(() => __mark.state().pages[0]?.covers && __mark.state().pages[0].bmp);
+  const [index, key] = await p.evaluate(() => {
+    const s = __mark.state();
+    return [s.cur, s.pages[0].file.path + '|0'];
+  });
+  await pick(p, 1 - index);
+  // Check the covers can put a new box in the same place on every paper,
+  // including the previous student's cached pages.
+  await p.evaluate(key => { __mark.state().batch.share.boxes[key] = [[.6, .6, .1, .1]]; }, key);
+  await pick(p, index);
+  const color = await p.evaluate(() => {
+    const { canvas, W, side } = __mark.state().pages[0];
+    return canvas.getContext('2d').getImageData(canvas.width * .65 * W / (W + side), canvas.height * .65, 1, 1).data[0];
+  });
+  assert.ok(color < 32, 'the new cover is opaque on the returning page');
+}));
+test('lighting, overlapping highlights, text and links survive paging out', () => visit('layers', async p => {
+  await p.waitForSelector('[data-pdflink="https://example.com/lesson"]', { timeout: 4000 });
+  const before = await p.evaluate(() => {
+    const pages = __mark.state().pages;
+    window.adjusted = pages[0].adj;
+    return [!!adjusted, !!pages[19].bmp, pages[19].tl?.length, pages[0].canvas.toDataURL()];
+  });
+  assert.ok(before[0] && !before[1] && before[2] > 0);
+  await p.evaluate(() => __mark.state().pages[19].canvas.scrollIntoView({ block: 'center' }));
+  await shown(p, 19);
+  assert.deepEqual(await p.evaluate(() => [adjusted.width, adjusted.height]), [0, 0]);
+  await p.waitForSelector('[data-pdflink="https://example.com/lesson"]', { visible: true, timeout: 2000 });
+  await p.$eval('.mk-paper', el => { el.scrollTop = 0; });
+  await shown(p, 0);
+  assert.ok(await p.evaluate(data => __mark.state().pages[0].canvas.toDataURL() === data, before[3]), 'the same pixels on return');
+  const stats = await p.evaluate(() => foldStats());
+  assert.ok(stats.peakPixels <= 24_000_000 && stats.peakTasks <= 2, JSON.stringify(stats));
+}));
+test('a burst sharpens at its settled size once and frees cancelled render targets', () => visit('2', async p => {
+  await p.evaluate(() => {
+    const pg = __mark.state().pages[0], render = pg.page.render.bind(pg.page);
+    window.changes = [];
+    pg.page.render = options => { changes.push(options.canvasContext.canvas.width); return render(options); };
+  });
+  await burst(p, sequence[0], sequence[1]);
+  await sleep(400);
+  const renders = await p.evaluate(() => changes.length);
+  await p.evaluate(() => {
+    const pg = __mark.state().pages[0], render = pg.page.render;
+    pg.page.render = args => {
+      pg.page.render = render; window.target = args.canvasContext.canvas;
+      let reject;
+      const promise = new Promise((_, no) => { reject = no; });
+      return { promise, cancel() { window.stopped = true; reject(new DOMException('cancel', 'RenderingCancelledException')); } };
+    };
+  });
+  await resize(p, sequence[0]);
+  await p.waitForFunction(() => window.target?.width, { timeout: 4000 });
+  await resize(p, sequence[1]);
+  await sleep(350);
+  const result = await p.evaluate(() => [!!window.stopped, target.width, target.height, !!__mark.state().pages[0]._task]);
+  assert.deepEqual([renders, ...result], [1, true, 0, 0, false], 'one redraw, then cancellation frees the target even when the previous size returns');
+}));
+
+test('Quick mark frees each answer crop as soon as the JPEG is ready', () => visit('quick', async p => {
+  await p.waitForFunction(() => crops.length >= 2 && [...document.querySelectorAll('[data-qm] .qmc img')].every(i => i.naturalWidth));
+  assert.deepEqual(await p.evaluate(() => crops.filter(c => c.width || c.height).map(c => [c.width, c.height])), []);
+}, () => {
+  window.crops = [];
+  const toBlob = HTMLCanvasElement.prototype.toBlob;
+  HTMLCanvasElement.prototype.toBlob = function (cb, type, quality) {
+    if (type === 'image/jpeg' && quality === .86) crops.push(this);
+    return toBlob.call(this, cb, type, quality);
+  };
+}));
+
+for (const kind of ['boxes', 'covers']) {
+  test(kind + ' shows distant pages on demand and releases previews on close', () => visit(kind, async p => {
+    const boxes = kind === 'boxes', host = boxes ? '[data-qbpages]' : '.cc-body';
+    await p.waitForFunction(sel => {
+      const pages = document.querySelector(sel);
+      return pages?.children.length === 20 && pages.scrollHeight > 3000;
+    }, { timeout: 8000 }, host);
+    const end = boxes ? '[data-qbpg="19"] canvas' : 'canvas[data-ccpage="19"]';
+    const start = await p.evaluate(() => foldStats());
+    assert.ok(start.peakPixels <= 24_000_000, JSON.stringify(start));
+    await p.$eval(host, e => {
+      window.oldPreview = e.querySelector('canvas');
+      const proto = Object.getPrototypeOf(__mark.state().pages[0].page), render = proto.render;
+      proto.render = function (args) {
+        if (this.pageNumber !== 10) return render.call(this, args);
+        proto.render = render;
+        window.paused = args.canvasContext.canvas;
+        let reject;
+        const promise = new Promise((_, no) => { reject = no; });
+        return { promise, cancel() { window.cancelled = true; reject(new DOMException('cancel', 'RenderingCancelledException')); } };
+      };
+      e.children[9].scrollIntoView({ block: 'center' });
+    });
+    await p.waitForFunction(() => window.paused?.width, { timeout: 4000 });
+    await p.$eval(host, e => { e.scrollTop = e.scrollHeight; });
+    await p.waitForFunction(() => window.cancelled, { timeout: 2000 });
+    assert.deepEqual(await p.evaluate(() => [paused.width, paused.height]), [0, 0]);
+    await p.waitForFunction(sel => document.querySelector(sel)?.width > 0, { timeout: 8000 }, end);
+    assert.deepEqual(await p.evaluate(() => [oldPreview.width, oldPreview.height]), [0, 0]);
+    await p.$eval(end, c => { window.lastPreview = c; });
+    await p.keyboard.press('Escape');
+    await p.waitForFunction(() => !lastPreview.isConnected, { timeout: 4000 });
+    assert.deepEqual(await p.evaluate(() => [lastPreview.width, lastPreview.height]), [0, 0]);
+  }));
+}
+
+test('a long attached reading draws only nearby pages and a closed card gives back its pixels', () => visit('reading', async p => {
+  const last = '.rd-pages canvas:last-child';
+  await p.waitForFunction(() => document.querySelectorAll('.rd-pages canvas').length === 20);
+  await p.$eval('.rd-scroll', el => { window.start = el.querySelector('canvas'); el.scrollTop = el.scrollHeight; });
+  await p.waitForFunction(sel => document.querySelector(sel).width > 0, { timeout: 4000 }, last);
+  assert.deepEqual(await p.evaluate(() => [start.width, start.height]), [0, 0]);
+  await p.$eval('[data-rdcard] [data-rz="+"]', b => b.click());
+  await p.waitForFunction(sel => document.querySelector(sel).width > 0, { timeout: 4000 }, last);
+  const peak = await p.evaluate(() => foldStats().peakPixels);
+  assert.ok(peak <= 24_000_000, peak);
+  await p.$eval('[data-rdcard] summary', e => e.click());
+  await p.waitForFunction(() => [...document.querySelectorAll('.rd-pages canvas')].every(c => !c.width && !c.height), { timeout: 4000 });
+  await shown(p, 0);
+}));
+
+test('an example releases distant previews and still saves every page at full resolution', () => visit('example', async p => {
+  await burst(p, sequence[0], sequence[1]);
+  await p.waitForSelector('[data-fmenu]');
+  await p.$eval('[data-fmenu]', b => b.click());
+  await p.waitForSelector('.pop [role^=menuitem]');
+  await p.$$eval('.pop [role^=menuitem]', items => items.find(b => b.textContent.includes('Use as an example')).click());
+  await p.waitForSelector('[data-espg="0"] canvas', { timeout: 5000 });
+  await p.waitForFunction(() => document.querySelector('[data-esnames] b'), { timeout: 10000 });
+  assert.match(await p.$eval('[data-esnames] b', b => b.textContent), /[1-9]/, 'the unseen last page contributes a cover');
+  assert.equal(await p.$('[data-espg="19"] canvas'), null);
+  await p.$eval('.espv', el => { window.firstPreview = el.querySelector('canvas'); el.scrollTop = el.scrollHeight; });
+  await p.waitForSelector('[data-espg="19"] canvas', { timeout: 5000 });
+  const peak = await p.evaluate(() => foldStats().peakPixels);
+  assert.ok(peak <= 24_000_000, 'peak pixels ' + peak);
+  assert.deepEqual(await p.evaluate(() => [firstPreview.width, firstPreview.height]), [0, 0]);
+  await p.$eval('[data-espg="19"] canvas', c => { window.lastPreview = c; });
+  await p.$eval('[data-essave]', b => b.click());
+  await p.waitForSelector('[data-esuse]', { hidden: true, timeout: 15000 });
+  assert.deepEqual(await p.evaluate(() => [lastPreview.width, lastPreview.height]), [0, 0]);
+  const { pages, last } = await p.evaluate(async () => {
+    const read = q => new Promise((resolve, reject) => {
+      q.onsuccess = () => resolve(q.result);
+      q.onerror = () => reject(q.error);
+    });
+    const db = await read(indexedDB.open('grading-studio-examples'));
+    try {
+      const [r] = await read(db.transaction('ex').objectStore('ex').getAll());
+      const jpg = await read(db.transaction('pix').objectStore('pix').get(r.id + '|19'));
+      const img = await createImageBitmap(jpg), ctx = new OffscreenCanvas(1, 1).getContext('2d');
+      ctx.drawImage(img, img.width * .2, img.height * .2, 1, 1, 0, 0, 1, 1);
+      const last = [img.width, img.height, ctx.getImageData(0, 0, 1, 1).data[0]];
+      img.close();
+      return { pages: r.pages, last };
+    } finally { db.close(); }
+  });
+  assert.equal(pages.length, 20);
+  const h = Math.ceil(792 * (1600 / 612));
+  for (const page of pages) assert.deepEqual(page, { w: 1600, h });
+  assert.deepEqual(last.slice(0, 2), [1600, h]);
+  assert.ok(last[2] < 32, 'cover on the actual saved JPEG');
+  await shown(p, 0);
+}));
+
+test('Return keeps the print resolution of a marked page after its display pixels are freed', () => visit('20', async p => {
+  await p.evaluate(() => __mark.state().pages[19].canvas.scrollIntoView({ block: 'center' }));
+  await shown(p, 19);
+  assert.equal(await p.evaluate(() => __mark.state().pages[0].canvas.width), 0);
+  await p.evaluate(() => { location.hash += '/grades'; });
+  await p.waitForFunction(() => __mark.out && document.querySelector('#glTable'));
+  const dpi = 300;
+  const size = await p.evaluate(async dpi => {
+    const bytes = await __mark.out.flattenFirst(0, dpi), pdf = __mark.state().pdfjsLib;
+    const doc = await pdf.getDocument({ data: bytes, isEvalSupported: false }).promise;
+    try {
+      // The marked page follows any feedback pages. Check the image actually
+      // embedded in the PDF, independent of the zoom used to view or print it.
+      const page = await doc.getPage(doc.numPages - 19), ops = await page.getOperatorList();
+      const image = ops.argsArray[ops.fnArray.indexOf(pdf.OPS.paintImageXObject)];
+      return image?.slice(1, 3);
+    } finally { await doc.destroy(); }
+  }, dpi);
+  assert.deepEqual(size, [612, 792].map(pt => Math.ceil(pt * (dpi / 72))));
+}, null));
+
+test('the Grade sheet reads a score sticker on an undrawn page and can box that page', () => visit('sheet', async p => {
+  assert.equal(await p.evaluate(() => __mark.state().pages[19].canvas.width), 0);
+  await p.evaluate(() => { location.hash += '/grades/sheet'; });
+  await p.waitForFunction(() => /9\.5/.test(document.querySelector('[data-sheet] .gs-tbl .gs-r')?.textContent), { timeout: 7000 });
+  await p.$eval('[data-each]', b => b.click());
+  await p.waitForSelector('[data-boxpage="0"]');
+  // The first picture can finish while the PDF is still supplying sizes for
+  // the last few slots. Scroll to the end once it is really page twenty.
+  await p.waitForFunction(() => document.querySelector('.bxpages').children.length === 20);
+  await p.$eval('.bxpages', el => { window.start = el.querySelector('canvas'); el.scrollTop = el.scrollHeight; });
+  await p.waitForSelector('[data-boxpage="19"]', { timeout: 4000 });
+  assert.deepEqual(await p.evaluate(() => [start.width, start.height]), [0, 0]);
+  const peak = await p.evaluate(() => foldStats().peakPixels);
+  assert.ok(peak <= 24_000_000, peak);
+}));
+
+for (const kind of ['render', 'error', 'rejection']) {
+  test('an unexpected ' + kind + ' stays visible to tests and offers one manual reload at the same address', () => visit('2', async (p, errors) => {
+    const url = p.url(), fail = 'intentional fold failure';
+    const before = await p.evaluate(() => localStorage.getItem(__mark.state().batch.id));
+    assert.ok(before && JSON.parse(before).s, 'the saved work used for comparison is present');
+    if (kind === 'render') {
+      await p.evaluate(msg => {
+        const pg = __mark.state().pages[0], out = pg.out;
+        Object.defineProperty(pg, 'out', { configurable: true, get() {
+          Object.defineProperty(pg, 'out', { configurable: true, value: out, writable: true });
+          throw new Error(msg);
+        } });
+      }, fail);
+      await resize(p, sequence[1]);
+    } else if (kind === 'error') await p.evaluate(msg => { setTimeout(() => { throw new Error(msg); }); }, fail);
+    // A promise created in DevTools' evaluation context can be hidden from
+    // the document's unhandledrejection listener. Use a page script.
+    else await p.addScriptTag({ content: 'setTimeout(() => Promise.reject(new Error(' + JSON.stringify(fail) + ')))' });
+    const control = 'body > main[role=alert] button';
+    await p.waitForSelector(control, { visible: true, timeout: 2500 });
+    if (kind === 'render') await capture(p, 'recovery');
+    assert.equal(await p.$$eval(control, a => a.length), 1);
+    assert.ok(errors.length && errors.every(s => s.includes(fail)), JSON.stringify(errors));
+    errors.length = 0;
+    assert.equal(await p.evaluate(() => localStorage.getItem(__mark.state().batch.id)), before);
+    let loads = 0;
+    p.on('framenavigated', f => { if (f === p.mainFrame()) loads++; });
+    await p.evaluateOnNewDocument(msg => {
+      addEventListener('load', () => { setTimeout(() => { throw new Error(msg); }, 180); });
+    }, fail);
+    await Promise.all([p.waitForNavigation(), p.tap(control)]);
+    await p.waitForSelector(control, { visible: true, timeout: 4000 });
+    await sleep(350);
+    assert.equal(p.url(), url); assert.equal(loads, 1);
+    assert.ok(errors.length && errors.every(s => s.includes(fail)), JSON.stringify(errors));
+    errors.length = 0;
+  }));
+}
+
+const cycles = Number(process.env.GS_FOLDS || 4);
+const pageAt = (p, index) => p.evaluate(i => {
+  const c = __mark.state().pages[i].canvas, r = c.getBoundingClientRect();
+  return (c.closest('.mk-paper').getBoundingClientRect().top - r.top) / r.height;
+}, index);
+test('a held pen stays visible through folds and commits once on the same page', () => visit('8', async p => {
+  await pick(p, 1);
+  await p.tap('.mk-tools [data-tool=pen]');
+  const q = await point(p, .59, 'Essay.pdf|3'), cdp = await p.createCDPSession();
+  await shown(p, 3);
+  const at = await pageAt(p, 3);
+  const pen = (type, d) => cdp.send('Input.dispatchMouseEvent', { type, pointerType: 'pen', button: 'left',
+    buttons: type === 'mouseReleased' ? 0 : 1, x: q.x + d, y: q.y + d / 4, clickCount: 1, force: .55 });
+  const hasInk = () => p.evaluate(() => {
+    const c = __mark.state().pages[3].canvas;
+    if (!c.width || !c.height) return false;
+    const bytes = c.getContext('2d').getImageData(c.width * .34, c.height * .56, c.width * .24, c.height * .13).data;
+    for (let i = 0; i < bytes.length; i += 4) if (bytes[i + 3] && Math.min(bytes[i], bytes[i + 1], bytes[i + 2]) < 150) return true;
+    return false;
+  });
+  assert.equal(await hasInk(), false);
+  await pen('mousePressed', 0); await pen('mouseMoved', 22); await pen('mouseMoved', 44);
+  assert.equal(await hasInk(), true);
+  const top = await p.$eval('.mk-paper', el => {
+    const top = el.scrollTop;
+    el.scrollTop = el.scrollHeight;
+    return top;
+  });
+  await shown(p, 7);
+  assert.equal(await hasInk(), true, 'live ink on a page outside the viewport');
+  await p.$eval('.mk-paper', (el, top) => { el.scrollTop = top; }, top);
+  await frames(p);
+  for (let i = 0; i < cycles; i++) {
+    await burst(p, sequence[i % 4], sequence[(i + 1) % 4]);
+    await sleep(300);
+    assert.equal(await hasInk(), true, 'in-progress stroke after resize ' + i);
+    assert.ok(Math.abs(await pageAt(p, 3) - at) < .02, 'same line after resize ' + i);
+    assert.deepEqual(await p.evaluate(() => [__mark.state().cur, __mark.state().pages[3].marks().length]), [1, 0]);
+  }
+  await pen('mouseReleased', 44);
+  await saved(p);
+  const marks = await p.evaluate(() => __mark.state().pages[3].marks());
+  assert.equal(marks.length, 1); assert.equal(marks[0].t, 'pen'); assert.ok(marks[0].pts.length > 1);
+  await p.reload(); await p.waitForFunction(() => window.__mark?.read && __mark.ready);
+  assert.equal(await p.evaluate(() => __mark.state().cur), 1);
+  assert.deepEqual(await p.evaluate(() => __mark.state().pages[3].marks()), marks);
+}, null));
+test('a folded paper keeps the same open comment, caret, keyboard, microphone and student', () => visit('8', async p => {
+  await pick(p, 1);
+  await p.tap('.mk-tools [data-tool=note]');
+  const q = await point(p, .54, 'Essay.pdf|3');
+  await shown(p, 3);
+  const at = await pageAt(p, 3);
+  await p.touchscreen.tap(q.x, q.y);
+  const box = '.mk-paper .pop textarea', text = 'A careful reading';
+  await p.tap(box); await keyboard(p, sequence[0]); await p.keyboard.sendCharacter(text);
+  // An idle recognizer that never reports sound is meant to stop after
+  // eight seconds. Model a live interim phrase while the phone folds.
+  await p.evaluate(() => {
+    const proto = SpeechRecognition.prototype, start = proto.start;
+    proto.start = function () {
+      start.call(this);
+      this.onaudiostart(); this.onspeechstart();
+      this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'of the text' }], { isFinal: false })] });
+    };
+  });
+  await p.tap('.mk-paper .pop .mic');
+  await p.waitForFunction(() => window.say, { timeout: 3000 });
+  await p.$eval(box, f => { window.listening = window.say; window.draft = f; f.setSelectionRange(4, 4); });
+  for (let i = 0; i < cycles; i++) {
+    const size = sequence[(i + 1) % 4];
+    await burst(p, sequence[i % 4], size); await keyboard(p, size);
+    assert.deepEqual(await p.evaluate(() => [__mark.state().cur, document.activeElement === draft, draft.value,
+      draft.selectionStart, draft.selectionEnd, document.documentElement.hasAttribute('data-mark-edit'),
+      window.say === listening && !!document.querySelector('.mk-paper .pop .mic.on'),
+      document.querySelector('.mk-paper .pop .dictation-preview')?.textContent]), [1, true, text, 4, 4, true, true, 'of the text']);
+    assert.ok(await p.$eval('.mk-paper .pop [data-a=ok]', b => {
+      const r = b.getBoundingClientRect();
+      return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }), 'Done receives the tap at ' + size[0]);
+  }
+  await capture(p, 'editor');
+  await p.tap('.mk-paper .pop .mic');
+  await p.waitForFunction(() => !window.say, { timeout: 3000 });
+  await p.tap('.mk-paper .pop [data-a=ok]'); await keyboard(p, null);
+  await p.waitForFunction(() => !draft.isConnected, { timeout: 2000 });
+  await saved(p);
+  const note = await p.evaluate(() => __mark.state().pages[3].marks().at(-1));
+  assert.equal(note.text, text); assert.ok(Math.abs(note.ay / 792 - .54) < .01);
+  await frames(p);
+  assert.ok(Math.abs(await pageAt(p, 3) - at) < .02, 'the same line after closing the keyboard');
+}, null));
+
+test('backgrounding keeps the page alive and a fresh renderer reopens the saved paper', () => visit('8', async (p, errors) => {
+  await pick(p, 1);
+  await p.tap('.mk-tools [data-tool=pen]');
+  const q = await point(p, .5, 'Essay.pdf|3');
+  await shown(p, 3);
+  await p.mouse.move(q.x, q.y);
+  await p.mouse.down();
+  await p.mouse.move(q.x + 52, q.y + 8, { steps: 8 });
+  await p.mouse.up();
+  await p.waitForFunction(() => __mark.state().pages[3].marks().length === 1);
+  await p.$eval('.mk-crit[data-row="0"] .sticks button[data-v="3"]', b => b.click());
+  await saved(p);
+  const read = () => {
+    const { batch, cur, pages } = __mark.state();
+    return [batch.id, cur, batch.students[cur].key, batch.students[cur].grade, pages.map(pg => pg.marks())];
+  };
+  const before = await p.evaluate(read), address = p.url(), ctx = p.browserContext();
+  assert.equal(before[3].rubric[0], 3);
+  const cdp = await p.createCDPSession();
+  await p.evaluate(() => { window.events = []; for (const k of ['freeze', 'resume', 'visibilitychange']) {
+    document.addEventListener(k, () => events.push(k));
+  } });
+  await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
+  await cdp.send('Page.setWebLifecycleState', { state: 'active' });
+  await p.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await burst(p, sequence[0], sequence[1]);
+  await sleep(400);
+  const events = await p.evaluate(() => window.events);
+  for (const k of ['freeze', 'resume', 'visibilitychange']) assert.ok(events.includes(k), events);
+  assert.deepEqual(await p.evaluate(read), before);
+  assert.equal(p.url(), address);
+
+  // Unlike a reload, abruptly terminating this isolated renderer doesn't give
+  // beforeunload or pagehide a last chance to save.
+  const crashed = new Promise(resolve => p.once('error', resolve));
+  cdp.send('Page.crash').catch(() => {});
+  const error = await Promise.race([crashed, sleep(4000)]);
+  assert.match(String(error), /crashed/i);
+  await p.close();
+  const again = await ctx.newPage();
+  again.on('pageerror', e => errors.push(String(e)));
+  again.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.location().url)) errors.push(m.text()); });
+  await resize(again, sequence[0]);
+  await again.goto(address);
+  await again.waitForFunction(() => window.__mark?.read && __mark.ready);
+  assert.deepEqual(await again.evaluate(read), before);
+  await again.evaluate(() => __mark.state().pages[3].canvas.scrollIntoView({ block: 'center' }));
+  await shown(again, 3);
+}, null));
