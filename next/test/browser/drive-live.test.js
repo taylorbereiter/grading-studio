@@ -69,7 +69,7 @@ async function device(t, D, phone = false, old = false, serve) {
     }`);
   await p.setBypassServiceWorker(true); await D.hook(p, serve || D.build?.serve);
   // A foldable phone used open for marking. The width is not its identity.
-  await p.setViewport({ width: phone ? 980 : 1440, height: 860, hasTouch: phone });
+  await p.setViewport({ width: phone ? 980 : 1440, height: 860, hasTouch: phone, isMobile: phone });
   await p.goto(site.url + 'blank');
   await plant(p, { ...seed, idb: D.idb || seed.idb, ls: { ...seed.ls, 'gs.phone': phone ? '1' : '0', 'gsc.dev': phone ? 'mobile' : 'desk' } });
   if (old) {
@@ -641,6 +641,54 @@ test('direct ink reaches the other canvas before the local debounce, with the ex
   assert.equal(await b.$eval('[data-live="received"]', el => el.title), label.split(' · ')[1]);
   await pause(2000);
   assert.equal(D.etag, rev + 1, 'no second upload of the same revision');
+});
+
+test('the connected toolbar keeps its controls reachable across phone folds and turns', async t => {
+  const { a, b } = await direct(t);
+  await tick(a);
+  await b.waitForSelector('[data-live=direct] time', { visible: true });
+  const issues = [];
+  for (const [width, height] of [[382, 580], [594, 368], [669, 867], [951, 585]]) {
+    await b.setViewport({ width, height, isMobile: true, hasTouch: true });
+    await b.evaluate(async () => {
+      await document.fonts.ready;
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    });
+    const top = await b.$eval('.mk-top', el => el.clientHeight);
+    for (const saving of [false, true]) {
+      if (saving) await b.evaluate(() => __mark.state().saveSoon());
+      const found = await b.evaluate(async (top, saving) => {
+        await new Promise(requestAnimationFrame);
+        const header = document.querySelector('.mk-top'), status = header.querySelector('[data-live=direct]');
+        const issues = [], rect = el => el.getBoundingClientRect(), box = rect(status);
+        const clock = rect(status.querySelector('time'));
+        if (!clock.width || clock.right > box.right + 1 || clock.left < box.left - 1) issues.push('receipt missing or clipped');
+        if (saving && !header.querySelector('[data-save=saving]')) issues.push('save label missing');
+        if (header.clientHeight !== top) issues.push('header moved the paper');
+        if (header.scrollWidth > header.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1) issues.push('overflow');
+        for (const el of document.querySelectorAll('.mk-top button,.mk-top a,.mk-fstab')) {
+          const r = rect(el);
+          if (!r.width || !r.height) continue;
+          const name = el.getAttribute('aria-label') || el.textContent;
+          if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1 ||
+              !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) issues.push(name + ' unreachable');
+          if (r.left < box.right && box.left < r.right && r.top < box.bottom && box.top < r.bottom) issues.push(name + ' overlaps status');
+        }
+        return issues;
+      }, top, saving);
+      if (process.env.GS_LIVE_CAPTURE) {
+        const path = 'out/live-' + width + 'x' + height + (saving ? '-saving' : '') + '.png';
+        await b.screenshot({ path, clip: { x: 0, y: 0, width, height: 156 } });
+      }
+      for (const issue of found) issues.push(width + 'x' + height + (saving ? ' saving ' : ' ') + issue);
+      if (saving) await b.evaluate(() => __mark.saved());
+    }
+    await b.tap('[data-setupopen]');
+    await b.waitForSelector('.pop [role=menuitem]', { visible: true, timeout: 2000 });
+    await b.keyboard.press('Escape');
+  }
+  assert.deepEqual(issues, []);
+  assert.equal(await ink(b), 1);
 });
 
 test('direct scores, comments, undo and redo do not wait on Drive, and a late message is harmless', async t => {

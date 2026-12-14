@@ -24050,7 +24050,7 @@
    "imports": []
   },
   "next/src/app/mark.css": {
-   "bytes": 125154,
+   "bytes": 126517,
    "imports": []
   },
   "next/src/app/class.css": {
@@ -60567,10 +60567,10 @@
    "entryPoint": "next/src/app/mark.css",
    "inputs": {
     "next/src/app/mark.css": {
-     "bytesInOutput": 117392
+     "bytesInOutput": 118557
     }
    },
-   "bytes": 117393
+   "bytes": 118558
   },
   "dist/class-css.css": {
    "imports": [],

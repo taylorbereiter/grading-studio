@@ -1,6 +1,6 @@
 {
  "version": "2.0.0",
- "build": "3de5a6785237",
+ "build": "6f6a7c07dc11",
  "notes": [
   "The new Grading Studio now opens at this address. Your classes, papers, marks, lessons and settings are the same: nothing is moved or copied.",
   "You choose which version opens on each device, in Settings, About and updates: On this device, Grading Studio opens in New version or Previous version. Both use the same saved work, and the same choice in the previous version brings you back any time.",
@@ -644,7 +644,7 @@
   "dist/inter-latin-wght-normal-NRMW37G5.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
   "dist/lightbulb-YLUSHKLD.webp": "a4a41af0f8da7abb76f7a53ca58e12dde43327a5f57dad7fbddb64695f30a802",
   "dist/main.js": "02c1598740f65b1f1f32b7d1adc7f90d215b07f9e56c2a5f3c663be00ec066e0",
-  "dist/mark-css.css": "44776718e8dbd7f2739cca4db925169d01b02de7f4df97f2b1b54e774707988b",
+  "dist/mark-css.css": "3246cd2c7a591ad424520b3a4bc015f4b20f6035ab92e199efdca58c46540b8c",
   "dist/pages-css.css": "38777d82b4c0c9d4ea2bb20eda809b3db5fe6f63bd09d680501e295a9dd0f12d",
   "dist/parts-css.css": "5f888bdfdb358ae9c1ffde6d2aa84c2193c79e7aa0a21f13ac6ad5fff7505202",
   "dist/parts.js": "78723df56a85fe5ea1d7fefe52479711083ba93b2ed4f3979613ea7b58c2946c",
