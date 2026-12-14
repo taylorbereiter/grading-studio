@@ -100,9 +100,10 @@ const tnTimer = st => !tnHasVid(st);
 function tnSnap(st, join) {
   const top = undoStack[undoStack.length - 1];
   if (join && top && top === tnLast && top.st === st && !redoStack.length && Date.now() - top.t < 1500) { top.t = Date.now(); return; }
-  const before = JSON.stringify(st.grade.tn || null); let after = before;
   const put = v => { const x = JSON.parse(v); if (x) st.grade.tn = x; else delete st.grade.tn; touchGrade(st); saveSoon(); renderList(); tnBack(st); };
-  const u = actStep(() => { after = JSON.stringify(st.grade.tn || null); put(before); }, () => put(after), 'typed notes');
+  const swap = () => { const next = JSON.stringify(st.grade.tn || null); put(swap.before); swap.before = next; };
+  swap.before = JSON.stringify(st.grade.tn || null); swap.notes = st;
+  const u = actStep(swap, swap, 'typed notes');
   u.st = st; u.t = Date.now(); pushUndo(u); tnLast = u;
 }
 // src/typednotes.js

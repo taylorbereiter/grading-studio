@@ -87,6 +87,16 @@ export function rebase(state, object, page, current, incoming, turn) {
     let rot = object.rot?.[page] || 0;
     let { W, H } = !grade && state.pages?.find(p => p.file === object && p.idx === page) || {};
     for (const step of backwards(stack)) {
+      if (grade && step.act?.back.notes === object && key(old.tn) !== key(next.tn)) {
+        const swap = step.act.back, before = JSON.parse(swap.before);
+        const lines = pageStep(old.tn?.l || [], next.tn?.l || [], before?.l || []);
+        const notes = lines.length ? { ...before, l: lines } : null;
+        swap.before = key(notes);
+        step.t = 0;  // new typing must start its own undo step
+        old = { ...old, tn: before || undefined };
+        next = { ...next, tn: notes || undefined };
+        continue;
+      }
       if (grade ? step.grade !== object : step.file !== object || step.idx !== page) continue;
       const before = JSON.parse(step.before);
       if (!grade && step.rot !== undefined && step.rot !== rot) {
