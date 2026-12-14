@@ -1289,6 +1289,32 @@ for (const gone of [false, true]) test('a closing save just after the newest-wor
   assert.ok(calls(D, home, 'write').every(x => !x.match));
 });
 
+test('a quick save before an incoming put commits aborts that transaction', async t => {
+  const { a, home, D } = await homeBeside(t, true);
+  phoneChange(D, w => { w.s[keys[1]] = phoneRecord(); w.t = Date.now() + 3600000; });
+  await home.evaluate((id, selector) => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (v, k) {
+      const r = put.call(this, v, k);
+      if (this.name === 'work' && k === id) {
+        IDBObjectStore.prototype.put = put;
+        for (const type of ['abort', 'complete']) this.transaction.addEventListener(type, () => { window.outcome = type; });
+        r.addEventListener('success', () => {
+          opener.document.querySelector(selector).click();
+          opener.dispatchEvent(new opener.Event('pagehide'));
+        });
+      }
+      return r;
+    };
+  }, id, scoreButton);
+  const syncing = forceSync(home);
+  try { await home.waitForFunction(() => window.outcome, { timeout: 4000 }); }
+  finally { await a.close(); await syncing; }
+  assert.equal(await home.evaluate(() => window.outcome), 'abort');
+  assert.equal(onDrive(D)?.g.rubric[0], 3);
+  assert.equal(onDrive(D, 1)?.g.comment, 'From the phone');
+});
+
 test('a closing tab beats a future-dated Drive put when its stamp changes during the write', async t => {
   const { a, home, D } = await homeBeside(t);
   phoneChange(D, w => { w.s[keys[1]] = phoneRecord(); w.t = Date.now() + 3600000; });

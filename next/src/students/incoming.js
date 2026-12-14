@@ -30,12 +30,20 @@ export function takeWork(id, data, from = 'sync', current) {
 }
 async function putIncoming(id, data, from, unchanged = watchCopy(id)) {
   check(id);
-  let prior;
-  await writeMany('grading-studio-keep', ['work'], ({ work }) => {
-    const read = work.get(id);
-    read.onsuccess = () => { prior = read.result; };
-    work.put(data, id);
-  });
+  let prior, interrupted;
+  try {
+    await writeMany('grading-studio-keep', ['work'], ({ work }) => {
+      const read = work.get(id);
+      read.onsuccess = () => { prior = read.result; };
+      // Stop a race seen before commit in this transaction. Only the
+      // smaller window during commit needs the guarded rollback below.
+      work.put(data, id).onsuccess = () => {
+        try { if (!unchanged()) interrupted = changedWork(); }
+        catch (e) { interrupted = e; }
+        if (interrupted) work.transaction.abort();
+      };
+    });
+  } catch (e) { throw interrupted || e; }
   if (!unchanged()) {
     // A closing window can only make a quick copy, without the lock.
     // Undo our put before retrying: a fast remote clock could otherwise
