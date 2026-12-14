@@ -28,6 +28,9 @@ export function validStudent(r) {
 // The shared vector must be EXACTLY the intersection. Using an older copy
 // would resurrect a mark both had seen before one device erased it.
 function fork(a, b, base) {
+  // A legacy hash is evidence of a previous record. An empty slot in
+  // one device's history cannot tell us which fields were cleared there.
+  if (!base && [...keys(a, b)].some(k => k.startsWith('~'))) return false;
   const v = vector(base);
   let left = false, right = false;
   for (const k of keys(a, b, v)) {
