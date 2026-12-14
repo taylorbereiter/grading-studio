@@ -34,7 +34,7 @@
  "dictate.start": "語音輸入",
  "dictate.stop": "停止語音輸入",
  "dictate.listening": "正在聆聽",
- "dictate.failed": "語音輸入已停止。請確認瀏覽器可以使用麥克風。",
+ "dictate.failed": "聽寫已停止。您可以使用鍵盤上的麥克風。",
  "file.from_computer": "從這台電腦",
  "file.from_drive_pick": "從 Google Drive",
  "file.from_drive": "Google 雲端硬碟",

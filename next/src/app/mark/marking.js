@@ -127,8 +127,9 @@ export function setPoints(raw, box) {
 // the points box left, or a score slider taken up again (pressed, or reached with the keyboard): the next change is a step of its own
 export const leftPoints = () => { ptsVisit = slideFor = null; };
 export function setStatus(k) { const st = open(); if (!st) return; K.gradeSnap(st); K.setStatus(st, k); tell(); }
-export function setComment(text, { quiet } = {}) {
+export function setComment(text, { quiet, dictated } = {}) {
   const st = open(); if (!st) return;
+  if (dictated && !dictated.snapped && text !== st.grade.comment) { K.gradeSnap(st); dictated.snapped = true; }
   st.grade.comment = text; K.touchGrade(st);
   const was = saveState;
   saveSoon(quiet && was === 'saving');
