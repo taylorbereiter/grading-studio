@@ -14,7 +14,8 @@ export const tnQuietSet = v => { tnQuiet = v; };
 export const tnIsQuiet = () => tnQuiet;
 export const tnRngSet = r => { tnRng = r; };
 import { batch, cur, setup, undoStack, redoStack, tr, saveSoon, toast, renderList, openStudent, groupJust, store } from './gcore.js';
-import { shownName, one, tnHas, tnHidden, tnMine, tnBackOn } from './gdraw.js';
+import { shownName, one } from './ganon.js';
+import { tnHas, tnHidden, tnMine, tnBackOn } from './gdraw.js';
 import { pushUndo, actStep, touchGrade, groupOf } from './gmark.js';
 import { fmtTime } from './gmedia.js';
 

@@ -1,7 +1,8 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import { batch, setup, pages, saveSoon, pdfjsLib, PDFLib, fflate, workerReady, toast, aiSay, store, rowTop, rowHalf, rowLevels, rowsTop, maxPoints, gradeOf, fmtNum, noScore, ibSetup } from './gcore.js';
-import { measureCtx, vpRot, viewable, fileByPath, scrub, coverRx, textItems, HL_WORD_RX, STICKERS, isSticker, viewBytes, one, marksMine } from './gdraw.js';
+import { scrub, coverRx, one } from './ganon.js';
+import { measureCtx, vpRot, viewable, fileByPath, textItems, HL_WORD_RX, STICKERS, isSticker, viewBytes, marksMine } from './gdraw.js';
 import { canvasJpg } from './gopen.js';
 import { scanP, scanAll, shareState, sharePage, shareDocs, classCommon, shareOpts, rowShown, cellOut, statusText, csvCell, nameFreeText } from './gexport.js';
 

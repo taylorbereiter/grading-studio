@@ -1,7 +1,7 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import { batch, setup, lib, tr, keptMeta, store, kdo, histFill, ROW_TOP, rowTop, setupMax, setupOver, maxPoints, pointsWith, percentWith, gradeOf, withTries, addXc, fmtNum, noScore } from './gcore.js';
-import { classById, nameWords, batchClass, anonOn, anonOrder, classOfNames, infoHits, one } from './gdraw.js';
+import { classById, nameWords, batchClass, anonOn, anonOrder, classOfNames, infoHits, one } from './ganon.js';
 import { findItem, hasSheet, newestWork } from './gopen.js';
 
 // src/carryover.js

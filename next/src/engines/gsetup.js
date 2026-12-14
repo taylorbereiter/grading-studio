@@ -1,7 +1,7 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import { batch, setup, lib, tr, pdfjsLib, fflate, workerReady, ROW_TOP, topOk, rowLevels, fmtNum, noScore } from './gcore.js';
-import { batchClass, one } from './gdraw.js';
+import { batchClass, one } from './ganon.js';
 
 // src/app/word.js
 const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';

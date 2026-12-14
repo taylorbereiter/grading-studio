@@ -1,7 +1,8 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import { batch, docs, tr, saveSoon, pdfjsLib, nameFlagsShow } from './gcore.js';
-import { vpRot, skewXf, viewable, fileByPath, anonOn, shownName, anonRx, wordAlts, runAlts, initialAlts, altsRx, namesNow, ownNames } from './gdraw.js';
+import { anonOn, shownName, anonRx, wordAlts, runAlts, initialAlts, altsRx, namesNow, ownNames } from './ganon.js';
+import { vpRot, skewXf, viewable, fileByPath } from './gdraw.js';
 import { boxKey } from './gopen.js';
 import { shareState, autoCovers, ownCovers, sameSpot, keptCovers, ensureCounts, wordScore, nameFindOn, paperKey, coverList, coverSig } from './gexport.js';
 import { textOf } from './greport.js';

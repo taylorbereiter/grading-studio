@@ -825,3 +825,100 @@ test('B-059: Hide names lists the Word papers that may show a name, and a name o
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('Hide names keeps Return, Grades and the paper in sync on toggle and straight after a cold reload', async () => {
+  const ctx = await browser.createBrowserContext(), errors = [];
+  const old = await mainSide(ctx, []);
+  const p = await page(ctx, errors);
+  await p.goto(srv.url + 'next/#/mark/' + encodeURIComponent(old.id));
+  await p.waitForFunction(() => window.__mark && window.__mark.ready, { timeout: 60000 });
+  const realNames = await p.evaluate(() => window.__mark.state().batch.students.map(s => s.key));
+  assert.ok(realNames.length >= 2, 'at least two students');
+
+  // Turn Hide names on from the paper screen.
+  await p.click('[data-anonsw]');
+  await p.waitForSelector('dialog[open] [data-hnstart]', { timeout: 30000 });
+  await p.click('[data-hnstart]');
+  await p.waitForFunction(() => window.__mark.state().batch.anon && window.__mark.state().batch.anon.on, { timeout: 30000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('.mk-rows .nm')].every(e => /^Paper \d+$/.test(e.textContent)), { timeout: 30000 });
+  // Ensure the open student has a PDF page so we verify canvas covers too.
+  await p.evaluate(() => {
+    const s = window.__mark.state();
+    if (!s.batch.students[s.cur].files.some(f => f.kind === 'pdf' || f.kind === 'img')) {
+      const idx = s.batch.students.findIndex(st => st.files.some(f => f.kind === 'pdf' || f.kind === 'img'));
+      if (idx >= 0) document.querySelector(`.mk-rows [data-st="${idx}"]`)?.click();
+    }
+  });
+  await p.waitForFunction(() => { const pg = window.__mark.state().pages[0]; return pg && Array.isArray(pg.covers); }, { timeout: 60000 });
+  const paperNames = await p.$$eval('.mk-rows .nm', els => els.map(e => e.textContent.trim()));
+  const openLabel = await p.$eval('.mk-rows .on .nm, .mk-rows [aria-current="true"] .nm', e => e.textContent.trim());
+  await p.evaluate(() => window.__mark.saved());
+
+  // Switch to Grades and Return without reloading: both agree with the paper and leak no real name.
+  await p.goto(srv.url + 'next/#/mark/' + encodeURIComponent(old.id) + '/grades');
+  await p.waitForSelector('#glTable tbody tr', { timeout: 60000 });
+  const gradeNames = await p.$$eval('#glTable tbody tr .nm button', els => els.map(e => e.textContent.trim()));
+  assert.deepEqual([...gradeNames].sort(), [...paperNames].sort(), 'Grades lists the same Paper N labels as the paper sidebar');
+  assert.equal(await p.$('#glTable [data-who]'), null, 'student details buttons are hidden while Hide names is on');
+  const gradesText = await p.$eval('#glTable', e => e.textContent);
+  for (const n of realNames) assert.ok(!gradesText.includes(n), 'Grades hides real name: ' + n);
+
+  await p.goto(srv.url + 'next/#/mark/' + encodeURIComponent(old.id) + '/return');
+  await p.waitForSelector('.mk-ret [data-rtone]', { timeout: 60000 });
+  await p.click('.mk-ret summary[data-xoptssay]');
+  const retBtn = await p.$eval('.mk-ret [data-rtone]', e => e.textContent.trim());
+  const retText = await p.$eval('.mk-ret', e => e.textContent);
+  assert.ok(retBtn.includes(openLabel), `Return single-paper button (${retBtn}) agrees with open paper (${openLabel})`);
+  assert.ok(retText.includes('…'), 'Return filename example masks the student name');
+  for (const n of realNames) assert.ok(!retText.includes(n), 'Return hides real name: ' + n);
+  await p.close();
+
+  // Cold reload straight into Return in a fresh page: watch from frame 0 to prove no real name flashes before load settles.
+  const r = await page(ctx, errors);
+  await r.evaluateOnNewDocument(names => {
+    window.__leaks = [];
+    const check = () => {
+      const m = document.querySelector('main');
+      if (!m) return;
+      const txt = m.textContent || '';
+      for (const n of names) if (txt.includes(n)) window.__leaks.push(n);
+    };
+    const obs = new MutationObserver(check);
+    const start = () => { if (document.documentElement) obs.observe(document.documentElement, { childList: true, subtree: true, characterData: true }); check(); };
+    if (document.documentElement) start(); else document.addEventListener('DOMContentLoaded', start);
+  }, realNames);
+  await r.goto(srv.url + 'next/#/mark/' + encodeURIComponent(old.id) + '/return');
+  await r.waitForSelector('.mk-ret [data-rtone]', { timeout: 60000 });
+  const coldRetBtn = await r.$eval('.mk-ret [data-rtone]', e => e.textContent.trim());
+  const coldRetText = await r.$eval('.mk-ret', e => e.textContent);
+  const leaks = await r.evaluate(() => [...new Set(window.__leaks)]);
+  assert.deepEqual(leaks, [], 'no real student name ever appeared during cold load of Return');
+  assert.match(coldRetBtn, /Paper \d+/, 'cold-reloaded Return button shows Paper N');
+  for (const n of realNames) assert.ok(!coldRetText.includes(n), 'cold-reloaded Return hides real name: ' + n);
+
+  // Move from cold-reloaded Return straight to Paper: both read the same single state and show the same Paper N.
+  await r.goto(srv.url + 'next/#/mark/' + encodeURIComponent(old.id));
+  await r.waitForFunction(() => window.__mark && window.__mark.ready, { timeout: 60000 });
+  assert.equal(await r.$eval('[data-anonsw]', e => e.getAttribute('aria-checked')), 'true', 'Hide names switch stays on after reload');
+  const reloadOpenLabel = await r.$eval('.mk-rows .on .nm, .mk-rows [aria-current="true"] .nm', e => e.textContent.trim());
+  assert.ok(coldRetBtn.includes(reloadOpenLabel), `cold-reloaded Return (${coldRetBtn}) and Paper (${reloadOpenLabel}) agree`);
+  // If the reloaded open student has a PDF page, verify canvas covers are populated on reload too.
+  await r.evaluate(() => {
+    const s = window.__mark.state();
+    if (!s.batch.students[s.cur].files.some(f => f.kind === 'pdf' || f.kind === 'img')) {
+      const idx = s.batch.students.findIndex(st => st.files.some(f => f.kind === 'pdf' || f.kind === 'img'));
+      if (idx >= 0) document.querySelector(`.mk-rows [data-st="${idx}"]`)?.click();
+    }
+  });
+  await r.waitForFunction(() => { const pg = window.__mark.state().pages[0]; return pg && Array.isArray(pg.covers); }, { timeout: 60000 });
+
+  // Turn Hide names off and verify Return immediately shows real names again (single shared state).
+  await r.click('[data-anonsw]');
+  await r.waitForFunction(() => !window.__mark.state().batch.anon || !window.__mark.state().batch.anon.on, { timeout: 30000 });
+  await r.goto(srv.url + 'next/#/mark/' + encodeURIComponent(old.id) + '/return');
+  await r.waitForSelector('.mk-ret [data-rtone]', { timeout: 60000 });
+  const offRetBtn = await r.$eval('.mk-ret [data-rtone]', e => e.textContent.trim());
+  assert.ok(realNames.some(n => offRetBtn.includes(n)), `Return shows real name once Hide names is off (${offRetBtn})`);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
