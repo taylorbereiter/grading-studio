@@ -41,7 +41,12 @@ async function seed(p, url, kind) {
       x.font = '56px sans-serif'; x.fillStyle = 'navy'; x.fillText('A river runs through the story.', 130, 220);
       return c.toDataURL('image/jpeg').split(',')[1];
     }), 'base64') : await makePaper({ pages, lines: kind === 'layers' ? ['https://example.com/lesson'] : [] });
-  const archive = zipOf({ ['Aria Testwell/' + name]: data, ['Bram Sample/' + name]: data });
+  // At the start of a sentence these everyday words count as names only
+  // on their owner's paper. A cover computed for the classmate is detectable.
+  const archive = zipOf(kind === 'owners' ? {
+    'Mark Testwell/Essay.pdf': await makePaper({ title: 'Mark', lines: ['Will it rain?'] }),
+    'Will Sample/Essay.pdf': await makePaper({ title: 'Mark the answer', lines: ['Will'] }),
+  } : { ['Aria Testwell/' + name]: data, ['Bram Sample/' + name]: data });
   await p.goto(url); await appReady(p);
   if (word) {
     const clean = await pickFile(p, '#fileIn', archive, 'Download.zip');

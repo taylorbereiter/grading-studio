@@ -39,7 +39,9 @@ For a whole-page screenshot, `engines/gsnip.js` draws the source and applies the
 
 ## Repeating the check
 
-Build with `npm run next:build`. Run `node --test next/test/browser/duo-fold.test.js` for the regression tests. Set `GS_FOLDS=60` for longer pen and keyboard tests. The speech and visual viewport APIs are simulated. The renderer termination uses a disposable Chrome browser context.
+Build with `npm run next:build`. Run `node --test next/test/browser/duo-fold.test.js` for the regression tests. Set `GS_FOLDS=60` for longer pen and keyboard tests. The speech and visual viewport APIs are simulated. The backgrounding test freezes and resumes the same page, closes the tab, opens a fresh one in the same disposable Chrome profile and checks the saved student, grade, ink and name cover.
+
+For a local crash diagnostic, set `GS_CRASH_RENDERER=1` just for `node --test --test-name-pattern=backgrounding next/test/browser/duo-fold.test.js`. This calls [duo-crash.js](../test/browser/duo-crash.js) before closing the first tab. On Linux, Chrome can fail to signal the forced crash and leave the next document request pending, even on the build before the fold changes. An operating system reclaiming a page can behave differently.
 
 Run `node next/test/browser/folds.js out/folds 60 2 8 20 desktop` for a JSON record of each fold, the portrait screenshots and the desktop control. Other cases include `word photo quick home class` and `wide zoom boxes covers reading layers`. These runs use the same document through four sizes at device pixel ratio three. The desktop control opens a 20-page paper five times at 1440 × 900 and scrolls 56 CSS pixels per frame. Set `GS_RECORD_ONLY=1` to measure an older build without enforcing the new ceiling. Each sample includes free physical memory on the test computer. Set `GS_MIN_FREE_MIB=4000` to stop the run if it falls below 4,000 MiB.
 

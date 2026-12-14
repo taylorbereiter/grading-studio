@@ -81,6 +81,50 @@ test('a cached anonymous paper paints the current covers before it comes back in
   assert.ok(color < 32, 'the new cover is opaque on the returning page');
 }));
 
+test('a late name lookup cannot put the first student’s covers on the second paper', t => visit('owners', async p => {
+  await hideNames(p);
+  await saved(p);
+  await p.evaluate(() => {
+    const { pages, batch } = __mark.state(), page = pages[0].page, read = page.getTextContent;
+    window.pendingSheet = pages[0];
+    page.getTextContent = function (...args) {
+      page.getTextContent = read;
+      return new Promise(resolve => { window.finishLookup = () => resolve(read.apply(this, args)); });
+    };
+    localStorage.setItem('gs.nameFind', 'true');
+    dispatchEvent(new StorageEvent('storage', { key: 'gs.nameFind' }));
+    const ids = batch.students.slice(0, 2).map(st => st.files[0].path + '|0');
+    const samples = [], draw = CanvasRenderingContext2D.prototype.drawImage;
+    const sample = c => {
+      const i = ids.indexOf(c?.dataset?.page);
+      if (i < 0 || !c.isConnected || !c.height) return;
+      const k = c.height / 792, ctx = c.getContext('2d');
+      // Only count real content. A cleared canvas or placeholder is safe.
+      const ink = ctx.getImageData(60 * k, 109 * k, 50 * k, 14 * k).data;
+      if (!ink.some((v, j) => !(j % 4) && v < 150)) return;
+      const row = [i, ...[64, 706].map(y => ctx.getImageData(58 * k, y * k, 1, 1).data[0])];
+      if (String(row) !== String(samples.at(-1))) samples.push(row);
+    };
+    CanvasRenderingContext2D.prototype.drawImage = function (...args) {
+      draw.apply(this, args);
+      if (this.canvas.dataset?.page) queueMicrotask(() => sample(this.canvas));
+    };
+    const tick = () => { document.querySelectorAll('.pg canvas').forEach(sample); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    window.lookupSamples = samples;
+  });
+  await p.waitForFunction(() => window.finishLookup && pendingSheet.painting, { timeout: 5000 });
+  await pick(p, 1);
+  await p.evaluate(() => finishLookup());
+  await p.waitForFunction(() => !pendingSheet.painting, { timeout: 5000 });
+  await frames(p);
+  await pick(p, 0); await frames(p);
+  await pick(p, 1); await frames(p);
+  const samples = await p.evaluate(() => lookupSamples);
+  t.diagnostic(JSON.stringify(samples));
+  assert.deepEqual(samples, [[1, 255, 17], [0, 17, 255], [1, 255, 17]]);
+}));
+
 // Observe the very first composite as well as every frame the browser can
 // display. A blank placeholder doesn't count as the paper. The blue pen line
 // on page one identifies real content without relying on any cache flags.
@@ -250,10 +294,13 @@ for (const source of ['Share', 'Use as an example']) {
       }), remove ? 0 : 1);
       if (share) {
         await p.keyboard.press('Escape');
-        await p.waitForSelector('[data-share]');
+        await p.waitForSelector('dialog[open] [data-share]');
       }
       await p.evaluate(watchCovers);
-      await p.keyboard.press('Escape');
+      // Close the returned Share sheet with its own Close button. Two Escapes
+      // in quick succession needn't cancel two different native dialogs.
+      if (share) await button(p, 'dialog[open]:has([data-share]) > header button');
+      else await p.keyboard.press('Escape');
       await p.waitForFunction(() => !document.querySelector('dialog[open]'), { timeout: 5000 });
       await shown(p, 0); await frames(p);
       const expected = [[remove ? 255 : 17, 255]];
@@ -802,7 +849,12 @@ test('a folded paper keeps the same open comment, caret, keyboard, microphone an
   assert.ok(Math.abs(await pageAt(p, 3) - at) < .02, 'the same line after closing the keyboard');
 }, null));
 
-test('backgrounding keeps the page alive and a fresh renderer reopens the saved paper', t => visit('8', async (p, errors) => {
+test('backgrounding keeps the page alive and a fresh tab restores the saved grade, ink and name covers', t => visit('8', async (p, errors) => {
+  await p.evaluate(() => {
+    const { batch } = __mark.state(), key = batch.students[1].files[0].path + '|3';
+    batch.share = { codes: {}, boxes: { [key]: [[.6, .1, .1, .1]] } };
+  });
+  await hideNames(p);
   await pick(p, 1);
   await p.tap('.mk-tools [data-tool=pen]');
   const q = await point(p, .5, 'Essay.pdf|3');
@@ -818,8 +870,14 @@ test('backgrounding keeps the page alive and a fresh renderer reopens the saved 
     const { batch, cur, pages } = __mark.state();
     return [batch.id, cur, batch.students[cur].key, batch.students[cur].grade, pages.map(pg => pg.marks())];
   };
+  const cover = () => {
+    const { batch, pages } = __mark.state(), { canvas, W, side } = pages[3];
+    const pixel = x => canvas.getContext('2d').getImageData(x * canvas.width * W / (W + side), .15 * canvas.height, 1, 1).data[0];
+    return [batch.anon.on, pixel(.65), pixel(.80)];
+  };
   const before = await p.evaluate(read), address = p.url(), ctx = p.browserContext();
   assert.equal(before[3].rubric[0], 3);
+  assert.deepEqual(await p.evaluate(cover), [true, 17, 255]);
   const cdp = await p.createCDPSession();
   await p.evaluate(() => { window.events = []; for (const k of ['freeze', 'resume', 'visibilitychange']) {
     document.addEventListener(k, () => events.push(k));
@@ -832,22 +890,16 @@ test('backgrounding keeps the page alive and a fresh renderer reopens the saved 
   const events = await p.evaluate(() => window.events);
   for (const k of ['freeze', 'resume', 'visibilitychange']) assert.ok(events.includes(k), events);
   assert.deepEqual(await p.evaluate(read), before);
+  await shown(p, 3);
+  assert.deepEqual(await p.evaluate(cover), [true, 17, 255]);
   assert.equal(p.url(), address);
 
-  // A renderer crash is signalled differently across Chrome builds. If no
-  // signal arrives, close the target through CDP without running beforeunload.
-  // Require a different page and check the actual work read from storage.
+  // Reopen from storage in a different tab in this same, disposable profile.
+  // The separate crash probe is opt-in because it can also stop the worker.
   const target = p.target();
-  const stopped = new Promise(resolve => {
-    p.once('error', () => resolve('renderer error'));
-    cdp.once('Inspector.targetCrashed', () => resolve('renderer crash'));
-    p.once('close', () => resolve('target closed'));
-  });
-  cdp.send('Page.crash').catch(() => {});
-  const signal = await Promise.race([stopped, sleep(2000)]);
-  if (!p.isClosed()) await p.close({ runBeforeUnload: false });
+  if (process.env.GS_CRASH_RENDERER === '1') await require('./duo-crash')(p, cdp, t);
+  if (!p.isClosed()) await p.close();
   assert.ok(p.isClosed() && !ctx.targets().includes(target));
-  t.diagnostic(signal || 'closed through Target.closeTarget');
   const again = await ctx.newPage();
   assert.notEqual(again.target(), target);
   again.on('pageerror', e => errors.push(String(e)));
@@ -858,4 +910,5 @@ test('backgrounding keeps the page alive and a fresh renderer reopens the saved 
   assert.deepEqual(await again.evaluate(read), before);
   await again.evaluate(() => __mark.state().pages[3].canvas.scrollIntoView({ block: 'center' }));
   await shown(again, 3);
+  assert.deepEqual(await again.evaluate(cover), [true, 17, 255]);
 }, null));
