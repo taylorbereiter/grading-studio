@@ -905,7 +905,7 @@ async function build() {
   writeEngines();
   fs.rmSync(DIST, { recursive: true, force: true });
   const uiDir = path.join(NEXT, 'src/ui');
-  const uiSubs = ['controls.jsx', 'popups.jsx', 'overlay.jsx', 'cmdbar.jsx', 'services.jsx', 'icons.js', 'looks.js'];
+  const uiSubs = ['controls.jsx', 'popups.jsx', 'overlay.jsx', 'services.jsx', 'icons.js', 'looks.js'];
   const uiOwner = {};
   for (const f of uiSubs) {
     const src = fs.readFileSync(path.join(uiDir, f), 'utf8');
@@ -964,7 +964,7 @@ async function build() {
       });
     } }, { name: 'ui-barrel', setup(b) {
       // Rewrite named imports from ui/index.js directly to their sub-modules so esbuild splitting doesn't bundle
-      // unused ui/services.jsx, ui/cmdbar.jsx or ui/popups.jsx into screens that only use controls/overlay/icons.
+      // unused ui/services.jsx or ui/popups.jsx into screens that only use controls/overlay/icons.
       b.onLoad({ filter: /[\\/]next[\\/]src[\\/].*\.jsx?$/ }, a => {
         if (path.dirname(a.path) === uiDir) return null;
         const src = fs.readFileSync(a.path, 'utf8'), out = rewriteUiBarrel(a.path, src);

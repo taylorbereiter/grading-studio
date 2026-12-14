@@ -196,7 +196,6 @@ export const PARTS = {
   share: () => import('./mark/share.jsx'),
   // the assignments for the command bar (students/find-rows.js), read each time it opens
   asgRows: () => import('../students/find-rows.js'),
-  cmdbar: () => import('../ui/cmdbar.jsx'),
 };
 export const CHUNKS = {
   home: () => import('./screens/home.jsx'),

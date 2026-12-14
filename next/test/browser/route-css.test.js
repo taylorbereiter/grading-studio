@@ -226,25 +226,3 @@ test('all hashed lazy stylesheets are in version.json and load offline via servi
   assert.deepEqual(errors, []);
   await ctx.close();
 });
-
-test('blocked lazy command bar chunk shows load-failure toast and recovers on next press', async () => {
-  const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist', 'meta.json'), 'utf8'));
-  const cmdChunk = Object.entries(meta.outputs)
-    .filter(([, o]) => (o.entryPoint || '').endsWith('next/src/ui/cmdbar.jsx') || Object.keys(o.inputs || {}).some(i => i.endsWith('next/src/ui/cmdbar.jsx')))
-    .map(([f]) => path.basename(f));
-  assert.ok(cmdChunk.length >= 1, 'located cmdbar chunk in dist/meta.json');
-  const rx = new RegExp('^dist/(?:' + cmdChunk.map(f => f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')$');
-
-  Object.assign(site, { block: rx, delay: null, offline: false, hits: {} });
-  const { ctx, p, errors } = await openSeeded('#/home');
-  await p.waitForSelector('[data-home="say"]', { timeout: 30000 });
-  await p.click('button.find');
-  await p.waitForFunction(() => [...document.querySelectorAll('.toast, [role="status"]')].some(el => /couldn.?t load|failed|reload|try again/i.test(el.textContent)), { timeout: 15000 });
-  assert.equal(await p.$('dialog.cmd[open]'), null, 'command bar did not open while chunk was blocked');
-
-  site.block = null;
-  await p.click('button.find');
-  await p.waitForSelector('dialog.cmd[open]', { timeout: 15000 });
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});

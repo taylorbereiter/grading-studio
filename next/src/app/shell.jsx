@@ -5,10 +5,10 @@
 // app shows them, with the same colour by place and the same "left to score" count.
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'preact/hooks';
-import { NavItem, NavSection, IconButton, Icon, ToastHost, toast, LOOK_LINES } from '../ui/index.js';
+import { NavItem, NavSection, IconButton, Icon, CommandBar, ToastHost, toast, LOOK_LINES } from '../ui/index.js';
 import { t, addLines } from '../i18n/t.js';
 import * as router from './router.js';
-import { addCommand, openCommandBar, setCommandOpener, loadWhenOpened } from '../services/commands.js';
+import { addCommand, openCommandBar, loadWhenOpened } from '../services/commands.js';
 import { register, start as keysStart, pieces, shortcuts } from '../services/shortcuts.js';
 import * as undo from '../services/undo.js';
 import { assistant } from '../services/assistant.js';
@@ -170,27 +170,6 @@ function SampleStrip() {
   return S && <S.SampleStrip />;
 }
 
-// The command bar: lazy-loaded on first mod+k / Find click so first load stays lean while the shortcut is registered at boot.
-// A failed fetch notifies the teacher with the ordinary load-failure message, resets open state, and retries on the next press.
-export function LazyCommandBar({ load = router.PARTS.cmdbar, notify = toast } = {}) {
-  const [open, setOpen] = useState(false), [Bar, setBar] = useState(null), loading = useRef(false), live = useRef(true);
-  useEffect(() => () => { live.current = false; }, []);
-  const ensure = useCallback(() => {
-    if (Bar || loading.current) return;
-    loading.current = true;
-    load().then(
-      m => { loading.current = false; if (live.current) setBar(() => m.CommandBarModal); },
-      e => { loading.current = false; console.error(e); if (live.current) setOpen(false); notify(t('app.chunk_failed')); }
-    );
-  }, [Bar, load, notify]);
-  useEffect(() => {
-    setCommandOpener(() => { ensure(); setOpen(true); });
-    const off = register({ id: 'command-bar', keys: 'mod+k', label: 'cmd.open', inInputs: true, inDialogs: true, run: () => { ensure(); setOpen(o => !o); } });
-    return () => { off(); setCommandOpener(null); };
-  }, [ensure]);
-  return Bar ? <Bar open={open} onClose={() => setOpen(false)} /> : null;
-}
-
 // The screen for a route: its chunk, loaded once. Until it arrives the old screen stays, so nothing flashes.
 const loaded = {};
 function Screen({ route, classes }) {
@@ -262,7 +241,7 @@ export function Shell() {
       <main id="main" ref={main} class="main" data-route={route.path}><Screen route={route} classes={classes} /></main>
     </div>
     <Tabs route={route} />
-    <LazyCommandBar />
+    <CommandBar />
     <ToastHost />
   </div>;
 }
