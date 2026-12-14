@@ -5,11 +5,12 @@ import { mergeWork } from '../engines/merge.js';
 import { receiveWork } from '../students/write.js';
 import { openHold, closingWork } from '../app/openwork.js';
 import { current } from '../app/router.js';
-import { connected, clearStatus } from '../app/mark/live-state.js';
+import { connected, clearStatus, needsClose, status } from '../app/mark/live-state.js';
 
 const history = liveHistory();
 export const paperId = () => { const r = current(); return r.chunk === 'mark' && r.params.id; };
 export const marking = () => !!paperId();
+export const direct = () => status().direct;
 let screen, pending, onClose, connection, shape, students;
 export const liveScreen = async () => marking() && (screen ||= await import('../app/mark/live.js'));
 export function activePaper() {
@@ -21,7 +22,7 @@ export function changePaper(resume) {
   resetLive();
   if (before || marking()) (before || resume)();
 }
-export function afterClosing(resume) { onClose = resume; }
+export function afterClosing(resume) { onClose = resume; needsClose(true); }
 export function resetLive() {
   connection?.stop();
   connection = shape = students = null;
@@ -32,12 +33,13 @@ export function resetLive() {
 }
 export function rememberLive(out) {
   const id = paperId();
-  if (!onClose) {
-    history.remember(id, out.work[id]);
-    shape = id && out.work[id] && paperShape(out.work[id]);
-    students = out.work[id]?.s;
-    if (shape != null) connection?.drain?.();
-  }
+  // A later local edit may have defeated a pending deletion.
+  onClose = null;
+  needsClose(false);
+  history.remember(id, out.work[id]);
+  shape = id && out.work[id] && paperShape(out.work[id]);
+  students = out.work[id]?.s;
+  if (shape != null) connection?.drain?.();
 }
 export function planLive(A, B) {
   const id = paperId(), here = A.work[id];
@@ -100,8 +102,12 @@ function accepts({ student, record, v } = {}) {
 // to the SAME merge as Drive. No acknowledgements, operations or side log:
 // old messages lose by order, conflicts wait for the full-file choices,
 // and a dropped message will turn up again in the durable copy.
-function listen(link, ui, enabled, syncSoon) {
-  const report = () => connected(enabled() && link.state() === 'direct');
+function listen(link, ui, enabled, events) {
+  const report = () => {
+    const was = direct();
+    connected(enabled() && link.state() === 'direct');
+    if (was && !direct()) events.lost();
+  };
   const unwatch = link.onState?.(report);
   report();
   const active = () => shape != null && enabled() && link.state() === 'direct' && !onClose && activePaper();
@@ -140,7 +146,7 @@ function listen(link, ui, enabled, syncSoon) {
         if (applied && !stopped) {
           history.note(msg);
           if (record !== msg.record) history.note({ ...msg, record });
-          syncSoon();
+          events.received();
         }
         queue.shift();
       }
@@ -169,14 +175,14 @@ function listen(link, ui, enabled, syncSoon) {
 export function pokeLive(signal) {
   try { connection?.link?.poke?.(signal); } catch (e) { console.warn(e); }
 }
-export async function startLive(enabled, syncSoon) {
+export async function startLive(enabled, events) {
   if (connection || !marking() || !enabled()) return;
   const session = connection = { stop() {} };
   try {
     const [ui, transport] = await Promise.all([liveScreen(), import('./live-transport.js')]);
     if (session !== connection || !ui) return;
     session.link = transport.connect();
-    Object.assign(session, listen(session.link, ui, enabled, syncSoon));
+    Object.assign(session, listen(session.link, ui, enabled, events));
     session.link.start?.();
   } catch (e) {
     if (session === connection) { session.stop(); connection = null; }

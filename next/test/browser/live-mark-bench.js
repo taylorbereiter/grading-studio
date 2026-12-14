@@ -20,9 +20,8 @@ async function requestMinute(t, D, pages, pause, mode = 'Linked') {
     t.diagnostic(label + ': ' + calls.length + ' Drive requests/min, ' + checks + ' paired checks, ' +
       calls.filter(c => c.method !== 'GET').length + ' writes');
     assert.ok(calls.every(c => c.method === 'GET'), 'no idle writes');
-    assert.ok(checks > 20 && checks <= 30, 'active checks at most once every two seconds');
-    const probing = pages.length === 1 || mode === 'Drive only';
-    assert.ok(calls.length - checks <= (probing ? 4 : 0), 'bounded handshake traffic');
+    assert.ok(checks >= 1 && checks <= 4, 'one to four idle checks a minute per device');
+    assert.equal(calls.length, checks, 'no separate handshake polling');
   }
 }
 

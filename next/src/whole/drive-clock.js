@@ -1,9 +1,14 @@
-// One clock for the version check, a batch of local saves and a retry. An
-// input can bring a slow check forward, but a long stroke or a run of saves
-// must never keep pushing it out. Nothing here opens Google's sign-in.
-export function driveClock({ visible, marking, poll, send, now = () => performance.now() }) {
+// The short window is for actual edits or opening a paper. Scrolling or
+// moving a pointer while reading must not keep a phone polling rapidly.
+export function driveClock({ visible, marking, direct = () => false, poll, send, now = () => performance.now() }) {
   let last = now(), first, batch = -Infinity, timer, due = Infinity, check = Infinity, retry = 0, failures = 0;
-  const interval = () => marking() && now() - last < 90000 ? 2000 : now() - last < 300000 ? 10000 : 60000;
+  function interval() {
+    const quiet = now() - last;
+    if (quiet >= 300000) return 60000;
+    if (!marking()) return 15000;
+    if (direct()) return 20000;
+    return quiet < 20000 ? 2000 : 15000;
+  }
   function schedule() {
     clearTimeout(timer);
     if (!visible()) return;

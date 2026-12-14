@@ -245,13 +245,9 @@ test('a late join wakes a lone visible laptop and the first mark arrives directl
   await a.waitForFunction(() => window.linkState() === 'none', { timeout: 35000, polling: 100 });
   await pause(2600);
   assert.equal(await a.evaluate(() => window.linkState()), 'none', 'a paired check did not wake on our own last signal');
-  if (benchmark) {
-    await requestMinute(t, D, [a], pause);
-    const before = D.signalReqs;
-    await until(() => D.signalReqs > before, 'lone laptop probed again', 18000);
-  }
+  if (benchmark) { await pause(20000); await requestMinute(t, D, [a], pause); }
   const opened = Date.now(), b = await device(t, D, true);
-  await Promise.all([a, b].map(p => p.waitForSelector('[data-live=direct]', { timeout: 7500 })));
+  await Promise.all([a, b].map(p => p.waitForSelector('[data-live=direct]', { timeout: 20000 })));
   const linked = Date.now();
   await watchInk(a);
   const start = await tick(b);
@@ -262,11 +258,13 @@ test('a late join wakes a lone visible laptop and the first mark arrives directl
   assert.ok(calls(D, a, 'version').some(c => c.paired && c.at >= opened), 'the grading check watched both versions');
   t.diagnostic('Phone open to direct ' + (linked - opened) + ' ms, to visible first mark ' + (seen - opened) +
     ' ms, edit to visible ' + (seen - start) + ' ms');
-  assert.ok(seen - opened < 7500, 'the laptop did not wait for its next 15-second handshake probe');
+  const noticed = calls(D, a, 'version').find(c => c.paired && c.at >= opened);
+  assert.ok(seen - opened < 20000, 'one idle interval plus negotiation');
+  assert.ok(seen - noticed.at < 7500, 'prompt negotiation after noticing the phone');
   assert.ok(seen - start < 1000);
   await until(() => onDrive(D)?.f[paths[0]]?.[0]?.length, 'first edit also reached Drive');
   if (benchmark) {
-    await pause(5000);
+    await pause(25000);
     await requestMinute(t, D, [a, b], pause);
   }
 });
@@ -304,7 +302,7 @@ if (process.env.GS_MARK_BASE) for (const direct of [false, true]) {
         await p.waitForFunction(state => window.linkState() === state, { timeout: 35000 }, direct ? 'direct' : 'none');
       }
       await pause(5000);
-      if (!direct && !ref) await requestMinute(t, D, [a, b], pause, mode);
+      if (!direct && !ref) { await pause(20000); await requestMinute(t, D, [a, b], pause, mode); }
       const count = () => onDrive(D)?.f[paths[0]]?.[0]?.length;
       await steadyMinute(t, { a, b, D, point, pause, until, ink, count });
       for (const p of [a, b]) assert.equal(await p.evaluate(() => window.linkState()), direct ? 'direct' : 'none');
@@ -1274,6 +1272,7 @@ test('a structural change waits for closing without advancing the successful syn
   await forceSync(a);
   assert.notEqual(await driveStatus(a), 'synced');
   assert.equal(await a.evaluate(() => drive.syncAt()), before);
+  await a.waitForSelector('[data-live=pending]');
   assert.equal(await storedStudent(a), null);
   await a.evaluate(() => { location.hash = '#/home'; });
   await until(async () => (await storedStudent(a))?.r[paths[0]][0] === 90, 'closed download received the change');

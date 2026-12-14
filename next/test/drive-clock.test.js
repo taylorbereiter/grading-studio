@@ -14,12 +14,12 @@ async function fixture(t) {
   return { calls, state, clock, tick: n => t.mock.timers.tick(n) };
 }
 
-test('active checks slow down when both devices are quiet, wake on interaction and stop when hidden', async t => {
+test('active checks slow down when both devices are quiet, wake on edits and stop when hidden', async t => {
   const { calls, state, clock, tick } = await fixture(t);
   tick(1999); assert.deepEqual(calls, []);
   tick(1); assert.deepEqual(calls, ['version']);
-  tick(90000); calls.length = 0;
-  tick(9999); assert.deepEqual(calls, []);
+  tick(20000); calls.length = 0;
+  tick(14999); assert.deepEqual(calls, []);
   tick(1); assert.deepEqual(calls, ['version']);
   tick(300000); calls.length = 0;
   tick(59999); assert.deepEqual(calls, []);
@@ -27,7 +27,7 @@ test('active checks slow down when both devices are quiet, wake on interaction a
   clock.activity(); tick(2000); assert.deepEqual(calls, ['version', 'version']);
   state.visible = false; tick(60000); assert.equal(calls.length, 2);
   state.visible = true; state.marking = false; clock.success();
-  tick(9999); assert.equal(calls.length, 2);
+  tick(14999); assert.equal(calls.length, 2);
   tick(1); assert.equal(calls.length, 3);
   clock.reset(); tick(300000); assert.equal(calls.length, 3);
 });

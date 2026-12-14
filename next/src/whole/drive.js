@@ -6,7 +6,8 @@
 // What comes in is written through the two sides' own writes (students/write.js take*, planning/write.js takePlan, whole/carry.js),
 // each marked from: 'sync' so it isn't taken for news.
 import { G, GOK, gcid, gAuto, gLive, G_REDIRECT, gRedirect, SYNC_SCOPE, onGoogle, changed } from './google.js';
-import { gsync, gToken, gRenew, whoAmI } from './google-request.js';
+import { gToken, gRenew, whoAmI } from './google-request.js';
+import { gsync, resetQuota } from './drive-quota.js';
 import { syncListing, syncRevision, syncGrading, syncPlanner } from '../engines/merge.js';
 import { localState, addedDates, applyRow } from './apply.js';
 import { takeLs } from './carry.js';
@@ -23,7 +24,7 @@ import { sampleOn } from '../app/sample.js';
 import { driveClock } from './drive-clock.js';
 import {
   activePaper, liveScreen, planLive, applyLive, rememberLive, resetLive, deferLive, clearDeferred,
-  marking, paperId, changePaper, afterClosing, startLive, pokeLive,
+  marking, direct, paperId, changePaper, afterClosing, startLive, pokeLive,
 } from './live-work.js';
 
 const SYNC_NAME = 'grading-studio-sync.json';
@@ -43,9 +44,19 @@ export const syncAt = () => +lsJson('gs.syncAt', 0) || 0;
 // a library save made here, not a merge's (so a save during a sync is merged in again rather than written over)
 onSaved(e => { if (e.kind === 'library' && !e.from) S.libVer++; });
 
+async function gradingRequest(...args) {
+  const file = S.file;
+  try { return await gsync(...args); }
+  catch (e) {
+    // Rediscover by name. Only a successful, complete and unambiguous
+    // listing can authorize creating a file or opening its replacement.
+    if (e.status === 404) e.missing = file;
+    throw e;
+  }
+}
 async function revision() {
-  const r = await gsync('files/' + S.file.id + '?fields=id,version', { cache: 'no-store' });
-  return { version: syncRevision((await r.json()).version), tag: r.headers.get('ETag') };
+  const r = await gradingRequest('files/' + S.file.id + '?fields=id,version', { cache: 'no-store' });
+  return { version: syncRevision((await r.json()).version) };
 }
 // While grading, check both names in one request. A new phone can then
 // reach a waiting laptop without either posting frequent presence writes.
@@ -58,7 +69,7 @@ async function checkFiles() {
   const result = await (await gsync('files?spaces=appDataFolder&fields=nextPageToken,incompleteSearch,files(id,name,version)&q=' + query, { cache: 'no-store' })).json();
   const files = result?.files?.filter(f => f.name === SYNC_NAME);
   const file = syncListing({ ...result, files });
-  if (!file || file.id !== S.file?.id) throw new Error('Changed Drive listing');
+  if (!file || file.id !== S.file?.id) throw Object.assign(new Error('Changed Drive listing'), { missing: S.file });
   const signal = result.files.filter(f => f.name === name).map(f => f.id + ':' + f.version);
   return { version: syncRevision(files[0].version), signal };
 }
@@ -69,7 +80,7 @@ async function read(check) {
   S.file = file;
   file.ver = (await revision()).version;
   check();
-  const r = await gsync('files/' + file.id + '?alt=media', { cache: 'no-store' });
+  const r = await gradingRequest('files/' + file.id + '?alt=media', { cache: 'no-store' });
   const got = syncGrading(await r.json());
   check();
   file.tag = r.headers.get('ETag');
@@ -84,15 +95,14 @@ async function write(body, check) {
     // The version read and PATCH are separate requests. Where Drive also
     // exposes a strong validator for the bytes we read, guard that gap too.
     const headers = { 'Content-Type': 'application/json' };
-    const tag = [S.file.tag, rev.tag].find(t => t?.startsWith('"'));
-    if (tag) headers['If-Match'] = tag;
-    const r = await gsync('https://www.googleapis.com/upload/drive/v3/files/' + S.file.id + '?uploadType=media&fields=id,version', { method: 'PATCH', headers, body });
+    if (S.file.tag?.startsWith('"')) headers['If-Match'] = S.file.tag;
+    const r = await gradingRequest('https://www.googleapis.com/upload/drive/v3/files/' + S.file.id + '?uploadType=media&fields=id,version', { method: 'PATCH', headers, body });
     let v = ''; try { v = String((await r.clone().json()).version || ''); } catch {}
     check();
     // Only the upload response identifies OUR revision. A later GET might
     // already see another writer. If omitted, read the bytes again next time.
     S.file.ver = v && syncRevision(v);
-    S.file.tag = r.headers.get('ETag');
+    S.file.tag = null;
     return;
   }
   const fd = new FormData();
@@ -120,7 +130,8 @@ async function once(choice, check) {
   // Negotiate alongside the initial read. No records are sent or
   // accepted until this paper has a reconciled copy (rememberLive).
   const account = G.email, enabled = () => G.email === account && visible() && gLive();
-  startLive(enabled, syncSoon);
+  const receipt = unconfirmed;
+  startLive(enabled, liveEvents);
   await import('./papers.js');
   const ui = await liveScreen();
   if (!ui || !activePaper() || !ui.editing()) await flushOpen();
@@ -175,7 +186,7 @@ async function once(choice, check) {
     for (const row of came) if (row.id !== open && row.kind !== 'askGone') {
       await applyRow(row, P.source(got.files || {}), 'sync', null, prev => {
         check();
-        return (!prev || row.id !== paperId() && row.id !== openWork()) && JSON.stringify(prev) === JSON.stringify(before[row.id] || null);
+        return row.id !== openWork() && JSON.stringify(prev) === JSON.stringify(before[row.id] || null);
       });
       check();
     }
@@ -237,9 +248,10 @@ async function once(choice, check) {
   }
   check();
   if (!deferred) rememberLive(out);
-  startLive(enabled, syncSoon);  // this sync may itself have renewed the key
+  startLive(enabled, liveEvents);  // this sync may itself have renewed the key
   S.questions = null;
-  if (deferred || clock.pending()) {
+  if (!deferred && receipt === unconfirmed) unconfirmed = null;
+  if (deferred || clock.pending() || unconfirmed != null) {
     setState('saving');
     return false;
   }
@@ -250,9 +262,21 @@ async function once(choice, check) {
 }
 // The revision we have actually reconciled. Reading a new version number
 // alone (or a failed download) is never enough to advance it.
-let checked, parked, signalSeen, checking = false, generation = 0;
+let checked, parked, signalSeen, unconfirmed, lostUntil = 0, checking = false, generation = 0;
 const visible = () => GOK && G.email && !sampleOn() && !document.hidden && navigator.onLine !== false;
-const clock = driveClock({ visible, marking, poll, send: () => syncNow() });
+// Take one initial reading of both versions even on a very fast link.
+const settled = () => !!signalSeen && direct() && performance.now() >= lostUntil;
+const clock = driveClock({ visible, marking, direct: settled, poll, send: () => syncNow() });
+const liveEvents = {
+  lost() { lostUntil = performance.now() + 7000; clock.activity(); },
+  received() {
+    // Let the sender upload the burst. If it disappeared before saving,
+    // our next quiet check reconciles the durable local copy with Drive.
+    unconfirmed = performance.now();
+    if (S.state === 'synced') setState('saving');
+    clock.activity();
+  },
+};
 function failed(e) {
   console.warn(e);
   const auth = e?.why === 'signin' || e?.why === 'closed';
@@ -271,16 +295,21 @@ async function poll() {
     if (signal !== undefined) {
       // The initial listing commonly contains our own offer. The link
       // is already searching then. Don't restart it on that first sight.
-      if (v !== checked) pokeLive();
+      if (v !== checked && v !== parked) pokeLive();
       else if (signalSeen) {
         const fresh = signal.filter(x => !signalSeen.includes(x));
         if (fresh.length || signal.length !== signalSeen.length) pokeLive(fresh.length === 1 ? fresh[0] : undefined);
       }
       signalSeen = signal;
     }
-    if (v !== checked && v !== parked) { clock.activity(); syncNow(); }
+    if (unconfirmed != null && settled() && performance.now() - unconfirmed < 5000) clock.watch();
+    else if (v !== checked && v !== parked || unconfirmed != null) { clock.activity(); syncNow(); }
     else clock.watch();
-  } catch (e) { if (started === generation) failed(e); }
+  } catch (e) {
+    if (started !== generation) return;
+    if (e.missing && e.missing === S.file) { S.file = null; syncNow(); }
+    else failed(e);
+  }
   finally { checking = false; }
 }
 export function syncNow(choice) {
@@ -288,7 +317,7 @@ export function syncNow(choice) {
   if (S.busy && choice) return S.busy.then(() => syncNow(choice));
   if (S.busy) { S.again = true; return S.busy; }
   if (navigator.onLine === false) { setState('offline'); return Promise.resolve(); }
-  if (clock.waiting()) { clock.watch(); return Promise.resolve(); }
+  if (clock.waiting()) { setState('saving'); clock.watch(); return Promise.resolve(); }
   clock.start();
   const started = ++generation, email = G.email;
   const check = () => {
@@ -306,6 +335,7 @@ export function syncNow(choice) {
         return;
       } catch (e) {
         if (started !== generation) return;
+        if (e.missing && e.missing === S.file && tries < 5) { S.file = null; continue; }
         // the other device saved first: merge again with what it saved, a little later each time, and stop after a few tries
         if (e && e.status === 412 && tries < 5) { await new Promise(r => setTimeout(r, 500 * 2 ** tries + Math.random() * 500)); continue; }
         failed(e); return;
@@ -331,7 +361,7 @@ export async function signIn() {
 const PLAN_NAME = 'grading-studio-plan.json', PLAN_KEYS = ['setup', 'units', 'bank', 'activities', 'words', 'deflook'], PLAN_BIG = 2e6;
 const PF = { file: null };
 export function resetSync() {
-  ++generation; checked = parked = signalSeen = undefined; clock.reset(); S.again = false;
+  ++generation; checked = parked = signalSeen = unconfirmed = undefined; lostUntil = 0; clock.reset(); resetQuota(); S.again = false;
   resetLive();
   S.questions = S.file = PF.file = null;
   S.state = '';
@@ -453,9 +483,9 @@ export function startDrive() {
     if (id === opened) return;
     opened = id;
     signalSeen = undefined;
+    clock.activity();
     changePaper(() => { if (visible() && gLive()) syncNow(); });
   });
-  for (const k of ['pointerdown', 'keydown', 'wheel', 'hashchange']) window.addEventListener(k, clock.activity, { capture: true, passive: true });
   window.addEventListener('offline', () => { clock.stop(); if (G.email && !sampleOn()) setState('offline'); });
   window.addEventListener('online', back);
   window.addEventListener('focus', back);

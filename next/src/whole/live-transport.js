@@ -1,7 +1,7 @@
 // Loaded only for a signed-in marking screen. A fresh transport per
 // session keeps a late handshake from following a user across sign-out.
 import { createLiveLink } from './live-link.js';
-import { gsync as driveRequest } from './google-request.js';
+import { gsync as driveRequest } from './drive-quota.js';
 
 let current;
 export function connect() {
@@ -12,6 +12,7 @@ export function connect() {
   // already include a phone that arrived in the meantime.
   let own;
   const link = createLiveLink({
+    externalWatch: true,  // the app already checks the signal file's version
     async gsync(url, options, interactive) {
       const response = await driveRequest(url, options, interactive);
       if (options.method === 'POST' || options.method === 'PATCH') {

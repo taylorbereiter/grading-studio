@@ -316,6 +316,7 @@ export function createLiveLink(options = {}) {
   function schedulePoll(delayMs) {
     clearPoll();
     if (!started || !canRun() || !isVisible()) return;
+    if (curState === 'none' && cfg.externalWatch) return;
     if (isSettledDirect() && cfg.pollDirectMs <= 0) return;
     const now = nowFn();
     const waitForRate = retryAfterUntil > now ? retryAfterUntil - now : 0;
@@ -365,7 +366,7 @@ export function createLiveLink(options = {}) {
         if (e && (e.status === 429 || e.status === 403)) {
           metrics.driveRateLimits++;
           rateLimitStreak++;
-          const delay = parseRetryAfterMs(e.retryAfter, nowFn(), rateLimitStreak);
+          const delay = parseRetryAfterMs(e.retryAfter, nowFn(), rateLimitStreak) + Math.random() * 500;
           retryAfterUntil = Math.max(retryAfterUntil, nowFn() + delay);
         }
         throw e;
