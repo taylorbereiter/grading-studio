@@ -6,8 +6,8 @@ const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');
 const { plant, appReady, openZip } = require('../../../test/helpers/app.js');
-const { zipOf, makePaper } = require('../../../test/helpers/fixtures.js');
-const { gradingSeed, PLAN_SETUP, STEADY } = require('../../../test/helpers/steady.js');
+const { zipOf, makePaper, makeDocx } = require('../../../test/helpers/fixtures.js');
+const { gradingSeed, STEADY } = require('../../../test/helpers/steady.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const onDisk = require('./site-path');
@@ -26,7 +26,7 @@ function serveSite() {
 }
 
 let browser, srv;
-before(async () => { srv = await serveSite(); browser = await launch(); });
+before(async () => { srv = await serveSite(); browser = await launch({ args: ['--disable-gpu'] }); });
 after(async () => { await browser.close(); await srv.close(); });
 
 async function page(ctx, errors, width = 1440) {
@@ -39,7 +39,8 @@ async function page(ctx, errors, width = 1440) {
 }
 // The stand-in: each start() hears one phrase, then stops, as the browser's own does when the teacher stops talking.
 const FAKE_SPEECH = `window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { setTimeout(() => { const r = [{ 0: { transcript: 'words said aloud' }, isFinal: true, length: 1 }]; this.onresult && this.onresult({ resultIndex: 0, results: r }); setTimeout(() => this.onend && this.onend(), 30); }, 60); } stop() { this.onend && this.onend(); } abort() { this.stop(); } };`;
-const ls = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem(k) || 'null'), k);
+const { plantPlan, LESSONS } = require('./planseed.js');
+const { kit, until } = require('./e1kit.js');
 
 test('dictation: the comment for the student, a to-do and a student\'s notes each take words said aloud, saved as typed words', async () => {
   const errors = [], ctx = await browser.createBrowserContext();
@@ -54,19 +55,231 @@ test('dictation: the comment for the student, a to-do and a student\'s notes eac
   await p.waitForSelector('.mk-cbox .mic', { timeout: 60000 });
   await p.click('.mk-cmt'); await p.keyboard.type('Good start.');
   await p.click('.mk-cbox .mic');
-  await p.waitForFunction(() => document.querySelector('.mk-cmt').value === 'Good start. words said aloud', { timeout: 10000 });
-  await p.waitForFunction(() => window.__mark.state().batch.students.some(s => (s.grade.comment || '') === 'Good start. words said aloud'), { timeout: 10000, polling: 100 });
+  await p.waitForFunction(() => document.querySelector('.mk-cmt').value === 'Good start. Words said aloud.', { timeout: 10000 });
+  await p.waitForFunction(() => window.__mark.state().batch.students.some(s => (s.grade.comment || '') === 'Good start. Words said aloud.'), { timeout: 10000, polling: 100 });
 
   await p.goto(srv.url + 'next/#/todo');
   await p.waitForSelector('[data-td-adder] .mic', { timeout: 30000 });
   await p.click('[data-td-adder] .mic');
-  await p.waitForFunction(() => [...document.querySelectorAll('[data-td-adder] input, [data-td-adder] textarea')].some(e => e.value.includes('words said aloud')), { timeout: 10000 });
+  await p.waitForFunction(() => [...document.querySelectorAll('[data-td-adder] input, [data-td-adder] textarea')].some(e => e.value.includes('Words said aloud.')), { timeout: 10000 });
 
   await p.goto(srv.url + 'next/#/class/c1/people/1');
   await p.waitForSelector('[data-stu-note]', { timeout: 30000 });
   await p.click('.sp-sec .sp-h .mic');
-  await p.waitForFunction(() => document.querySelector('[data-stu-note]').value === 'words said aloud', { timeout: 10000 });
-  await p.waitForFunction(() => { const c = JSON.parse(localStorage.getItem('gs.lib')).classes[0]; return Object.values(c.info || {}).some(i => i && i.note === 'words said aloud'); }, { timeout: 10000, polling: 100 });
+  await p.waitForFunction(() => document.querySelector('[data-stu-note]').value === 'Words said aloud.', { timeout: 10000 });
+  await p.waitForFunction(() => { const c = JSON.parse(localStorage.getItem('gs.lib')).classes[0]; return Object.values(c.info || {}).some(i => i && i.note === 'Words said aloud.'); }, { timeout: 10000, polling: 100 });
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+function controlled() {
+  window.SpeechRecognition = window.webkitSpeechRecognition = class {
+    start() { window.rec = this; this.finals = []; }
+    say(transcript, isFinal = true) {
+      const next = { 0: { transcript }, isFinal, length: 1 };
+      this.onresult({ resultIndex: this.finals.length, results: [...this.finals, next] });
+      if (isFinal) this.finals.push(next);
+    }
+    stop() { this.onend(); }
+    abort() { this.onend(); }
+  };
+}
+async function openMic(p, selector, touch = false) {
+  await p.evaluate(() => { window.rec = null; });
+  await p.waitForSelector(selector, { visible: true });
+  if (touch) await p.tap(selector); else await p.click(selector);
+  await p.waitForFunction(() => !!window.rec, { timeout: 5000 });
+}
+async function paper(t) {
+  const errors = [], ctx = await browser.createBrowserContext();
+  t.after(async () => { await ctx.close(); assert.deepEqual(errors, []); });
+  const p = await page(ctx, errors);
+  await p.goto(srv.url + 'blank'); await plant(p, gradingSeed());
+  await p.goto(srv.url); await appReady(p);
+  await openZip(p, zipOf({ 'Aria Testwell/Essay.pdf': await makePaper(), 'Dov Madeup/Essay.docx': makeDocx('A short essay.') }));
+  const id = await p.evaluate(async () => { await window.__gs.saveNow(); return window.__gs.state().batch.id; });
+  await p.evaluateOnNewDocument(controlled);
+  await p.goto(srv.url + 'next/#/mark/' + encodeURIComponent(id));
+  await p.waitForFunction(() => window.__mark?.ready && document.querySelector('.mk-cbox .mic'), { timeout: 60000 });
+  if (await p.$('[data-repx]')) await p.click('[data-repx]');
+  return p;
+}
+const overall = '.mk-cbox .mic';
+const comment = p => p.$eval('.mk-cmt', e => e.value);
+const steps = p => p.evaluate(() => window.__mark.state().undoStack.length);
+
+test('two final phrases, one overall comment undo and no change to typing undo', async t => {
+  const p = await paper(t), n = await steps(p);
+  await p.type('.mk-cmt', 'Good start.');
+  assert.equal(await steps(p), n);
+  await openMic(p, overall);
+  await p.evaluate(() => { rec.say('i see', false); });
+  assert.equal(await p.$eval('.dictation-preview', e => e.textContent), 'i see');
+  assert.equal(await comment(p), 'Good start.');
+  await p.evaluate(() => { rec.say('i see progress comma'); rec.say(' keep going'); rec.onend(); });
+  await p.waitForSelector('.mk-cbox [aria-pressed="false"][aria-label="Dictate"]');
+  assert.equal(await p.$('.dictation-preview'), null);
+  assert.equal(await comment(p), 'Good start. I see progress, keep going.');
+  assert.equal(await steps(p), n + 1);
+  await p.evaluate(() => window.__mark.saved());
+  await p.click('[data-undo]');
+  await p.waitForFunction(() => document.querySelector('.mk-cmt').value === 'Good start.');
+  await p.evaluate(() => window.__mark.saved());
+  await p.reload();
+  await p.waitForFunction(() => document.querySelector('.mk-cmt')?.value === 'Good start.');
+  await openMic(p, overall);
+  await p.evaluate(() => { rec.say('check the evidence'); rec.onend(); });
+  assert.equal(await comment(p), 'Good start. Check the evidence.', 'never focused after reload');
+});
+
+test('stored caret, selection, simultaneous edits, and keyboard dictation', async t => {
+  const p = await paper(t);
+  await p.type('.mk-cmt', 'A fine point.');
+  await p.$eval('.mk-cmt', e => { e.setSelectionRange(2, 6); e.blur(); });
+  await openMic(p, overall);
+  await p.evaluate(() => { rec.say('strong'); });
+  await p.click(overall);
+  assert.equal(await comment(p), 'A strong point.');
+  assert.equal(await p.$eval('.mk-cmt', e => e.selectionStart), 8);
+  await openMic(p, overall);
+  await p.evaluate(() => rec.say('tempt', false));
+  await p.click('.mk-cmt'); await p.keyboard.press('End'); await p.keyboard.type(' Keep this.');
+  await p.evaluate(() => { rec.say('supporting'); rec.onend(); });
+  assert.equal(await comment(p), 'A strong supporting point. Keep this.');
+  await p.$eval('.mk-cmt', e => {
+    e.value = 'My  exact words, already set!'; e.setSelectionRange(5, 5);
+    e.dispatchEvent(new InputEvent('input', { inputType: 'insertFromDictation', bubbles: true }));
+  });
+  assert.equal(await comment(p), 'My  exact words, already set!');
+  assert.equal(await p.$eval('.mk-cmt', e => e.selectionStart), 5);
+});
+
+test('margin and Word comments commit the same formatted text through Done', async t => {
+  const p = await paper(t);
+  await p.waitForFunction(() => window.__mark.state().pages[0]?.s > 0);
+  await p.keyboard.press('c');
+  const [x, y] = await p.evaluate(() => {
+    const pg = window.__mark.state().pages[0];
+    pg.canvas.scrollIntoView({ block: 'center' });
+    const r = pg.canvas.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  });
+  await p.mouse.click(x, y);
+  const use = async s => {
+    await openMic(p, s + ' .mic');
+    await p.evaluate(() => { rec.say('why question mark show me'); rec.onend(); });
+    assert.equal(await p.$eval(s + ' textarea', e => e.value), 'Why? Show me.');
+    await p.click(s + ' [data-a="ok"]');
+  };
+  await use('.mk-paper .pop');
+  assert.ok(await p.evaluate(() => window.__mark.state().pages[0].marks().some(m => m.text === 'Why? Show me.')));
+  await p.click('[data-st="1"]');
+  await p.waitForSelector('.docx [data-ri]', { timeout: 30000 });
+  await p.evaluate(() => {
+    const span = [...document.querySelectorAll('.docx [data-ri]')].find(s => s.textContent.includes('short'));
+    const r = document.createRange(); r.selectNodeContents(span);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  });
+  await p.click('.docx [data-wnote]');
+  await use('.wdoc .pop');
+  await p.waitForSelector('.wnote');
+  assert.match(await p.$eval('.wnote', e => e.textContent), /Why\? Show me\./);
+  await p.evaluate(() => window.__mark.saved());
+});
+
+test('a failed start and an error followed by end each give just one keyboard fallback', async t => {
+  const p = await paper(t);
+  await openMic(p, overall);
+  await p.evaluate(() => { rec.onerror({ error: 'not-allowed' }); rec.onend(); });
+  await p.waitForSelector('.mk-cbox .mic[aria-pressed="false"]');
+  const notices = () => p.$$eval('.toast', a => a.filter(e => e.textContent.includes('microphone on your keyboard')).length);
+  assert.equal(await notices(), 1);
+  await p.evaluate(() => { window.SpeechRecognition.prototype.start = () => { throw Error(); }; });
+  await p.click(overall);
+  await p.waitForSelector('.mk-cbox .mic[aria-pressed="false"]');
+  assert.equal(await notices(), 2);
+});
+
+test('optional proofreading shows a change before applying it and can undo just that change', async t => {
+  const p = await paper(t);
+  await p.type('.mk-cmt', 'Keep this.');
+  await p.evaluate(() => {
+    window.Proofreader = { availability: async () => 'available', create: async () => ({
+      proofread: async s => { window.checkedText = s; return { correctedInput: 'These are clear.' }; }
+    }) };
+  });
+  await openMic(p, overall);
+  await p.evaluate(() => { rec.say('these is clear'); rec.onend(); });
+  const button = '.toast button:not(.x)';
+  await p.waitForSelector(button);
+  assert.equal(await p.evaluate(() => window.checkedText), 'These is clear.');
+  assert.equal(await comment(p), 'Keep this. These is clear.');
+  await p.click(button);
+  assert.equal(await comment(p), 'Keep this. These are clear.');
+  await p.click(button);
+  assert.equal(await comment(p), 'Keep this. These is clear.');
+});
+
+async function reach(p, mic, ta) {
+  const good = await p.evaluate((s, t) => {
+    const b = document.querySelector(s), el = document.querySelector(t), r = b.getBoundingClientRect(), a = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    const clear = r.left >= a.right - parseFloat(style.paddingRight) || r.top >= a.bottom - parseFloat(style.paddingBottom);
+    return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && clear &&
+      b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  }, mic, ta);
+  assert.ok(good, mic + ' visible, hit-testable and clear of the text');
+}
+
+for (const [width, height] of [[382, 580], [669, 867]]) {
+  test('touch dictation stays clear of overall comments and saved lesson notes at ' + width + 'x' + height, async t => {
+    const p = await paper(t);
+    await p.setViewport({ width, height, isMobile: true, hasTouch: true });
+    await p.waitForSelector(overall);
+    await p.$eval(overall, b => b.scrollIntoView({ block: 'center' }));
+    await reach(p, overall, '.mk-cmt');
+    await openMic(p, overall, true);
+    await p.evaluate(() => rec.say('good start', false));
+    await reach(p, overall, '.mk-cmt');
+    await p.evaluate(() => { rec.say('good start'); rec.onend(); });
+    assert.equal(await comment(p), 'Good start.');
+    const k = kit(); k.srv = srv;
+    await p.goto(srv.url + 'blank'); await plantPlan(p, { lessons: LESSONS });
+    await k.edit(p, 'L3');
+    const mic = '.ed-notes .mic';
+    await p.$eval(mic, b => b.scrollIntoView({ block: 'center' }));
+    await reach(p, mic, '.ed-notes textarea');
+    await openMic(p, mic, true);
+    await reach(p, mic, '.ed-notes textarea');
+    await p.evaluate(() => { rec.say('discuss the example'); rec.onend(); });
+    assert.ok(await until(async () => (await k.lessonInDb(p, 'L3'))?.slides[0].notes === 'Discuss the example.'));
+  });
+}
+
+for (const exit of ['next student', 'close editor', 'route change', 'pagehide']) {
+  test('confirmed phrases survive ' + exit + ' while still listening', async t => {
+    const p = await paper(t);
+    const [id, key] = await p.evaluate(() => { const s = window.__mark.state(); return [s.batch.id, s.batch.students[s.cur].key]; });
+    await openMic(p, overall);
+    await p.evaluate(() => rec.say('check the source'));
+    assert.equal(await comment(p), 'Check the source');
+    await p.waitForFunction((id, key) => JSON.parse(localStorage.getItem(id))?.s[key]?.g.comment === 'Check the source', { timeout: 8000 }, id, key);
+    await p.evaluate(() => { rec.say(' and add a date'); rec.say('tentative only', false); });
+    assert.equal(await comment(p), 'Check the source and add a date');
+    assert.equal(await p.$eval('.dictation-preview', e => e.textContent), 'tentative only');
+    if (exit === 'next student') {
+      await p.click('[data-next-plain]');
+      await p.waitForFunction(() => window.__mark.state().cur === 1);
+    } else if (exit === 'close editor') {
+      await p.keyboard.press(']');
+      await p.waitForSelector('.mk-cmt', { hidden: true, timeout: 4000 });
+    } else if (exit === 'route change') {
+      await p.evaluate(() => { location.hash = '#/todo'; });
+      await p.waitForSelector('[data-td-adder]');
+    } else await p.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+    await p.waitForFunction((id, key) => /^Check the source and add a date\.?$/.test(JSON.parse(localStorage.getItem(id))?.s[key]?.g.comment), { timeout: 8000 }, id, key);
+    await p.evaluate(() => { rec.say('late result'); rec.onend(); });
+    if (exit === 'next student') assert.equal(await comment(p), '');
+    assert.equal(await p.$('.dictation-preview'), null);
+  });
+}
