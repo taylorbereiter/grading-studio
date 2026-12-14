@@ -194,15 +194,31 @@
 @media (max-width:900px){
   .clgrid,.lgrid{grid-template-columns:minmax(0,1fr)}
   .step{grid-template-columns:minmax(0,1fr)}
-  .cal .cr,.bytime .tgrid{grid-template-columns:96px repeat(var(--days),minmax(0,1fr))}
-  .calendar .cal{overflow-x:auto}
   .weeks{margin-left:60px}.wkh .wd{left:-70px;width:60px}.dr .dd{left:-86px;width:56px}
 }
 @media (max-width:600px){
-  .cal .cr,.bytime .tgrid{min-width:640px}
   .month .md{min-height:72px;padding:4px}
   .lt{font-size:var(--t5)}
   .filters{flex-wrap:nowrap;overflow-x:auto}
+}
+/* Lesson header */
+@media (max-width:1023px){
+  .lessonpage .lh{flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  .lh .crumbs{flex:1 1 42px;min-width:0}
+  .lh .crumbs .link{min-height:40px;max-width:100%;overflow-wrap:anywhere}
+  .lh .seg,.lbar .seg{max-width:100%;flex-wrap:wrap}
+  .lh .seg button,.lbar .seg button{height:auto;min-height:36px;white-space:normal;padding-inline:8px}
+  .lessonpage .when,.lessonpage .lbar{flex-wrap:wrap;gap:6px}
+  .lessonpage .lt,.lessonpage .when{overflow-wrap:anywhere}
+}
+@media (max-width:1023px) and (pointer:coarse){
+  .lh .btn.icon{width:40px;min-height:40px}
+}
+@media (max-width:480px){
+  /* The class and date are already on the line underneath. Retain the link's accessible name. */
+  .lh .crumbs a:has(.dot){width:40px;justify-content:center}
+  .lh .crumbs a .dot{display:none}
+  .lh .crumbs a [data-raw]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 /* lesson editor */
 .editor{display:flex;flex-direction:column;gap:16px}
@@ -266,11 +282,6 @@
 .ccany input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 .dlist{display:flex;flex-direction:column;gap:8px}
 .savebar{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;padding:10px 0;background:var(--bg);border-top:1px solid var(--line)}
-@media (max-width:640px){
-  .cal{overflow-x:auto}
-  .cal .cr,.bytime .tgrid{grid-template-columns:92px repeat(var(--days),minmax(118px,1fr))}
-  .month .cr{grid-template-columns:repeat(var(--days),minmax(64px,1fr))}
-}
 /* present: the class's tools */
 .present.blank{background:#000}
 .prpanel{position:absolute;right:24px;top:24px;max-width:min(520px,42vw);max-height:70vh;overflow:auto;padding:18px 22px;border-radius:var(--r3);background:color-mix(in oklab,var(--s) 94%,transparent);color:var(--ink);box-shadow:var(--sh-r);font-size:20px}
@@ -538,6 +549,59 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 .calendar .sem .now > * { background: color-mix(in srgb, var(--acc) 12%, transparent); }
 .calendar .sem .past > * { opacity: .7; }
 @media (max-width: 640px) { .calendar .ahh .pace { margin-left: 0; } }
+/* A week fits on a small tablet. Narrower windows pan the timetable itself, with
+   the class or time still visible. A month has no row-heading column. */
+@media (max-width:1023px){
+  .calnav,.calnav .seg,.calnav .pn{max-width:100%;flex-wrap:wrap}
+  .calnav{gap:6px}.calnav .seg button{white-space:normal;min-height:36px;height:auto;padding-inline:8px}
+  .calnav .datejump{min-width:0;max-width:100%}
+  .calendar .cal{overflow-x:auto}
+  .calendar .cal:not(.month){scroll-padding-inline-start:92px}
+  .calendar .cal .cr,.bytime .tgrid{min-width:calc(92px + 108px * var(--days));grid-template-columns:92px repeat(var(--days),minmax(0,1fr))}
+  .calendar .month .cr{min-width:calc(118px * var(--days));grid-template-columns:repeat(var(--days),minmax(0,1fr))}
+  .calendar .cal:not(.month) .cr>:first-child,.bytime .hours{position:sticky;left:0;background:var(--s);z-index:1}
+  .cal .dh,.cal .rh{padding:9px 6px}.cal .rh,.cal .cc,.cal .md,.cal .tcol{overflow-wrap:anywhere}
+  .cal .rh{font-size:var(--t2)}.cal .rh .dot{margin-right:4px}
+  .bytime .hours span:first-child{transform:none}.bytime .hours span:last-child{transform:translateY(-100%)}
+  .cal .cc,.cal .md{padding:5px 4px}
+  .cal .lc{padding:5px 4px;min-width:0;gap:3px}
+  .cal .lc .st,.cal .lc.open .lm>span:first-child{gap:2px}
+  .cal .lc.open b{overflow:visible}
+  .cal .lc.compact{flex-direction:column;align-items:stretch}
+  .cal .lc .lm{flex-wrap:wrap;gap:2px}.cal .lc .lm>*{white-space:normal}
+  .cal .lc b.one{min-width:0;overflow:hidden}
+  .cal .due{flex-wrap:wrap;gap:2px 4px;padding:4px}
+  .cal .due span{flex:1 1 calc(100% - 20px);min-width:0}.cal .due small{max-width:100%;white-space:normal}
+  .cal .ltags>span{max-width:100%}
+  .calendar .ahead{padding:12px;gap:8px;overflow-wrap:anywhere}
+  .calendar .ahh,.calendar .nwk,.calendar .gaps li{gap:4px 8px;flex-wrap:wrap}
+  .calendar .sem .sr{position:static;white-space:normal;overflow:visible;clip:auto}
+  .calendar .sem .sr>*{padding:8px;overflow-wrap:anywhere}
+  .calendar .sem .dots,.calendar .nwk .dots{flex-wrap:wrap;max-width:100%;margin:0}
+  .calendar .sem .wkc .link{align-self:start;text-align:left;white-space:normal}
+}
+@media (max-width:1023px) and (pointer:coarse){
+  .calnav .btn.icon,.calendar .gaps .btn.icon{width:40px;height:40px}
+  .calendar .filters .chip,.calendar .gaps .btn,.calendar .sem .wkc .link{min-height:36px}
+  .cal .lcw>[data-cardmenu],.cal .planit [data-slotmenu]{display:inline-flex;top:auto;bottom:3px;right:3px;width:34px;height:34px}
+  .cal :is(.lcw,.planit) .lm{order:1;min-height:34px;padding-right:33px;margin-top:auto}
+  .bytime .tslot{container-type:size}
+  @container (max-height:145px){
+    .tslot .ltags{display:none}
+  }
+  @container (max-height:90px){
+    .tslot .lc{justify-content:center;padding-right:38px}
+    .tslot .lc .lm,.tslot .ltags{display:none}
+    .tslot .lc b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block}
+  }
+}
+@media (max-width:600px){
+  .calendar .gaps li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;row-gap:0}
+  .calendar .gaps li .mute{grid-area:2/2}
+  .calendar .gaps .grow{display:none}
+  .calendar .gaps [data-gap-plan]{grid-area:1/3/3/4}
+  .calendar .gaps [data-gap-menu]{grid-area:1/4/3/5}
+}
 
 /* the unit sheet asking before it closes: on a phone the question takes its own line above the buttons */
 .sheet footer:has(.uask) { flex-wrap: wrap; }
@@ -545,6 +609,12 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 /* a right-click in the Planner (plan/ctx.jsx): the menu, and the comment box inside a sheet */
 .ctxmenu{width:auto;max-width:340px;gap:2px;padding:6px}.ctxmenu .btn{justify-content:flex-start;text-align:left}.ctxmenu small{padding:4px 8px 2px}
 .notepop.inside{position:absolute}
+/* The comment stays open while typing, even when the card it came from has moved. */
+@media (max-width:1023px){
+  .notepop,.notepop.inside{position:fixed;inset:var(--view-top,0px) 0 auto!important;margin:8px auto;max-width:min(340px,calc(100vw - 16px));max-height:calc(var(--view-h,100dvh) - 16px);overflow:auto;overflow-wrap:anywhere}
+  .notepop>*{flex-shrink:0}
+  .notepop .row{flex-wrap:wrap}
+}
 
 /* ── v2 polish ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
    Motion here only ever moves transform, opacity, colours and shadows, on the tokens' times (so "less motion" stills all of it). */
@@ -631,6 +701,61 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
   .ed-desk .ed-stagewrap{min-width:0}
   .ed-form{padding:14px}
 }
+/* Keep the lesson, materials and after-class note together on a tablet. A slide
+   preview can move below its description when the second panel is open. */
+@media (min-width:640px) and (max-width:1023px){
+  .lessonpage:not(.with-beside) .lgrid:not(.edit){grid-template-columns:minmax(0,1fr) clamp(250px,39%,300px);gap:18px}
+}
+@media (max-width:1023px){
+  .lessonpage .step{display:flex;flex-wrap:wrap;gap:8px 16px}
+  .lessonpage .stx{flex:1 1 190px;min-width:0;overflow-wrap:anywhere}
+  .lessonpage .thumb{flex:0 1 300px;min-width:0}
+  .lessonpage .lside,.lessonpage .lmain,.ed-form,.ed-top,.ed-bar{min-width:0;overflow-wrap:anywhere}
+  .lessonpage .lside section{padding:12px}
+  .lessonpage .lside .btn,.svbar .btn,.ed-top .btn,.ed-form .btn{white-space:normal;height:auto;min-height:36px;max-width:100%}
+  .svbar,.ed-bar,.ed-top .edstat{flex-wrap:wrap;gap:6px}
+  .svbar .num{white-space:nowrap}
+  .sv .strip{flex-wrap:nowrap}
+  .sv .stage{padding:10px 0}
+  .ed-grid{gap:14px}
+  .ed-desk{padding:10px}
+  .ed-desk .ed-stagewrap{max-width:min(100%,calc((100dvh - 124px) * 16 / 9));min-width:0}
+  .ed-form{padding:12px}
+  .ed-form .lybtn,.ed-stagebar .btn{white-space:normal;max-width:100%}
+  .ed-top .fld{min-width:min(100%,200px)}
+  .beside .bhead{flex:none;min-height:44px}
+  .beside .bhead .tabs{padding-right:26px;scroll-padding-right:26px}
+  .beside .bbody{min-height:0;overflow-wrap:anywhere;overscroll-behavior:contain}
+  .beside .bbody>*{flex-shrink:0;min-width:0}
+  .beside .bbody .btn{height:auto;min-height:34px;white-space:normal;max-width:100%}
+  .beside .bbody .fld{min-width:0}
+  :root[data-covered] .beside{top:calc(var(--view-top) + 8px);height:calc(var(--view-h) - 16px)}
+}
+@media (max-width:1023px) and (pointer:coarse){
+  .lessonpage :is(.stx,.svbar,.ed-bar,.bhead) .btn.icon{width:40px;height:40px}
+  .ed-stagebar .btn,.ed-stagebar .rtb{min-height:36px;min-width:36px}
+  .ed-stagebar .rttools{gap:1px}
+  .ed-stagebar .rttools .rtb{padding-inline:4px;min-width:34px}
+}
+@media (min-width:601px) and (max-width:1023px){
+  .ed-list{position:sticky;top:8px;max-height:calc(var(--view-h,100dvh) - 80px)}
+}
+@media (min-width:901px) and (max-width:1023px){
+  .beside{width:clamp(300px,var(--bw,34vw),36vw)}
+  .page.with-beside,.courseline.with-beside{padding-right:calc(clamp(300px,var(--bw,34vw),36vw) + 20px)}
+  .with-beside .ed-grid{grid-template-columns:minmax(0,1fr)}
+  .with-beside .ed-list{grid-row:auto;position:static;flex-direction:row;overflow-x:auto;padding-left:8px;scrollbar-gutter:auto}
+  .with-beside .ed-form{grid-column:1}
+}
+@media (max-width:900px){
+  .page.with-beside{padding-right:18px}
+  .beside{height:calc(var(--view-h,100dvh) * .76)}
+  .beside .bgrip{display:none}
+}
+@media (max-width:1023px) and (max-height:430px){
+  .sv .stage{max-width:calc((100dvh - 120px) * 16 / 9);margin-inline:auto;padding-block:4px}
+  .svbar{margin-block:6px}
+}
 
 /* Present: the slide before stays under the new one while it comes in; the next one is drawn beneath both, ready */
 .pr-cur{display:grid;place-items:center;min-width:0;isolation:isolate}
@@ -675,6 +800,44 @@ html.still .prstage.on{animation:none}
 .presenter .prbar{opacity:1}
 .presenter .prclock:not(.big){left:28px;right:auto;bottom:24px}
 .presenter .prtyped{left:36px;top:36px}
+/* Keep the teacher's controls in view and reserve the rest of the window for the slide.
+   Grid placement also bounds the absolute panels and overview above the controls. */
+@media (max-width:1023px){
+  .present{top:var(--view-top,0px);bottom:auto;height:var(--view-h,100dvh);grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  .present .pr-cur{grid-area:1/1;place-self:stretch;grid-template:minmax(0,1fr)/minmax(0,1fr);min-height:0;overflow:hidden}
+  .present .prbar{grid-area:2/1;place-self:end center;position:relative;inset:auto;opacity:1;flex-wrap:wrap;justify-content:center;gap:2px;
+    width:fit-content;max-width:100%;max-height:calc(var(--view-h,100dvh) * .46);overflow:auto;padding:4px 5px;border-radius:var(--r2)}
+  .prbar>.num{margin:0 3px;font-size:var(--t1);white-space:normal;text-align:center}
+  .prbar .btn.icon{flex:none;width:42px;height:42px}
+  .prpanel,.prclock,.prtyped,.pr-overview{grid-area:1/1/2/2}
+  .prpanel{top:8px;right:8px;width:min(360px,100% - 16px);max-width:none;max-height:calc(100% - 16px);
+    padding:14px;overflow-wrap:anywhere;font-size:16px;overscroll-behavior:contain;z-index:5}
+  .pragenda button,.prlinks a,.prtimer .btn,.prtimer .own input{min-height:40px}
+  .prtimer .btn{min-width:40px}.prtimer .sw{min-height:32px}
+  .prtimer b{font-size:clamp(40px,12vw,62px)}
+  .pr-overview{padding:18px;gap:18px;z-index:5}
+  .prclock:not(.big),.presenter .prclock:not(.big){left:auto;right:8px;bottom:8px;font-size:24px}
+  .prclock.big{font-size:min(18vw,30dvh);padding:10px 16px;max-width:100%}
+  .present.presenter{grid-template-rows:auto auto minmax(0,1fr) auto;padding:6px;gap:6px}
+  .presenter .pr-cur{grid-area:1/1/4/2}
+  .presenter .prbar{grid-area:4/1/5/-1}
+  .presenter .pr-meta{flex-wrap:wrap;gap:4px}.pr-meta b{font-size:20px}.pr-meta>span{font-size:14px}
+  .pr-next{gap:2px;max-width:min(100%,36dvh)}
+  .presenter .prpanel{margin:0;padding:10px;width:auto;font-size:16px}
+  .presenter .pr-overview,.presenter .prclock.big{grid-area:1/1/4/-1}
+}
+@media (max-width:759px){.prbar .prtime{display:none}}
+@media (min-width:520px) and (max-width:659px){
+  .prbar>.num{display:none}
+  .prbar .btn.icon{width:calc((100vw - 36px) / 13);max-width:42px}
+}
+@media (max-width:519px){
+  .prbar>.num{max-width:72px;line-height:1.25}
+  .present.presenter{grid-template-rows:minmax(0,min(53vw,42%)) auto minmax(0,1fr) auto;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .presenter .pr-cur{grid-area:1/1/2/-1}
+  .presenter .pr-meta{grid-area:2/1}.presenter .pr-next{grid-area:3/1;overflow:auto}
+  .presenter .prpanel{grid-area:2/2/4/3}
+}
 
 /* calendar: a lesson lifts a little under the pointer; where a dragged lesson may land is marked; today stands out */
 .lc{transition:background-color var(--d1),box-shadow var(--d1),transform var(--d1) var(--ease)}

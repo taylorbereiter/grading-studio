@@ -592,6 +592,7 @@ test('slide editing undo: a deleted slide comes back with Ctrl+Z, and Ctrl+Y doe
 
 test('on a phone: the lesson reads, and an after-class note waits for the computer without the lesson being written', async () => {
   const p = await fresh(390);
+  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
   await open(p, 'lesson/L2');
   assert.equal(await p.$eval('main h1', h => h.textContent), 'Reading a poem aloud');
   const wide = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);

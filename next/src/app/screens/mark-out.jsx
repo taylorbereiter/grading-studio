@@ -182,7 +182,7 @@ export function Return({ E, cur, onOpen, onCovers, onShare, onSheet, rescans = [
   useEffect(() => { PARTS.retcards().then(setRC, e => console.error(e)); }, []);
   const [, tick] = useState(0), [say, setSay] = useState(''), [bar, setBar] = useState(null), [keep, setKeep] = useState(true), [sheet, setSheet] = useState(true), [dpi, setDpi] = useState(150);
   const s = state(), b = s.batch, p = E.plan(), o = E.opts(), redo = () => tick(n => n + 1);
-  const r = b.returned || {}, canDir = !!(window.showDirectoryPicker && window.self === window.top);
+  const r = b.returned || {}, canDir = typeof window.showDirectoryPicker === 'function' && window.self === window.top;
   const opt = (k, v) => { E.setOpt(k, v); redo(); };
   const S = saving(), toDrive = !!(S && S.google().email);
   const go = async toDir => {

@@ -15,7 +15,7 @@ let penSeen = prefs.get('gs.penSeen', false) === true, penDown = 0, penUpAt = -1
 // For the checks: starting again as a browser that never saw a pencil.
 export function touchReset() { prefs.del('gs.penSeen'); penSeen = false; penDown = 0; penUpAt = -1e9; }
 
-export function installTouch(P, { zoom, setZoom, commit }) {
+export function installTouch(P, { zoom, setZoom, commit, selecting }) {
   const tch = { f: new Map(), mode: '', z0: 1, d0: 0, glide: 0, v: [0, 0], last: 0, far: 0 };
   const fingerMoves = () => { const m = touchMode(); return m === 'move' || (m === 'auto' && penSeen); };
   const pts = () => [...tch.f.values()];
@@ -50,11 +50,22 @@ export function installTouch(P, { zoom, setZoom, commit }) {
       e.stopPropagation(); e.preventDefault();
     } else if (tch.f.size > 2) { e.stopPropagation(); e.preventDefault(); }
     else if (fingerMoves()) { tch.mode = 'one'; tch.v = [0, 0]; tch.far = 0; tch.last = e.timeStamp; commit(); e.stopPropagation(); e.preventDefault(); }
-    else tch.mode = '';   // this finger draws: the page's own handler takes it from here
+    else {
+      // On a small touch screen Select is the initial tool. Let a tap select a mark or open a note,
+      // but a drag on blank paper must scroll even before a pencil has ever been used.
+      tch.mode = '';
+      tch.pan = touchMode() === 'auto' && innerWidth < 1024 && selecting();
+    }
   };
   const move = e => {
     const f = tch.f.get(e.pointerId); if (!f) return;
-    if (!tch.mode) { f.x = e.clientX; f.y = e.clientY; return; }   // this finger is drawing: only where it is now is kept
+    if (!tch.mode) {
+      if (tch.pan && selecting() && Math.hypot(e.clientX - f.x, e.clientY - f.y) > 8) {
+        tch.mode = 'one'; tch.far = 8; tch.v = [0, 0]; tch.last = e.timeStamp;
+        // The canvas still needs this move to cancel its long-press timer.
+      }
+      f.x = e.clientX; f.y = e.clientY; return;
+    }
     const was = mid(); f.x = e.clientX; f.y = e.clientY; const now = mid(), dx = now.x - was.x, dy = now.y - was.y;
     e.stopPropagation();
     if (tch.mode === 'lift') return;
@@ -72,7 +83,13 @@ export function installTouch(P, { zoom, setZoom, commit }) {
     if (!tch.f.size) tch.mode = '';
     else if (tch.mode === 'two') tch.mode = 'lift';   // one of two fingers lifted: the other neither draws nor drags the page about
   };
+  // Stamp and long press open a menu under the finger. Its release belongs to the canvas,
+  // even when the browser would dispatch a second, compatibility click on a menu item.
+  const release = e => {
+    if (innerWidth < 1024 && e.target.tagName === 'CANVAS' && document.querySelector('.mk-menu')) e.preventDefault();
+  };
+  P.addEventListener('touchend', release, { passive: false });
   P.addEventListener('pointerdown', down, true);
   addEventListener('pointermove', move, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
-  return () => { cancelAnimationFrame(tch.glide); P.removeEventListener('pointerdown', down, true); removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); };
+  return () => { cancelAnimationFrame(tch.glide); P.removeEventListener('touchend', release); P.removeEventListener('pointerdown', down, true); removeEventListener('pointermove', move, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); };
 }

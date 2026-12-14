@@ -29,8 +29,8 @@ function Tools() {
   const sw = (list, on, pick, label) => <ToolSet class="mk-sw" label={label}>{Object.entries(list).map(([k, v]) =>
     <button type="button" class="sw" style={'background:' + v} aria-pressed={k === on ? 'true' : 'false'} title={COLOR_LINE[k] ? t(COLOR_LINE[k]) : k} aria-label={COLOR_LINE[k] ? t(COLOR_LINE[k]) : k} data-sw={k} onClick={() => pick(k)} />)}</ToolSet>;
   const rv = useRove(true);
-  // a phone shows the papers and the scores, as the current phone layout does: a finger moves the page and never draws
-  useEffect(() => { if (matchMedia('(max-width:760px) and (pointer:coarse)').matches && state().tool !== 'select') M.chooseTool('select'); }, []);
+  // Start in Select on compact touch screens. The tool in hand stays in hand through a resize.
+  useEffect(() => { if (matchMedia('(max-width:1023px) and (pointer:coarse)').matches && state().tool !== 'select') M.chooseTool('select'); }, []);
   return <div class="mk-tools" role="toolbar" aria-label={t('mark.tools')} aria-orientation="vertical" {...rv}>
     {TOOLS.map(([k, icon, key]) => <IconButton icon={icon} label={t(TOOL_LINE[k])} kbd={key.toUpperCase()} aria-pressed={bar === k ? 'true' : 'false'} data-tool={k} onClick={() => M.chooseTool(k)} />)}
     <IconButton icon="stamp" label={t('mark.t_stamp')} aria-pressed={bar === 'stamp' ? 'true' : 'false'} onClick={() => M.setStampTool(bar !== 'stamp')} data-tool="stamp" />
@@ -76,14 +76,17 @@ function StampMenu() {
     el.focus({ preventScroll: true });
     const away = e => { if (!el.contains(e.target) && !(e.target.closest && e.target.closest('.mk-fly'))) M.closeMenu(); };
     // and on a scroll, as src/stamps.js closes it on blur and scroll
-    document.addEventListener('pointerdown', away, true); document.addEventListener('scroll', M.closeMenu, true);
-    return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('scroll', M.closeMenu, true); };
+    const scroll = e => { if (!e.target.closest?.('.mk-menu,.mk-fly')) M.closeMenu(); };
+    document.addEventListener('pointerdown', away, true); document.addEventListener('scroll', scroll, true);
+    return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('scroll', scroll, true); };
   }, [m]);
   if (!m) return null;
   const s = state(), color = COLORS[s.inkColor], on = m.on, u = m.word;
   const recent = (prefs.get(K.RECENT_STAMPS, []) || []).filter(k => K.isSticker(k) || K.isProof(k));
   const item = (key, icon, label, act, extra = {}) => <button type="button" role="menuitem" class="st-item" data-act={act} onClick={() => M.menuDo(act)} {...extra}>{icon && <Icon name={icon} />}<span>{label}</span></button>;
-  const sub = (name, icon, label) => <button type="button" role="menuitem" class={'st-item' + (fly === name ? ' on' : '')} aria-haspopup="menu" aria-expanded={fly === name ? 'true' : 'false'} data-sub={name} onClick={() => setFly(name)} onMouseEnter={() => setFly(name)}>{icon && <Icon name={icon} />}<span>{label}</span><Icon name="chr" size="xs" /></button>;
+  // On small screens the submenu covers its trigger. Opening on the mouseenter synthesized
+  // before a tap would send that very tap to a stamp and place it on the paper.
+  const sub = (name, icon, label) => <button type="button" role="menuitem" class={'st-item' + (fly === name ? ' on' : '')} aria-haspopup="menu" aria-expanded={fly === name ? 'true' : 'false'} data-sub={name} onClick={() => setFly(name)} onMouseEnter={() => innerWidth >= 1024 && setFly(name)}>{icon && <Icon name={icon} />}<span>{label}</span><Icon name="chr" size="xs" /></button>;
   const stamp = (k, cls) => <button type="button" role="menuitem" class={cls} data-mark={k} title={K.stampName(k)} aria-label={K.stampName(k)} onClick={() => M.menuDo('stamp', k)}><Pic k={k} color={color} big={cls === 'st-punc'} />{cls === 'st-proof' && <span>{K.stampName(k)}</span>}</button>;
   const key = e => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (fly) setFly(null); else M.closeMenu(); return; }

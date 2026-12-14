@@ -2,7 +2,7 @@
 // waiting for scores at the top, then one assignment with a box per student. Saved the way typing in the gradebook saves (bkParse,
 // bkPut), so the gradebook and the term grades read them as typed in there. A scored paper shows its score; it changes in the paper.
 import { h, Fragment } from 'preact';
-import { useState } from 'preact/hooks';
+import { useState, useLayoutEffect } from 'preact/hooks';
 import { Button, IconButton, Menu, Dialog, TextInput, HeldInput, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { engine as B, change } from '../../students/book.js';
@@ -25,10 +25,11 @@ function put(col, n, rec, label) {
   }, true);
 }
 
-export function PhoneScores({ x, onTable }) {
+export function PhoneScores({ x, hold, onTable }) {
   const { c } = x, [key, setKey] = useState(() => keep('col:' + c.id)), [start, setStart] = useState(null);
   const open = k => { setKey(k); keep('col:' + c.id, k || ''); };
   const col = key && x.cols.find(k => k.key === key);
+  useLayoutEffect(() => { if (col || start) { hold(true); return () => hold(null); } }, [!!(col || start)]);
   if (col) return <One c={c} col={col} onBack={() => open(null)} />;
   const rows = x.cols.slice().reverse().map(k => ({ k, n: countOf(c, k) })).sort((a, b) => (a.n >= c.names.length) - (b.n >= c.names.length));
   const fresh = c.units.flatMap(u => u.items).filter(it => !x.cols.some(k => k.it && k.it.id === it.id) && it.type !== 'fm' && !it.done);

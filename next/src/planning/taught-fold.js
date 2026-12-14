@@ -4,12 +4,12 @@
 // written here later. Once put on (or passed over) it is marked f: 1, so a note removed here stays removed.
 import { normTaught } from '../engines/planner.js';
 import { changeLesson } from './lesson-change.js';
-import { readTaughtNotes, foldedTaught } from './taught-in.js';
+import { PHONE } from '../shared/phone.js';
+import { readTaughtNotes, foldedTaught, waitsForComputer } from './taught-in.js';
 
-const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches;
 let running = null, again = false;
 export function taughtFold() {
-  if (phone()) return Promise.resolve();
+  if (PHONE) return Promise.resolve();
   if (running) { again = true; return running; }
   running = (async () => {
     do { again = false; await foldNow(); } while (again);
@@ -27,6 +27,7 @@ async function foldNow() {
   }
   for (const [id, notes] of grouped) {
     await changeLesson(id, lesson => {
+      if (waitsForComputer(lesson)) return;
       let taught = lesson.taught || [], changed = false;
       for (const { key, classId, date, note } of notes) {
         const matches = x => x.classId === classId && x.date === date;

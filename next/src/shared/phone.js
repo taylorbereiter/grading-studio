@@ -1,0 +1,2 @@
+// Decide once at startup, before a fold or a lazy import of Drive. A change in Settings takes effect on the next load.
+export const PHONE = typeof screen !== 'undefined' && (() => { try { const k = localStorage.getItem('gs.phone'); if (k === '1' || k === '0') return k === '1'; return Math.min(screen.width, screen.height) < 600 && matchMedia('(pointer: coarse)').matches; } catch { return false; } })();

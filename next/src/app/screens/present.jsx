@@ -14,6 +14,8 @@ import { h, Fragment } from 'preact';
 import { useState, useLayoutEffect, useEffect, useRef } from 'preact/hooks';
 import { IconButton, Button, Icon, Switch, Sheet, Select, TextInput, toast } from '../../ui/index.js';
 import { changeLesson } from '../../planning/lesson-change.js';
+import { latestTaught, saveTaughtNote, waitsForComputer } from '../../planning/taught-in.js';
+import { fullCan } from '../../services/size.js';
 import { saveErrorMessage } from '../plan/save.js';
 import { prSlotNow } from '../../engines/present.js';
 import { rtParse, rtInlineHtml, normTaught } from '../../engines/planner.js';
@@ -89,7 +91,7 @@ function TimerPanel({ tm, onOwn }) {
 const sameSlot = (a, b) => a.classId === b.classId && a.date === b.date;
 function GotTo({ p, lesson, slot, slide, agenda, onClose }) {
   const slots = [...lesson.slots].sort((a, b) => a.date.localeCompare(b.date));
-  const of = lesson.slides.length, find = s => (lesson.taught || []).find(x => sameSlot(x, s));
+  const of = lesson.slides.length, find = s => latestTaught(lesson, s, (lesson.taught || []).find(x => sameSlot(x, s)));
   const [at, setAt] = useState(String(slots.findIndex(s => sameSlot(s, slot))));
   const [sl, setSl] = useState(String(slide)), [note, setNote] = useState(find(slot)?.note || '');
   const [busy, setBusy] = useState(false), pending = useRef(false), [error, setError] = useState('');
@@ -109,8 +111,10 @@ function GotTo({ p, lesson, slot, slide, agenda, onClose }) {
     let committed = false, folderPending = false;
     try {
       const selected = slots[+at];
-      const result = await changeLesson(lesson.id, current => {
+      let wait = waitsForComputer(lesson);
+      const result = !wait && await changeLesson(lesson.id, current => {
         if (!current.slots?.some(s => sameSlot(s, selected))) return;
+        if (waitsForComputer(current)) { wait = true; return; }
         const history = current.taught || [], old = history.find(t => sameSlot(t, selected));
         const savedNote = note === (find(selected)?.note || '') ? old?.note || '' : note;
         const [entry] = normTaught([{ ...selected, of, slide: +sl, note: savedNote, agenda: agenda || old?.agenda, at: Date.now() }]);
@@ -119,6 +123,10 @@ function GotTo({ p, lesson, slot, slide, agenda, onClose }) {
         if (p.folder) current._sync = 1;
         return current;
       }, () => { committed = true; });
+      if (wait) {
+        saveTaughtNote(lesson, selected, +sl, note);
+        onClose(); toast(t('plan.note_waits')); return;
+      }
       if (!result) throw new Error('The scheduled lesson is no longer available');
       folderPending = !!result._sync;
     } catch (e) {
@@ -168,6 +176,7 @@ export function Session({ p, l, slot, explicitClass, explicitDay, start, onSlide
 function Present({ p, l, start = 0, className, slot, onClose }) {
   const n = l.slides.length;
   const [i, setI] = useState(Math.max(0, Math.min(start, n - 1)));
+  const stage = useRef(null);
   const [vp, setVp] = useState(view), size = Math.floor(Math.min(vp[0], vp[1] * 1280 / 720));
   const [panel, setPanel] = useState(''), [blank, setBlank] = useState(false), [typed, setTyped] = useState('');
   const [tm, setTm] = useState(() => PT.timer()), [pick, setPick] = useState(''), [groups, setGroups] = useState([]), [gsize, setGsize] = useState(4);
@@ -175,7 +184,18 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
   const box = useRef(null), st = useRef({}), pop = useRef(null), [out, setOut] = useState(false), far = useRef(i), began = useRef(Date.now()); st.current = { ...st.current, i, panel, typed, gsize, blank }; far.current = Math.max(far.current, i);
   // The slide shown before this one, kept under it while the new one comes in.
   const seen = useRef({ at: i, was: -1 }); if (seen.current.at !== i) seen.current = { at: i, was: seen.current.at };
-  function view() { return [window.innerWidth, window.innerHeight]; }
+  // The touch toolbar has its own row. Measure the space left for the slide, including
+  // when the toolbar wraps, the keyboard opens or the class screen moves to another window.
+  function view() {
+    const el = innerWidth < 1024 && stage.current;
+    return el ? [el.clientWidth, el.clientHeight, true] : [innerWidth, innerHeight, false];
+  }
+  useLayoutEffect(() => {
+    if (!stage.current) return;
+    const ro = new ResizeObserver(() => { if (innerWidth < 1024) setVp(view()); });
+    ro.observe(stage.current);
+    return () => ro.disconnect();
+  }, [blank]);
   const names = () => { const r = rosterNamesForPresent(), k = nameKey(className || ''); const c = r.find(x => nameKey(x.name) === k); return c ? c.names : []; };
   const groupsL = linkGroups(p, l, className), links = groupsL.flatMap(g => g.links);
   const ag = l.slides.find(s => s.layout === 'agenda'), items = ag ? rtParse(ag.body).filter(x => x.text.trim()) : [];
@@ -249,8 +269,9 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
     let w = null; try { w = window.open('', 'gsClassScreen', 'popup,width=960,height=560'); } catch {}
     if (!w) return;
     const d = w.document;
-    d.open(); d.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(l.title) + '</title><style>' + SLIDE_CSS + 'html,body{margin:0;height:100%;overflow:hidden;background:#000}#fit{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}#fs{position:fixed;right:12px;bottom:12px;z-index:2;font:14px system-ui,sans-serif;padding:6px 12px;border-radius:8px;border:0;background:rgba(255,255,255,.85);opacity:.2}#fs:hover,#fs:focus{opacity:1}:fullscreen #fs{display:none}</style></head><body><div id="fit"></div><button id="fs" type="button"></button></body></html>'); d.close(); // not-words
+    d.open(); d.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(l.title) + '</title><style>' + SLIDE_CSS + 'html,body{margin:0;height:100%;overflow:hidden;background:#000}#fit{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}#fs{position:fixed;right:12px;bottom:12px;z-index:2;font:14px system-ui,sans-serif;padding:6px 12px;border-radius:8px;border:0;background:rgba(255,255,255,.85);opacity:.2}#fs:hover,#fs:focus{opacity:1}:fullscreen #fs{display:none}@media(max-width:1023px) and (pointer:coarse){#fs{bottom:4px;min-height:40px;opacity:1}html:not(:fullscreen) #fit:has(+ #fs:not([hidden])){bottom:48px}}</style></head><body><div id="fit"></div><button id="fs" type="button"></button></body></html>'); d.close(); // not-words
     const fsb = d.getElementById('fs'); fsb.textContent = t('present.full'); fsb.setAttribute('data-popfull', '');
+    fsb.hidden = !d.fullscreenEnabled || !d.documentElement.requestFullscreen;
     fsb.addEventListener('click', e => { e.stopPropagation(); popFull(); });
     d.addEventListener('keydown', key, true); w.addEventListener('resize', () => paint());
     d.addEventListener('click', () => go(1));
@@ -265,7 +286,7 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
     if (off || !sl) { fitEl.innerHTML = ''; return; }
     const ex = sl.img && isExample(sl.img.src) ? sl.img.src : '', shown = ex ? { ...sl, img: { ...sl.img, src: exampleUrl(ex) || '' } } : sl;
     let html = ''; try { html = engine(p).slideHtml(shown, l, false); } catch (e) { console.error(e); }
-    const k = Math.min(w.innerWidth / 1280, w.innerHeight / 720);
+    const k = Math.min(fitEl.clientWidth / 1280, fitEl.clientHeight / 720);
     fitEl.innerHTML = '<div style="width:' + Math.floor(1280 * k) + 'px;height:' + Math.floor(720 * k) + 'px;overflow:hidden;position:relative"><div class="ls-slide" style="transform:scale(' + k + ');transform-origin:0 0">' + html + '</div></div>'; // not-words
     // long text made smaller to fit, as on her own screen (plan/slide.jsx; src/planner/present.js copies the fitted slide)
     try { engine(p).slideFit(fitEl.querySelector('.ls-slide'), 'show'); } catch (e) { console.error(e); }
@@ -283,12 +304,12 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
   const chipLabel = tm ? (tm.done ? t('present.up_clear') : t(tm.paused ? 'present.chip_go' : 'present.chip_pause', { time: mmss(tm.left) })) : '';
   let ln = 0;
   // The presenter's view: the slide takes the left of the window, as large as fits beside the column of her own things.
-  const pv = out && !blank, wide = pv ? Math.max(240, Math.floor(Math.min((vp[0] - 84) * .64, (vp[1] - 56) * 1280 / 720))) : size;
+  const pv = out && !blank, wide = pv && !vp[2] ? Math.max(240, Math.floor(Math.min((vp[0] - 84) * .64, (vp[1] - 56) * 1280 / 720))) : size;
   const was = seen.current.was, shown = [...new Set([was, i, i + 1])].filter(j => j >= 0 && j < n).sort((a, b) => a - b);
   const gone = Math.max(0, Math.floor((now - began.current) / 1000));   // seconds since she began
   return <div class={'present' + (blank ? ' blank' : '') + (pv ? ' presenter' : '')} ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('plan.presenting', { title: l.title })}
-    onClick={e => { if (!e.target.closest('button,a,input,label,.prpanel,.pr-overview')) go(1); }}>
-    {!blank && <div class="pr-cur">{shown.map(j => <div key={j} class={'prstage' + (j === i ? ' on' : j === was ? ' under' : ' pre')} aria-hidden={j === i ? undefined : 'true'} inert={j !== i}>
+    onClick={e => { if (!e.target.closest('button,a,input,label,.prbar,.prpanel,.pr-overview')) go(1); }}>
+    {!blank && <div ref={stage} class="pr-cur">{shown.map(j => <div key={j} class={'prstage' + (j === i ? ' on' : j === was ? ' under' : ' pre')} aria-hidden={j === i ? undefined : 'true'} inert={j !== i}>
       <Slide slide={l.slides[j]} lesson={l} plan={p} width={wide} label={j === i ? t('plan.slide_of', { n: i + 1, of: n }) : undefined} /></div>)}</div>}
     {pv && <div class="pr-meta"><b title={t('present.clock')} data-raw>{clock}</b><span><Icon name="timer" /><span data-raw>{gone >= 3600 ? Math.floor(gone / 3600) + ':' + String(Math.floor(gone / 60) % 60).padStart(2, '0') + ':' + String(gone % 60).padStart(2, '0') : mmss(gone)}</span></span></div>}
     {pv && <div class="pr-next" aria-hidden="true"><small>{t('plan.next_slide')}</small>
@@ -322,7 +343,7 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
       {links.length > 0 && <IconButton icon="link" label={t('plan.pr_links')} kbd="L" aria-expanded={String(panel === 'links')} onClick={() => toggle('links')} data-pb="links" />}
       <IconButton icon="eye" label={t('present.blank')} kbd="B" aria-pressed={String(blank)} onClick={() => setBlank(b => !b)} data-pb="blank" />
       <IconButton icon="slides" label={out ? t('plan.pr_out_close') : t('plan.pr_out')} kbd="W" onClick={() => popOut(st.current.key)} data-pb="out" />
-      <IconButton icon="arrow" label={isFull ? t('present.full_leave') : t('present.full')} kbd="F" onClick={full} data-pb="full" />
+      {(innerWidth >= 1024 || fullCan()) && <IconButton icon="arrow" label={isFull ? t('present.full_leave') : t('present.full')} kbd="F" onClick={full} data-pb="full" />}
       <span class="prtime num" title={t('present.clock')} data-raw>{clock}</span>
       <IconButton icon="x" label={t('plan.end_present')} onClick={end} /></div>
   </div>;

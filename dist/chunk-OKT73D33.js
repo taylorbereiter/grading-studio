@@ -1,0 +1,1 @@
+import{a as n,b as c}from"./chunk-DBQTDO3S.js";var i="(max-width:640px), (max-width:1023px) and (pointer:coarse)";function m(e){let[s,o]=n(()=>matchMedia(e).matches);return c(()=>{let t=matchMedia(e),a=()=>o(t.matches);return t.addEventListener("change",a),a(),()=>t.removeEventListener("change",a)},[e]),s}export{i as a,m as b};

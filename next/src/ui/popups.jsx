@@ -10,10 +10,12 @@ const hostOf = el => (el && el.closest && el.closest('dialog[open]')) || documen
 // Puts a floating box under (or over, when there is no room) the element it belongs to, inside the window.
 function place(box, anchor, gap = 6) {
   if (!box || !anchor) return;
-  const a = anchor.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, W = innerWidth, H = innerHeight;
-  let top = a.bottom + gap; if (top + h > H - 8 && a.top - gap - h > 8) top = a.top - gap - h;
-  let left = Math.min(Math.max(8, a.left), W - w - 8);
-  box.style.top = Math.max(8, top) + 'px'; box.style.left = left + 'px';
+  const a = anchor.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, W = innerWidth;
+  const v = W < 1024 && window.visualViewport?.scale === 1 && window.visualViewport;
+  const y = v ? v.offsetTop : 0, H = v ? y + v.height : innerHeight;
+  let top = a.bottom + gap; if (top + h > H - 8 && a.top - gap - h > y + 8) top = a.top - gap - h;
+  if (W < 1024) top = Math.min(top, H - h - 8);
+  box.style.top = Math.max(y + 8, top) + 'px'; box.style.left = Math.min(Math.max(8, a.left), W - w - 8) + 'px';
 }
 
 // A tooltip for one control: shown on hover after a moment and at once on keyboard focus; Escape hides it.
@@ -51,7 +53,14 @@ export function Menu({ trigger, items, label }) {
     document.addEventListener('pointerdown', away, true);
     window.addEventListener('scroll', reposition, true);
     window.addEventListener('resize', reposition);
-    return () => { document.removeEventListener('pointerdown', away, true); window.removeEventListener('scroll', reposition, true); window.removeEventListener('resize', reposition); };
+    const v = window.visualViewport;
+    v?.addEventListener('resize', reposition);
+    v?.addEventListener('scroll', reposition);
+    return () => {
+      document.removeEventListener('pointerdown', away, true);
+      window.removeEventListener('scroll', reposition, true); window.removeEventListener('resize', reposition);
+      v?.removeEventListener('resize', reposition); v?.removeEventListener('scroll', reposition);
+    };
   }, [open]);
   const openAt = where => { first.current = where; setOpen(true); };
   const onBtnKey = e => {

@@ -77,6 +77,37 @@
 .tdwadd{margin-top:auto}
 .tdwadd input{width:100%}
 @media (max-width:900px){.tdsec{display:none}.tdpane{position:fixed;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;z-index:30;border-radius:var(--r3) var(--r3) 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18)}.tdpage{padding:20px 16px 48px}.tdgrid{grid-template-columns:minmax(0,1fr);gap:24px}.tdaside{position:static}.tdhead{flex-wrap:wrap}.tdl .btn.sm{opacity:1}}
+@media (max-width:1023px){
+  .tdpage{padding:18px 16px 40px;overflow-wrap:anywhere}
+  .tdhead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;margin-bottom:14px}
+  .tdhead>div{display:contents}
+  .tdhead>.grow{display:none}
+  .tdhead p{grid-column:1/-1;max-width:none}
+  .tdhead .btn{grid-area:1/2}
+  .tdgrid{gap:16px}
+  .tdaside,.tdpane,.tdcatrow>*,.tdcatadd input{min-width:0}
+  .tdpane{gap:12px;padding:14px;bottom:calc(100dvh - var(--view-h,100dvh) - var(--view-top,0px));max-height:min(84dvh,calc(var(--view-h,100dvh) - 8px));overflow:auto}
+  .tdpane>*{flex-shrink:0}
+  .tdv .chip{white-space:normal;height:auto;min-height:32px}
+  .tdl .btn.sm{opacity:1}
+}
+@media (min-width:641px) and (max-width:1023px){
+  .tdgrid:has(.tdpane),.tdpage:not(.wk) .tdgrid:has(.tdsec){grid-template-columns:minmax(0,1fr) minmax(280px,45%)}
+  .tdaside{position:sticky;top:12px;max-height:calc(var(--view-h,100dvh) - 88px);overflow:auto;padding:2px}
+  .tdsec{display:flex;flex-shrink:0}
+  .tdpane{position:relative;inset:auto;max-height:none;flex-shrink:0;border-radius:var(--r3);box-shadow:var(--sh-r)}
+}
+@media (max-width:1023px) and (pointer:coarse){
+  .tdl .btn.sm,.tdaside .btn.icon{min-height:40px;min-width:40px}
+  .tdchips .chip,.tdbar .seg button{min-height:38px}
+  .tdck{position:relative;width:22px;height:22px}
+  .tdck::after{content:'';position:absolute;inset:-9px}
+}
+@media (max-width:800px) and (max-height:430px){
+  .tdpage{padding-top:10px}
+  .tdhead h1{margin:0}
+  .tdhead p{font-size:var(--t2)}
+}
 
 /* ── v2 polish: ticking a to-do off feels like a press; a day takes a dragged to-do with a soft highlight. Only transform,
    opacity, colours and shadows move. ── */

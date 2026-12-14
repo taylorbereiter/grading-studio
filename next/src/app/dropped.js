@@ -2,6 +2,9 @@
 // or a ZIP, each file with the path it had. One folder holding everything is the download itself: its name is the download's, and
 // it is taken off each path. Shared by Home (home/drop.jsx), an assignment's card (screens/class-work.jsx) and the marking screen
 // (mark/fileui.jsx). The browser lets a drop be read only while it lasts, so dropOf reads its entries before anything waits.
+// A one-time upload of a folder is independent of permission to keep a folder in sync.
+export const canUploadFolder = typeof HTMLInputElement !== 'undefined' && 'webkitdirectory' in HTMLInputElement.prototype;
+
 async function walk(en, at, out) {
   if (en.isFile) { const f = await new Promise((ok, no) => en.file(ok, no)); out.push({ path: at + f.name, file: f }); return; }
   const r = en.createReader();

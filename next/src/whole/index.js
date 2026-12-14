@@ -53,7 +53,7 @@ export function startWhole() {
     vidSignIn: async () => { const { gToken } = await import('./google-request.js'); return gToken(true, 'pick'); },
     pullOne: async (id, key) => { await drive(); return (await import('./papers.js')).pullOne(id, key); },
     // the linked folder (whole/folder.js, folder-run.js), going back to its dated copies, and this browser's safety copies (whole/safety.js)
-    folder: () => ({ state: F.state, booted: F.booted, name: F.name, canPick: 'showDirectoryPicker' in window, ...(F.mod ? F.mod.info() : {}) }),
+    folder: () => ({ state: F.state, booted: F.booted, name: F.name, canPick: typeof window.showDirectoryPicker === 'function', ...(F.mod ? F.mod.info() : {}) }),
     folderPick: fr('pick'), folderUse: fr('use'), folderStop: fr('unlink'), folderResume: fr('resume', true), folderDecide: fr('decide'), folderWait: fr('wait'), snapList: fr('snaps'), goBack: fr('folderGoBack'),
     safetyList: async () => (await import('./safety.js')).snapshots(),
     // a forgotten download out of every safety copy (Forget these papers on the class page)

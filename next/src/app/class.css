@@ -690,3 +690,66 @@ dialog.dlg:has([data-wl-ask]){width:min(760px,calc(100vw - 32px));margin-top:6vh
 .rptrow.on{background:var(--acc-soft);box-shadow:inset 3px 0 0 var(--acc)}
 .ctodo .tag.ok,.rptrow .tag.ok{background:var(--ok-soft)}
 .rptfacts .tag.warn{background:var(--warn-soft)}
+
+/* Class lookup and grade entry. Keep wide tables in their own scroller and make
+   room beside the roster for a student's actions, even with the sidebar open. */
+@media screen and (max-width:1023px){
+  .mbpanel{max-width:calc(100vw - 32px)}
+  .classpage{overflow-wrap:anywhere}
+  .classpage .ph.clh{gap:10px;margin:0 0 10px;align-items:center}
+  .classpage .clh h1{font-size:var(--t5)}
+  .classpage .clh .meta{gap:4px 12px;font-size:var(--t2)}
+  .classpage .clh .row.gap{margin:0}
+  .classpage .tabs{gap:12px;margin-bottom:14px}
+  .classpage .tab{font-size:var(--t2)}
+  .classpage .seg{flex-wrap:wrap;max-width:100%}
+  .classpage .seg button{white-space:normal;max-width:100%;height:auto;min-height:32px}
+  .lhead,.bookbar{gap:8px}
+  .lhead .end,.cp-so,.sp-head,.sp-head .sub{flex-wrap:wrap}
+  .gbw{max-height:max(220px,calc(var(--view-h,100dvh) - 98px));scroll-padding-inline:148px 92px;scroll-padding-block:94px 6px}
+  .book thead tr.cp-grp th{white-space:nowrap}
+  .book th,.book td{padding-inline:8px}
+  .book th:first-child,.book td:first-child{min-width:140px;max-width:168px;white-space:normal}
+  .book .stu .nm{white-space:normal}
+  .pgrid{gap:14px}
+  .pgrid>*,.phlist,.phstus,.phitem,.attlist,.attrow,.sp-head>div,.kpi{min-width:0}
+  .roster{max-height:min(250px,46dvh)}
+  .roster .rhead{position:sticky;top:-8px;padding:8px 4px;background:var(--s);z-index:1}
+  .roster .stu .nm,.sp-head .sub span{white-space:normal;text-align:left}
+  .sp-head,.sp-sec{padding:14px}
+  .sp-head,.sp-head .sub{gap:8px}
+  .sp-head h2,.kpi b{font-size:var(--t4)}
+  .sp-head>div:not(.acts){flex:1}
+  .sp-head .acts{margin:0;flex:1 0 100%}
+  .sp-head .acts .btn:not(.icon){height:auto;min-height:34px;white-space:normal;padding-block:4px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi{padding:10px 14px}
+  .kpi:nth-child(2){border-right:0}
+  .kpi:nth-child(-n+2){border-bottom:1px solid var(--line)}
+  .att{grid-template-columns:minmax(0,1fr)}
+  .attseg button{flex:auto;justify-content:center;padding-block:6px}
+  .attwrap{max-height:min(60dvh,calc(var(--view-h,100dvh) - 64px))}
+}
+@media screen and (min-width:560px) and (max-width:1023px){
+  .classpage .clh>div:first-child{flex:1 1 224px}
+}
+@media screen and (min-width:641px) and (max-width:1023px){
+  .pgrid{grid-template-columns:minmax(250px,35%) minmax(0,1fr)}
+  .roster{position:sticky;top:8px;max-height:max(168px,calc(var(--view-h,100dvh) - 88px))}
+  .roster .rhead{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+  .roster .rhead .input{padding-inline:6px}
+  .roster .stu{gap:6px}
+}
+@media screen and (max-width:559px){
+  .attrow{gap:6px;padding:10px}
+  .attrow .attseg{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .attrow .attseg button{height:auto;min-height:40px;white-space:normal}
+  .book th.term,.book td.term{position:static}
+  .gbw{scroll-padding-right:4px}
+  .sp-sec .wl td.k,.sp-sec .wl td.s{width:auto}
+}
+@media screen and (max-width:1023px) and (pointer:coarse){
+  .roster .stu,.book tbody td,.book tbody th,.phin{min-height:44px}
+  .book tbody td,.book tbody th{height:44px}
+  .roster .btn,.sp-head .btn,.phstu .btn,.classpage .lhead .btn,.attnav .btn,.attrow .attseg button,.cp-add .seg button{min-height:40px;min-width:40px}
+}

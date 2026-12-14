@@ -14,6 +14,7 @@ import * as E from '../../engines/gopen.js';
 import { freshRows, guessNewName } from '../../engines/gfiles.js';
 import { sortGuess, guessAmong, nameWords, troubleOf } from '../../engines/greport.js';
 import { t } from '../../i18n/t.js';
+import { canUploadFolder } from '../dropped.js';
 import * as C from './change.js';
 import './lines.js';
 import './setup-lines.js';
@@ -67,7 +68,8 @@ export function FilesOrFolder({ kind, onPick, onClose }) {
   const scan = () => { const i = document.createElement('input'); i.type = 'file'; i.onchange = () => { const f = i.files[0]; if (f) PARTS.split().then(S => setSp({ S, f }), e => console.error(e)); }; i.click(); };
   if (sp) return <sp.S.Split file={sp.f} into lib={state().lib} onClose={onClose} />;
   return <Dialog open title={t(kind === 'match' ? 'inout.mr_title' : 'inout.bf_title')} onClose={onClose}
-    actions={<>{kind === 'bring' && <Button variant="quiet" onClick={scan} data-scanin>{t('setup.s_into')}</Button>}<Button onClick={onClose}>{t('setup.bf_cancel')}</Button><Button onClick={() => pick(false)} data-pf>{t('setup.w_files')}</Button><Button variant="primary" onClick={() => pick(true)} data-pd>{t('inout.bf_whole')}</Button></>}>
+    actions={<>{kind === 'bring' && <Button variant="quiet" onClick={scan} data-scanin>{t('setup.s_into')}</Button>}<Button onClick={onClose}>{t('setup.bf_cancel')}</Button><Button onClick={() => pick(false)} data-pf>{t('setup.w_files')}</Button>
+      {(canUploadFolder || window.gsNative) && <Button variant="primary" onClick={() => pick(true)} data-pd>{t('inout.bf_whole')}</Button>}</>}>
     <div data-fof={kind}>{kind === 'match' ? <p>{t('inout.mr_text')}</p> : <><p>{t('inout.bf_text')}</p><p><b>{t('inout.bf_late_h')}</b> {t('inout.bf_late')}</p><p><b>{t('inout.bf_scan_h')}</b> {t('inout.bf_scan')}</p></>}</div>
   </Dialog>;
 }

@@ -7,6 +7,7 @@ import { Card, Button, Checkbox, Dialog, toast } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { useSaving } from '../../services/saving.js';
 import { sampleOn } from '../sample.js';
+import { phoneView, useMatches } from '../layout.js';
 import { finish, over } from '../../shared/tabs.js';
 import { Conflicts } from '../saving/conflicts.jsx';
 import { CarryCard, YearCard } from '../saving/carry.jsx';
@@ -15,7 +16,6 @@ import './prefs-lines.js';
 import '../saving/lines.js';
 
 const STATE = { synced: 'prefs.sv_st_synced', syncing: 'prefs.sv_st_syncing', saving: 'prefs.sv_st_saving', not: 'prefs.sv_st_not', signin: 'prefs.sv_st_signin', away: 'prefs.sv_st_away', offline: 'prefs.sv_st_offline', papers_sending: 'prefs.sv_st_sending', papers_full: 'prefs.sv_st_full', papers_notsent: 'prefs.sv_st_notsent' };
-const narrow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches;
 // Use on your phone (src/phone.js phoneHowTo): a QR code of this page's own address, the steps to put it on a phone's Home Screen and
 // sign in with the same account. The code is drawn here from the address (engines/gqr.js), so nothing is sent anywhere to make it.
 export function PhoneHow({ onClose }) {
@@ -34,6 +34,7 @@ export function DriveChoice({ ask, close }) {
     onDone={picked => { close(); if (picked && S.google().email === ask.email) S.syncNow({ ...ask, picked }).catch(e => { console.error(e); toast(t('prefs.sv_failed')); }); }} />;
 }
 export function GoogleCard() {
+  const phone = useMatches(phoneView);
   const S = useSaving(), [busy, setBusy] = useState(false), [how, setHow] = useState(false), [choice, setChoice] = useState(null);
   if (!S) return null;
   const g = S.google();
@@ -54,7 +55,7 @@ export function GoogleCard() {
             : g.asks ? <Button disabled={busy} onClick={() => setChoice({ asks: g.asks, email: g.email })} data-svdrivedecide>{t('saving.decide')}</Button>
             : <Button disabled={busy} onClick={() => go(() => S.syncNow())} data-svsync>{t('prefs.sv_sync_now')}</Button>}
           <Button variant="quiet" disabled={busy} onClick={() => { S.signOut(); toast(t('prefs.sv_out_toast')); }} data-svout>{t('prefs.sv_sign_out')}</Button>
-          {!narrow() && <Button icon="phone" onClick={() => setHow(true)} data-gphone>{t('prefs.ph_use')}</Button>}
+          {!phone && <Button icon="phone" onClick={() => setHow(true)} data-gphone>{t('prefs.ph_use')}</Button>}
         </div>
         {!g.redirect && <><span data-svauto><Checkbox label={t('prefs.sv_auto')} checked={g.auto} onChange={v => { S.setAuto(v); if (v && g.paused) S.syncNow(); }} /></span>
           <p class="hint">{t('prefs.sv_auto_about')}</p></>}
@@ -95,6 +96,7 @@ async function replaceAll(fn) {
 // Where your work is saved, and the linked folder (row 438).
 export function FolderCard() {
   const S = useSaving(), [ask, setAsk] = useState(null), [busy, setBusy] = useState(false);
+  const compact = useMatches('(max-width:1023px)');
   if (!S || !S.folder) return null;
   const f = S.folder(), w = whereSay(S), linked = f.state !== 'none';
   const pick = async () => {
@@ -113,10 +115,10 @@ export function FolderCard() {
     <p class={w.warn ? 'sv-warn' : ''} data-svsay={f.state}>{w.tip ? t('saving.w_line2', { text: w.text, tip: w.tip }) : t('saving.w_line', { text: w.text })}</p>
     {w.act === 'reconnect' && <p><Button variant="primary" onClick={() => S.folderResume()} data-svreconnect>{t('saving.reconnect')}</Button></p>}
     {w.act === 'decide' && <p><Button variant="primary" onClick={() => setAsk('decide')} data-svdecide>{t('saving.decide')}</Button></p>}
-    {!sampleOn() && <>
+    {!sampleOn() && (!compact || linked || f.canPick) && <>
       <p class="mute">{linked ? t('saving.f_linked_about') : t('saving.f_about')}{linked && f.root && f.root !== f.name ? ' ' + t('saving.f_inside', { root: f.root, name: f.name }) : ''}</p>
       <div class="row gap">
-        {(linked || f.canPick) && <Button variant={linked ? 'plain' : 'primary'} disabled={busy || !f.canPick} onClick={pick} data-svpick>{t(linked ? 'saving.f_other' : 'saving.f_choose')}</Button>}
+        {(f.canPick || (!compact && linked)) && <Button variant={linked ? 'plain' : 'primary'} disabled={busy || !f.canPick} onClick={pick} data-svpick>{t(linked ? 'saving.f_other' : 'saving.f_choose')}</Button>}
         {linked && <Button variant="quiet" onClick={() => setAsk('stop')} data-svstop>{t('saving.f_stop')}</Button>}
       </div></>}
     {ask === 'stop' && <Dialog open title={t('saving.f_stop_q', { name: f.name })} onClose={() => setAsk(null)}

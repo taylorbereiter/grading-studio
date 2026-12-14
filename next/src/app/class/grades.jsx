@@ -16,8 +16,8 @@ import { itemIn, ColDialog, TypesDialog, SetupSheet, AddSheet } from './bookedit
 import { ChartsSheet } from './charts.jsx';
 import { openEntry } from './entry.jsx';
 import { PhoneScores } from './phscores.jsx';
+import { useMatches } from '../layout.js';
 
-const onPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 640px)').matches;
 import { MypBook, PredSheet, DpSay, GradingDialog } from './ib.jsx';
 import { usePart } from '../parts.js';
 import './lines.js';
@@ -52,6 +52,9 @@ const low = (cell, col) => col.type !== 'xc' && col.type !== 'fm' && cell && cel
 
 export default function Grades({ classId, sub }) {
   const b = useBook(), [show, setShow] = useState(() => keep('show') || 'pct'), [term, setTerm] = useState(() => keep('term:' + classId)), tab = useRef(null);
+  // The phone's open assignment and the table's active cell own their inputs until the
+  // teacher exits them. Replacing either on a resize would drop an uncommitted value.
+  const phone = useMatches('(max-width:640px)'), [held, hold] = useState(null);
   const [box, setBox] = useState(null), [whole, setWhole] = useState(false), [Imp, setImp] = useState(null), [only, setOnly] = useState(onlyOn), [pick, setPick] = useState(false), [, redraw] = useState(0);
   // #/class/<id>/grades/type-<card> (the Assignments tab's No papers: just type the scores): that card's typing, then the address back
   useLayoutEffect(() => { if (!b || !/^type-/.test(sub || '')) return; setBox({ add: true, itId: sub.slice(5) }); location.replace(href('class', classId, 'grades')); }, [b, sub]);
@@ -105,10 +108,10 @@ export default function Grades({ classId, sub }) {
     </div>
     {untyped.length > 0 && <div class="cp-note" role="note" data-untyped>{untyped.length === 1 ? t('class.untyped_one', { name: untyped[0].name }) : t('class.untyped', { n: untyped.length })}
       <Button size="sm" onClick={() => setBox({ types: true })} data-set-types>{t('class.set_types')}</Button></div>}
-    {table && !myp && !whole && onPhone() && x.cols.length ? <PhoneScores x={x} onTable={() => setWhole(true)} />
+    {table && !myp && !whole && (held ?? phone) && x.cols.length ? <PhoneScores x={x} hold={hold} onTable={() => setWhole(true)} />
       : table && myp ? <MypBook x={x} cols={cols} all={x.cols} term={on} termName={termName} tab={tab} />
       : !table ? <Year x={x} ct={ct} labelOf={labelOf} tab={tab} /> : !cols.length ? <EmptyState icon="grades" title={t('class.nothing_graded', { name: c.name })} text={t('class.nothing_graded_text')} />
-      : <Table x={x} cols={cols} show={show} ct={ct} labelOf={labelOf} term={on} tab={tab} only={only} pick={pick} left={left} onLeft={() => redraw(k => k + 1)} onCol={col => setBox({ col })} />}
+      : <Table x={x} cols={cols} show={show} ct={ct} labelOf={labelOf} term={on} tab={tab} only={only} pick={pick} left={left} hold={hold} onLeft={() => redraw(k => k + 1)} onCol={col => setBox({ col })} />}
     {table && !myp && cols.length > 0 && <details class="bkhow" data-book-how><summary>{t('class.how_title')}</summary>
       <p class="mute small">{[t('class.how_order'), ct.length ? t(on ? 'class.how_types_term' : 'class.how_types') : '', t('class.how_never'), cols.some(k => k.type === 'xc') ? t('class.how_xc') : '', only ? '' : t('class.how_typed')].filter(Boolean).join(' ')}</p></details>}
     {c.names.length > 0 && <div class="gfoot"><button type="button" class="gl2" onClick={() => setBox({ charts: true })} data-open-charts><span class="ic"><Icon name="chart" /></span>
@@ -159,9 +162,10 @@ function nextCell(td, dr, dc) {
   return all[all.indexOf(td) + (dc || dr)] || null;
 }
 
-function Table({ x, cols, show, ct, labelOf, term, tab, only, pick, left, onLeft, onCol }) {
+function Table({ x, cols, show, ct, labelOf, term, tab, only, pick, left, hold, onLeft, onCol }) {
   const { c, conf } = x, groups = only ? [] : B.bkGroups(cols), w = conf.w;
   const [edit, setEdit] = useState(null), [at, setAt] = useState(null), want = useRef(null);
+  useLayoutEffect(() => { if (edit) { hold(false); return () => hold(null); } }, [!!edit]);
   useLayoutEffect(() => { if (!want.current || edit) return; const td = cellAt(tab.current, want.current[0], want.current[1]); want.current = null; if (td) { td.focus(); td.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } });
   const grades = c.names.map(n => B.bkGrade(n, cols, conf)), inn = c.names.map(n => !left.has(n));
   const avgOf = id => { const ps = grades.filter((_, i) => inn[i]).map(r => (id ? r.by[id] : r.grade)).filter(v => v != null); return ps.length ? pct(B.bkMean(ps)) : '–'; };
