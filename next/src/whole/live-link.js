@@ -125,6 +125,10 @@ export function createLiveLink(options = {}) {
 
   // peerId -> PeerEntry
   const peers = new Map();
+  // Recently dropped peers waiting for fast reconnect without presence clobber.
+  const reconnectPeers = new Map();
+  // Last offer gen we already answered per peer, so a dropped channel never re-answers a stale offer.
+  const answeredOfferGens = new Map();
   const msgListeners = new Set();
   const stateListeners = new Set();
   let unsubGoogle = null;
@@ -474,14 +478,21 @@ export function createLiveLink(options = {}) {
     recomputeState();
     if (!started || !canRun()) return;
     if (wasOpen) {
-      // Rotate epoch so the remote side recognizes a fresh reconnect immediately.
-      myGen = makeGen();
-      lastPresenceAt = 0;
       idlePolls = 0;
       connectDeadline = nowFn() + cfg.connectWindowMs;
       backoffIdx = 0;
       setState('connecting');
-      schedulePoll(0);
+      if (myId < peerId) {
+        // Offerer immediately issues a fresh offer (toGen: null) rather than racing on a presence write.
+        reconnectPeers.set(peerId, nowFn());
+        startOffer(peerId, null, false).catch(() => {});
+        schedulePoll(cfg.pollConnectingMs);
+      } else {
+        // Answerer polls immediately for the offerer's fresh offer; falls back to presence refresh if none arrives.
+        reconnectPeers.set(peerId, nowFn());
+        lastPresenceAt = nowFn();
+        schedulePoll(cfg.pollConnectingMs);
+      }
     } else if (!hasOpenPeer()) {
       schedulePoll(nextPollDelay());
     }
@@ -500,6 +511,7 @@ export function createLiveLink(options = {}) {
       if (peer.closed) return;
       peer.wasOpen = true;
       peer.state = 'open';
+      reconnectPeers.delete(peer.id);
       if (peer.lanTimer) { clearTimeout(peer.lanTimer); peer.lanTimer = null; }
       recomputeState();
       // Drop to near-zero Drive polling once direct.
@@ -661,6 +673,8 @@ export function createLiveLink(options = {}) {
     if (!canSignal()) return;
     const existing = peers.get(peerId);
     if (existing && !existing.closed && existing.remoteOfferGen === off.gen) return;
+    if (answeredOfferGens.get(peerId) === off.gen) return;
+    answeredOfferGens.set(peerId, off.gen);
     const peer = createPeerEntry(peerId, 'answerer', !!off.stun);
     peer.remoteOfferGen = off.gen;
     peer.remoteGen = off.gen;
@@ -778,6 +792,14 @@ export function createLiveLink(options = {}) {
     tickBusy = true;
     try {
       const now = nowFn();
+      // If a fast reconnect wait exceeds 1.2s (e.g. remote restarted from scratch), fall back to full presence refresh.
+      for (const [rid, since] of reconnectPeers) {
+        if (now - since > 1200) {
+          reconnectPeers.delete(rid);
+          myGen = makeGen();
+          lastPresenceAt = 0;
+        }
+      }
       const needsPresence = !lastPresenceAt || now - lastPresenceAt > cfg.peerActiveMs * 0.5;
       let doc;
       let docVer = null;
@@ -944,6 +966,8 @@ export function createLiveLink(options = {}) {
     unbindBrowserEvents();
     if (unsubGoogle) { unsubGoogle(); unsubGoogle = null; }
     closeAllPeers();
+    reconnectPeers.clear();
+    answeredOfferGens.clear();
     fileId = null;
     fileVer = null;
     createdByMe = false;
