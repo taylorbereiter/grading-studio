@@ -64,7 +64,10 @@ async function hideNames(p) {
   await p.$eval('[data-anonsw]', b => b.click());
   await p.waitForSelector('[data-hnstart]');
   await p.$eval('[data-hnstart]', b => b.click());
+  // Starting can open the paper a second time a moment later, so wait for saving to finish and for the last opening.
   await p.waitForFunction(() => __mark.state().pages[0]?.covers && __mark.state().pages[0].bmp, { timeout: 5000 });
+  await saved(p);
+  await p.waitForFunction(() => __mark.ready && __mark.state().pages[0]?.covers && __mark.state().pages[0].bmp, { timeout: 5000 });
 }
 test('a cached anonymous paper paints the current covers before it comes back into view', () => visit('8', async p => {
   await hideNames(p);
@@ -93,7 +96,8 @@ test('a late name lookup cannot put the first student’s covers on the second p
     };
     localStorage.setItem('gs.nameFind', 'true');
     dispatchEvent(new StorageEvent('storage', { key: 'gs.nameFind' }));
-    const ids = batch.students.slice(0, 2).map(st => st.files[0].path + '|0');
+    // With names hidden a page's marker is the paper's number and the file's place, never its path.
+    const ids = batch.students.slice(0, 2).map(st => 'p' + (batch.anon.order.indexOf(st.key) + 1) + '-file-1|0');
     const samples = [], draw = CanvasRenderingContext2D.prototype.drawImage;
     const sample = c => {
       const i = ids.indexOf(c?.dataset?.page);
@@ -130,7 +134,7 @@ test('a late name lookup cannot put the first student’s covers on the second p
 // on page one identifies real content without relying on any cache flags.
 function watchCovers() {
   const proto = CanvasRenderingContext2D.prototype, draw = proto.drawImage;
-  const key = __mark.state().batch.students[0].files[0].path + '|0';
+  const { batch } = __mark.state(), key = 'p' + (batch.anon.order.indexOf(batch.students[0].key) + 1) + '-file-1|0';
   let frame, samples = [];
   function read(canvas) {
     if (!canvas?.isConnected || !canvas.width || canvas.dataset.page !== key) return;
@@ -864,7 +868,7 @@ test('backgrounding keeps the page alive and a fresh tab restores the saved grad
   await hideNames(p);
   await pick(p, 1);
   await p.tap('.mk-tools [data-tool=pen]');
-  const q = await point(p, .5, 'Essay.pdf|3');
+  const q = await point(p, .5, '-file-1|3');
   await shown(p, 3);
   await p.mouse.move(q.x, q.y);
   await p.mouse.down();

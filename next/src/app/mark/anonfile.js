@@ -1,11 +1,13 @@
 // A student's file as the marking screen names it. While names are hidden (Hide names, batch.anon) a file is "File 1.pdf": its
 // place among the student's own files and its kind, and nothing of its name. A file name often holds what covering names misses (a
 // username, a school email, a student number, a nickname), and an assistant reading the page reads every label on it, so the whole
-// name goes, not only the parts that match the student's name. Her own rubric page keeps its name: those are her words.
+// name goes, not only the parts that match the student's name. The teacher's own rubric page keeps its name: those are the teacher's words.
 // fileTag is the same idea for the page's own markers (data-page, data-fmenu and the like), which otherwise hold the file's path,
-// and a path starts with the student's folder, which is their name.
+// and a path starts with the student's folder, which is their name. A tag starts with the paper's number (as in "Paper 3"), so two
+// students' first files still differ.
 import { t } from '../../i18n/t.js';
-import { anonOn } from '../../engines/gdraw.js';
+import { anonOn, anonOrder } from '../../engines/gdraw.js';
+import { state } from '../../engines/gcore.js';
 import './lines.js';
 
 const theirs = f => !f.virtual && !f.rubric;
@@ -32,6 +34,6 @@ export function fileLabel(st, name) {
 // student's folder too, so it becomes "rubric")
 export function fileTag(st, path) {
   if (!st || !anonOn()) return path;
-  const files = st.files || [], f = files.find(x => x.path === path);
-  return !f ? 'file' : theirs(f) ? 'file-' + (files.filter(theirs).indexOf(f) + 1) : 'rubric';
+  const files = st.files || [], f = files.find(x => x.path === path), at = 'p' + (anonOrder().indexOf(state().batch.students.indexOf(st)) + 1) + '-';
+  return at + (!f ? 'file' : theirs(f) ? 'file-' + (files.filter(theirs).indexOf(f) + 1) : 'rubric');
 }

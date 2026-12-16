@@ -12,7 +12,7 @@ import { t } from '../../i18n/t.js';
 import { state, use, gradeOf, maxPoints, fmtNum, noScore, ownGrade, refound, pdfjsLib } from '../../engines/gcore.js';
 import { displayScale, pagePoint, releaseCanvas, validBox } from './canvas.js';
 import { previews, paintPreview, previewRequest } from './previews.js';
-import { shownName, viewable, layoutOf, vpRot, skewXf, drawMarks, marksMine } from '../../engines/gdraw.js';
+import { shownName, viewable, layoutOf, vpRot, skewXf, drawMarks, marksMine, anonOn, anonOrder } from '../../engines/gdraw.js';
 import * as K from '../../engines/gmark.js';
 import * as W from '../../engines/gword.js';
 import { prefs } from '../../students/prefs.js';
