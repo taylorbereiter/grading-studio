@@ -35,6 +35,7 @@ import { use } from '../../engines/gcore.js';
 import { rotOf, skewOf, lightLive } from '../../engines/gdraw.js';
 import { scanAsks } from '../../engines/gfiles.js';
 import { dropOf } from '../dropped.js';
+import { fileLabel, fileTag } from './anonfile.js';
 
 // m: the marking code; open(i): show this student again. Lighting changed by the lifted code (a scan's Fix the lighting) draws
 // every page again and saves, as the panel does.
@@ -94,7 +95,7 @@ function dropWire() {
       // A ZIP dropped on any name needs the same folder check as Add a file, even on another student's row.
       if (!st || list.some(isZip) || (x.i === state().cur && list.length === 1)) { if (dropHere) await dropHere(list, st); return; }
       const made = await C.addFiles(st, list);
-      if (made.notKept) toast(t('setup.f_not_kept', { name: made.notKept[0] }));
+      if (made.notKept) toast(t('setup.f_not_kept', { name: fileLabel(st, made.notKept[0]) }));
       if (made.length) toast(t('setup.f_added', { n: made.length, name: shownName(st, x.i) }));
     } catch (er) { console.error(er); toast(t('setup.w_failed')); }
   });
@@ -122,7 +123,7 @@ export function FileMenu({ st, path, name, d, on, auto }) {
   const doReplace = async () => { const { file, also } = ask; setAsk(null); setBusy(true);
     try { const r = await C.replaceDo(st, path, file, also); if (r) toast(r.who.length ? t('inout.rp_for', { name: f.kind === 'link' ? ask.a.oldName : C.shown(st, f.name), names: C.namesOf(r.who) }) : t('setup.f_replaced', { name: f.kind === 'link' ? ask.a.oldName : C.shown(st, f.name) }), { undo: C.undo }); }
     catch (e) { console.error(e); toast(t('setup.v_fail', { why: (e && e.message) || String(e) })); } finally { setBusy(false); } };
-  const leave = () => { C.setIn(st, d, false); toast(t('setup.f_left_t', { name: d.name }), { undo: C.undo }); };
+  const leave = () => { C.setIn(st, d, false); toast(t('setup.f_left_t', { name: fileLabel(st, d.name) }), { undo: C.undo }); };
   const pages = n => (n ? t('setup.f_pages', { n }) : '');
   const vsay = x => (x.k === 'file' ? t('inout.rp_vk_file') : x.k === 'drive' ? t('inout.rp_vk_drive') : x.s || t('setup.f_new'));
   const items = [];
@@ -138,7 +139,7 @@ export function FileMenu({ st, path, name, d, on, auto }) {
   if (!items.length) return null;
   const link = !!(ask && ask.a && ask.a.link);
   return <span class="mk-fmenu">
-    <Menu label={t('setup.f_more', { name })} trigger={b => <IconButton {...b} icon="dots" size="sm" label={t('setup.f_more', { name })} disabled={busy} data-fmenu={path} />} items={items} />
+    <Menu label={t('setup.f_more', { name })} trigger={b => <IconButton {...b} icon="dots" size="sm" label={t('setup.f_more', { name })} disabled={busy} data-fmenu={fileTag(st, path)} />} items={items} />
     <input ref={rIn} type="file" hidden onChange={e => { const x = e.currentTarget.files[0]; e.currentTarget.value = ''; check(x); }} data-rpldrive />
     {ask && ask.kind === 'grp' && <GroupDialog st={st} path={path} onClose={() => setAsk(null)} />}
     {ask && ask.kind === 'src' && <ReplaceFrom st={st} f={f} drive={drive} S={S} onFile={file => check(file)} onClose={() => setAsk(null)} />}
@@ -202,13 +203,13 @@ function MoveTo({ st, path, f, onClose }) {
     <p class="mute">{t('setup.f_move_text')}</p>
     <TextInput icon="search" label={t('setup.f_find')} placeholder={t(anon ? 'inout.mv_num' : 'inout.mv_name')} value={q} onInput={setQ} data-mvfind
       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (rows[0]) go(rows[0].s); } }} />
-    <ul class="mk-mvlist">{rows.map((r, k) => <li><Button variant="quiet" class={k === 0 && words.length ? 'top' : undefined} onClick={() => go(r.s)} data-mvto={r.s.key}><span data-raw>{r.name}</span> <span class="mute" data-mvn>{t('setup.op_files', { n: r.s.files.length })}</span></Button></li>)}</ul>
+    <ul class="mk-mvlist">{rows.map((r, k) => <li><Button variant="quiet" class={k === 0 && words.length ? 'top' : undefined} onClick={() => go(r.s)} data-mvto={anon ? 'p' + (ord.indexOf(r.i) + 1) : r.s.key}><span data-raw>{r.name}</span> <span class="mute" data-mvn>{t('setup.op_files', { n: r.s.files.length })}</span></Button></li>)}</ul>
     {!rows.length && <p class="mute">{t('setup.f_none_found')}</p>}
   </Dialog>;
 }
 
 // Bring back, on the header of a paper she left out.
-export function BackIn({ st, d }) { return <Button size="sm" variant="quiet" onClick={() => C.setIn(st, d, true)} data-inout={d.name}>{t('setup.f_back')}</Button>; }
+export function BackIn({ st, d }) { return <Button size="sm" variant="quiet" onClick={() => C.setIn(st, d, true)} data-inout={anonOn() ? fileTag(st, d.file || d.pages[0][0]) : d.name}>{t('setup.f_back')}</Button>; }
 
 // Under the paper: Add a file…, and the files taken off this student, each with Bring back.
 export function FilesFoot({ st, name }) {
@@ -230,7 +231,7 @@ export function FilesFoot({ st, name }) {
       list = out;
     }
     const made = await C.addFiles(target, list);
-    if (made.notKept) toast(t('setup.f_not_kept', { name: made.notKept[0] }));
+    if (made.notKept) toast(t('setup.f_not_kept', { name: fileLabel(target, made.notKept[0]) }));
     if (made.length) toast(t('setup.f_added', { n: made.length, name: target === st ? name : shownName(target, state().batch.students.indexOf(target)) }));
     again(n => n + 1);
   };
@@ -264,7 +265,7 @@ export function FilesFoot({ st, name }) {
     {(gone.length > 0 || op.length > 0) && <details class="mk-gone" open={op.length > 0}><summary>{t(op.length ? (gone.length ? 'setup.a_gone_both' : 'setup.a_gone_pages') : 'setup.f_gone', { n: gone.length + op.length })}</summary>
       <ul>{op.map(([path, p]) => { const f = st.files.find(x => x.path === path), n = ((f.marks || {})[p] || []).length;
         return <li><span><span data-raw>{C.shown(st, f.name)}</span>{', ' + [t('setup.a_page_n', { n: p + 1 }), f.virtual ? t('setup.a_your_rubric') : '', n ? t('setup.f_marks', { n }) : ''].filter(Boolean).join(' · ')}</span>
-          <Button size="sm" variant="quiet" onClick={() => { C.bringPageBack(st, path, p); toast(t('setup.a_page_back', { name: C.shown(st, f.name), n: p + 1 }), { undo: C.undo }); again(n => n + 1); }} data-backpg={path + '|' + p}>{t('setup.f_back')}</Button></li>; })}{gone.map(g => <li><span data-raw>{C.shown(st, g.name)}</span><Button size="sm" variant="quiet" onClick={() => { C.bringBack(st, g.path); toast(t('setup.f_back_t', { name: C.shown(st, g.name) })); again(n => n + 1); }} data-back={g.path}>{t('setup.f_back')}</Button></li>)}</ul></details>}
+          <Button size="sm" variant="quiet" onClick={() => { C.bringPageBack(st, path, p); toast(t('setup.a_page_back', { name: C.shown(st, f.name), n: p + 1 }), { undo: C.undo }); again(n => n + 1); }} data-backpg={fileTag(st, path) + '|' + p}>{t('setup.f_back')}</Button></li>; })}{gone.map(g => <li><span data-raw>{C.shown(st, g.name)}</span><Button size="sm" variant="quiet" onClick={() => { C.bringBack(st, g.path); toast(t('setup.f_back_t', { name: C.shown(st, g.name) })); again(n => n + 1); }} data-back={fileTag(st, g.path)}>{t('setup.f_back')}</Button></li>)}</ul></details>}
   </div>;
 }
 // Pasted text (src/pastetext.js openPasteText): work a student sent in an email or a message becomes a page added to them.
@@ -345,7 +346,7 @@ export function CarryTag({ st, f }) {
   const c = state().batch.carry, flag = c && f && c.flags[f.path]; if (!flag) return null;
   const lost = lostPages(f);
   return <span class="mk-carrytag"><span class="carrytag" title={t(flag === 'new' ? 'setup.c_tip_new' : 'setup.c_tip_changed')}>{t(flag === 'new' ? 'setup.c_tag_new' : 'setup.c_tag_changed')}</span>
-    <Button size="sm" variant="quiet" onClick={() => C.carryOk(f.path)} title={t('setup.c_ok_tip')} data-carryok={f.path}>{t('setup.c_ok')}</Button>
+    <Button size="sm" variant="quiet" onClick={() => C.carryOk(f.path)} title={t('setup.c_ok_tip')} data-carryok={fileTag(st, f.path)}>{t('setup.c_ok')}</Button>
     {lost.length > 0 && <small class="warn">{t('setup.c_lost', { n: lost.length, pages: lost.map(p => p + 1).join(', ') })}</small>}
     {flag === 'new' && st.grade.status !== 'late' && <Button size="sm" variant="quiet" onClick={() => { C.markLate([st]); toast(t('setup.c_marked_late')); }} data-marklate>{t('setup.c_mark_late')}</Button>}</span>;
 }
@@ -446,7 +447,7 @@ export function ScanNote({ pg }) {
     else if (r.faint && !off.faint && !live) lines.push(<>{t('setup.rs_faint')}{btn('light', 'setup.rs_light')}{btn('nofaint', 'setup.rs_fine2')}</>);
   }
   if (!lines.length) return null;
-  return <div class={'mk-scnote' + (r.re ? ' re' : '')} data-scnote={f.path + '|' + p}>{lines.map(l => <div>{l}</div>)}</div>;
+  return <div class={'mk-scnote' + (r.re ? ' re' : '')} data-scnote={fileTag(st, f.path) + '|' + p}>{lines.map(l => <div>{l}</div>)}</div>;
 }
 // Straightened pages can always be put back from the corner, after the strip has gone.
 export function Unskew({ pg }) { return skewOf(pg.file, pg.idx) ? <IconButton icon="undo" size="sm" label={t('setup.rs_unskew')} title={t('setup.rs_unskew')} onClick={() => C.scanAct(pg, 'unskew')} data-scun /> : null; }

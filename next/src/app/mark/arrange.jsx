@@ -9,7 +9,7 @@ import { state } from '../../engines/gcore.js';
 import * as D from '../../engines/gdraw.js';
 import { thumbCache } from '../../engines/gmark.js';
 import { shownName } from '../../engines/gdraw.js';
-import { fileShown } from '../../engines/gfiles.js';
+import { fileLabel as fileShown } from './anonfile.js';
 import { prefs } from '../../students/prefs.js';
 import { t } from '../../i18n/t.js';
 import * as C from './change.js';

@@ -20,6 +20,7 @@ import { use, gradeOf, maxPoints, fmtNum, state, rowSteps, rowTop, setupOver, DE
 import { prefs } from '../../students/prefs.js';
 import { onSaved } from '../../shared/saved.js';
 import { shownName, anonOn, anonOrder, quizLabel } from '../../engines/gdraw.js';
+import { fileLabel, fileTag } from '../mark/anonfile.js';
 import '../mark/lines.js';
 import { LiveStatus } from '../mark/live-status.jsx';
 import { flushOpen, setOpenWork, UnsavedPaper } from '../openwork.js';
@@ -131,7 +132,7 @@ function Page({ pg, room, tall, zoom, FU, PL, view }) {
     if (room) view.fit(pg, fitScale(pg, room, tall, (state().disp || {}).fit, zoom));
   }, [pg, room, tall, zoom]);
   return <>{FU && pg.impTop && <FU.ImpNote pg={pg} />}{FU && <FU.ScanNote pg={pg} />}<div ref={wrap} class={'pg' + (pg.out ? ' out' : '')} data-tool={state().tool}>
-    <canvas ref={ref} width="0" height="0" data-page={pg.file.path + '|' + pg.idx} />
+    <canvas ref={ref} width="0" height="0" data-page={fileTag(state().batch.students[state().cur], pg.file.path) + '|' + pg.idx} />
     {bad ? <span role="status" class="mute" style={{ position: 'absolute', inset: '10% 0 auto', textAlign: 'center' }}>{t('mark.page_bad')}</span> : PL && <PL.PageLinks pg={pg} stamping={MK?.M.stampTool()} />}
     {FU && <FU.TurnChip pg={pg} />}{FU && <FU.LightChip pg={pg} />}{FU && <FU.Unskew pg={pg} />}</div></>;
 }
@@ -162,14 +163,14 @@ let MEDIA = null;
 function MediaFile({ st, f }) {
   const [, again] = useState(0);
   useEffect(() => { if (!MEDIA) PARTS.media().then(m => { MEDIA = m; again(1); }, e => console.error(e)); }, []);
-  return MEDIA ? <MEDIA.MediaCard st={st} f={f} /> : <div class="fcard"><Icon name="play" /><span data-raw>{f.name}</span></div>;
+  return MEDIA ? <MEDIA.MediaCard st={st} f={f} /> : <div class="fcard"><Icon name="play" /><span data-raw>{fileLabel(st, f.name)}</span></div>;
 }
 // A text file or any other file (mark/files.jsx, a part of its own); its name until the part is there.
 let FILES = null;
-function OtherFile({ f }) {
+function OtherFile({ st, f }) {
   const [, again] = useState(0);
   useEffect(() => { if (!FILES) PARTS.files().then(m => { FILES = m; again(1); }, e => console.error(e)); }, []);
-  return FILES ? <FILES.FileCard f={f} /> : <div class="fcard"><Icon name="file" /><span data-raw>{f.name}</span></div>;
+  return FILES ? <FILES.FileCard st={st} f={f} /> : <div class="fcard"><Icon name="file" /><span data-raw>{fileLabel(st, f.name)}</span></div>;
 }
 
 // The side pane (src/sidepane.js): a second column on the paper, on the right, the left or across the top, with a video beside the
@@ -191,8 +192,8 @@ function spTabs(st, got, su) {
   const out = [], vids = st.files.filter(f => f.kind === 'link' || f.kind === 'media');
   if (su.mode === 'rubric' && su.criteria.length) out.push({ key: 'rubric', kind: 'rubric', tool: true });
   if (vids.length + got.cards.length > 1) {
-    for (const f of vids) out.push({ key: 'file:' + f.path, kind: 'video', label: f.kind === 'link' ? linkName(f) : f.name });
-    for (const c of got.cards) out.push(c.kind === 'file' ? { key: 'file:' + c.f.path, kind: 'f:' + c.f.name, label: c.f.name } : { key: docKey(c.d), kind: 'f:' + c.d.name, label: c.d.name });
+    for (const f of vids) out.push({ key: 'file:' + f.path, kind: 'video', label: anonOn() ? fileLabel(st, f.name) : f.kind === 'link' ? linkName(f) : f.name, tag: 'file:' + fileTag(st, f.path) });
+    for (const c of got.cards) out.push(c.kind === 'file' ? { key: 'file:' + c.f.path, kind: 'f:' + c.f.name, label: fileLabel(st, c.f.name), tag: 'file:' + fileTag(st, c.f.path) } : { key: docKey(c.d), kind: 'f:' + c.d.name, label: fileLabel(st, c.d.name), tag: 'doc:' + (anonOn() ? fileTag(st, c.d.file || c.d.pages[0][0]) : c.d.file || c.d.name) });
   }
   return out;
 }
@@ -222,7 +223,7 @@ function SideBar({ tabs, on, at, onPick, onClose, onAt, onSize }) {
   const AT = [['right', 'mark.sp_right'], ['left', 'mark.sp_left'], ['top', 'mark.sp_top']];
   return <div class="mk-sph" data-sp>
     <div ref={grip} class="spgrip" role="separator" tabindex="0" aria-orientation={at === 'top' ? 'horizontal' : 'vertical'} aria-label={t('mark.sp_size')} title={t('mark.sp_size_tip')} onPointerDown={down} onKeyDown={key} data-spgrip><i /></div>
-    <div class="sptabs" role="tablist" aria-label={t('mark.sp_tabs')}>{tabs.map(x => <button type="button" role="tab" class="sptab" aria-selected={x.key === on ? 'true' : 'false'} onClick={() => onPick(x.key)} data-sptab={x.key} data-raw={x.tool ? undefined : ''}>{x.tool ? t('mark.sp_rubric') : x.label.replace(/\.(pdf|docx?|docm|txt|rtf|jpe?g|png|heic|mp4|mov|m4a|mp3|webm)$/i, '')}</button>)}</div>
+    <div class="sptabs" role="tablist" aria-label={t('mark.sp_tabs')}>{tabs.map(x => <button type="button" role="tab" class="sptab" aria-selected={x.key === on ? 'true' : 'false'} onClick={() => onPick(x.key)} data-sptab={x.tag || x.key} data-raw={x.tool ? undefined : ''}>{x.tool ? t('mark.sp_rubric') : x.label.replace(/\.(pdf|docx?|docm|txt|rtf|jpe?g|png|heic|mp4|mov|m4a|mp3|webm)$/i, '')}</button>)}</div>
     <Menu label={t('mark.sp_where')} trigger={b => <IconButton {...b} icon="dots" size="sm" label={t('mark.sp_where')} data-spwhere />} items={AT.map(([k, l]) => ({ label: t(l), checked: at === k, onSelect: () => onAt(k) }))} />
     <IconButton icon="x" size="sm" label={t('mark.sp_close')} kbd="B" onClick={onClose} data-spclose />
   </div>;
@@ -370,10 +371,10 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
   return <div class={'mk-paper' + (at ? ' sp-' + at : '')} ref={area} tabindex="-1" style={at ? { '--sp-px': px + 'px', '--sp-h': H + 'px', gridTemplateRows: side ? 'repeat(' + n + ', auto)' : undefined } : undefined}>
     {st && PM && <PM.ReadingCards key="rd" st={st} />}{!st ? null : !st.files.length ? <><EmptyState icon="inbox" title={t('mark.nothing_in')} />{FU && <FU.FilesFoot key={st.key} st={st} name={shownName(st, cur)} />}</>
       : !gotNow ? <div class="loading" aria-busy="true" />
-      : <>{FU && <FU.GroupBand key="band" st={st} />}{st.files.filter(f => f.kind === 'link').concat(st.files.filter(f => f.kind === 'media')).map(f => <div key={'file:' + f.path} class={'fwrap' + cl('file:' + f.path)}><header class="fhead"><span data-raw>{f.kind === 'link' ? f.name.replace(/\.(url|webloc)$/i, '').replace(/ \(added \d+\)$/, '') : f.name}</span><span class="mute">{t(f.kind === 'media' ? 'mark.v_recording' : 'mark.v_link_kind')}</span>{FU && <FU.AddTag st={st} f={f} />}{FU && <FU.CarryTag st={st} f={f} />}<span class="grow" />{FU && <FU.FileMenu st={st} path={f.path} name={f.name} />}</header><MediaFile key={f.path} st={st} f={f} /></div>)}
-        {gotNow.cards.map(c => c.kind === 'file' ? <div key={'file:' + c.f.path} class={'fwrap' + cl('file:' + c.f.path)}>{FU && c.f.added && c.f.kind !== 'docx' && <FU.AddTag st={st} f={c.f} />}{FU && <FU.CarryTag st={st} f={c.f} />}{FU && <FU.FileMenu st={st} path={c.f.path} name={c.f.name} />}{c.f.kind === 'docx' && c.f.data ? <WordPaper key={c.f.path} st={st} f={c.f} FU={FU} /> : <OtherFile key={c.f.path} f={c.f} />}</div>
+      : <>{FU && <FU.GroupBand key="band" st={st} />}{st.files.filter(f => f.kind === 'link').concat(st.files.filter(f => f.kind === 'media')).map(f => <div key={'file:' + f.path} class={'fwrap' + cl('file:' + f.path)}><header class="fhead"><span data-raw>{anonOn() ? fileLabel(st, f.name) : f.kind === 'link' ? linkName(f) : f.name}</span><span class="mute">{t(f.kind === 'media' ? 'mark.v_recording' : 'mark.v_link_kind')}</span>{FU && <FU.AddTag st={st} f={f} />}{FU && <FU.CarryTag st={st} f={f} />}<span class="grow" />{FU && <FU.FileMenu st={st} path={f.path} name={fileLabel(st, f.name)} />}</header><MediaFile key={f.path} st={st} f={f} /></div>)}
+        {gotNow.cards.map(c => c.kind === 'file' ? <div key={'file:' + c.f.path} class={'fwrap' + cl('file:' + c.f.path)}>{FU && c.f.added && c.f.kind !== 'docx' && <FU.AddTag st={st} f={c.f} />}{FU && <FU.CarryTag st={st} f={c.f} />}{FU && <FU.FileMenu st={st} path={c.f.path} name={fileLabel(st, c.f.name)} />}{c.f.kind === 'docx' && c.f.data ? <WordPaper key={c.f.path} st={st} f={c.f} FU={FU} /> : <OtherFile key={c.f.path} st={st} f={c.f} />}</div>
         : <section key={docKey(c.d)} class={'doc' + cl(docKey(c.d))}>
-          <header class="fhead"><span data-raw>{c.d.name}</span>{FU && <FU.AddTag st={st} f={st.files.find(f => f.path === (c.d.file || c.d.pages[0][0])) || {}} />}{!c.on && <span class="pill">{t(c.auto ? 'mark.left_out_auto' : 'mark.left_out')}</span>}{FU && <FU.CarryTag st={st} f={st.files.find(f => f.path === (c.d.file || c.d.pages[0][0])) || {}} />}<span class="grow" />{FU && !c.on && <FU.BackIn st={st} d={c.d} />}{FU && <FU.FileMenu st={st} path={c.d.file || c.d.pages[0][0]} name={c.d.name} d={c.d} on={c.on} auto={c.auto} />}</header>
+          <header class="fhead"><span data-raw>{fileLabel(st, c.d.name)}</span>{FU && <FU.AddTag st={st} f={st.files.find(f => f.path === (c.d.file || c.d.pages[0][0])) || {}} />}{!c.on && <span class="pill">{t(c.auto ? 'mark.left_out_auto' : 'mark.left_out')}</span>}{FU && <FU.CarryTag st={st} f={st.files.find(f => f.path === (c.d.file || c.d.pages[0][0])) || {}} />}<span class="grow" />{FU && !c.on && <FU.BackIn st={st} d={c.d} />}{FU && <FU.FileMenu st={st} path={c.d.file || c.d.pages[0][0]} name={fileLabel(st, c.d.name)} d={c.d} on={c.on} auto={c.auto} />}</header>
           {PL && <PL.DocLinks st={st} pages={c.pages} M={MK && MK.M} />}
           {c.pages.map(pg => <Page key={pg._id || (pg.file.path + '|' + pg.idx)} pg={pg} view={view} room={roomOf(docKey(c.d))} tall={tallOf(docKey(c.d))} zoom={zoom} FU={FU} PL={PL} />)}
         </section>)}{FU && <FU.FilesFoot key={st.key} st={st} name={shownName(st, cur)} />}
@@ -406,7 +407,7 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
 
   return <aside class="mk-side" aria-label={t('mark.score')}><div ref={sbody} class="mk-sbody">
     <div class="who"><Avatar name={name} /><div><h2 class="t4" data-raw>{name}</h2>
-      <p class="mute">{t('mark.n_of', { n: cur + 1, of: batch.students.length })}{file ? <>, <span data-raw>{file.name}</span></> : ''}</p>{PM && <PM.Sent st={st} />}</div>
+      <p class="mute">{t('mark.n_of', { n: (anonOn() ? anonOrder().indexOf(cur) : cur) + 1, of: batch.students.length })}{file ? <>, <span data-raw>{fileLabel(st, file.name)}</span></> : ''}</p>{PM && <PM.Sent st={st} />}</div>
       {PM && M && <PM.PaperMore st={st} cur={cur} onSolo={solo ? null : onSolo} onSetup={onSetup} />}
       {onFold && <IconButton icon="chr" size="sm" label={t('mark.panel_fold')} kbd="]" onClick={onFold} />}</div>
     <div class="mk-report-slot" />

@@ -24,6 +24,7 @@ import { frameTicks, frameTicking, frameMedia } from './frame.js';
 import { troubleOf, troubleText } from '../../engines/greport.js';
 import { shownName, anonOn, anonOrder } from '../../engines/gdraw.js';
 import { groupMates } from '../../engines/ggroup.js';
+import { fileLabel, fileTag } from './anonfile.js';
 import './inout-lines.js';
 import './lines.js';
 import './setup-lines.js';
@@ -42,6 +43,8 @@ register({ id: 'mark-media-ahead', keys: 'l', label: 'setup.v_key_ahead', group:
 const own = el => { if (el) curMedia = el; };
 const rate = () => +prefs.get('gs.rate', 1) || 1;
 const urls = new WeakMap();
+// a video's title on its card: its link's title, or "File 2" while names are hidden (a title often holds the student's name)
+const titleOf = (st, f) => (anonOn() ? fileLabel(st, f.name) : V.linkTitle(f));
 const urlOf = f => { if (!urls.has(f)) urls.set(f, URL.createObjectURL(new Blob([f.data], { type: V.MIME[V.extOf(f.name)] || '' }))); return urls.get(f); };
 const kept = new Map();   // a kept video's id -> { name, url, blob } or null, while this page is open
 async function keptGet(id) {
@@ -89,8 +92,8 @@ function Recording({ st, f, k, at, extra, onErr, note }) {
   useEffect(() => { const x = ref.current; if (x) { x.playbackRate = rate(); own(x); if (at) x.addEventListener('loadedmetadata', () => { x.currentTime = at; }, { once: true }); } }, []);
   const src = k ? k.url : urlOf(f), m = () => ref.current;
   const seek = s => { const x = m(); if (!x) return; x.currentTime = s; if (x.paused) x.play().catch(() => {}); };
-  return <div class="media" data-media={f.path}>
-    <div class="mstick"><div class="mhead"><b data-raw>{k ? V.linkTitle(f) : f.name}</b><span class="mute">{note || t(video ? 'setup.v_video' : 'setup.v_audio')}</span></div>
+  return <div class="media" data-media={fileTag(st, f.path)}>
+    <div class="mstick"><div class="mhead"><b data-raw>{k ? titleOf(st, f) : fileLabel(st, f.name)}</b><span class="mute">{note || t(video ? 'setup.v_video' : 'setup.v_audio')}</span></div>
       {video ? <Turned f={f}>{style => <video ref={ref} controls preload="metadata" playsInline src={src} style={style} onTimeUpdate={e => setNow(e.currentTarget.currentTime)} onLoadedMetadata={meta} onError={onErr ? (() => onErr(ref.current ? ref.current.currentTime : 0)) : wont} />}</Turned>
         : <audio ref={ref} controls preload="metadata" src={src} onTimeUpdate={e => setNow(e.currentTarget.currentTime)} onError={wont} />}
       {bad && <p class="vlnote" role="status" data-mbad={bad}>{bad === 'play' ? troubleText(troubleOf(f)) : t('video.no_picture')}</p>}
@@ -114,9 +117,9 @@ function Link({ st, f }) {
     return () => x.removeEventListener('timeupdate', h);
   }, [on]);
   const m = () => ref.current || fm.current, seek = s => { if (!on) setOn(true); requestAnimationFrame(() => { const x = m(); if (x) { x.currentTime = s; x.play().catch(() => {}); } }); };
-  return <div class="media vlink" data-media={f.path}>
-    <div class="mstick"><div class="mhead"><b data-raw>{V.linkTitle(f)}</b><span class="mute" data-raw>{V.linkHost(url)}</span></div>
-      {on && play && <Turned f={f}>{style => play.frame ? <iframe ref={fr} src={ticks ? frameTicking(play.frame) : play.frame} title={V.linkTitle(f)} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerpolicy="strict-origin-when-cross-origin" style={style} />
+  return <div class="media vlink" data-media={fileTag(st, f.path)}>
+    <div class="mstick"><div class="mhead"><b data-raw>{titleOf(st, f)}</b><span class="mute" data-raw>{V.linkHost(url)}</span></div>
+      {on && play && <Turned f={f}>{style => play.frame ? <iframe ref={fr} src={ticks ? frameTicking(play.frame) : play.frame} title={titleOf(st, f)} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerpolicy="strict-origin-when-cross-origin" style={style} />
         : play.video ? <video ref={ref} controls preload="metadata" playsInline src={play.video} style={style} onTimeUpdate={e => setNow(e.currentTarget.currentTime)} /> : <audio ref={ref} controls src={play.audio} onTimeUpdate={e => setNow(e.currentTarget.currentTime)} />}</Turned>}
       {on && <Caption f={f} now={now} />}
       {on && ticks && <Controls st={st} f={f} m={m} video={!!play.video} turn={false} />}
@@ -135,12 +138,12 @@ function Link({ st, f }) {
 function Kept({ st, f }) {
   const id = V.vidRef(f.data), [k, setK] = useState(undefined);
   useEffect(() => { let live = true; keptGet(id).then(v => { if (live) setK(v); }); return () => { live = false; }; }, [id]);
-  if (k === undefined) return <div class="media vfile"><div class="mstick"><div class="mhead"><b data-raw>{V.linkTitle(f)}</b><span class="mute">{t('setup.v_opening')}</span></div></div></div>;
+  if (k === undefined) return <div class="media vfile"><div class="mstick"><div class="mhead"><b data-raw>{titleOf(st, f)}</b><span class="mute">{t('setup.v_opening')}</span></div></div></div>;
   if (k) return <Recording st={st} f={f} k={k} />;
   // Choose the video file… puts it back, under the same name, so every paper that has it finds it (src/video.js vfileCard, D-045)
   const back = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'video/*,audio/*'; i.onchange = async () => { const file = i.files[0]; if (!file) return;
     try { await (await PARTS.write()).keepVideo(file, id); kept.delete(id); toast(t('video.vk_back')); setK(await keptGet(id)); } catch (e) { console.error(e); toast((e && e.why === 'room') ? t('setup.v_room') : t('setup.v_fail', { why: (e && e.message) || String(e) })); } }; i.click(); };
-  return <div class="media vfile" data-media={f.path}><div class="mstick"><div class="mhead"><b data-raw>{V.linkTitle(f)}</b><span class="mute">{t('setup.v_file')}</span></div>
+  return <div class="media vfile" data-media={fileTag(st, f.path)}><div class="mstick"><div class="mhead"><b data-raw>{titleOf(st, f)}</b><span class="mute">{t('setup.v_file')}</span></div>
     <p class="vlnote">{t('setup.v_not_here')}</p><div class="mctl"><Button size="sm" variant="primary" onClick={back} data-vkback>{t('setup.v_choose')}</Button></div></div></div>;
 }
 const drvMeta = (f, k) => (new RegExp('^\\s*' + k + '\\s*=\\s*(.+)$', 'mi').exec(new TextDecoder().decode(f.data)) || [, ''])[1].trim();
@@ -183,7 +186,7 @@ function DriveVideo({ st, f }) {
   const gb = size ? t('video.drv_get_n', { size: V.fmtSize(size) }) : t('video.drv_get');
   const bar = pc >= 0 && <><div class="prog"><i style={{ width: pc + '%' }} /></div><p class="mute vlnote" role="status">{t('video.drv_getting', { p: pc })}</p></>;
   if (drvWeb.has(key)) return <Link st={st} f={f} />;
-  if (k === undefined || stream === null) return <div class="media vfile vdrv"><div class="mstick"><div class="mhead"><b data-raw>{V.linkTitle(f)}</b><span class="mute">{t('video.drive')}</span></div></div></div>;
+  if (k === undefined || stream === null) return <div class="media vfile vdrv"><div class="mstick"><div class="mhead"><b data-raw>{titleOf(st, f)}</b><span class="mute">{t('video.drive')}</span></div></div></div>;
   if (k) return <Recording key="kept" st={st} f={f} k={k} at={at} note={t('video.drv_kept')} extra={m => <><div class="mctl"><Button size="sm" onClick={async () => { const x = m(); setAt(x ? x.currentTime : 0); if (x) x.pause();
     try { await (await PARTS.write()).dropVideo(key); } catch (e) { console.error(e); } kept.delete(key); toast(t('video.drv_dropped')); setK(null); }} data-drvdrop>{t('video.drv_drop')}</Button></div>
     <p class="mute vlnote">{t('video.drv_kept_note')}</p></>} />;
@@ -191,7 +194,7 @@ function DriveVideo({ st, f }) {
   if (ok && S.vidReady() && !why) return <Recording key="stream" st={st} f={f} at={at} k={{ name: V.VIDEO_RX.test(drvMeta(f, 'Name')) ? drvMeta(f, 'Name') : 'video.mp4', url: S.vidUrl(id) }} note={t('video.drv_stream')}
     onErr={async now => { setAt(now); if (!S.vidReady()) return tick(n => n + 1); drvBad.add(id); let w = ''; try { await S.vidCheck(id); } catch (e) { w = drvSay(e); } setWhy(w || t('video.drv_bad')); }}
     extra={() => <><div class="mctl"><Button size="sm" disabled={!!busy} onClick={getOne} data-drvget>{gb}</Button></div>{bar || <p class="mute vlnote">{t('video.drv_stream_note')}</p>}</>} />;
-  return <div class="media vfile vdrv" data-media={f.path}><div class="mstick"><div class="mhead"><b data-raw>{V.linkTitle(f)}</b><span class="mute">{t('video.drive')}</span></div>
+  return <div class="media vfile vdrv" data-media={fileTag(st, f.path)}><div class="mstick"><div class="mhead"><b data-raw>{titleOf(st, f)}</b><span class="mute">{t('video.drive')}</span></div>
     <div class="mctl">
       {ok && <Button size="sm" variant="primary" disabled={!!busy} onClick={async () => { setBusy('play'); try { await S.vidSignIn(); drvBad.delete(id); setWhy(''); } catch (e) { console.error(e); setWhy(drvSay(e)); } setBusy(''); }} data-drvplay>{t('video.drv_play')}</Button>}
       <Button size="sm" variant={ok ? undefined : 'primary'} disabled={!!busy} onClick={getOne} data-drvget>{gb}</Button>
@@ -290,7 +293,7 @@ function PartnerPick({ st, picked, onTog }) {
     .sort((x, y) => (ord ? ord.indexOf(x.i) - ord.indexOf(y.i) : 0));
   return <><TextInput icon="search" label={t('setup.f_find')} placeholder={t(anon ? 'inout.mv_num' : 'inout.mv_name')} value={q} onInput={setQ} autocomplete="off" data-vdfind />
     <div class="vdlist">{rows.map(r => { const lock = locked.has(r.s), on = lock || picked.has(r.s.key);
-      return <button type="button" class="chip" role="checkbox" aria-checked={on ? 'true' : 'false'} disabled={lock} title={lock ? t('setup.pv_locked') : undefined} onClick={() => onTog(r.s.key)} data-vdto={r.s.key}><span data-raw>{r.name}</span></button>; })}
+      return <button type="button" class="chip" role="checkbox" aria-checked={on ? 'true' : 'false'} disabled={lock} title={lock ? t('setup.pv_locked') : undefined} onClick={() => onTog(r.s.key)} data-vdto={anon ? 'p' + (ord.indexOf(r.i) + 1) : r.s.key}><span data-raw>{r.name}</span></button>; })}
       {!rows.length && <p class="mute">{t('setup.f_none_found')}</p>}</div></>;
 }
 

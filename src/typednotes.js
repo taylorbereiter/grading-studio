@@ -289,9 +289,11 @@ function tnBar(h, st) {
   const sw = ft.querySelector('.tnszw'), sws = back && sz ? TN_SIZE[sz][1] : '';
   if (sw.dataset.say !== sws) { sw.dataset.say = sws; sw.textContent = sws; sw.hidden = !sws; }
 }
+// which student the box was drawn for is kept on the element itself, not in an attribute: an attribute would put the student's name
+// in the page while names are hidden, where an assistant reading the page would see it
 function tnDraw(host, st) {
-  if (host.dataset.st !== st.key || !host.querySelector('.tn')) {
-    host.dataset.st = st.key; tnSt = null; tnRng = null;
+  if (host.tnKey !== st.key || !host.querySelector('.tn')) {
+    host.tnKey = st.key; tnSt = null; tnRng = null;
     host.innerHTML = tnFrame();
     if (window.ResizeObserver) { if (tnRO) tnRO.disconnect(); tnRO = new ResizeObserver(() => tnGutter()); tnRO.observe(tnEd()); }
   }

@@ -228,6 +228,8 @@
  "mark.hn_shuf": "Mezclar",
  "mark.hn_shuf_tip": "Poner los trabajos en un nuevo orden al azar",
  "mark.hn_head": "Trabajos, mezclados",
+ "mark.hn_file_n": "Archivo {n}",
+ "mark.hn_file": "Archivo",
  "mark.su_menu": "Configurar rúbrica",
  "mark.bf_menu": "Traer archivos…",
  "mark.pv_menu": "Compañeros y videos…",

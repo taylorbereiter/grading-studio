@@ -228,6 +228,8 @@
  "mark.hn_shuf": "섞기",
  "mark.hn_shuf_tip": "답안지를 새로 무작위 순서로 섞기",
  "mark.hn_head": "답안지, 섞음",
+ "mark.hn_file_n": "파일 {n}",
+ "mark.hn_file": "파일",
  "mark.su_menu": "루브릭 설정",
  "mark.bf_menu": "파일 가져오기…",
  "mark.pv_menu": "파트너와 동영상…",

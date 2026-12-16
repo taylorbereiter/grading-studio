@@ -10,7 +10,7 @@ import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { Button, Checkbox, Dialog, Icon, toast } from '../../ui/index.js';
 import { state, use } from '../../engines/gcore.js';
-import { shownName, viewable, vpRot } from '../../engines/gdraw.js';
+import { shownName, viewable, vpRot, anonOn } from '../../engines/gdraw.js';
 import { idbDo } from '../../engines/gstore.js';
 import * as E from '../../engines/gopen.js';
 import { readings } from '../../students/index.js';
@@ -105,7 +105,7 @@ export function ReadingsDialog({ st, cur, onClose }) {
         <input ref={forAll} type="file" multiple hidden onChange={take(forAll, null)} data-rdfile /><DriveButton input={forAll} data-rddrive /></div>
       <h3>{t('rd.for', { name })}</h3>
       {all.length > 0 && <div class="rd-list">{all.map(r => <div class="rd-row" key={'on:' + r.path} data-rdon={r.path}><Checkbox label={t('rd.show', { file: r.name })} checked={!skipped(st, r)} onChange={on => setSkip(st, r.path, !on)} /></div>)}</div>}
-      {own.length > 0 && <div class="rd-list">{own.map(r => <div class="rd-row" key={r.path}><b data-raw>{r.name}</b><span class="mute">{t('rd.only', { name })}</span><span class="grow" /><Button size="sm" onClick={() => dropRef(r.path)} data-rdrm={r.path}>{t('rd.remove')}</Button></div>)}</div>}
+      {own.length > 0 && <div class="rd-list">{own.map((r, k) => <div class="rd-row" key={r.path}><b data-raw>{r.name}</b><span class="mute">{t('rd.only', { name })}</span><span class="grow" /><Button size="sm" onClick={() => dropRef(r.path)} data-rdrm={anonOn() ? 'own-' + (k + 1) : r.path}>{t('rd.remove')}</Button></div>)}</div>}
       <div class="rd-btns"><Button size="sm" icon="plus" onClick={() => pick(forOne)} data-rdmine>{t('rd.add_one', { name })}</Button>
         <input ref={forOne} type="file" multiple hidden onChange={take(forOne, st)} data-rdfileone /><DriveButton input={forOne} data-rddriveone /></div>
       {all.length > 0 && <p class="mute rd-hint">{t('rd.hint')}</p>}
@@ -241,7 +241,7 @@ function Card({ st, r }) {
   // while it is read, the card already takes the room it will (the bar and grip kept in place unseen, and a PDF or picture the
   // reading's full height), so a card above that finishes drawing doesn't push the one she is reaching for down the screen
   const frame = kind === 'frame' || kind === '', wait = kind === '' ? ' rd-wait' : '', tall = kind === '' && /\.(pdf|png|jpe?g|gif|webp|bmp|heic|heif|tiff?|avif)$/i.test(r.name);
-  return <details class="rd-card" open={open} onToggle={e => { const o = e.currentTarget.open; if (o !== open) { setOpen(o); prefs.set(ok, o); if (o) view.current?.apply(); } }} data-rdcard={r.path || 'doc'}>
+  return <details class="rd-card" open={open} onToggle={e => { const o = e.currentTarget.open; if (o !== open) { setOpen(o); prefs.set(ok, o); if (o) view.current?.apply(); } }} data-rdcard={r.for && anonOn() ? 'own' : r.path || 'doc'}>
     <summary>{doc ? <span>{t('rd.doc_card', { name: r.doc.name })}</span> : <><span data-raw>{r.name}</span> <span class="mute">· {t(r.for ? 'rd.card_one' : 'rd.card_all')}</span>
       <button type="button" class="link" onClick={hide} data-rdhide>{t(r.for ? 'rd.remove' : 'rd.hide')}</button></>}</summary>
     <div class="rd-body">

@@ -12,12 +12,13 @@ import { t } from '../../i18n/t.js';
 import { state, use, gradeOf, maxPoints, fmtNum, noScore, ownGrade, refound, pdfjsLib } from '../../engines/gcore.js';
 import { displayScale, pagePoint, releaseCanvas, validBox } from './canvas.js';
 import { previews, paintPreview, previewRequest } from './previews.js';
-import { shownName, viewable, layoutOf, vpRot, skewXf, drawMarks, marksMine } from '../../engines/gdraw.js';
+import { shownName, viewable, layoutOf, vpRot, skewXf, drawMarks, marksMine, anonOn, anonOrder } from '../../engines/gdraw.js';
 import * as K from '../../engines/gmark.js';
 import * as W from '../../engines/gword.js';
 import { prefs } from '../../students/prefs.js';
 import { PARTS } from '../router.js';
 import * as C from './change.js';
+import { fileLabel, fileTag } from './anonfile.js';
 import './paper-lines.js';
 import './setup-lines.js';
 
@@ -123,8 +124,8 @@ export function Sheet({ E, onOpen }) {
       {rows.map(({ st, i, f, out, none, word, nograde, first }, at) => {
         const app = X.appScored(st), lead = rows.findIndex(r => r.st === st && !r.out) === at;
         const appCell = lead ? <AppScore E={E} st={st} /> : <span class="mute gs-sm">{t('paper.gs_above')}</span>;
-        const where = <><div class="gs-who" data-raw>{shownName(st, i)}</div>{f && <div class="mute gs-sm gs-path" data-raw>{f.name}</div>}</>;
-        const rebox = ff => <button type="button" class="link gs-sm" onClick={() => setEach(i + '|' + ff.path)} data-rebox={i + '|' + ff.path}>{t(ff.hand ? 'paper.gs_reboxed' : 'paper.gs_box')}</button>;
+        const where = <><div class="gs-who" data-raw>{shownName(st, i)}</div>{f && <div class="mute gs-sm gs-path" data-raw>{fileLabel(st, f.name)}</div>}</>;
+        const rebox = ff => <button type="button" class="link gs-sm" onClick={() => setEach(i + '|' + ff.path)} data-rebox={i + '|' + fileTag(st, ff.path)}>{t(ff.hand ? 'paper.gs_reboxed' : 'paper.gs_box')}</button>;
         const pic = g => <div class="gs-pic"><img src={g.img} alt="" title={t('paper.gs_open')} onClick={() => onOpen(i)} data-open={i} />
           <div class="mute gs-sm" data-raw={g.text && g.from === 'note' ? '' : undefined}>{g.text && g.from === 'note' ? t('paper.gs_typed_p', { text: g.text, p: g.page + 1 }) : t('paper.gs_page', { p: g.page + 1 })}</div></div>;
         if (!f) return <tr><td class="n">{i + 1}</td><td>{where}</td><td class="mute">{none ? t('paper.gs_nothing') : nograde ? <>{t('paper.gs_no_grade')} {rebox(first)}</> : t('paper.gs_only_out')}</td><td>{app ? appCell : null}</td></tr>;
@@ -276,7 +277,7 @@ function BoxEach({ E, start, onDone }) {
   const r = L[pos];
   return <Dialog open title={r ? shownName(r.st, r.i) : t('paper.gs_box_title')} onClose={onDone}
     actions={<><span class="mute gs-sm grow">{t('paper.gs_box_help')}</span><Button disabled={pos <= 0} onClick={() => go(-1)} data-back>{t('paper.gs_back')}</Button><Button onClick={() => go(1)} data-skip>{t('paper.gs_skip')}</Button><Button variant="primary" onClick={onDone} data-done>{t('paper.gs_done')}</Button></>}>
-    <div class="mk-bx">{r && <p class="mute gs-sm" data-raw>{t('paper.gs_box_count', { n: r.i + 1, of: b.students.length, p: pos + 1, pof: L.length })} · {r.f.name}{r.f.hand ? ' · ' + t('paper.gs_box_again') : ''}</p>}
+    <div class="mk-bx">{r && <p class="mute gs-sm" data-raw>{t('paper.gs_box_count', { n: (anonOn() ? anonOrder().indexOf(r.i) : r.i) + 1, of: b.students.length, p: pos + 1, pof: L.length })} · {fileLabel(r.st, r.f.name)}{r.f.hand ? ' · ' + t('paper.gs_box_again') : ''}</p>}
       {msg && <p class="mute">{msg}</p>}<div ref={body} class="bxpages" /></div>
   </Dialog>;
 }
