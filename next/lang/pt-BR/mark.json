@@ -225,6 +225,8 @@
  "mark.hn_shuf": "Embaralhar",
  "mark.hn_shuf_tip": "Colocar os trabalhos em uma nova ordem aleatória",
  "mark.hn_head": "Trabalhos, embaralhados",
+ "mark.hn_file_n": "Arquivo {n}",
+ "mark.hn_file": "Arquivo",
  "mark.su_menu": "Configurar rubrica",
  "mark.bf_menu": "Trazer arquivos…",
  "mark.pv_menu": "Parceiros e vídeos…",

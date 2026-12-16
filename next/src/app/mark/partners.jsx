@@ -16,11 +16,12 @@ import { wordsJoin } from '../../engines/gfiles.js';
 import { t } from '../../i18n/t.js';
 import { saving } from '../../services/saving.js';
 import { VidDir } from './vdir.jsx';
+import { fileLabel } from './anonfile.js';
 import './setup-lines.js';
 import './video-lines.js';
 
 // what a student already has: their video link's title (and where it's from), or their video file's name (pvHas)
-const hasOf = st => { const f = st.files.find(x => x.kind === 'link') || st.files.find(x => x.kind === 'media'); return f ? (f.kind === 'link' ? V.linkTitle(f) + (V.vidRef(f.data) ? '' : ' · ' + V.linkHost(V.linkOf(f.data))) : f.name) : ''; };
+const hasOf = st => { const f = st.files.find(x => x.kind === 'link') || st.files.find(x => x.kind === 'media'); return f ? anonOn() ? fileLabel(st, f.name) : (f.kind === 'link' ? V.linkTitle(f) + (V.vidRef(f.data) ? '' : ' · ' + V.linkHost(V.linkOf(f.data))) : f.name) : ''; };
 
 // The list's state, as the current app keeps it (pvList): vid k -> { url }, { file } or { drive }, grp k -> a Set shared by a new group.
 export function listOf(rows) {

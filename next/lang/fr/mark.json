@@ -223,6 +223,8 @@
  "mark.hn_shuf": "Mélanger",
  "mark.hn_shuf_tip": "Mettre les copies dans un nouvel ordre au hasard",
  "mark.hn_head": "Copies, mélangées",
+ "mark.hn_file_n": "Fichier {n}",
+ "mark.hn_file": "Fichier",
  "mark.su_menu": "Configurer la grille",
  "mark.bf_menu": "Importer des fichiers…",
  "mark.pv_menu": "Partenaires et vidéos…",

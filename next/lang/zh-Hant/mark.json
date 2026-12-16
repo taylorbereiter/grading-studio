@@ -225,6 +225,8 @@
  "mark.hn_shuf": "隨機換位",
  "mark.hn_shuf_tip": "把作業重新隨機排序",
  "mark.hn_head": "作業（已打亂順序）",
+ "mark.hn_file_n": "檔案 {n}",
+ "mark.hn_file": "檔案",
  "mark.su_menu": "評分規準設定",
  "mark.bf_menu": "匯入檔案…",
  "mark.pv_menu": "組員和影片…",

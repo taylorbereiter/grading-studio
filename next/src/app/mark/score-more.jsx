@@ -15,6 +15,7 @@ import './paper-lines.js';
 import './inout-lines.js';
 import { tryOfFile } from '../../engines/gopen.js';
 import { shownName, anonOn } from '../../engines/gdraw.js';
+import { fileLabel } from './anonfile.js';
 
 const RULE = { high: ['setup.sm_r_high', 'setup.sm_r_high_say', 'setup.sm_c_high'], last: ['setup.sm_r_last', 'setup.sm_r_last_say', 'setup.sm_c_last'], avg: ['setup.sm_r_avg', 'setup.sm_r_avg_say', 'setup.sm_c_avg'] };
 const tryName = n => (n === 1 ? t('setup.sm_try1') : t('setup.sm_try_n', { n }));
@@ -34,7 +35,7 @@ export function ScoreMore({ st }) {
   const showXc = +g.xc > 0 || xcOpenFor === st.key, showPk = rub && (g.pk != null || pkOpenFor === st.key);
   const u = g.xc ? (g.xcU === 'pct' ? 'pct' : 'pts') : C.xcUnitNow();
   const addRetake = () => { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.onchange = async () => { const made = await C.addFiles(st, [...i.files].map(file => ({ path: file.name, file })));
-    if (made.notKept) toast(t('setup.f_not_kept', { name: made.notKept[0] })); if (made.length) toast(t('setup.f_added', { n: made.length, name: shownName(st, state().batch.students.indexOf(st)) })); re(); }; i.click(); };
+    if (made.notKept) toast(t('setup.f_not_kept', { name: fileLabel(st, made.notKept[0]) })); if (made.length) toast(t('setup.f_added', { n: made.length, name: shownName(st, state().batch.students.indexOf(st)) })); re(); }; i.click(); };
   const focus = sel => { want.current = sel; };
   const items = [
     { label: g.outAvg ? t('setup.sm_out_back') : t('setup.sm_out'), icon: 'minus', onSelect: () => { C.outAvg(st); re(); } },

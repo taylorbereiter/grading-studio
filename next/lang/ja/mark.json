@@ -225,6 +225,8 @@
  "mark.hn_shuf": "シャッフル",
  "mark.hn_shuf_tip": "答案を新しくランダムに並べ替える",
  "mark.hn_head": "答案（シャッフル済み）",
+ "mark.hn_file_n": "ファイル {n}",
+ "mark.hn_file": "ファイル",
  "mark.su_menu": "ルーブリックの設定",
  "mark.bf_menu": "ファイルを取り込む…",
  "mark.pv_menu": "パートナーと動画…",

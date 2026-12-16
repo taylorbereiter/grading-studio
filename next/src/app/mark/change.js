@@ -16,6 +16,7 @@ import { getLocale } from '../../i18n/t.js';
 import { libs } from './paper.js';
 import { prefs } from '../../students/prefs.js';
 import { heicSay } from './heic.js';
+import { fileLabel } from './anonfile.js';
 import * as undoList from '../../services/undo.js';
 
 const prefsGet = k => !!prefs.get(k, false);
@@ -67,13 +68,13 @@ export async function removeFile(st, path, again) {
   const was = { L: J(st.layout), o: st.forder ? st.forder.slice() : null };
   F.goneNow(st, f);
   (b().removed ||= {})[path] = { t: Date.now() };
-  if (!again) step(() => bringBack(st, path, was, true), () => removeFile(st, path, true), 'removed ' + F.fileShown(st, f.name));
+  if (!again) step(() => bringBack(st, path, was, true), () => removeFile(st, path, true), 'removed ' + fileLabel(st, f.name));
   tell(); show(b().students.indexOf(st));
   return f;
 }
 export function bringBack(st, path, was, undoing) {
   const f = (st.gone || []).find(g => g.path === path); if (!f) return;
-  if (!undoing) step(() => { const L = J(st.layout), o = st.forder ? st.forder.slice() : null; F.goneNow(st, f); b().removed[path] = { t: Date.now() }; tell(); show(b().students.indexOf(st)); return { L, o }; }, () => bringBack(st, path, null, true), 'brought back ' + F.fileShown(st, f.name));
+  if (!undoing) step(() => { const L = J(st.layout), o = st.forder ? st.forder.slice() : null; F.goneNow(st, f); b().removed[path] = { t: Date.now() }; tell(); show(b().students.indexOf(st)); return { L, o }; }, () => bringBack(st, path, null, true), 'brought back ' + fileLabel(st, f.name));
   st.gone.splice(st.gone.indexOf(f), 1); st.files.push(f);
   if (was && was.L !== undefined) { st.layout = was.L; st.forder = was.o; if (!st.forder) delete st.forder; }
   else if (st.layout && D.viewable(f) && f.numPages) st.layout.push({ name: f.name, file: f.path, pages: [...Array(f.numPages).keys()].map(p => [f.path, p]) });
@@ -119,7 +120,7 @@ export async function replaceFile(st, path, file, steps) {
   const after = snap(st, [path, nf.path]), i = () => b().students.indexOf(st);
   const back = () => put(st, before, nf), again = () => put(st, after);
   if (steps) steps.push({ back, again, st, nf });
-  else step(() => { back(); show(i(), path); }, () => { again(); show(i(), nf.path); }, 'replaced ' + F.fileShown(st, old.name));
+  else step(() => { back(); show(i(), path); }, () => { again(); show(i(), nf.path); }, 'replaced ' + fileLabel(st, old.name));
   tell(); show(i(), nf.path);
   return nf;
 }
@@ -131,7 +132,7 @@ export async function about(st, path, file) {
   const link = old.kind === 'link' && /\.(url|webloc)$/i.test(file.name);
   if (link) return { link, oldName: V.linkTitle(old), oldSay: vidSay(old.data), newName: V.linkTitle(old), newSay: vidSay(new Uint8Array(await file.arrayBuffer())), marks: 0 };
   if (/\.pdf$/i.test(file.name)) try { const pdfjs = await libs(), d = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise; np = d.numPages; d.destroy(); } catch {}
-  return { oldName: F.fileShown(st, old.name), oldPages: old.numPages || 0, marks: F.markCount(old), newName: file.name, newPages: np };
+  return { oldName: fileLabel(st, old.name), oldPages: old.numPages || 0, marks: F.markCount(old), newName: D.anonOn() ? fileLabel(st, file.name) : file.name, newPages: np };
 }
 // The same file on other students, which changes with this one: partners sharing a video link, or the copies of a group's paper
 // (src/app/replace.js sameCopies). [[student, their file]]
@@ -173,17 +174,17 @@ export async function replaceDo(st, path, file, also) {
   G.groupSync();
   const gc1 = [J(bb.groups || null), J(bb.clips || null)], i = () => bb.students.indexOf(st);
   const gc = ([g, c]) => { if (g) bb.groups = J(g); else delete bb.groups; if (c) bb.clips = J(c); else delete bb.clips; G.groupSync(); };
-  step(() => { for (const x of steps.slice().reverse()) x.back(); gc(gc0); tell(); show(i(), path); }, () => { for (const x of steps) x.again(); gc(gc1); tell(); show(i(), nf.path); }, 'replaced ' + F.fileShown(st, old.name));
+  step(() => { for (const x of steps.slice().reverse()) x.back(); gc(gc0); tell(); show(i(), path); }, () => { for (const x of steps) x.again(); gc(gc1); tell(); show(i(), nf.path); }, 'replaced ' + fileLabel(st, old.name));
   tell(); show(i(), nf.path);
   return { nf, who: steps.slice(1).map(x => x.st) };
 }
-export const shown = (st, name) => F.fileShown(st, name);
+export const shown = (st, name) => fileLabel(st, name);
 // The tag on a file she added, or one that replaced another (addTag): who it came from and when.
 export function tagOf(st, f) {
   if (!f.added) return null;
   const bb = b(), p = bb.removed && Object.keys(bb.removed).find(k => bb.removed[k].by === f.path && !bb.removed[k].back);
   const was = p ? ((st.gone || []).find(g => g.path === p) || { name: p.slice(p.lastIndexOf('/') + 1) }) : null;
-  return { replaced: was ? F.fileShown(st, was.name) : null, word: !!was && F.madeFromWord(f), from: f.from || null, t: f.added };
+  return { replaced: was ? fileLabel(st, was.name) : null, word: !!was && F.madeFromWord(f), from: f.from || null, t: f.added };
 }
 // Undo and Redo wait for a Quick mark step still being put on the papers (quickDo), so they take back the step she sees.
 export const undo = () => quickLine.then(() => M && M.undo());
@@ -235,11 +236,11 @@ export async function moveFile(st, path, dst, ask) {
   (bb.moved ||= {})[path] = dst.key;
   const after = [st, dst].map(s => [s, { files: s.files.slice(), layout: J(s.layout), inc: J(s.inc), forder: s.forder ? s.forder.slice() : null, grade: J(s.grade) }]), moved1 = J(bb.moved);
   const putAll = (list, mv) => { for (const [s, o] of list) { s.files = o.files.slice(); s.layout = J(o.layout); if (o.inc) s.inc = J(o.inc); else delete s.inc; if (o.forder) s.forder = o.forder.slice(); else delete s.forder; s.grade = J(o.grade); } if (mv) bb.moved = J(mv); else delete bb.moved; tell(); show(bb.students.indexOf(st)); };
-  step(() => putAll(before, moved0), () => putAll(after, moved1), 'moved ' + F.fileShown(st, f.name));
+  step(() => putAll(before, moved0), () => putAll(after, moved1), 'moved ' + fileLabel(st, f.name));
   state().refound(st); state().refound(dst);
   if ([st, dst].some(s => s.files.some(x => x.kind === 'docx'))) await (await PARTS.word()).scoresAll(M);
   tell(); show(bb.students.indexOf(st));
-  return { name: F.fileShown(st, f.name), took: take ? F.wordsJoin(said) : '', kept: clash ? F.wordsJoin(said) : '' };
+  return { name: fileLabel(st, f.name), took: take ? F.wordsJoin(said) : '', kept: clash ? F.wordsJoin(said) : '' };
 }
 
 // Convert to PDF (src/wordpdf.js): a student's Word file drawn as pages she can mark anywhere, put in the Word file's place the way Replace

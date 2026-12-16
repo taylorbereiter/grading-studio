@@ -320,8 +320,8 @@ function tnBar(h, st) {
 }
 // src/typednotes.js
 function tnDraw(host, st) {
-  if (host.dataset.st !== st.key || !host.querySelector('.tn')) {
-    host.dataset.st = st.key; tnSt = null; tnRng = null;
+  if (host.tnKey !== st.key || !host.querySelector('.tn')) {
+    host.tnKey = st.key; tnSt = null; tnRng = null;
     host.innerHTML = tnFrame();
     if (window.ResizeObserver) { if (tnRO) tnRO.disconnect(); tnRO = new ResizeObserver(() => tnGutter()); tnRO.observe(tnEd()); }
   }

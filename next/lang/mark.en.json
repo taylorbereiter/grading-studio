@@ -225,6 +225,8 @@
  "mark.hn_shuf": "Shuffle",
  "mark.hn_shuf_tip": "Put the papers in a new random order",
  "mark.hn_head": "Papers, shuffled",
+ "mark.hn_file_n": "File {n}",
+ "mark.hn_file": "File",
  "mark.su_menu": "Rubric setup",
  "mark.bf_menu": "Bring in files…",
  "mark.pv_menu": "Partners and videos…",

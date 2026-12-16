@@ -225,6 +225,8 @@
  "mark.hn_shuf": "随机换位",
  "mark.hn_shuf_tip": "把作业重新随机排序",
  "mark.hn_head": "作业（已打乱顺序）",
+ "mark.hn_file_n": "文件 {n}",
+ "mark.hn_file": "文件",
  "mark.su_menu": "评分标准设置",
  "mark.bf_menu": "导入文件…",
  "mark.pv_menu": "组员和视频…",

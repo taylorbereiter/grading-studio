@@ -14,6 +14,7 @@ import './lines.js';
 import './setup-lines.js';
 import './paper-lines.js';
 import { micFor } from './dictate.js';
+import { fileLabel } from './anonfile.js';
 
 const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 const button = (cls, attrs, text) => { const b = el('button', cls, { type: 'button', ...attrs }); if (text != null) b.textContent = text; return b; };
@@ -30,7 +31,7 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
   // her Word text size and line spacing (gs.disp dfs, dlh: src/app/display.js), 15 px and Normal until she changes them
   root.style.setProperty('--dfs', (+disp.dfs || 15) + 'px'); root.style.setProperty('--dlh', +disp.dlh || 1.45);
   const head = el('div', 'fhead');
-  const nm = el('span', 'nm', { 'data-raw': '' }); nm.textContent = f.name;
+  const nm = el('span', 'nm', { 'data-raw': '' }); nm.textContent = fileLabel(st, f.name);
   const kind = el('span', 'mute'); kind.textContent = t(/\.(docm|dotm)$/i.test(f.name) ? 'setup.wd_macros' : 'setup.wd_file');
   head.append(nm, kind);
   if (f.rubric) { const p = el('span', 'pill'); p.textContent = t('setup.wd_rubric'); head.append(p); }

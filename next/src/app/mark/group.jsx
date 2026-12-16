@@ -7,11 +7,12 @@ import { h, Fragment } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
 import { Button, Segmented, Dialog, TextInput, Switch, toast } from '../../ui/index.js';
 import { state } from '../../engines/gcore.js';
-import { shownName } from '../../engines/gdraw.js';
+import { shownName, anonOn, anonOrder } from '../../engines/gdraw.js';
 import { groupOf } from '../../engines/gmark.js';
 import * as G from '../../engines/ggroup.js';
 import { t } from '../../i18n/t.js';
 import * as C from './change.js';
+import { fileLabel } from './anonfile.js';
 import { useGroupSync } from './marking.js';
 import './lines.js';
 import './setup-lines.js';
@@ -79,7 +80,7 @@ export function GroupDialog({ st, path, onClose }) {
     catch (e) { console.error(e); toast((e && e.message) || String(e)); }
     setBusy(false); setQ(''); again(n => n + 1); focusFind();
   };
-  return <Dialog open title={t('setup.gw_dlg', { name: f.name.replace(/^.*\//, '') })} onClose={onClose} actions={<Button variant="primary" onClick={onClose} data-grpdone>{t('setup.gw_done')}</Button>}>
+  return <Dialog open title={t('setup.gw_dlg', { name: fileLabel(st, f.name).replace(/^.*\//, '') })} onClose={onClose} actions={<Button variant="primary" onClick={onClose} data-grpdone>{t('setup.gw_done')}</Button>}>
     <div data-grponce><Switch checked={once} onChange={v => { setOnce(v); C.groupOnce(st, f, v, own); again(n => n + 1); }} label={t('setup.gw_once')} /></div>
     <p class="mute mk-swsay">{t('setup.gw_once_say')}</p>
     {once && <div data-grpown><Switch checked={own} onChange={v => { setOwn(v); if (groupOf(st)) C.groupMode(st, v ? 1 : 0); again(n => n + 1); }} label={t('setup.gw_own_sw')} /></div>}
@@ -87,7 +88,7 @@ export function GroupDialog({ st, path, onClose }) {
     <p class="mute">{t('setup.gw_pick', { name: nameOf(st) })}</p>
     <TextInput icon="search" label={t('setup.gw_find')} value={q} onInput={setQ} onKeyDown={e => { if (e.key === 'Enter' && rows[0]) { e.preventDefault(); const r = rows.find(x => !(once ? mates.includes(x.s) : has(x.s))); if (r) give(r.s); } }} data-grpfind />
     <ul class="mk-mvlist">{rows.map(r => { const inG = mates.includes(r.s), got = has(r.s), done = once ? inG : got;
-      return <li><Button variant="quiet" disabled={done || busy} onClick={() => give(r.s)} data-grpto={r.s.key}><span data-raw>{r.label}</span>
+      return <li><Button variant="quiet" disabled={done || busy} onClick={() => give(r.s)} data-grpto={anonOn() ? 'p' + (anonOrder().indexOf(r.i) + 1) : r.s.key}><span data-raw>{r.label}</span>
         <span class="mute">{inG ? t('setup.gw_is_in') : got ? t('setup.gw_has') : r.s.files.length ? t('setup.gw_files', { n: r.s.files.length }) : t('setup.gw_nothing')}</span></Button></li>; })}</ul>
   </Dialog>;
 }
