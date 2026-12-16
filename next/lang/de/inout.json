@@ -25,6 +25,7 @@
  "inout.r_on_one": "ein PDF pro Person",
  "inout.r_on_folders": "Ordner pro Person",
  "inout.r_on_names": "Dateien nach Person benannt",
+ "inout.r_on_nonames": "keine Namen, nach Klassenliste nummeriert",
  "inout.r_on_sheet": "Notenblatt",
  "inout.r_on_edit": "Korrekturen bleiben änderbar",
  "inout.r_on_key": "Zeichenerklärung",

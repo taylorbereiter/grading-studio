@@ -381,6 +381,8 @@
  "setup.r_names": "每个文件依学生和作业命名",
  "setup.r_names_like": "例如“{name}”。有分数时标为“已评分”，没有时标为“反馈”。",
  "setup.r_names_off": "文件保留缴交时的名称。",
+ "setup.r_nonames": "不含姓名：按名单顺序给每个文件编号",
+ "setup.r_nonames_like": "例如“{name}”。没有学生文件夹、没有成绩单、反馈页上没有姓名，页面上打字的姓名会被遮住。手写的姓名和 Word 文件请自己检查。",
  "setup.r_sheet": "添加成绩单（截取每个输入的成绩）",
  "setup.r_edit": "保持批注可编辑",
  "setup.r_edit_hint": "之后可以重新导入文件并修改批注。文件大约会变成两倍大。",

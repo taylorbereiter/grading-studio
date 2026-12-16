@@ -42,7 +42,7 @@ export function Early({ early, on }) {
 
 // What the options have on, so she needn't open them to know.
 export function optsSay({ o, keep, sheet, dpi }) {
-  const on = [[o.one, 'inout.r_on_one'], [keep, 'inout.r_on_folders'], [o.names, 'inout.r_on_names'], [sheet, 'inout.r_on_sheet'], [o.edit, 'inout.r_on_edit'], [o.key, 'inout.r_on_key'], [o.fb, 'inout.r_on_fb'], [o.all, 'inout.r_on_all'], [dpi > 150, 'inout.r_on_sharp']].filter(x => x[0]).map(x => t(x[1]));
+  const nn = !!o.nonames, on = [[o.one, 'inout.r_on_one'], [keep && !nn, 'inout.r_on_folders'], [nn, 'inout.r_on_nonames'], [o.names && !nn, 'inout.r_on_names'], [sheet && !nn, 'inout.r_on_sheet'], [o.edit && !nn, 'inout.r_on_edit'], [o.key, 'inout.r_on_key'], [o.fb, 'inout.r_on_fb'], [o.all, 'inout.r_on_all'], [dpi > 150, 'inout.r_on_sharp']].filter(x => x[0]).map(x => t(x[1]));
   return t('inout.r_opts_say', { list: on.length ? on.join(', ') : t('inout.r_on_none') });
 }
 

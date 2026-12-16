@@ -922,3 +922,36 @@ test('Hide names keeps Return, Grades and the paper in sync on toggle and straig
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+// No names (gs.xnonames): Return numbers each file by the student's place in the roster, with no folders, no grade sheet and no
+// name in a file name or inside a file, so the files can be uploaded back by number without anyone seeing a name.
+test('Return with No names: files numbered in roster order, no folders, no grade sheet, no names in or on the files', async () => {
+  const ctx = await browser.createBrowserContext(), errors = [];
+  const old = await mainSide(ctx, errors);
+  const p = await page(ctx, errors), dl = await catchDownloads(p);
+  await p.goto(srv.url + 'next/#/mark/' + encodeURIComponent(old.id) + '/return');
+  await p.waitForSelector('[data-go="zip"]', { timeout: 60000 });
+  await p.evaluate(() => { const d = document.querySelector('.xopts'); if (d) d.open = true; });
+  const ticked = await p.evaluate(() => { const l = [...document.querySelectorAll('.xopts label.cb')].find(e => /^No names/.test(e.textContent.trim())); if (l) l.querySelector('input').click(); return !!l; });
+  assert.ok(ticked, 'the No names box is in the options');
+  await p.waitForFunction(() => /no names/.test(document.querySelector('[data-xoptssay]').textContent), { timeout: 10000 });
+  const keepOff = await p.evaluate(() => { const l = [...document.querySelectorAll('.xopts label.cb')].find(e => /Keep student folders/.test(e.textContent)); return l.querySelector('input').disabled && !l.querySelector('input').checked; });
+  assert.ok(keepOff, 'student folders are off and can’t be turned on');
+  const who = await p.evaluate(() => window.__mark.state().batch.students.map(s => s.key));
+  const zip = await dl.next(() => p.click('[data-go="zip"]'));
+  const files = unzipSync(zip.bytes), names = Object.keys(files).sort();
+  assert.ok(names.length >= 1, 'something went back');
+  for (const n of names) {
+    assert.match(n, /^\d{2} - .+ - (Graded|Feedback)( \(\d+\))?\.[a-z]+$/i, 'a number, the assignment and Graded or Feedback: ' + n);
+    assert.ok(!n.includes('/'), 'no folders: ' + n);
+    const num = +n.slice(0, 2), body = Buffer.from(files[n]).toString('latin1');
+    assert.ok(num >= 1 && num <= who.length, 'a place on the roster: ' + n);
+    for (const k of who) { assert.ok(!n.includes(k), 'no name in ' + n); for (const w of k.split(/\s+/).filter(x => x.length > 2)) assert.ok(!body.includes(w), 'no "' + w + '" inside ' + n); }
+    assert.ok(!/gs-original-|grading-studio\.json/.test(body), 'no original pages attached to ' + n);
+  }
+  // the first student, who has a score and marks, is number 01
+  assert.ok(names.some(n => n.startsWith('01 - ')), 'the first student on the roster is 01');
+  assert.equal(await p.evaluate(() => localStorage.getItem('gs.xnonames')), 'true', 'kept for next time');
+  assert.deepEqual(errors, []);
+  await dl.close(); await ctx.close();
+});

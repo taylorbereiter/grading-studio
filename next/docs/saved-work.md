@@ -148,6 +148,7 @@ The current app's own legs (web address and double-clicked copy, main against th
 | `gs.xedit` | students | pref | json | a grading screen setting | app/export.js |
 | `gs.xfb` | students | pref | json | a grading screen setting | app/export.js, feedback.js |
 | `gs.xnames` | students | pref | json | a grading screen setting | app/export.js, setupin.js |
+| `gs.xnonames` | students | pref | json | a grading screen setting | app/export.js |
 | `gs.xone` | students | pref | json | a grading screen setting | app/export.js, setupin.js |
 | `gs.xopts` | students | pref | json | a grading screen setting | app/export.js |
 | `gs.zoom` | students | pref | json | a grading screen setting | app/display.js, app/panels.js, app/start.js |

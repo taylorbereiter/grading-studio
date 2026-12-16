@@ -380,6 +380,8 @@
  "setup.r_names": "Nombrar cada archivo por estudiante y tarea",
  "setup.r_names_like": "Como “{name}”. Calificado si tiene nota, Comentarios si no.",
  "setup.r_names_off": "Los archivos conservan el nombre con el que se entregaron.",
+ "setup.r_nonames": "Sin nombres: numerar cada archivo según su lugar en la lista",
+ "setup.r_nonames_like": "Por ejemplo, “{name}”. Sin carpetas por estudiante, sin hoja de notas, sin nombre en la página de comentarios, y los nombres escritos a máquina en las páginas quedan tapados. Revisa tú los nombres a mano y los archivos de Word.",
  "setup.r_sheet": "Añadir la hoja de notas (un recorte de cada nota escrita)",
  "setup.r_edit": "Mantener las marcas editables",
  "setup.r_edit_hint": "Vuelve a traer un archivo más tarde y cambia sus marcas. Los archivos ocupan el doble, más o menos.",

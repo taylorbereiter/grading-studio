@@ -381,6 +381,8 @@
  "setup.r_names": "每個檔案依學生和作業命名",
  "setup.r_names_like": "例如「{name}」。有分數時標為「已評分」，沒有時標為「回饋」。",
  "setup.r_names_off": "檔案保留繳交時的名稱。",
+ "setup.r_nonames": "不含姓名：依名單順序替每個檔案編號",
+ "setup.r_nonames_like": "例如「{name}」。沒有學生資料夾、沒有成績單、回饋頁上沒有姓名，頁面上打字的姓名會被遮住。手寫的姓名和 Word 檔請自己檢查。",
  "setup.r_sheet": "加入成績單（擷取每個輸入的成績）",
  "setup.r_edit": "保持批註可編輯",
  "setup.r_edit_hint": "之後可以重新匯入檔案並修改批註。檔案大約會變成兩倍大。",

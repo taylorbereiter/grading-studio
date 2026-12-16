@@ -25,6 +25,7 @@
  "inout.r_on_one": "un PDF por estudiante",
  "inout.r_on_folders": "carpetas por estudiante",
  "inout.r_on_names": "archivos con el nombre del estudiante",
+ "inout.r_on_nonames": "sin nombres, numerados por la lista",
  "inout.r_on_sheet": "hoja de notas",
  "inout.r_on_edit": "correcciones editables",
  "inout.r_on_key": "clave de marcas",

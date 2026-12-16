@@ -25,6 +25,7 @@
  "inout.r_on_one": "un PDF par élève",
  "inout.r_on_folders": "dossiers des élèves",
  "inout.r_on_names": "fichiers nommés par élève",
+ "inout.r_on_nonames": "sans noms, numérotés selon la liste",
  "inout.r_on_sheet": "feuille de notes",
  "inout.r_on_edit": "annotations modifiables",
  "inout.r_on_key": "légende des signes",

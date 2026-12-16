@@ -25,6 +25,7 @@
  "inout.r_on_one": "학생마다 PDF 하나",
  "inout.r_on_folders": "학생 폴더",
  "inout.r_on_names": "학생 이름으로 파일 이름",
+ "inout.r_on_nonames": "이름 없이, 명단 순서 번호",
  "inout.r_on_sheet": "성적표",
  "inout.r_on_edit": "표시를 나중에 수정 가능",
  "inout.r_on_key": "표시 설명",

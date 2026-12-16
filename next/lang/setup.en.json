@@ -381,6 +381,8 @@
  "setup.r_names": "Name each file by student and assignment",
  "setup.r_names_like": "Like “{name}”. Graded when it has a score, Feedback when it doesn’t.",
  "setup.r_names_off": "Files keep the names they were turned in with.",
+ "setup.r_nonames": "No names: number each file by its place on the roster",
+ "setup.r_nonames_like": "Like “{name}”. No student folders, no grade sheet, no name on the feedback page, and typed names on the pages are covered. Check handwritten names and Word files yourself.",
  "setup.r_sheet": "Add the grade sheet (a crop of each typed grade)",
  "setup.r_edit": "Keep marks editable",
  "setup.r_edit_hint": "Bring a file back in later and change its marks. Files are about twice as big.",
