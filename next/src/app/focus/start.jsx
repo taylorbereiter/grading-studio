@@ -5,17 +5,14 @@ import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { Button, Icon, IconButton, Segmented, Switch } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
-import { engine as E, focusConf, cardFor } from '../../students/focus.js';
-import { onFocus, startFocus } from './bus.js';
+import { engine as E, cardFor } from '../../students/focus.js';
+import { focusConf } from '../../students/focus-write.js';
+import { startFocus } from './bus.js';
+export { useFocusTick } from './data.js';
 import { href } from '../router.js';
 import './lines.js';
 
 const raw = s => <span data-raw>{s}</span>;
-// Redrawn whenever the timer changes (the runner says so), and every half minute for the clock and the free periods.
-export function useFocusTick() {
-  const [, bump] = useState(0);
-  useEffect(() => { const off = onFocus(() => bump(n => n + 1)), iv = setInterval(() => bump(n => n + 1), 30000); return () => { off(); clearInterval(iv); }; }, []);
-}
 // A ring: how far along, from 0 to 1.
 export function Ring({ frac, size = 44, w = 4, cls }) {
   const r = (size - w) / 2, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac || 0));

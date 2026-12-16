@@ -1,7 +1,9 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import { batch, cur, lib, selected, pages, undoStack, redoStack, once, saveSoon, pdfjsLib, PDFLib, workerReady, renderList, renderTools, renderPage, rescanFile, scanNote, lightPagesChanged, activeEditor, store, idbDo, groupBandRefresh, ownGrade, fmtNum, COLORS, HL, set } from './gcore.js';
-import { sideScreen, textLayout, rotOf, vpRot, skewOf, skewXf, viewable, draw, madeFromWord, scrub, nameFold, rosterMatch, anonOn, lightFor, lightOn, lightOpts, setPageLit, lightAuto, SORT_STOP, AT_START, ID_RX, latinRx, isLatin, anyRx, wordOk, bounded, alt, runAlts, latinParts, initialAlts, altsRx, namesNow, ownNames, one, AT_END, FILE_SEP } from './gdraw.js';
+import { scrub, nameFold, rosterMatch, anonOn, SORT_STOP, AT_START, ID_RX, latinRx, isLatin, anyRx, wordOk, bounded, alt, runAlts, latinParts, initialAlts, altsRx, namesNow, ownNames, one, AT_END, FILE_SEP } from './ganon.js';
+import { sideScreen, textLayout, rotOf, vpRot, skewOf, skewXf, draw, lightFor, lightOn, lightOpts } from './gpaint.js';
+import { viewable, madeFromWord, setPageLit, lightAuto } from './gdraw.js';
 import { moveFileNow, setRot, setSkew, boxKey, REF_KEY, underId, paperGet, goneNow, hasSheet, gradeHasWork, nfc, sameBytes, pv } from './gopen.js';
 
 // src/app/draw.js

@@ -20,6 +20,8 @@ import { t } from '../../i18n/t.js';
 import { PARTS } from '../router.js';
 import { DriveButton } from '../drive-button.jsx';
 import { libs } from './paper.js';
+import { displayScale } from './canvas.js';
+import { paperPreviews, paintPreview } from './previews.js';
 import './read-lines.js';
 import './setup-lines.js';
 
@@ -152,32 +154,53 @@ function Card({ st, r }) {
       } else if (viewable(f)) {
         const pdfjs = await libs(), pdf = await pdfjs.getDocument({ data: f.data.slice(), isEvalSupported: false }).promise;
         if (!live) return pdf.destroy();
-        close = () => pdf.destroy();
         const box = document.createElement('div'); box.className = 'rd-pages';
-        const dpr = window.devicePixelRatio || 1, w = Math.min(860, (host.clientWidth || 900) - 16), turn = { rot: f.photoTurn ? { 0: f.photoTurn } : null };
-        const pgs = [];
-        for (let i = 1; i <= pdf.numPages; i++) { const page = await pdf.getPage(i), c = document.createElement('canvas'); pgs.push({ page, c, v1: vpRot(turn, i - 1, page, 1), i, drawn: 0 }); box.append(c); }
-        if (!live) return;
-        // a quick look while zooming: what is drawn is stretched; then each page is drawn sharp at the new size
-        let job = 0;
-        view.current = { apply: async quick => {
-          const pw = Math.round(w * z.current);
-          for (const p of pgs) { p.c.style.width = pw + 'px'; p.c.style.height = Math.round(pw * p.v1.height / p.v1.width) + 'px'; }
-          if (quick) return;
-          const me = ++job;
-          for (const p of pgs) {
-            if (me !== job || !live) return;
-            if (p.drawn === pw) continue;
-            const vp = vpRot(turn, p.i - 1, p.page, pw / p.v1.width * dpr), off = document.createElement('canvas');
-            off.width = Math.ceil(vp.width); off.height = Math.ceil(vp.height);
-            const ctx = off.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, off.width, off.height);
-            await p.page.render({ canvasContext: ctx, viewport: vp, annotationMode: pdfjs.AnnotationMode.ENABLE }).promise;
-            if (me !== job || !live) return;
-            p.c.width = off.width; p.c.height = off.height; p.c.getContext('2d').drawImage(off, 0, 0); p.drawn = pw;
+        const turn = { rot: f.photoTurn ? { 0: f.photoTurn } : null }, pgs = [];
+        let width, fold, observer;
+        close = () => {
+          clearTimeout(fold); observer?.disconnect(); removeEventListener('resize', resized);
+          for (const p of pgs) p.stop?.();
+          pdf.destroy();
+        };
+        for (let i = 0; i < pdf.numPages; i++) {
+          const page = await pdf.getPage(i + 1);
+          if (!live) return;
+          const c = document.createElement('canvas');
+          c.width = c.height = 0; box.append(c);
+          pgs.push({ page, c, v1: vpRot(turn, i, page, 1), i });
+        }
+        // Stretch the current picture during a pinch. Repaint the visible
+        // pages once, at the settled size. A closed card holds no pixels.
+        function apply(quick) {
+          const pw = Math.round(Math.min(860, host.clientWidth - 16) * z.current);
+          if (pw <= 0) return;
+          for (const { c, v1 } of pgs) {
+            c.style.width = pw + 'px'; c.style.height = Math.round(pw * v1.height / v1.width) + 'px';
           }
-        } };
-        view.current.apply(true); host.replaceChildren(box); setKind('frame');
-        await view.current.apply();
+          if (quick || width === pw) return;
+          width = pw;
+          for (const p of pgs) {
+            const { c, v1, page } = p;
+            p.stop?.();
+            p.stop = paperPreviews.watch(c, async (limit, request) => {
+              const k = displayScale(v1.width, v1.height, pw / v1.width * (window.devicePixelRatio || 1), limit);
+              const vp = vpRot(turn, p.i, page, k);
+              await paintPreview(c, page, { viewport: vp, annotationMode: pdfjs.AnnotationMode.ENABLE }, request);
+              return c;
+            }, () => setKind('bad'));
+          }
+        }
+        view.current = { apply }; host.replaceChildren(box); setKind('frame'); apply();
+        function resized() {
+          clearTimeout(fold);
+          fold = setTimeout(() => {
+            const at = host.scrollTop / Math.max(1, host.scrollHeight);
+            apply();
+            host.scrollTop = at * host.scrollHeight;
+          }, 120);
+        }
+        if (window.ResizeObserver) { observer = new ResizeObserver(resized); observer.observe(host); }
+        else addEventListener('resize', resized);
       } else if (f.kind === 'media') {
         const v = document.createElement(/\.(mp4|mov|webm|m4v)$/i.test(r.name) ? 'video' : 'audio'), url = URL.createObjectURL(new Blob([data]));
         v.controls = true; v.src = url; v.style.width = '100%';
@@ -218,7 +241,7 @@ function Card({ st, r }) {
   // while it is read, the card already takes the room it will (the bar and grip kept in place unseen, and a PDF or picture the
   // reading's full height), so a card above that finishes drawing doesn't push the one she is reaching for down the screen
   const frame = kind === 'frame' || kind === '', wait = kind === '' ? ' rd-wait' : '', tall = kind === '' && /\.(pdf|png|jpe?g|gif|webp|bmp|heic|heif|tiff?|avif)$/i.test(r.name);
-  return <details class="rd-card" open={open} onToggle={e => { const o = e.currentTarget.open; if (o !== open) { setOpen(o); prefs.set(ok, o); } }} data-rdcard={r.for && anonOn() ? 'own' : r.path || 'doc'}>
+  return <details class="rd-card" open={open} onToggle={e => { const o = e.currentTarget.open; if (o !== open) { setOpen(o); prefs.set(ok, o); if (o) view.current?.apply(); } }} data-rdcard={r.for && anonOn() ? 'own' : r.path || 'doc'}>
     <summary>{doc ? <span>{t('rd.doc_card', { name: r.doc.name })}</span> : <><span data-raw>{r.name}</span> <span class="mute">· {t(r.for ? 'rd.card_one' : 'rd.card_all')}</span>
       <button type="button" class="link" onClick={hide} data-rdhide>{t(r.for ? 'rd.remove' : 'rd.hide')}</button></>}</summary>
     <div class="rd-body">

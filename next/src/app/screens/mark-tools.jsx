@@ -6,19 +6,20 @@ import { IconButton, Icon } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { register } from '../../services/shortcuts.js';
 import { state, COLORS, HL } from '../../engines/gcore.js';
-import { drawStamp, STICKERS } from '../../engines/gdraw.js';
+import { drawStamp, STICKERS } from '../../engines/gpaint.js';
 import * as K from '../../engines/gmark.js';
 import { prefs } from '../../students/prefs.js';
 import * as M from '../mark/marking.js';
 import { useRove } from '../mark/rove.js';
 import { PARTS } from '../router.js';
+import { colorName } from '../mark/editors.js';
+import { keepTyping } from '../mark/focus.js';
 import '../mark/lines.js';
 
 export { M };
 // The tools down the left of the paper, as the current app has them: the tools, what the tool in hand can be set to, undo and redo.
 const TOOLS = [['select', 'cursor', 'v'], ['pen', 'pen', 'p'], ['hl', 'hl', 'h'], ['oval', 'oval', 'o'], ['text', 'text', 't'], ['note', 'comment', 'c'], ['check', 'check', 'k'], ['erase', 'eraser', 'e']];
 const TOOL_LINE = { select: 'mark.t_select', pen: 'mark.t_pen', hl: 'mark.t_hl', oval: 'mark.t_oval', text: 'mark.t_text', note: 'mark.t_note', check: 'mark.t_check', erase: 'mark.t_erase' };
-const COLOR_LINE = { red: 'mark.c_red', blue: 'mark.c_blue', green: 'mark.c_green', purple: 'mark.c_purple', black: 'mark.c_black', yellow: 'mark.c_yellow', pink: 'mark.c_pink' };
 const WIDTHS = [[1.2, () => t('mark.w_fine')], [2, () => t('mark.w_medium')], [3.5, () => t('mark.w_bold')]];
 // a freehand highlight's width (src/marking.js hlBar): the current app's S, M and L
 const HL_W = [[8, () => t('mark.hlw_s')], [14, () => t('mark.hlw_m')], [22, () => t('mark.hlw_l')]];
@@ -27,7 +28,7 @@ function ToolSet({ class: c, label, children }) { const rv = useRove(true); retu
 function Tools() {
   const s = state(), bar = M.stampTool() ? 'stamp' : s.once ? s.once.prev : s.tool;
   const sw = (list, on, pick, label) => <ToolSet class="mk-sw" label={label}>{Object.entries(list).map(([k, v]) =>
-    <button type="button" class="sw" style={'background:' + v} aria-pressed={k === on ? 'true' : 'false'} title={COLOR_LINE[k] ? t(COLOR_LINE[k]) : k} aria-label={COLOR_LINE[k] ? t(COLOR_LINE[k]) : k} data-sw={k} onClick={() => pick(k)} />)}</ToolSet>;
+    <button type="button" class="sw" style={'background:' + v} aria-pressed={k === on ? 'true' : 'false'} title={colorName(k)} aria-label={colorName(k)} data-sw={k} onClick={() => pick(k)} />)}</ToolSet>;
   const rv = useRove(true);
   // Start in Select on compact touch screens. The tool in hand stays in hand through a resize.
   useEffect(() => { if (matchMedia('(max-width:1023px) and (pointer:coarse)').matches && state().tool !== 'select') M.chooseTool('select'); }, []);
@@ -73,7 +74,7 @@ function StampMenu() {
     window.addEventListener('blur', M.closeMenu); return () => window.removeEventListener('blur', M.closeMenu);
   }, [m]);
   useEffect(() => { if (!m) return; const el = box.current; if (!el) return;
-    el.focus({ preventScroll: true });
+    if (!keepTyping()) el.focus({ preventScroll: true });
     const away = e => { if (!el.contains(e.target) && !(e.target.closest && e.target.closest('.mk-fly'))) M.closeMenu(); };
     // and on a scroll, as src/stamps.js closes it on blur and scroll
     const scroll = e => { if (!e.target.closest?.('.mk-menu,.mk-fly')) M.closeMenu(); };
@@ -123,8 +124,8 @@ function StampMenu() {
       <div class="st-sep" />
       {sub('punct', null, t('mark.m_punct'))}{sub('proof', null, t('mark.m_proof'))}{sub('stick', 'stamp', t('mark.m_stickers'))}
       <div class="st-sep" />
-      <div class="st-inks st-hls" role="group" aria-label={t('mark.hl_color')}>{Object.entries(HL).map(([k, v]) => <button type="button" class="st-sw sq" style={'background:' + v} aria-pressed={k === s.hlColor ? 'true' : 'false'} aria-label={t(COLOR_LINE[k])} title={t(COLOR_LINE[k])} data-hl-pick={k} onClick={() => M.chooseHl(k)} />)}</div>
-      <div class="st-inks" role="group" aria-label={t('mark.ink')}>{Object.entries(COLORS).map(([k, v]) => <button type="button" class="st-sw" style={'background:' + v} aria-pressed={k === s.inkColor ? 'true' : 'false'} aria-label={t(COLOR_LINE[k])} data-ink-pick={k} onClick={() => M.chooseInk(k)} />)}</div>
+      <div class="st-inks st-hls" role="group" aria-label={t('mark.hl_color')}>{Object.entries(HL).map(([k, v]) => <button type="button" class="st-sw sq" style={'background:' + v} aria-pressed={k === s.hlColor ? 'true' : 'false'} aria-label={colorName(k)} title={colorName(k)} data-hl-pick={k} onClick={() => M.chooseHl(k)} />)}</div>
+      <div class="st-inks" role="group" aria-label={t('mark.ink')}>{Object.entries(COLORS).map(([k, v]) => <button type="button" class="st-sw" style={'background:' + v} aria-pressed={k === s.inkColor ? 'true' : 'false'} aria-label={colorName(k)} data-ink-pick={k} onClick={() => M.chooseInk(k)} />)}</div>
     </div>
     {fly && <div ref={flyBox} onKeyDown={flyKey} class="mk-fly" role="menu" aria-label={fly === 'punct' ? t('mark.m_punct') : fly === 'proof' ? t('mark.m_proof') : t('mark.m_stickers')} style={flyAt(box.current)}>
       {fly === 'punct' && <div class="st-puncs">{K.PUNCT.map(p => stamp(p[0], 'st-punc'))}</div>}

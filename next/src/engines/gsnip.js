@@ -1,7 +1,8 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import { batch, cur, pdfjsLib, toast, store } from './gcore.js';
-import { measureCtx, drawMarks, vpRot, skewOf, skewXf, vpDraw, scrubMarks, nameFold, anonRx, lightForPage, lightCanvas, SORT_STOP, AT_START, ID_RX, latinRx, isLatin, anyRx, rawWords, wordOk, bounded, alt, runAlts, latinParts, initialAlts, altsRx, namesNow, ownNames, one, marksMine, AT_END, FILE_SEP } from './gdraw.js';
+import { scrubMarks, nameFold, anonRx, SORT_STOP, AT_START, ID_RX, latinRx, isLatin, anyRx, rawWords, wordOk, bounded, alt, runAlts, latinParts, initialAlts, altsRx, namesNow, ownNames, one, AT_END, FILE_SEP } from './ganon.js';
+import { measureCtx, drawMarks, vpRot, skewOf, skewXf, vpDraw, lightForPage, lightCanvas, marksMine } from './gpaint.js';
 
 // src/app/paper.js
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -176,9 +177,9 @@ function keptCovers(cs, path, p, W, H) {
   return Object.assign(kept, { gone });
 }
 // src/app/anon.js
-async function anonCovers(st, pg) {
+async function anonCovers(st, pg, required) {
   try { const vp = vpRot(pg.file, pg.idx, pg.page, 1); return keptCovers(await autoCovers(pg.page, vp, anonRx(st), skewXf(pg.file, pg.idx, vp)), pg.file.path, pg.idx, pg.W, pg.H).concat(ownCovers(pg.file.path, pg.idx, pg.W, pg.H)); }
-  catch { return ownCovers(pg.file.path, pg.idx, pg.W, pg.H); }
+  catch (e) { if (required) throw e; return ownCovers(pg.file.path, pg.idx, pg.W, pg.H); }
 }
 // src/names.js
 const THAI_PUA = '\u0E10\u0E34\u0E35\u0E36\u0E37\u0E48\u0E49\u0E4A\u0E4B\u0E4C\u0E48\u0E49\u0E4A\u0E4B\u0E4C\u0E0D\u0E31\u0E4D\u0E47\u0E48\u0E49\u0E4A\u0E4B\u0E4C\u0E38\u0E39\u0E3A';

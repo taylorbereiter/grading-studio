@@ -5,8 +5,9 @@ import { h, Fragment } from 'preact';
 import { useState } from 'preact/hooks';
 import { Card, Select, Segmented, Checkbox, HeldInput } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
-import { engine as E, focusConf } from '../../students/focus.js';
-import { useFocusData } from './aside.jsx';
+import { engine as E } from '../../students/focus.js';
+import { focusConf } from '../../students/focus-write.js';
+import { useFocusData } from './data.js';
 import './lines.js';
 
 const MOODS = [['mix', 'focus.mood_mix'], ['rain', 'focus.mood_rain'], ['library', 'focus.mood_library'], ['coffee', 'focus.mood_coffee'], ['night', 'focus.mood_night'], ['tape', 'focus.mood_tape'], ['garden', 'focus.mood_garden'], ['blue', 'focus.mood_blue'], ['quiet', 'focus.mood_quiet']];

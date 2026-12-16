@@ -1,7 +1,9 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import { batch, cur, setup, lib, pages, tr, keptMeta, saveSoon, pdfjsLib, PDFLib, fflate, workerReady, heicLoad, toast, groupJust, store, kdo, kget, idbDo, pickedUpNew, groupNoteRefresh, SCALE12, rowTop, rowsMax, rowScaleOf, setupOver, maxPoints, gradeOf, xcSay, fmtNum, noScore, ibSetup } from './gcore.js';
-import { rotOf, skewOf, viewable, fileByPath, draw, nameFold, rosterMatch, batchClass, WORD_RX, lostPages, one, stampHidden, tnHasG } from './gdraw.js';
+import { nameFold, rosterMatch, batchClass, WORD_RX, one } from './ganon.js';
+import { rotOf, skewOf, draw, stampHidden } from './gpaint.js';
+import { viewable, fileByPath, lostPages, tnHasG } from './gdraw.js';
 
 // src/app/start.js
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });

@@ -1,4 +1,7 @@
 {
+ "mark.live_connected": "已連接另一部裝置",
+ "mark.live_received": "上次接收於 {time}",
+ "mark.live_close": "關閉這份作業以完成同步",
  "mark.tabs": "批改步驟",
  "mark.mark": "批改",
  "mark.grades": "成績",
@@ -215,7 +218,7 @@
  "mark.sp_size_tip": "拖曳可放大或縮小側邊窗格。按兩下回到平常的大小。",
  "mark.sp_no_words": "還沒有寫每個分數的意思。評分規準設定中每個分數都有一個欄位可以填寫。",
  "mark.sp_nothing": "目前還沒有可以顯示在這份作業旁的內容。請先加入影片、其他檔案或評分規準。",
- "mark.t_stamp": "印章和貼紙：點一下頁面開啟選單（或用手指或觸控筆按住頁面，或按右鍵）",
+ "mark.t_stamp": "印章和貼紙，點一下頁面或按右鍵",
  "mark.an_high": "高",
  "mark.an_mid": "中",
  "mark.an_low": "低",

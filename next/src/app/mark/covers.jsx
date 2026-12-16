@@ -9,10 +9,12 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import { Button, Dialog, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { state, pdfjsLib } from '../../engines/gcore.js';
-import { coverRx, fileByPath, vpRot, viewBytes, anonOrder } from '../../engines/gdraw.js';
+import { coverRx, fileByPath, vpRot, sideFor, viewBytes, anonOrder } from '../../engines/gdraw.js';
 import * as X from '../../engines/gexport.js';
 import * as N from '../../engines/gnames.js';
 import { libs } from './paper.js';
+import { displayScale, pagePoint, validBox } from './canvas.js';
+import { previews } from './previews.js';
 import './paper-lines.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -31,7 +33,7 @@ export function setAnon(on, ctx) {
 export function shuffle(ctx) { N.anonShuffle(); ctx.M.changedNow(); ctx.open(anonOrder()[0]); toast(t('paper.hn_shuffled')); }
 // The covers on a page of the open paper while names are hidden: typed names found (when finding names is on), Kami boxes with names,
 // and her own boxes (src/app/anon.js anonCovers). paper.js asks before it draws the page, so a name never shows.
-export async function pageCovers(pg) { return N.anonCovers(state().batch.students[state().cur], pg); }
+export async function pageCovers(pg) { return N.anonCovers(state().batch.students[state().cur], pg, true); }
 
 function countLine(all) {
   if (N.stillCounting()) return t('paper.hn_counting');
@@ -66,7 +68,7 @@ export function AnonDialog({ ctx, onClose, onCheck }) {
 // Check the covers: every paper, drawn as the covers leave it. all: every paper (hiding names), not only the ones that go to an assistant.
 export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
   const [list, setList] = useState(null), [pos, setPos] = useState(0), [find, setFind] = useState(''), [only, setOnly] = useState('all'), [, tick] = useState(0);
-  const body = useRef(null), undo = useRef([]), last = useRef(null), drawn = useRef(-1), token = useRef(0), now = useRef({});
+  const body = useRef(null), undo = useRef([]), last = useRef(null), preview = useRef(null), token = useRef(0), now = useRef({});
   const redo = () => tick(n => n + 1);
   useEffect(() => { let live = true; (async () => {
     await libs(); await N.ensureCounts(); await X.classCommon();
@@ -82,7 +84,8 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
   const shown = () => { const q = find.trim().toLowerCase(); return list.map((x, i) => i).filter(i => (only === 'all' || (only === 'todo' ? !N.coverOk(list[i].st, list[i].d) : !!flagOf(list[i]))) && (!q || N.coverName(list[i].st, list[i].k).toLowerCase().includes(q))); };
   const go = d => { const p = pos + d; if (p >= list.length) { toast(t('paper.cc_last')); return finish(); } setPos(Math.max(0, p)); };
   const looked = () => {
-    if (drawn.current !== token.current) return toast(t('paper.cc_drawing'));
+    if (preview.current?.failed) { toast(t('paper.cc_cant')); return go(1); }
+    if (!preview.current?.ready()) return toast(t('paper.cc_drawing'));
     N.coverMark(list[pos].st, list[pos].d, true); save();
     const n = list.findIndex((x, i) => i > pos && !N.coverOk(x.st, x.d));
     if (n >= 0) return setPos(n);
@@ -126,67 +129,110 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
     };
     addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true);
   }, []);
-  // the pages of this paper, with the covers drawn in; drag for a box, click a box to take it off
+  // Draw the covers from the original PDF. Store a pixel copy only during
+  // a drag, and use the current CSS bounds if the phone changes size.
+  const interactive = (r, p, path, st, d, kk, scale) => {
+    const c = r.c, g = c.getContext('2d');
+    c.dataset.ccpage = p; c.className = 'cc-page';
+    c.style.width = c.style.height = '100%';
+    if (r.gone.length) { g.save(); g.setTransform(scale, 0, 0, scale, 0, 0); g.strokeStyle = '#1F6FB2'; g.lineWidth = 1.5 / kk; g.setLineDash([5 / kk, 3 / kk]); for (const q of r.gone) g.strokeRect(q.x, q.y, q.w, q.h); g.restore(); }
+    let base;
+    const inside = (x, y, q) => x >= q.x - 2 && x <= q.x + q.w + 2 && y >= q.y - 2 && y <= q.y + q.h + 2;
+    const autoAt = (x, y) => r.covers.filter(q => !q.own && inside(x, y, q)).sort((a, z) => a.w * a.h - z.w * z.h)[0];
+    const goneAt = (x, y) => r.gone.find(q => inside(x, y, q));
+    const fracOf = q => [q.x / r.W, q.y / r.H, q.w / r.W, q.h / r.H].map(v => Math.round(v * 10000) / 10000);
+    const k = N.boxKey(path, p), own = () => N.shareState().boxes[k] || (N.shareState().boxes[k] = []);
+    const fr = e => { const pt = pagePoint(c, e); return pt && [pt[0] * (r.W + r.side), pt[1] * r.H]; };
+    let d0 = null, sel = null, id;
+    const paint = () => { g.putImageData(base, 0, 0); if (sel) { g.save(); g.setTransform(scale, 0, 0, scale, 0, 0); g.fillStyle = 'rgba(17,17,17,.75)'; g.fillRect(sel.x, sel.y, sel.w, sel.h); g.restore(); } };
+    const onOwn = (x, y) => own().findIndex(q => x >= q[0] * r.W && x <= (q[0] + q[2]) * r.W && y >= q[1] * r.H && y <= (q[1] + q[3]) * r.H);
+    c.onpointerdown = e => {
+      if (d0 || e.button !== 0 || !(d0 = fr(e))) return;
+      e.preventDefault(); c.setPointerCapture(id = e.pointerId);
+      base = g.getImageData(0, 0, c.width, c.height); sel = null;
+    };
+    c.onpointermove = e => {
+      const pt = fr(e); if (!pt || (d0 && id !== e.pointerId)) return;
+      const [x, y] = pt;
+      if (!d0) { c.style.cursor = onOwn(x, y) >= 0 || autoAt(x, y) || goneAt(x, y) ? 'pointer' : 'crosshair'; return; }
+      sel = { x: Math.min(x, d0[0]), y: Math.min(y, d0[1]), w: Math.abs(x - d0[0]), h: Math.abs(y - d0[1]) }; paint();
+    };
+    c.onpointercancel = c.onlostpointercapture = e => {
+      if (d0 && id === e.pointerId) { sel = d0 = null; if (c.width && c.height) paint(); base = null; }
+    };
+    c.onpointerup = e => {
+      if (!d0 || e.pointerId !== id) return;
+      if (!fr(e)) return c.onpointercancel(e);
+      c.onpointermove(e);
+      const s0 = d0; d0 = null;
+      if (!sel || sel.w < 4 || sel.h < 3) {
+        sel = null; paint(); base = null;
+        const [x, y] = s0, hit = onOwn(x, y);
+        if (hit >= 0) { own().splice(hit, 1); N.coverMark(st, d, false); save(); return draw(); }
+        const offs = (N.shareState().off ||= {}), a = autoAt(x, y);
+        if (a) { const bx = fracOf(a); if (!validBox(bx)) return; (offs[k] ||= []).push(bx); undo.current.push({ k, b: bx, i: pos, off: 'took' }); N.coverMark(st, d, false); save(); toast(t('paper.cc_took', { key: ctrl })); return draw(); }
+        const gq = goneAt(x, y);
+        if (gq) { const l = offs[k] || [], at = l.findIndex(bx => N.sameSpot(gq, bx, r.W, r.H)); if (at >= 0) { const [bx] = l.splice(at, 1); if (!l.length) delete offs[k]; undo.current.push({ k, b: bx, i: pos, off: 'gave' }); } N.coverMark(st, d, false); save(); return draw(); }
+        return;
+      }
+      const fx = v => Math.round(v * 10000) / 10000;
+      const bx = [fx(clamp(sel.x / r.W, 0, 1)), fx(clamp(sel.y / r.H, 0, 1)), fx(Math.min(sel.w, r.W - sel.x) / r.W), fx(Math.min(sel.h, r.H - sel.y) / r.H)];
+      if (!validBox(bx)) { sel = null; paint(); base = null; return; }
+      base = null;
+      own().push(bx); undo.current.push({ k, b: bx, i: pos }); last.current = { b: bx, first: d.pages[0][0] === path && d.pages[0][1] === p, p };
+      N.coverMark(st, d, false); save(); redo(); draw();
+    };
+    return c;
+  };
   const draw = async () => {
     const host = body.current; if (!host || !list) return;
+    preview.current?.close();
     const my = ++token.current, { st, d } = list[pos], rx = coverRx(st);
     host.replaceChildren(); host.scrollTop = 0;
-    const js = new Map();
+    const js = new Map(), view = previews(), stops = [];
+    const failed = () => {
+      if (my !== token.current || preview.current.failed) return;
+      preview.current.failed = true;
+      const m = document.createElement('p'); m.className = 'mute cc-bad'; m.textContent = t('paper.cc_cant'); host.prepend(m);
+      redo();
+    };
+    preview.current = {
+      pos,
+      ready: () => stops.length === d.pages.length && view.ready(),
+      close() {
+        token.current++;
+        for (const stop of stops) stop();
+        for (const v of js.values()) v.destroy();
+        preview.current = null;
+      },
+    };
     try {
       for (const [path, p] of d.pages) {
-        if (my !== token.current) break;
         const f = fileByPath(st, path);
-        if (!js.has(path)) js.set(path, await pdfjsLib.getDocument({ data: (await viewBytes(f)).slice(), isEvalSupported: false }).promise);
-        const avail = host.clientWidth - 40, dpr = window.devicePixelRatio || 1;
-        const pg0 = await js.get(path).getPage(p + 1), v1 = vpRot(f, p, pg0, 1), kk = Math.min(1.6, avail / (v1.width * 1.4));
-        const r = await X.sharePage(st, f, js.get(path), p, kk * dpr, rx, X.shareOpts(st));
-        if (my !== token.current) break;
-        const c = r.c, g = c.getContext('2d');
-        c.dataset.ccpage = p; c.className = 'cc-page';
-        Object.assign(c.style, { width: (r.W + r.side) * kk + 'px', height: r.H * kk + 'px' });
-        if (r.gone.length) { g.save(); g.setTransform(kk * dpr, 0, 0, kk * dpr, 0, 0); g.strokeStyle = '#1F6FB2'; g.lineWidth = 1.5 / kk; g.setLineDash([5 / kk, 3 / kk]); for (const q of r.gone) g.strokeRect(q.x, q.y, q.w, q.h); g.restore(); }
-        const base = g.getImageData(0, 0, c.width, c.height);
-        const inside = (x, y, q) => x >= q.x - 2 && x <= q.x + q.w + 2 && y >= q.y - 2 && y <= q.y + q.h + 2;
-        const autoAt = (x, y) => r.covers.filter(q => !q.own && inside(x, y, q)).sort((a, z) => a.w * a.h - z.w * z.h)[0];
-        const goneAt = (x, y) => r.gone.find(q => inside(x, y, q));
-        const fracOf = q => [q.x / r.W, q.y / r.H, q.w / r.W, q.h / r.H].map(v => Math.round(v * 10000) / 10000);
-        const k = N.boxKey(path, p), own = () => N.shareState().boxes[k] || (N.shareState().boxes[k] = []);
-        const fr = e => { const bb = c.getBoundingClientRect(); return [(e.clientX - bb.left) / kk, (e.clientY - bb.top) / kk]; };
-        let d0 = null, sel = null;
-        const paint = () => { g.putImageData(base, 0, 0); if (sel) { g.save(); g.setTransform(kk * dpr, 0, 0, kk * dpr, 0, 0); g.fillStyle = 'rgba(17,17,17,.75)'; g.fillRect(sel.x, sel.y, sel.w, sel.h); g.restore(); } };
-        const onOwn = (x, y) => own().findIndex(q => x >= q[0] * r.W && x <= (q[0] + q[2]) * r.W && y >= q[1] * r.H && y <= (q[1] + q[3]) * r.H);
-        c.onpointerdown = e => { e.preventDefault(); c.setPointerCapture(e.pointerId); d0 = fr(e); sel = null; };
-        c.onpointermove = e => {
-          const [x, y] = fr(e);
-          if (!d0) { c.style.cursor = onOwn(x, y) >= 0 || autoAt(x, y) || goneAt(x, y) ? 'pointer' : 'crosshair'; return; }
-          sel = { x: Math.min(x, d0[0]), y: Math.min(y, d0[1]), w: Math.abs(x - d0[0]), h: Math.abs(y - d0[1]) }; paint();
-        };
-        c.onpointerup = () => {
-          if (!d0) return; const s0 = d0; d0 = null;
-          if (!sel || sel.w < 4 || sel.h < 3) {
-            sel = null; paint();
-            const [x, y] = s0, hit = onOwn(x, y);
-            if (hit >= 0) { own().splice(hit, 1); N.coverMark(st, d, false); save(); return draw(); }
-            const offs = (N.shareState().off ||= {}), a = autoAt(x, y);
-            if (a) { const bx = fracOf(a); (offs[k] ||= []).push(bx); undo.current.push({ k, b: bx, i: pos, off: 'took' }); N.coverMark(st, d, false); save(); toast(t('paper.cc_took', { key: ctrl })); return draw(); }
-            const gq = goneAt(x, y);
-            if (gq) { const l = offs[k] || [], at = l.findIndex(bx => N.sameSpot(gq, bx, r.W, r.H)); if (at >= 0) { const [bx] = l.splice(at, 1); if (!l.length) delete offs[k]; undo.current.push({ k, b: bx, i: pos, off: 'gave' }); } N.coverMark(st, d, false); save(); return draw(); }
-            return;
-          }
-          const fx = v => Math.round(v * 10000) / 10000;
-          const bx = [fx(clamp(sel.x / r.W, 0, 1)), fx(clamp(sel.y / r.H, 0, 1)), fx(Math.min(sel.w / r.W, 1)), fx(Math.min(sel.h / r.H, 1))];
-          own().push(bx); undo.current.push({ k, b: bx, i: pos }); last.current = { b: bx, first: d.pages[0][0] === path && d.pages[0][1] === p, p };
-          N.coverMark(st, d, false); save(); redo(); draw();
-        };
-        host.appendChild(c);
-        pg0.cleanup();
+        if (!js.has(path)) {
+          const pdf = await pdfjsLib.getDocument({ data: (await viewBytes(f)).slice(), isEvalSupported: false }).promise;
+          if (my !== token.current) { pdf.destroy(); return; }
+          js.set(path, pdf);
+        }
+        const pg = await js.get(path).getPage(p + 1);
+        if (my !== token.current) return;
+        const { width: W, height: H } = vpRot(f, p, pg, 1), side = sideFor(W);
+        const slot = document.createElement('div');
+        const fit = w => Object.assign(slot.style, { width: (100 * w / (W + side)) + '%', maxWidth: 1.6 * w + 'px', aspectRatio: w + '/' + H, margin: '0 auto 14px' });
+        fit(W); host.appendChild(slot);
+        stops.push(view.watch(slot, async (limit, request) => {
+          const kk = Math.min(1.6, Math.max(1, host.clientWidth - 40) / (W + side));
+          const scale = displayScale(W + side, H, kk * (window.devicePixelRatio || 1), limit);
+          const r = await X.sharePage(st, f, js.get(path), p, scale, rx, X.shareOpts(st), null, request);
+          fit(W + r.side);
+          return interactive(r, p, path, st, d, kk, scale);
+        }, failed));
       }
     } catch (er) {
-      console.error(er);
-      if (my === token.current) { const m = document.createElement('p'); m.className = 'mute cc-bad'; m.textContent = t('paper.cc_cant'); host.appendChild(m); }
-    } finally { if (my === token.current) { drawn.current = my; redo(); } for (const v of js.values()) v.destroy(); }
+      if (my === token.current) { console.error(er); failed(); }
+    }
   };
-  useEffect(() => { if (list) draw(); }, [list, pos]);
+  useEffect(() => { if (list) draw(); return () => preview.current?.close(); }, [list, pos]);
   if (!list) return <Dialog open title={t('paper.cc_title')} onClose={onDone}><div class="loading" aria-busy="true" /></Dialog>;
   const x = list[pos], ok = list.map(y => N.coverOk(y.st, y.d)), nOk = ok.filter(Boolean).length, flags = list.map(flagOf), nf = flags.filter(Boolean).length;
   const vis = shown(), segs = { all: t('paper.cc_all', { n: list.length }), todo: t('paper.cc_todo', { n: list.length - nOk }), flag: t('paper.cc_flagged', { n: nf }) };
@@ -195,7 +241,7 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
     <span class="mute cc-hint">{t('paper.cc_hint', { key: ctrl })}</span><span class="grow" />
     {last.current && <Button onClick={every} data-ccevery>{t('paper.cc_every')}</Button>}
     <Button onClick={() => go(-1)} disabled={pos === 0} data-ccback>{t('paper.cc_back')}</Button>
-    <Button variant="primary" onClick={looked} data-ccnext>{t(pos === list.length - 1 ? 'paper.cc_right_done' : 'paper.cc_right')}</Button></>}>
+    <Button variant="primary" onClick={looked} data-ccnext>{t(preview.current?.failed && preview.current.pos === pos ? 'paper.cc_skip' : pos === list.length - 1 ? 'paper.cc_right_done' : 'paper.cc_right')}</Button></>}>
     <div class="mk-cc" data-cc>
       <div class="cc-top"><span class={ok[pos] ? 'cc-state' : 'cc-state stag'} data-ccstate>{t(ok[pos] ? 'paper.cc_ok' : 'paper.cc_not')}</span>
         {ok[pos] && <button type="button" class="link" onClick={() => { N.coverMark(x.st, x.d, false); save(); redo(); }} data-ccundo>{t('paper.cc_unmark')}</button>}

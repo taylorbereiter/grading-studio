@@ -1,4 +1,7 @@
 {
+ "mark.live_connected": "已连接另一台设备",
+ "mark.live_received": "上次接收于 {time}",
+ "mark.live_close": "关闭这份作业以完成同步",
  "mark.tabs": "批改步骤",
  "mark.mark": "批改",
  "mark.grades": "成绩",
@@ -215,7 +218,7 @@
  "mark.sp_size_tip": "拖动可放大或缩小侧边窗格。双击回到平常的大小。",
  "mark.sp_no_words": "还没有写每个分数的意思。评分标准设置中每个分数都有一个框可以填写。",
  "mark.sp_nothing": "目前还没有可以显示在这份作业旁的内容。请先添加视频、其他文件或评分标准。",
- "mark.t_stamp": "印章和贴纸：点一下页面打开菜单（或用手指或触控笔按住页面，或点右键）",
+ "mark.t_stamp": "印章和贴纸，点按页面或点右键",
  "mark.an_high": "高",
  "mark.an_mid": "中",
  "mark.an_low": "低",

@@ -1,7 +1,8 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import { batch, cur, docs, once, tr, PDFLib, store } from './gcore.js';
-import { rgb, one } from './gdraw.js';
+import { one } from './ganon.js';
+import { rgb } from './gpaint.js';
 
 // src/app/media.js
 const MEDIA_RX = /\.(mp4|mov|m4v|webm|mkv|3gp|mp3|m4a|wav|aac|ogg|oga|opus|flac|weba|aif|aiff|caf|amr)$/i;

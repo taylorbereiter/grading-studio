@@ -4,7 +4,9 @@
 export function sheetSet(o) { if ('all' in o) sheetAll = !!o.all; if ('found' in o) sheetFound = !!o.found; if ('out' in o) sheetShowOut = !!o.out; }
 export const sheetNow = () => ({ all: sheetAll, found: sheetFound, out: sheetShowOut });
 import { batch, cur, setup, lib, selected, pages, docs, undoStack, redoStack, disp, once, LANG_LOCALE, tr, gradesOrder, saveSoon, pdfjsLib, PDFLib, fflate, mammoth, html2canvas, workerReady, toast, renderList, renderTools, renderGrade, openStudent, gradeMarksChanged, openImported, rescanFile, refound, groupJust, store, ROW_TOP, rowTop, rowScaleOf, maxPoints, roundPct, percentWith, gradeOf, tryGrade, ownGrade, fmtNum, fmtPct, COLORS, HL, noScore, wordPart, quizCount, quizPart, ibSetup, set } from './gcore.js';
-import { FONT, measureCtx, sideFor, wrapText, rgb, textLayout, drawMarks, rotOf, vpRot, skewOf, skewXf, vpDraw, viewable, fileByPath, layoutOf, docMarked, docIn, docAuto, draw, docAdded, scrub, scrubMarks, nameFold, rosterMatch, batchClass, anonOn, shownName, lightOpts, lightForPage, lightCanvas, WORD_RX, isLatin, rawWords, namesNow, ownNames, coverRx, stampScore, stampBox, drawStamp, viewBytes, one, marksMine, tnMine, tnOut } from './gdraw.js';
+import { scrub, scrubMarks, nameFold, rosterMatch, batchClass, anonOn, shownName, WORD_RX, isLatin, rawWords, namesNow, ownNames, coverRx, one } from './ganon.js';
+import { FONT, measureCtx, sideFor, wrapText, rgb, textLayout, drawMarks, rotOf, vpRot, skewOf, skewXf, vpDraw, draw, lightOpts, lightForPage, lightCanvas, stampScore, stampBox, drawStamp, marksMine } from './gpaint.js';
+import { viewable, fileByPath, layoutOf, docMarked, docIn, docAuto, docAdded, viewBytes, tnMine, tnOut } from './gdraw.js';
 import { natural, GS_TAIL, syncScoreStamps, boxKey, findItem, hasSheet, stampSoon, tryOfFile, canvasJpg, groupFileOf, groupOwn } from './gopen.js';
 
 // src/app/start.js
@@ -750,7 +752,7 @@ const isScoreMark = m => (m.t === 'stamp' && m.k === 'score') || (m.t === 'text'
 // src/app/claude.js
 const scoreOffHides = m => isScoreMark(m) || (m.t === 'stamp' && m.k === 'crit');
 // src/app/claude.js
-async function sharePage(st, f, js, p, scale, rx, opts, look) {
+async function sharePage(st, f, js, p, scale, rx, opts, look, preview) {
   const page = await js.getPage(p + 1);
   const vp = vpRot(f, p, page, 1), W = vp.width, H = vp.height;
   let marks = look && look.bare ? [] : scrubMarks(marksMine(f.marks[p] || [], f, st).concat((f.kami && f.kami[p] && f.kami[p].notes) || []), rx);
@@ -758,17 +760,21 @@ async function sharePage(st, f, js, p, scale, rx, opts, look) {
   const side = marks.some(m => m.t === 'note') ? sideFor(W) : 0;
   const c = document.createElement('canvas');
   c.width = Math.ceil((W + side) * scale); c.height = Math.ceil(H * scale);
-  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-  await page.render({ canvasContext: ctx, ...vpDraw(f, p, page, scale), annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
-  if (look && look.light) { const L = lightForPage(st, f, p); if (L) lightCanvas(ctx, Math.ceil(W * scale), c.height, L); }
-  scanClip(ctx, f, p, W * scale, c.width, c.height);
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  drawMarks(ctx, marks, W, H, side, null);
-  const auto = keptCovers(await autoCovers(page, vp, rx, skewXf(f, p, vp), opts), f.path, p, W, H), covers = auto.concat(ownCovers(f.path, p, W, H));
-  ctx.fillStyle = '#111';
-  for (const r of covers) ctx.fillRect(r.x, r.y, r.w, r.h);
-  page.cleanup();
-  return { c, W, H, side, covers, gone: auto.gone };
+  try {
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    const task = page.render({ canvasContext: ctx, ...vpDraw(f, p, page, scale), annotationMode: pdfjsLib.AnnotationMode.ENABLE });
+    if (preview) preview.track(task, c);
+    await task.promise;
+    if (look && look.light) { const L = lightForPage(st, f, p); if (L) lightCanvas(ctx, Math.ceil(W * scale), c.height, L); }
+    scanClip(ctx, f, p, W * scale, c.width, c.height);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    drawMarks(ctx, marks, W, H, side, null);
+    const auto = keptCovers(await autoCovers(page, vp, rx, skewXf(f, p, vp), opts), f.path, p, W, H), covers = auto.concat(ownCovers(f.path, p, W, H));
+    ctx.fillStyle = '#111';
+    for (const r of covers) ctx.fillRect(r.x, r.y, r.w, r.h);
+    return { c, W, H, side, covers, gone: auto.gone };
+  } catch (e) { c.width = c.height = 0; throw e; }
+  finally { page.cleanup(); }
 }
 // src/app/claude.js
 const shareDocs = (st, all) => layoutOf(st).filter(d => all || docIn(st, d)).map(d => ({ ...d, pages: d.pages.filter(([path]) => { const f = fileByPath(st, path); return f && !f.virtual && viewable(f); }) })).filter(d => d.pages.length);

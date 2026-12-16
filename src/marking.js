@@ -51,12 +51,14 @@ function drawHls(ctx, hls) {
   if (hls.length === 1) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; fillHl(ctx, hls[0]); ctx.restore(); return; }
   const cw = ctx.canvas.width, ch = ctx.canvas.height;
   if (!hlSheet) hlSheet = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(cw, ch) : document.createElement('canvas');
-  if (hlSheet.width !== cw || hlSheet.height !== ch) { hlSheet.width = cw; hlSheet.height = ch; }
+  // Don't briefly allocate a square with both long edges when turning a page.
+  if (hlSheet.width !== cw || hlSheet.height !== ch) { hlSheet.width = hlSheet.height = 0; hlSheet.width = cw; hlSheet.height = ch; }
   const hc = hlSheet.getContext('2d');
   hc.setTransform(1, 0, 0, 1, 0, 0); hc.clearRect(0, 0, cw, ch);
   hc.setTransform(ctx.getTransform());
   for (const m of hls) fillHl(hc, m);
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(hlSheet, 0, 0); ctx.restore();
+  if (!ctx.canvas.isConnected) hlSheet.width = hlSheet.height = 0;
 }
 const rectBox = rs => { const x = Math.min(...rs.map(r => r.x)), y = Math.min(...rs.map(r => r.y)); return { x, y, w: r1(Math.max(...rs.map(r => r.x + r.w)) - x), h: r1(Math.max(...rs.map(r => r.y + r.h)) - y) }; };
 // moveMark and turnMarks handle the box; these are the extras.

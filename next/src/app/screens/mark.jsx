@@ -13,17 +13,22 @@ import { register, pieces } from '../../services/shortcuts.js';
 import { addCommand } from '../../services/commands.js';
 import { forget } from '../../services/undo.js';
 import { assistant } from '../../services/assistant.js';
-import { openPages, peekPages, renderPage, fitScale } from '../mark/paper.js';
-import { installTouch } from '../mark/touch.js';
+import { openPages, peekPages, fitScale } from '../mark/paper.js';
+import { paperView, renderPage } from '../mark/paper-view.js';
+import { installTouch, listenForInput } from '../mark/touch.js';
 import { use, gradeOf, maxPoints, fmtNum, state, rowSteps, rowTop, setupOver, DEFAULT_SETUP, SCALE12, SCALE_FIVES, noScore, xcSay, ibSetup, quizOn } from '../../engines/gcore.js';
 import { prefs } from '../../students/prefs.js';
 import { onSaved } from '../../shared/saved.js';
 import { shownName, anonOn, anonOrder, quizLabel } from '../../engines/gdraw.js';
 import { fileLabel, fileTag } from '../mark/anonfile.js';
 import '../mark/lines.js';
+import { LiveStatus } from '../mark/live-status.jsx';
+import { flushOpen, setOpenWork, UnsavedPaper } from '../openwork.js';
+import { protectWork } from '../../shared/paper-lock.js';
 
+const saveOpen = () => (MK ? MK.M.saveNowDone() : Promise.resolve());
 // The checks' way in (next/test/browser/mark.test.js): the open work, drawing one page at a given scale, and waiting for a save.
-const seam = { state, gradeOf, renderPage, ready: false, maths: { state, gradeOf, setupOver, DEFAULT_SETUP, SCALE12, SCALE_FIVES, fmtNum }, saved: () => (MK ? MK.M.saveNowDone() : Promise.resolve()) };
+const seam = { state, gradeOf, renderPage, ready: false, maths: { state, gradeOf, setupOver, DEFAULT_SETUP, SCALE12, SCALE_FIVES, fmtNum }, saved: saveOpen };
 if (typeof window !== 'undefined') window.__mark = seam;
 
 const TABS = ['mark', 'grades', 'insights', 'examples', 'return'];
@@ -116,15 +121,20 @@ function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, f
 }
 
 // One page: a canvas drawn by the current app's code at the scale the paper area allows.
-function Page({ pg, room, tall, zoom, FU, PL }) {
-  const ref = useRef(null), wrap = useRef(null);
+function Page({ pg, room, tall, zoom, FU, PL, view }) {
+  const ref = useRef(null), wrap = useRef(null), [bad, setBad] = useState(false);
   useLayoutEffect(() => {
-    if (!ref.current || !room) return;
     pg.canvas = ref.current;
     pg.wrapEl = wrap.current; if (MK) MK.M.bind(pg, wrap.current);
-    renderPage(pg, fitScale(pg, room, tall, (state().disp || {}).fit, zoom));
+    return view.mount(pg, ref.current, setBad);
+  }, [pg]);
+  useLayoutEffect(() => {
+    if (room) view.fit(pg, fitScale(pg, room, tall, (state().disp || {}).fit, zoom));
   }, [pg, room, tall, zoom]);
-  return <>{FU && pg.impTop && <FU.ImpNote pg={pg} />}{FU && <FU.ScanNote pg={pg} />}<div ref={wrap} class={'pg' + (pg.out ? ' out' : '')} data-tool={state().tool}><canvas ref={ref} data-page={fileTag(state().batch.students[state().cur], pg.file.path) + '|' + pg.idx} />{PL && <PL.PageLinks pg={pg} />}{FU && <FU.TurnChip pg={pg} />}{FU && <FU.LightChip pg={pg} />}{FU && <FU.Unskew pg={pg} />}</div></>;
+  return <>{FU && pg.impTop && <FU.ImpNote pg={pg} />}{FU && <FU.ScanNote pg={pg} />}<div ref={wrap} class={'pg' + (pg.out ? ' out' : '')} data-tool={state().tool}>
+    <canvas ref={ref} width="0" height="0" data-page={fileTag(state().batch.students[state().cur], pg.file.path) + '|' + pg.idx} />
+    {bad ? <span role="status" class="mute" style={{ position: 'absolute', inset: '10% 0 auto', textAlign: 'center' }}>{t('mark.page_bad')}</span> : PL && <PL.PageLinks pg={pg} stamping={MK?.M.stampTool()} />}
+    {FU && <FU.TurnChip pg={pg} />}{FU && <FU.LightChip pg={pg} />}{FU && <FU.Unskew pg={pg} />}</div></>;
 }
 
 // The marking tools load as a part of their own (router.js PARTS.marking, screens/mark-tools.jsx) once the paper is open, so
@@ -231,9 +241,18 @@ function SideRubric({ st, onSetup }) {
   </div>;
 }
 
-function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, zoomAnchor }) {
+function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, zoomAnchor, hidden }) {
   const st = batch.students[cur], [got, setGot] = useState(() => peekPages(st)), area = useRef(null), [size, setSize] = useState([0, 0]), was = useRef(null);
   const reading = useRef(null), lastScroll = useRef({});
+  const [view] = useState(paperView);
+  // Saving a cover or applying incoming edits re-renders the screen. Remove
+  // stale pictures before the first frame, including behind a closing dialog.
+  useLayoutEffect(() => { view.sync(!!hidden); });
+  useEffect(() => {
+    const check = e => { if (e.key === 'gs.nameFind') view.sync(); };
+    addEventListener('storage', check);
+    return () => removeEventListener('storage', check);
+  }, [view]);
   useEffect(() => (PL && area.current ? PL.watchMod(area.current) : undefined), [!!PL]);
   useEffect(() => {
     // Cached/prefetched students swap immediately with zero loading-spinner flash; same student after a file change stays steady.
@@ -242,7 +261,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     const cached = changedSt ? peekPages(st) : null;
     if (changedSt) {
       setGot(cached);
-      Object.assign(lastScroll.current, { top: 0, left: 0, applied: 0 });
+      Object.assign(lastScroll.current, { top: 0, left: 0, applied: 0, line: null });
       if (area.current) { area.current.scrollTop = 0; area.current.scrollLeft = 0; }
     }
     was.current = [batch, cur, ver];
@@ -251,7 +270,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     if (st) openPages(st, () => live, FU && FU.impAuto, { fresh: !changedSt }).then(r => { if (live) { setGot(r); seam.ready = true; } });
     return () => { live = false; };
   }, [batch, cur, ver]);
-  useEffect(() => (PL ? PL.prefetchSoon(batch, cur, got, size, zoom, order) : undefined), [!!PL, got, cur, size[0], size[1], zoom, order]);
+  useEffect(() => PL?.prefetchSoon(batch, cur, got, order), [!!PL, got, cur, order]);
   // A fold changes the fit scale. Keep the same point on the visible page at the top of the paper, even
   // halfway through a multi-page file. Headers, spaces between pages and other files don't scale with it.
   useLayoutEffect(() => {
@@ -262,6 +281,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     const pos = lastScroll.current = { w: el.clientWidth, h: el.clientHeight };
     if (here && here.canvas.isConnected) {
       const r = here.canvas.getBoundingClientRect(), p = el.getBoundingClientRect();
+      pos.line = here;
       el.scrollTop = pos.top = el.scrollTop + r.top - p.top + here.y * r.height;
       if (here.x != null) el.scrollLeft = pos.left = el.scrollLeft + r.left - p.left + here.x * r.width;
       pos.applied = el.scrollTop;
@@ -274,38 +294,49 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
   // a finger moves the page once a pencil has been used, two pinch to zoom, a palm does nothing (src/touch.js)
   const zr = useRef(zoom); zr.current = zoom;
   useEffect(() => area.current && installTouch(area.current, { zoom: () => zr.current, setZoom: onZoom, commit: () => { if (MK) MK.M.commit(); },
+    stamping: () => MK?.M.stampTool(),
     selecting: () => { const s = state(); return s.tool === 'select' && !s.selected && !s.activeEditor && !s.scorePlacing && !MK?.M.stampTool(); } }), []);
   useEffect(() => {
     const el = area.current; if (!el) return;
     let raf = 0;
+    // Below a breakpoint, the padding and the gaps between pages also
+    // change. By the time ResizeObserver runs it is too late to reconstruct
+    // the old line from scrollTop alone. Remember it as the reader scrolls.
+    const lineAt = (top, left) => {
+      const p = el.getBoundingClientRect();
+      for (const canvas of el.querySelectorAll('.doc:not(.in-sp) canvas[data-page]')) {
+        const r = canvas.getBoundingClientRect(), dy = top - el.scrollTop + p.top - r.top;
+        if (dy >= 0 && dy < r.height) return { canvas, y: dy / r.height, x: left > 0 ? (left - el.scrollLeft + p.left - r.left) / r.width : null };
+        if (dy < 0) break;
+      }
+    };
     // When the view grows, the browser can clamp scrollTop before ResizeObserver runs.
     // Remember the requested line until the reader scrolls again, even if both pages fit.
     const remember = () => {
       const pos = lastScroll.current;
-      if (pos.w !== el.clientWidth || pos.h !== el.clientHeight || pos.applied === el.scrollTop) return;
+      if (pos.w !== el.clientWidth || pos.h !== el.clientHeight || pos.applied === el.scrollTop || el.closest('[data-mark-edit]')) return;
       pos.top = el.scrollTop; pos.left = el.scrollLeft; pos.applied = null;
+      pos.line = lineAt(pos.top, pos.left);
     };
     const measure = () => {
       raf = 0;
+      // Keep the old scale and anchor while the editor follows the keyboard. Apply a
+      // fold once, when viewport.js has put the paper back and released the editor.
+      if (el.closest('[data-mark-edit]')) return;
       const cs = getComputedStyle(el), w = el.clientWidth - (parseFloat(cs.paddingLeft) || 18) - (parseFloat(cs.paddingRight) || 18), h = el.clientHeight;
       const pos = lastScroll.current, top = pos.top ?? el.scrollTop, left = pos.left ?? el.scrollLeft;
       if (pos.w && (pos.w !== el.clientWidth || pos.h !== h) && top > 0) {
-        const p = el.getBoundingClientRect();
-        for (const canvas of el.querySelectorAll('.doc:not(.in-sp) canvas[data-page]')) {
-          const r = canvas.getBoundingClientRect(), dy = top - el.scrollTop + p.top - r.top;
-          if (dy >= 0 && dy < r.height) {
-            reading.current = { canvas, y: dy / r.height, x: left > 0 ? (left - el.scrollLeft + p.left - r.left) / r.width : null };
-            break;
-          }
-        }
+        reading.current = pos.line?.canvas.isConnected ? pos.line : lineAt(top, left);
       }
       setSize(prev => (prev[0] === w && prev[1] === h ? prev : [w, h]));
     };
     measure();
     el.addEventListener('scroll', remember);
-    const ro = new ResizeObserver(() => { if (!raf) raf = requestAnimationFrame(measure); });
-    ro.observe(el);
-    return () => { el.removeEventListener('scroll', remember); ro.disconnect(); if (raf) cancelAnimationFrame(raf); };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
+    const ro = window.ResizeObserver && new ResizeObserver(schedule), keyboard = new MutationObserver(schedule);
+    if (ro) ro.observe(el); else addEventListener('resize', schedule);
+    keyboard.observe(document.documentElement, { attributeFilter: ['data-mark-edit'] });
+    return () => { el.removeEventListener('scroll', remember); ro?.disconnect(); removeEventListener('resize', schedule); keyboard.disconnect(); if (raf) cancelAnimationFrame(raf); };
   }, []);
   // until the effect above has run for a newly opened student, what was got is the last student's
   const fresh = !!was.current && was.current[0] === batch && was.current[1] === cur, gotNow = fresh ? got : null;
@@ -345,7 +376,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
         : <section key={docKey(c.d)} class={'doc' + cl(docKey(c.d))}>
           <header class="fhead"><span data-raw>{fileLabel(st, c.d.name)}</span>{FU && <FU.AddTag st={st} f={st.files.find(f => f.path === (c.d.file || c.d.pages[0][0])) || {}} />}{!c.on && <span class="pill">{t(c.auto ? 'mark.left_out_auto' : 'mark.left_out')}</span>}{FU && <FU.CarryTag st={st} f={st.files.find(f => f.path === (c.d.file || c.d.pages[0][0])) || {}} />}<span class="grow" />{FU && !c.on && <FU.BackIn st={st} d={c.d} />}{FU && <FU.FileMenu st={st} path={c.d.file || c.d.pages[0][0]} name={fileLabel(st, c.d.name)} d={c.d} on={c.on} auto={c.auto} />}</header>
           {PL && <PL.DocLinks st={st} pages={c.pages} M={MK && MK.M} />}
-          {c.pages.map(pg => <Page key={pg._id || (pg.file.path + '|' + pg.idx)} pg={pg} room={roomOf(docKey(c.d))} tall={tallOf(docKey(c.d))} zoom={zoom} FU={FU} PL={PL} />)}
+          {c.pages.map(pg => <Page key={pg._id || (pg.file.path + '|' + pg.idx)} pg={pg} view={view} room={roomOf(docKey(c.d))} tall={tallOf(docKey(c.d))} zoom={zoom} FU={FU} PL={PL} />)}
         </section>)}{FU && <FU.FilesFoot key={st.key} st={st} name={shownName(st, cur)} />}
         {at && <SideBar key="sp-bar" tabs={tabs} on={sel.key} at={at} onPick={spPick} onClose={spClose} onAt={spAt} onSize={spSize} />}
         {at && sel.tool && <SideRubric key="sp-rubric" st={st} onSetup={onSetup} />}</>}
@@ -379,6 +410,7 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
       <p class="mute">{t('mark.n_of', { n: (anonOn() ? anonOrder().indexOf(cur) : cur) + 1, of: batch.students.length })}{file ? <>, <span data-raw>{fileLabel(st, file.name)}</span></> : ''}</p>{PM && <PM.Sent st={st} />}</div>
       {PM && M && <PM.PaperMore st={st} cur={cur} onSolo={solo ? null : onSolo} onSetup={onSetup} />}
       {onFold && <IconButton icon="chr" size="sm" label={t('mark.panel_fold')} kbd="]" onClick={onFold} />}</div>
+    <div class="mk-report-slot" />
     {fm ? <><h3 class="mk-h">{t('mark.fb_head')}</h3>
       <p class="mute">{t('mark.fb_text')} {PM && M && <PM.ChangeType />}</p>
       <div class="mk-fb"><Button aria-pressed={gr.fb ? 'true' : 'false'} icon={gr.fb ? 'check' : undefined} disabled={off} onClick={() => M.setFb(!gr.fb)} kbd="F" data-fb>{t(gr.fb ? 'mark.fb_done' : 'mark.fb_mark')}</Button>
@@ -402,7 +434,7 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
       <span class="grow" /><span class="pct">{g.pct != null ? fmtNum(g.pct) + '%' : ''}</span>
       {M && g.total != null && !noScore(st) && <IconButton icon="stamp" size="sm" label={t('mark.stamp_tip')} onClick={() => stamp(null)} data-stampscore />}</div>}
     {g.total == null && <p class="mute nosc">{t('mark.no_score')}</p>}</>}
-    <CommentBox key={st.key} st={st} off={off} onInput={(v, quiet) => M.setComment(v, { quiet })} />
+    <CommentBox key={st.key} st={st} off={off} onInput={(v, dictated) => M.setComment(v, { quiet: !dictated, dictated })} />
     {M && <CommentChips getText={() => st.grade.comment || ''} onAdd={c => { const cur0 = st.grade.comment || ''; M.setComment(cur0.trim() ? cur0.replace(/\s+$/, '') + ' ' + c : c); }} />}
     <Rove class="mk-stat" role="group" aria-label={t('mark.mark_as')}>{STATUS.map(([k, l]) => <button type="button" class="chip" aria-pressed={gr.status === k ? 'true' : 'false'} disabled={off} data-status={k} onClick={() => M.setStatus(k)}>{l()}</button>)}{FU && M && <FU.ScoreMore st={st} />}</Rove>
     {FU && M && <FU.Anchors st={st} />}
@@ -418,13 +450,12 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
 // The comment for the student: a long text box, so it has dictation like every other (ui Mic); words go in where the cursor is.
 // Local text state keeps typing instant without re-rendering the entire 30-student marking screen on every keystroke.
 function CommentBox({ st, off, onInput }) {
-  const ta = useRef(null), [on, setOn] = useState(false);
+  const ta = useRef(null);
   const val = st.grade.comment || '';
-  useEffect(() => { const v = st.grade.comment || ''; if (ta.current && ta.current.value !== v) ta.current.value = v; }, [st, val]);
-  const put = words => { const el = ta.current; if (!el) return; const v = el.value, a = el.selectionStart ?? v.length, b = el.selectionEnd ?? v.length, before = v.slice(0, a), sp = before && !/\s$/.test(before) ? ' ' : '';
-    const next = before + sp + words.trim() + v.slice(b); el.value = next; onInput(next, false); };
-  return <span class={'dfield mk-cbox' + (on ? ' listening' : '')}><textarea ref={ta} class="mk-cmt" aria-label={t('mark.comment_for')} placeholder={t('mark.comment_for_ph')} defaultValue={val} disabled={off} data-raw
-    onInput={e => onInput(e.currentTarget.value, true)} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur(); }} />{!off && <Mic onText={put} onListening={setOn} />}</span>;
+  // Assigning a saved value also puts an untouched caret at the end. Leave the caret alone during input.
+  useLayoutEffect(() => { const v = st.grade.comment || ''; if (ta.current && ta.current.value !== v) ta.current.value = v; }, [st, val]);
+  return <span class="dfield mk-cbox"><textarea ref={ta} class="mk-cmt" aria-label={t('mark.comment_for')} placeholder={t('mark.comment_for_ph')} disabled={off} data-raw
+    onInput={e => onInput(e.currentTarget.value, e.dictated)} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur(); }} />{!off && <Mic target={() => ta.current} />}</span>;
 }
 // Her saved comments, one click from the comment box (src/markscreen.js cmtChips): the first three as chips, the rest and saving this
 // one under Saved comments. They are the comment bank the current app keeps (gs.bank), changed through students/write.js.
@@ -480,6 +511,7 @@ function RubricAsk({ ask }) {
 }
 
 export default function MarkScreen({ route, classes }) {
+  useEffect(listenForInput, []);
   const id = route.params.id, tab = TABS.includes(route.params.tab) ? route.params.tab : 'mark';
   const [w, setW] = useState(null), [err, setErr] = useState(null), [cur, setCur] = useState(0), [ask, setAsk] = useState(null);
   const [zoom, setZoom] = useState(() => keep('zoom') || 1), [, tick] = useState(0), zr = useRef(zoom), zoomAnchor = useRef(null); zr.current = zoom;
@@ -515,18 +547,20 @@ export default function MarkScreen({ route, classes }) {
   // again: the download opened once more from storage (another window saved it), on the student she was on (wantKey)
   const [again, setAgain] = useState(0), wantKey = useRef(null), [dl, setDl] = useState(null);
   useEffect(() => {
-    let live = true; setW(null); setErr(null); seam.read = false; seam.ready = false;
+    let live = true, release, unlock; setW(null); setErr(null); seam.read = false; seam.ready = false;
     // the opener (mark/open.js, with the lifted opening code) loads as a part of its own, so it isn't in this screen's own load
-    PARTS.bring().then(O => O.openKept(id, { question: q => new Promise(done => setAsk({ q, done: v => { setAsk(null); done(v); } })), onStep: (n, of) => live && setDl({ n, of }) }))
-      .then(r => { if (!live) return; setDl(null); if (!r) return history.length > 1 ? history.back() : go('home'); setW(r);
+    protectWork(id).then(done => { unlock = done; if (!live) return done(); return PARTS.bring(); })
+      .then(O => live && O.openKept(id, { question: q => new Promise(done => setAsk({ q, done: v => { setAsk(null); done(v); } })), onStep: (n, of) => live && setDl({ n, of }) }))
+      .then(r => { if (!live) return; setDl(null); if (!r) return history.length > 1 ? history.back() : go('home');
+        release = setOpenWork(r.batch, saveOpen, unlock); setW(r);
         const k = wantKey.current, at = k ? r.batch.students.findIndex(st => st.key === k) : -1; wantKey.current = null;
-        const n = at >= 0 ? at : Math.min(r.cur || 0, r.batch.students.length - 1); setCur(n); if (at >= 0) use({ cur: at }); }, e => { if (e.name !== 'NotKept') console.error(e); if (live) setErr(e); });   // papers not kept here: the page says so, nothing went wrong
-    return () => { live = false; seam.ready = false; if (MK) MK.M.saveNowDone(); };
+        const n = at >= 0 ? at : Math.min(r.cur || 0, r.batch.students.length - 1); setCur(n); if (at >= 0) use({ cur: at }); }, e => { unlock?.(); if (e.name !== 'NotKept') console.error(e); if (live) setErr(e); });   // papers not kept here: the page says so, nothing went wrong
+    return () => { live = false; seam.ready = false; if (!release) unlock?.(); else release().catch(e => { if (!(e instanceof UnsavedPaper)) console.error(e); }); };
   }, [id, again]);
   // other windows: their saves come in when she comes back here, a download forgotten there closes here (mark/windows.js)
   useEffect(() => watchWindows({
     batch: () => (w && state().batch === w.batch ? w.batch : null), cur: () => state().cur,
-    save: () => (MK ? MK.M.saveNowDone() : Promise.resolve()),
+    save: flushOpen,
     reopen: key => { wantKey.current = key; setAgain(n => n + 1); toast(t('mark.win_reopened')); },
     forgotten: () => { toast(t('mark.win_forgot')); history.length > 1 ? history.back() : go('home'); },
   }), [w]);
@@ -649,7 +683,7 @@ export default function MarkScreen({ route, classes }) {
       <h1 class="mk-title">{cls && <span class="dot" />}{cls && <b data-raw>{cls.name}</b>}<span data-raw class="asg">{w ? w.batch.name : ''}</span></h1>
       {!solo && <Tabs label={t('mark.tabs')} value={tab} onChange={v => go('mark', id, v === 'mark' ? '' : v)}
         tabs={TABS.filter(k => k !== 'examples' || exN || tab === k).map(k => ({ id: k, label: TAB_LINE[k](), count: k === 'examples' && exN ? exN : null }))} />}
-      <span class="grow" />
+      <LiveStatus />
       {w && <span class="mk-save mute" role="status" data-save={MK ? MK.M.saveLabel() : 'saved'}>{saveLine(MK ? MK.M.saveLabel() : 'saved')}</span>}
       {/* marked so far and the average (one button to Insights), Quick mark and Setup: one stop in the Tab order */}
       <Rove class="mk-acts" role="toolbar" aria-label={t('mark.cmd_this')}>
@@ -681,7 +715,8 @@ export default function MarkScreen({ route, classes }) {
         {!solo && <StudentList batch={w.batch} cur={cur} onPick={pick} onReport={rep ? () => setRepList(true) : null} lf={lf} setLf={setLf} fold={fold} setFold={setFold} fm={fm} onHide={MK ? () => hideNames() : null} onShuffle={() => hideNames(true)} />}
         <div class="mk-mid" data-view-open={viewOpen ? '' : undefined}>
           {MK && <MK.Tools />}
-          <Paper batch={w.batch} cur={cur} zoom={zoom} ver={ver} FU={FU} ctl={spCtl} onSp={setSp} onZoom={zoomTo} onSetup={openSetup} order={order} zoomAnchor={zoomAnchor} />
+          <Paper batch={w.batch} cur={cur} zoom={zoom} ver={ver} FU={FU} ctl={spCtl} onSp={setSp} onZoom={zoomTo} onSetup={openSetup} order={order} zoomAnchor={zoomAnchor}
+            hidden={setupDlg?.k === 'qm' || setupDlg?.k === 'qb' || setupDlg?.k === 'sh' || cvDlg?.k === 'check'} />
           {FU && light && <FU.LightPanel onClose={() => setLight(false)} />}
           <button type="button" class="btn mk-view" aria-label={t('mark.view_tools')} title={t('mark.view_tools')}
             aria-expanded={String(viewOpen)} onClick={() => setViewOpen(!viewOpen)}>{t('mark.zoom', { n: Math.round(zoom * 100) })}</button>
@@ -693,7 +728,7 @@ export default function MarkScreen({ route, classes }) {
       </div>
       {Calc && MK && <Calc M={MK.M} onClose={() => setCalc(null)} />}
       {CV && cvDlg && cvDlg.k === 'anon' && <CV.AnonDialog ctx={cvCtx} onClose={() => setCvDlg(null)} onCheck={i => setCvDlg({ k: 'check', start: i, back: 'anon' })} />}
-      {rep && <rep.OpenedBar key={w.batch.id} onList={() => setRepList(true)} />}
+      {rep && <rep.OpenedBar key={w.batch.id} folded={noR} onList={() => setRepList(true)} />}
       {FU && carried && <FU.CarryBox onClose={() => setCarried(false)} />}
       {rep && repList && <rep.OpenedList onClose={() => setRepList(false)} onGo={pick} />}</>}
   </div>;

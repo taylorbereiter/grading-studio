@@ -125,7 +125,26 @@ const compare = (p, pages) => p.evaluate(async (png, pixels, pages) => {
   }
   return { now, was, extra: s.pages.map(q => q.file.path + '|' + q.idx).filter(k => !pages.some(w => w.key === k)) };
 }, png, pixels, pages);
-const nextReady = (p, i) => p.waitForFunction(i => { const M = window.__mark, s = M && M.state(); if (!(s && s.batch && s.cur === i && M.ready)) return false; const st = s.batch.students[i]; return s.pages.every(pg => st.files.includes(pg.file) && pg.canvas && pg.bmp); }, { timeout: 60000 }, i);
+async function nextReady(p, i) {
+  await p.waitForFunction(i => {
+    const M = window.__mark, s = M && M.state();
+    if (!(s && s.batch && s.cur === i && M.ready)) return false;
+    return s.pages.every(pg => s.batch.students[i].files.includes(pg.file) && pg.canvas && pg.s > 0);
+  }, { timeout: 60000 }, i);
+  // As in mainDrawn, a page below a long reading or Word file may not have
+  // pixels until it is in view. Still require every page to actually draw.
+  const count = await p.evaluate(() => __mark.state().pages.length);
+  for (let n = 0; n < count; n++) {
+    await p.evaluate(n => {
+      const pg = __mark.state().pages[n];
+      if (!pg.bmp) pg.canvas.scrollIntoView({ block: 'center' });
+    }, n);
+    await p.waitForFunction(n => {
+      const pg = __mark.state().pages[n];
+      return pg.bmp?.width > 0 && pg.canvas.width > 0;
+    }, { timeout: 15000 }, n);
+  }
+}
 
 test('work saved before saved-data versions (the legacy fixture) opens in the new app and every student draws as in the current app', async () => {
   const ctx = await browser.createBrowserContext(), errors = [];
@@ -659,7 +678,7 @@ test('the side pane: B opens it with the rubric in full, a file beside the other
   await ctx.close();
 });
 
-test('a tablet reaches the marks: the Stamp tool opens the menu where she taps, and a finger held still opens it too; a quick touch does not', async () => {
+test('a tablet reaches the marks: Stamp opens the menu where she taps, and a slow start with the pen stays a stroke', async () => {
   const ctx = await browser.createBrowserContext(), errors = [];
   const made = await page(ctx, errors);
   await made.goto(srv.url + 'blank'); await plant(made, gradingSeed());
@@ -680,14 +699,17 @@ test('a tablet reaches the marks: the Stamp tool opens the menu where she taps, 
   await press(p, '.mk-menu [data-sub="stick"]'); await press(p, '.mk-fly [data-mark="star"]');
   const st = (await marksOf(p, 0)).find(m => m.k === 'star'); assert.ok(st && Math.abs(st.x - 220) < 2 && Math.abs(st.y - 260) < 2, 'the sticker is where she tapped');
   assert.equal(await p.$eval('[data-tool="stamp"]', e => e.getAttribute('aria-pressed')), 'true', 'the Stamp tool stays in hand');
-  // the pen: a quick touch makes a dot and no menu; a finger held still opens the menu and leaves no mark
+  // the pen: neither a quick touch nor a pause before moving the pen opens a menu
   await p.keyboard.press('Escape'); await p.click('[data-tool="pen"]');
   const n0 = (await marksOf(p, 0)).length;
   { const q = await nextAt(p, 0, 300, 400); await p.touchscreen.touchStart(q.x, q.y); await p.touchscreen.touchEnd(); }
   await new Promise(r => setTimeout(r, 800)); assert.equal(await p.$('.mk-menu'), null, 'a quick touch opens nothing');
   const n1 = (await marksOf(p, 0)).length;
-  { const q = await nextAt(p, 0, 320, 420); await p.touchscreen.touchStart(q.x, q.y); await p.waitForSelector('.mk-menu', { timeout: 3000 }); await p.touchscreen.touchEnd(); }
-  assert.equal((await marksOf(p, 0)).length, n1, 'held still: the menu, and no mark');
+  { const q = await nextAt(p, 0, 320, 420); await p.touchscreen.touchStart(q.x, q.y);
+    await new Promise(r => setTimeout(r, 700));
+    assert.equal(await p.$('.mk-menu'), null);
+    await p.touchscreen.touchMove(q.x + 38, q.y + 6); await p.touchscreen.touchEnd(); }
+  assert.equal((await marksOf(p, 0)).length, n1 + 1, 'a stroke after a pause');
   assert.ok(n1 >= n0);
   assert.deepEqual(errors, []);
   await ctx.close();

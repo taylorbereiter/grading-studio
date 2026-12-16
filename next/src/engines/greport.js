@@ -1,7 +1,8 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import { batch, pages, tr, pdfjsLib, fflate, workerReady, noScore } from './gcore.js';
-import { viewable, nameWords, rosterMatch, batchClass, anonOn, shownName, SORT_STOP, one } from './gdraw.js';
+import { nameWords, rosterMatch, batchClass, anonOn, shownName, SORT_STOP, one } from './ganon.js';
+import { viewable } from './gdraw.js';
 import { hash, sameBytes, realType, isNotes } from './gopen.js';
 
 // src/app/media.js

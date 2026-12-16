@@ -51,6 +51,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:var(--t3)/1.5 var(--f);
 .tabover{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:40px;text-align:center;font-size:var(--t4,18px);color:#fff;background:rgba(10,14,20,.78)}
 .page{max-width:1440px;margin:0 auto;padding:32px 36px 64px;animation:vin var(--d2) var(--ease) both}
 .page.narrow{max-width:720px}
+body>main[role=alert]{display:grid;justify-items:center;align-content:center;gap:18px;min-height:100%;padding:24px;text-align:center;font-size:var(--t4)}
+body>main[role=alert] .btn{min-height:44px}
 @keyframes vin{from{opacity:0}}
 .ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:4px 0 22px}
 .ph h1{font-size:var(--t6);font-weight:600;letter-spacing:-.022em;margin:0;outline:none}

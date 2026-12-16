@@ -8044,6 +8044,15 @@ pg.bmp = bmp;
 draw(pg);
 }
 function draw(pg, live, part) {
+if (anonOn() && !pg.covers) {
+const c = pg.canvas;
+if (c && c.width && c.height) {
+const ctx = c.getContext('2d');
+ctx.setTransform(1, 0, 0, 1, 0, 0);
+ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+}
+return;
+}
 if (!pg.bmp) return;
 const c = pg.canvas, ctx = c.getContext('2d'), k = c.width / (pg.W + pg.side);
 ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -10281,7 +10290,7 @@ const scrubMarks = (marks, rx) => marks.map(m => m.text != null ? { ...m, text: 
 const scoreWordsOnly = t => { const g = parseGrade(t, false); if (!g || g.at == null) return false; return /^[\s:=\-–,.()]*(?:total|score|grade|points?|pts|marks?|final)?[\s:=\-–,.()]*$/i.test(t.slice(0, g.at) + t.slice(g.at + g.len).replace(/^\s*(?:points?|pts)\b/i, '')); };
 const isScoreMark = m => (m.t === 'stamp' && m.k === 'score') || (m.t === 'text' && !!m.qz) || ((m.t === 'text' || m.t === 'note') && !m.qza && m.text != null && String(m.text).trim().length <= 40 && scoreWordsOnly(String(m.text).trim()));
 const scoreOffHides = m => isScoreMark(m) || (m.t === 'stamp' && m.k === 'crit');
-async function sharePage(st, f, js, p, scale, rx, opts, look) {
+async function sharePage(st, f, js, p, scale, rx, opts, look, preview) {
 const page = await js.getPage(p + 1);
 const vp = vpRot(f, p, page, 1), W = vp.width, H = vp.height;
 let marks = look && look.bare ? [] : scrubMarks(marksMine(f.marks[p] || [], f, st).concat((f.kami && f.kami[p] && f.kami[p].notes) || []), rx);
@@ -10289,8 +10298,11 @@ if (look && look.noScore) marks = marks.filter(m => !scoreOffHides(m));
 const side = marks.some(m => m.t === 'note') ? sideFor(W) : 0;
 const c = document.createElement('canvas');
 c.width = Math.ceil((W + side) * scale); c.height = Math.ceil(H * scale);
+try {
 const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-await page.render({ canvasContext: ctx, ...vpDraw(f, p, page, scale), annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
+const task = page.render({ canvasContext: ctx, ...vpDraw(f, p, page, scale), annotationMode: pdfjsLib.AnnotationMode.ENABLE });
+if (preview) preview.track(task, c);
+await task.promise;
 if (look && look.light) { const L = lightForPage(st, f, p); if (L) lightCanvas(ctx, Math.ceil(W * scale), c.height, L); }
 scanClip(ctx, f, p, W * scale, c.width, c.height);
 ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -10298,8 +10310,9 @@ drawMarks(ctx, marks, W, H, side, null);
 const auto = keptCovers(await autoCovers(page, vp, rx, skewXf(f, p, vp), opts), f.path, p, W, H), covers = auto.concat(ownCovers(f.path, p, W, H));
 ctx.fillStyle = '#111';
 for (const r of covers) ctx.fillRect(r.x, r.y, r.w, r.h);
-page.cleanup();
 return { c, W, H, side, covers, gone: auto.gone };
+} catch (e) { c.width = c.height = 0; throw e; }
+finally { page.cleanup(); }
 }
 const shareDocs = (st, all) => layoutOf(st).filter(d => all || docIn(st, d)).map(d => ({ ...d, pages: d.pages.filter(([path]) => { const f = fileByPath(st, path); return f && !f.virtual && viewable(f); }) })).filter(d => d.pages.length);
 
@@ -13078,9 +13091,9 @@ const o = navOrder(), p = o.indexOf(cur) + d;
 if (p >= 0 && p < o.length) openStudent(o[p]);
 }
 const anonRx = st => coverRx(st);
-async function anonCovers(st, pg) {
+async function anonCovers(st, pg, required) {
 try { const vp = vpRot(pg.file, pg.idx, pg.page, 1); return keptCovers(await autoCovers(pg.page, vp, anonRx(st), skewXf(pg.file, pg.idx, vp)), pg.file.path, pg.idx, pg.W, pg.H).concat(ownCovers(pg.file.path, pg.idx, pg.W, pg.H)); }
-catch { return ownCovers(pg.file.path, pg.idx, pg.W, pg.H); }
+catch (e) { if (required) throw e; return ownCovers(pg.file.path, pg.idx, pg.W, pg.H); }
 }
 async function anonPaint(ctx, st, f, p, page, vp, turned) {
 let cs = [];
@@ -13375,6 +13388,7 @@ function lightAuto(pg) {
 const b = pg.bmp, s = Math.min(1, 400 / b.width), c = document.createElement('canvas'); c.width = Math.round(b.width * s); c.height = Math.round(b.height * s);
 const x = c.getContext('2d'); x.drawImage(b, 0, 0, c.width, c.height);
 const d = x.getImageData(0, 0, c.width, c.height).data, h = new Uint32Array(256); let n = 0;
+c.width = c.height = 0;
 for (let i = 0; i < d.length; i += 4) { h[Math.round(d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11)]++; n++; }
 const pct = p => { let a = 0; for (let v = 0; v < 256; v++) { a += h[v]; if (a >= n * p) return v / 255; } return 1; };
 const lo = pct(.002), hi = pct(.5);
@@ -15250,12 +15264,13 @@ if (!hls.length) return;
 if (hls.length === 1) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; fillHl(ctx, hls[0]); ctx.restore(); return; }
 const cw = ctx.canvas.width, ch = ctx.canvas.height;
 if (!hlSheet) hlSheet = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(cw, ch) : document.createElement('canvas');
-if (hlSheet.width !== cw || hlSheet.height !== ch) { hlSheet.width = cw; hlSheet.height = ch; }
+if (hlSheet.width !== cw || hlSheet.height !== ch) { hlSheet.width = hlSheet.height = 0; hlSheet.width = cw; hlSheet.height = ch; }
 const hc = hlSheet.getContext('2d');
 hc.setTransform(1, 0, 0, 1, 0, 0); hc.clearRect(0, 0, cw, ch);
 hc.setTransform(ctx.getTransform());
 for (const m of hls) fillHl(hc, m);
 ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(hlSheet, 0, 0); ctx.restore();
+if (!ctx.canvas.isConnected) hlSheet.width = hlSheet.height = 0;
 }
 const rectBox = rs => { const x = Math.min(...rs.map(r => r.x)), y = Math.min(...rs.map(r => r.y)); return { x, y, w: r1(Math.max(...rs.map(r => r.x + r.w)) - x), h: r1(Math.max(...rs.map(r => r.y + r.h)) - y) }; };
 function moveExtras(m, dx, dy) {
@@ -23213,18 +23228,24 @@ const [path, p] = quizPages(st)[q.n] || [], f = path && fileByPath(st, path), L 
 return st.key + '|' + q.id + '|' + [q.n, q.x, q.y, q.w, q.h].join(',') + '|' + qzShift(st, q.n).join(',') + '|' + [q.mx, q.my, batch.quiz.side, qzOwn(st, q)].join(',') + '|' +
 (L ? JSON.stringify(L) : '') + '|' + (f ? rotOf(f, p) + ',' + skewOf(f, p) : '');
 }
-async function qzPage(st, n, wide = 1600) {
+async function qzPage(st, n, wide = 1600, preview) {
 const [path, p] = quizPages(st)[n] || [];
 const f = path && fileByPath(st, path);
 if (!f) return null;
 await workerReady;
-const js = await qzDoc(f), page = await js.getPage(p + 1), v1 = vpRot(f, p, page, 1), k = wide / v1.width;
+const js = await qzDoc(f), page = await js.getPage(p + 1), v1 = vpRot(f, p, page, 1);
+const width = typeof wide === 'function' ? wide({ W: v1.width, H: v1.height }, 1600) : wide;
+const k = width / v1.width;
 const c = document.createElement('canvas'); c.width = Math.ceil(v1.width * k); c.height = Math.ceil(v1.height * k);
+try {
 const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-await page.render({ canvasContext: ctx, ...vpDraw(f, p, page, k), annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
-page.cleanup();
+const task = page.render({ canvasContext: ctx, ...vpDraw(f, p, page, k), annotationMode: pdfjsLib.AnnotationMode.ENABLE });
+if (preview) preview.track(task, c);
+await task.promise;
 qzSize.set(st.key + '|' + n, { W: v1.width, H: v1.height });
 return { c, W: v1.width, H: v1.height, f, p };
+} catch (e) { c.width = c.height = 0; throw e; }
+finally { page.cleanup(); }
 }
 function qzRect(st, q) {
 const [dx, dy] = qzShift(st, q.n), sz = qzSz(st, q.n), s = qzSpot(st, q, sz), ex = 30 / sz.W, ey = 14 / sz.H;
@@ -23232,30 +23253,33 @@ const x0 = clamp(Math.min(q.x + dx - QZ_PAD, s.x - ex), 0, 1), y0 = clamp(Math.m
 const x1 = clamp(Math.max(q.x + dx + q.w + QZ_PAD, s.x + ex), 0, 1), y1 = clamp(Math.max(q.y + dy + q.h + QZ_PAD, s.y + ey), 0, 1);
 return { x: x0, y: y0, w: Math.max(0.001, x1 - x0), h: Math.max(0.001, y1 - y0) };
 }
-function qzCut(st, n) {
+function qzCut(st, n, widthForPage) {
 const run = qzQueue.then(async () => {
 const want = batch.quiz.qs.filter(q => q.n === n && !qzCrops.has(qzCropKey(st, q)));
 if (!want.length) return;
 let pg;
-try { pg = await qzPage(st, n); } catch (e) { console.error(e); return; }
+try { pg = await qzPage(st, n, widthForPage); } catch (e) { console.error(e); return; }
 if (!pg) return;
+try {
 const L = lightForPage(st, pg.f, pg.p);
 for (const q of want) {
 const r = qzRect(st, q), sx = Math.round(r.x * pg.c.width), sy = Math.round(r.y * pg.c.height), sw = Math.max(1, Math.round(r.w * pg.c.width)), sh = Math.max(1, Math.round(r.h * pg.c.height));
 const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+try {
 const ctx = c.getContext('2d'); ctx.drawImage(pg.c, sx, sy, sw, sh, 0, 0, sw, sh);
 if (L) lightCanvas(ctx, sw, sh, L);
 const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.86));
 if (blob) qzCrops.set(qzCropKey(st, q), { url: URL.createObjectURL(blob), r });
+} finally { c.width = c.height = 0; }
 }
-pg.c.width = pg.c.height = 0;
+} finally { pg.c.width = pg.c.height = 0; }
 });
 qzQueue = run.catch(() => {});
 return run;
 }
-async function qzCrop(st, q) {
+async function qzCrop(st, q, widthForPage) {
 const k = qzCropKey(st, q);
-if (!qzCrops.has(k)) await qzCut(st, q.n);
+if (!qzCrops.has(k)) await qzCut(st, q.n, widthForPage);
 return qzCrops.get(k) || null;
 }
 async function qzPageSize(st, n) {
@@ -35170,24 +35194,41 @@ const stpNum = (v, lo, hi) => { const n = typeof v === 'string' && v.trim() !== 
 const STP_STUDENT = /^(students?|student_?(names|list|data|info)|rosters?|class_?lists?|pupils?|learners?|names|scores?|marks|results|gradebook_?(scores|entries)|seating|seats|attendance_?(records?|days|log)|absences|report_?comments|emails?)$/i;
 const stpCount = v => Array.isArray(v) ? v.length : stpObj(v) ? Object.keys(v).length : v == null || v === '' ? 0 : 1;
 
-/* ---- text to JSON: the block may arrive inside an assistant's reply, in a code fence, with curly quotes ---- */
+/* ---- text to JSON: the block may arrive inside an assistant's reply, in a code fence, with curly quotes, or in a Markdown
+   file (.md) the teacher chose: prose, headings and other code blocks around one fenced block that holds the setup. ---- */
+function stpCloseAt(s, i) {
+  let d = 0, q = false;
+  for (let k = i; k < s.length; k++) {
+    const c = s[k];
+    if (q) { if (c === '\\') k++; else if (c === '"' || c === '\u201d') q = false; continue; }
+    if (c === '"' || c === '\u201c') q = true;
+    else if (c === '{') d++;
+    else if (c === '}' && --d === 0) return k + 1;
+  }
+  return -1;
+}
 function stpParse(text) {
-  text = String(text || '');
+  text = String(text || '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
   if (!text.trim()) return { err: 'Nothing to read yet. Paste the setup text first.' };
   if (text.length > STP_MAX) return { err: 'That is too long to be a setup. A setup is a few pages of text at most.' };
-  const tries = [];
-  for (const m of text.matchAll(/```[a-zA-Z0-9]*\s*\n?([\s\S]*?)```/g)) tries.push(m[1]);
-  const a = text.indexOf('{'), b = text.lastIndexOf('}');
-  if (a >= 0 && b > a) tries.push(text.slice(a, b + 1));
-  const loose = s => s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/,(\s*[}\]])/g, '$1');
+  const tries = [], one = t => { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) tries.push(t.slice(a, b + 1)); };
+  for (const m of text.matchAll(/["\u201c]gradingStudioSetup["\u201d]/g)) {
+    for (let i = text.lastIndexOf('{', m.index), n = 0; i >= 0 && n < 40; i = text.lastIndexOf('{', i - 1), n++) {
+      const e = stpCloseAt(text, i); if (e > m.index) { tries.push(text.slice(i, e)); break; }
+    }
+  }
+  for (const m of text.matchAll(/^[ \t]*(`{3,}|~{3,})[^\n]*\n([\s\S]*?)^[ \t]*\1[ \t]*$/gm)) one(m[2]);
+  for (const m of text.matchAll(/```[a-zA-Z0-9]*\s*\n?([\s\S]*?)```/g)) one(m[1]);
+  one(text);
+  const loose = s => s.replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/,(\s*[}\]])/g, '$1');
   let seen = false;
   for (const t of tries) for (const s of [t, loose(t)]) {
-    let j; try { j = JSON.parse(s.slice(s.indexOf('{'))); } catch { continue; }
+    let j; try { j = JSON.parse(s); } catch { continue; }
     if (!stpObj(j)) continue;
     seen = true;
     if (j.gradingStudioSetup != null) return { j };
   }
-  return { err: seen ? 'That text isn’t a Grading Studio setup: it has no "gradingStudioSetup" line. Ask your assistant for the setup block again, using the prompt above.' : 'No setup found in that text. A setup starts with { and ends with }. If your assistant cut it short, ask it for the whole block again.' };
+  return { err: seen ? 'That text isn\u2019t a Grading Studio setup: it has no "gradingStudioSetup" line. Ask your assistant for the setup block again, using the prompt above.' : 'No setup found in that text. A setup starts with { and ends with }. If your assistant cut it short, ask it for the whole block again.' };
 }
 
 /* ---- JSON to a tidy setup: only what is known is read, and everything is cut to size ---- */
@@ -35787,7 +35828,7 @@ RULES
 2. Start from what you already know about me: this conversation, your memory of earlier ones, and any files or notes I have shared. Do not ask me for something you already know.
 3. Then ask me only for what is missing, two or three questions at a time, in plain words. If I say "skip" or don't know, leave that part out. Every part is optional.
 4. Never invent or guess a date, a time, a weight or a boundary. Leave out what you don't know: the app keeps its own setting for anything missing.
-5. When you have what you need, tell me in a few plain sentences what the setup says and ask if it is right. After I agree, reply with the setup as ONE code block of JSON, with nothing after it.
+5. When you have what you need, tell me in a few plain sentences what the setup says and ask if it is right. After I agree, reply with the setup as ONE code block of JSON, with nothing after it. If you can make files, you may give it instead as a Markdown file (.md) that I upload: any headings and notes you like, and the same ONE code block of JSON, marked json, with no other code block of JSON in the file.
 
 WHAT TO FIND OUT
 - My classes: each one's name as I want to see it, the days and times it meets, and its page in my school's system if I have the link. Give two sections of the same course the same "course" (like "English 12"): they share a lesson deck and are linked, so an assignment and its strong examples can be shared between them.
@@ -35884,7 +35925,7 @@ function stpSetRender(sec) {
     '<ol class="stpsteps"><li><div><b>Copy the prompt and paste it into your assistant.</b><span>Claude, ChatGPT, Gemini or another. It uses what it already knows about your teaching, asks about the rest, and is told to leave students out.</span><p><button class="btn sm primary" data-stpprompt>Copy the prompt</button><button class="btn sm ghost" data-stpsee>Read it first</button></p></div></li>' +
     '<li><div><b>Paste what it gives you here.</b><span>The whole reply is fine. You see what would change before anything does.</span>' +
     '<textarea id="stpText" class="big stptext" spellcheck="false" aria-label="Setup text from your assistant" placeholder="{ &quot;gradingStudioSetup&quot;: 1, … }"></textarea>' +
-    '<p><button class="btn sm primary" data-stpcheck>Check it</button><button class="btn sm" data-stpfile>Choose a file…</button><input type="file" id="stpFile" accept=".json,.txt,application/json,text/plain" hidden><span class="muted stperr" id="stpErr" role="status"></span></p></div></li></ol>' +
+    '<p><button class="btn sm primary" data-stpcheck>Check it</button><button class="btn sm" data-stpfile>Choose a file…</button><input type="file" id="stpFile" accept=".md,.markdown,.json,.txt,text/markdown,application/json,text/plain" hidden><span class="muted stperr" id="stpErr" role="status"></span></p></div></li></ol>' +
     (U ? '<p class="setp stpundo">A setup came in ' + esc(new Date(U.t).toLocaleString(LANG_LOCALE, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '. <button class="link" data-stpundo>Undo it</button></p>' : ''));
   put('#setSetupOut', '<div class="lhead"><h2>Copy my setup out</h2><span class="muted">For a colleague to start from, or for your assistant to change and hand back.</span><span class="sp"></span><button class="btn sm" data-stpcopy>Copy my setup</button><button class="btn sm" data-stpsave>Save as a file</button></div>' +
     '<p class="muted setp">Classes by name, meeting times, the calendar, terms, what a grade is made of, how you grade, saved rubrics, saved comments and learning goals. Never a student’s name, a paper, a score or a comment on a paper.</p>');

@@ -17,13 +17,29 @@ const IDX = new WeakMap();
 function idxOf(p) {
   if (!p || typeof p !== 'object') return null;
   let x = IDX.get(p); if (x) return x;
-  const s = new Map(), o = new Map(), c = new Map();
+  const s = new Map(), o = new Map(), c = new Map(), m = [[], [], [], [], [], [], []], evExact = new Map(), evRange = [];
   for (const l of (p.lessons || [])) if (Array.isArray(l.slots)) for (const t of l.slots) {
     const k = t.classId + '\0' + t.date, a = s.get(k); if (!a) s.set(k, [l]); else if (!a.includes(l)) a.push(l);
   }
   for (const d of (p.setup?.daysOff || [])) if (d?.date && !o.has(d.date)) o.set(d.date, d);
-  for (const k of (p.setup?.classes || [])) if (k && k.id != null) c.set(String(k.id), k);
-  return IDX.set(p, x = { s, o, c }), x;
+  for (const k of (p.setup?.classes || [])) {
+    if (!k) continue;
+    if (k.id != null) c.set(String(k.id), k);
+    for (const mt of (k.meets || [])) {
+      if (!mt) continue;
+      const d = +mt.dow;
+      if (Number.isInteger(d) && d >= 0 && d <= 6) m[d].push({ c: k, m: mt });
+    }
+  }
+  for (const a of m) a.sort((a, b) => (a.m.start || '').localeCompare(b.m.start || ''));
+  const evs = p.setup?.events || [];
+  for (let i = 0; i < evs.length; i++) {
+    const e = evs[i];
+    if (!e) continue;
+    if (e.to) evRange.push({ e, i });
+    else if (e.date) { const a = evExact.get(e.date); if (a) a.push({ e, i }); else evExact.set(e.date, [{ e, i }]); }
+  }
+  return IDX.set(p, x = { s, o, c, m, evExact, evRange }), x;
 }
 // The lessons on a class's period. A lesson planned for two sections is in both.
 export const lessonsOn = (p, classId, day) => (idxOf(p)?.s.get(classId + '\0' + day) || []).slice();
@@ -39,9 +55,27 @@ export const arrived = l => !!l && (!!l.pending || l.status === 'review');
 export const STATE_LINE = { taught: 'plan.taught', ready: 'plan.ready', draft: 'plan.draft', none: 'plan.not_planned' };
 
 // The periods on a day: [{ c, m, date }] in time order, none on a day off (src/planner/lessons.js meetingsOn).
-export function periods(p, day) { return p && p.setup ? engine(p).meetingsOn(day) : []; }
+export function periods(p, day) {
+  const x = idxOf(p);
+  if (!x || !p.setup || x.o.has(day)) return [];
+  const a = x.m[at(day).getDay()];
+  return a ? a.map(({ c, m }) => ({ c, m, date: day })) : [];
+}
 export const dayOff = (p, day) => idxOf(p)?.o.get(day) || null;
-export const eventsOn = (p, day) => ((p && p.setup && p.setup.events) || []).filter(e => e && (e.date === day || (e.to && e.date <= day && day <= e.to)));
+export function eventsOn(p, day) {
+  const x = idxOf(p); if (!x) return [];
+  const a = x.evExact.get(day);
+  if (!x.evRange.length) return a ? a.map(v => v.e) : [];
+  const r = x.evRange.filter(({ e }) => e.date === day || (e.date <= day && day <= e.to));
+  if (!a || !a.length) return r.map(v => v.e);
+  if (!r.length) return a.map(v => v.e);
+  const out = [];
+  let ia = 0, ir = 0;
+  while (ia < a.length && ir < r.length) out.push(a[ia].i < r[ir].i ? a[ia++].e : r[ir++].e);
+  while (ia < a.length) out.push(a[ia++].e);
+  while (ir < r.length) out.push(r[ir++].e);
+  return out;
+}
 export const classOf = (p, id) => idxOf(p)?.c.get(String(id)) || null;
 
 // A new lesson in an empty period, and on the other section's matching period that week when it shares the course

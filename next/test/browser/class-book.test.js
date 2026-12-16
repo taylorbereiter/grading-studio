@@ -414,6 +414,25 @@ test('Grades tab keyboard run: typing, moving, missing, clearing, Escape and pas
   await ctx.close();
 });
 
+test('Grades tab: clicking a feedback-only cell does not bounce focus back when focusing another cell', async () => {
+  const ctx = await browser.createBrowserContext(), errors = [];
+  const p = await page(ctx, errors);
+  await p.goto(srv.url + 'blank'); await plant(p, bookSeed());
+  await p.goto(srv.url + 'next/#/class/c1/grades');
+  await p.waitForSelector('table.book[data-term="t1"] td[data-bked="i11"]', { timeout: 60000 });
+  const N = (await libOf(p)).classes[0].names;
+  const fbSel = 'td[data-bked="i11"][data-bkn="' + N[0] + '"]';
+  await p.click(fbSel);
+  await waitS(p, 'i11', N[0], 's => s && s.fb === false');
+  await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await focusCell(p, 'i7', N[1]);
+  await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const now = await active(p);
+  assert.deepEqual(now, ['i7', N[1], 'TD'], 'focus stayed on the second cell instead of bouncing back to the toggled cell');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 // IB classes (brief: MYP/DP and the class Grading dialog): the class turned to MYP in How this class is graded, a task's levels
 // typed in, the best-fit levels set from the keys of the fit box, and the current app works out the same total and grade; then the
 // class turned to DP with its own component weight, a predicted grade set, and the current app reads the same 1 to 7 and prediction.

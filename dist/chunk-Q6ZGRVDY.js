@@ -1,0 +1,1 @@
+var e={direct:!1,at:0,close:!1},s=new Set;function o(t,c,n=e.close){t===e.direct&&c===e.at&&n===e.close||(e={direct:t,at:c,close:n},s.forEach(r=>r(e)))}var a=t=>o(t,e.at),l=()=>o(e.direct,Date.now()),d=t=>o(e.direct,e.at,t),i=()=>o(!1,0,!1),u=()=>e;function f(t){return s.add(t),t(e),()=>s.delete(t)}export{a,l as b,d as c,i as d,u as e,f};

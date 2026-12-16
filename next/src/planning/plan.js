@@ -56,3 +56,4 @@ export function timetableClass(p, name) { const k = nameKey(name); return ((p &&
 export const lessonBlob = id => kv.get('file:' + id).catch(() => null);
 export const plannerKv = key => kv.get(key).catch(() => null);
 export const lessonVersions = id => kv.get('ver:' + id).then(v => Array.isArray(v) ? v : [], () => []);
+export const loadPlanPptx = () => import('../engines/planpptx.js');

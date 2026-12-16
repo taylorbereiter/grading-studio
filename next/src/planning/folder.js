@@ -25,7 +25,7 @@ export async function plannerFolder({ strict = false } = {}) {
 export async function writeLessonFile(l, f, previous) {
   if (!f) return 'none';
   if (!f.ok) { l._sync = 1; return 'later'; }
-  const { lessonForFile, fileBase, b64ToU8 } = await import('../engines/planner.js');
+  const { lessonForFile, fileBase, b64ToU8 } = await import('../engines/planbase.js');
   const imgs = new Map(), data = lessonForFile(l, imgs), name = fileBase(l) + '.lesson.json';
   if (imgs.size) { const idir = await f.dir.getDirectoryHandle('images', { create: true }); for (const [p, src] of imgs) { try { await idir.getFileHandle(p.slice(7)); } catch { await writeFile(idir, p.slice(7), b64ToU8(src.split(',')[1])); } } }
   const { writeRecordFile } = await import('./folder-file.js');

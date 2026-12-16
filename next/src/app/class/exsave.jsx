@@ -8,7 +8,9 @@ import { useState, useEffect, useRef } from 'preact/hooks';
 import { Button, Segmented, Switch, Select, TextInput, Dialog, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { state, pdfjsLib, workerReady, quizMarks } from '../../engines/gcore.js';
-import { batchClass, viewBytes, vpRot } from '../../engines/gdraw.js';
+import { batchClass, viewBytes, vpRot, sideFor } from '../../engines/gdraw.js';
+import { displayScale, validBox } from '../mark/canvas.js';
+import { paperPreviews } from '../mark/previews.js';
 import { sharePage, shareOpts, classCommon, wordPagesPdf, nameFreeText, shareState, sameSpot } from '../../engines/gexport.js';
 import { boxKey } from '../../engines/gopen.js';
 import { quizLabel } from '../../engines/gquiz.js';
@@ -16,6 +18,7 @@ import * as X from '../../engines/gex.js';
 import { exampleRecords } from '../../students/index.js';
 import { keepExample, dropExample } from '../../students/write.js';
 import { go } from '../router.js';
+import { exampleWork } from '../openwork.js';
 import { tagsOf, exTags } from './examples.jsx';
 import './lines.js';
 
@@ -71,10 +74,10 @@ export async function keepAnswer(st, q, qi, shut) {
 
 /* Use as an example: the whole paper or part of a page */
 export function useExample(st, redo) { return mount(close => <UseExample st={st} redo={redo} onClose={close} />); }
-// Make again from the paper, from Library > Examples: only while that download is open here, and the student is in it.
+// Check again in case a newer copy arrived while the menu was open.
 export function redoTarget(r) {
   const { batch } = state();
-  if (!batch || r.watch || r.kind === 'answer' || r.kind === 'shot' || r.work !== batch.id || !r.from) return null;
+  if (!batch || r.watch || r.kind === 'answer' || r.kind === 'shot' || r.work !== batch.id || r.work !== exampleWork() || !r.from) return null;
   return batch.students.find(s => s.key === r.from.key) || null;
 }
 
@@ -92,7 +95,7 @@ async function expand(items, docs) {
   return out;
 }
 const docOf = (it, docs) => { if (!docs.has(it.path)) docs.set(it.path, (async () => pdfjsLib.getDocument({ data: (await viewBytes(it.f)).slice(), isEvalSupported: false }).promise)()); return docs.get(it.path); };
-const pageAt = (st, it, docs, scale, look) => docOf(it, docs).then(js => sharePage(st, it.f, js, it.p, scale, X.coverRx(st), shareOpts(st), { bare: !look.marks, light: true, noScore: !look.score }));
+const pageAt = (st, it, docs, scale, look, preview) => docOf(it, docs).then(js => sharePage(st, it.f, js, it.p, scale, X.coverRx(st), shareOpts(st), { bare: !look.marks, light: true, noScore: !look.score }, preview));
 
 // The whole paper kept as an example with nothing on screen, the way Use as an example keeps it (src/sample.js sampleExample): for the
 // sample builder. o: { marks, score, why, row }.
@@ -118,33 +121,48 @@ function UseExample({ st, redo, onClose }) {
   const rows = setup && setup.mode === 'rubric' ? (setup.criteria || []).filter(c => String(c || '').trim() && !/^Criterion \d+$/.test(c)) : [];
   useEffect(() => { let live = true; (async () => { try { await workerReady; await classCommon(); const l = await expand(X.exItems(st), docs.current); if (live) setItems(l); } catch (e) { console.error(e); if (live) setErr(String(e.message || e)); } })();
     return () => { live = false; for (const d of docs.current.values()) d.then(x => x.destroy(), () => {}); }; }, []);
-  // the pages, drawn again when a switch changes
+  // Count names on every page, including ones that haven't been on screen.
+  // Only the visible previews need pictures. Save below always uses the PDF.
   useEffect(() => {
-    if (!items || !wrap.current) return; let live = true;
-    (async () => { const cells = wrap.current.querySelectorAll('[data-espg]');
-      for (let k = 0; k < items.length && live; k++) {
-        const cell = cells[k]; if (!cell) continue;
-        const sc = Math.min(3, Math.max(240, cell.clientWidth || 360) * 1.25 / 612) * (window.devicePixelRatio || 1);
-        const r = await pageAt(st, items[k], docs.current, sc, { marks, score });
-        if (!live) { r.c.width = 0; return; }
-        if (k === 0) X.exScoreOn(r.c, X.exScoreTop({ score, marks, kind, items, st }, kind === 'part' ? [0] : items.map((_, j) => j)));
-        // where a cover she took off was: a dashed outline, so she can put it back
-        if (r.gone.length) { const g = r.c.getContext('2d'); g.save(); g.setTransform(sc, 0, 0, sc, 0, 0); g.strokeStyle = '#1F6FB2'; g.lineWidth = 1.5 / sc; g.setLineDash([5 / sc, 3 / sc]); for (const q of r.gone) g.strokeRect(q.x, q.y, q.w, q.h); g.restore(); }
-        shown.current[k] = { W: r.W, H: r.H, side: r.side, covers: r.covers, gone: r.gone };
-        const old = cell.querySelector('canvas'); if (old) { old.replaceWith(r.c); old.width = 0; } else cell.prepend(r.c);
+    if (!items || !wrap.current) return;
+    const cells = wrap.current.querySelectorAll('[data-espic]'), stops = [];
+    let live = true, count = 0, counted = false, painted = false;
+    const report = () => { if (live && counted && painted) setNamed(count); };
+    const failed = () => { if (live) setErr(t('class.es_cant_draw')); };
+    (async () => {
+      for (const [k, it] of items.entries()) {
+        const cell = cells[k], js = await docOf(it, docs.current), pg = await js.getPage(it.p + 1);
+        const { width: W, height: H } = vpRot(it.f, it.p, pg, 1);
+        count += groups(await X.exCovers(st, it.f, pg, it.p));
+        if (!live) return;
+        cell.style.aspectRatio = W + '/' + H;
+        stops.push(paperPreviews.watch(cell, async (limit, request) => {
+          const desired = Math.min(3, Math.max(240, cell.clientWidth || 360) * 1.25 / 612) * (window.devicePixelRatio || 1);
+          const sc = displayScale(W + (marks ? sideFor(W) : 0), H, desired, limit);
+          const r = await pageAt(st, it, docs.current, sc, { marks, score }, request);
+          if (!live || !r.c.width) return r.c;
+          if (k === 0) X.exScoreOn(r.c, X.exScoreTop({ score, marks, kind, items, st }, kind === 'part' ? [0] : items.map((_, j) => j)));
+          // Where a cover was taken off, so she can put it back.
+          if (r.gone.length) { const g = r.c.getContext('2d'); g.save(); g.setTransform(sc, 0, 0, sc, 0, 0); g.strokeStyle = '#1F6FB2'; g.lineWidth = 1.5 / sc; g.setLineDash([5 / sc, 3 / sc]); for (const q of r.gone) g.strokeRect(q.x, q.y, q.w, q.h); g.restore(); }
+          cell.style.aspectRatio = (W + r.side) + '/' + H;
+          shown.current[k] = { W, H, side: r.side, covers: r.covers, gone: r.gone };
+          painted = true; report();
+          return r.c;
+        }, failed));
       }
-      // closing the dialog mid-draw destroys the documents (the effect above), and pdf.js then rejects the page being drawn with
-      // RenderingCancelledException: that is the closing, not an error
-      if (live) setNamed(shown.current.reduce((a, x) => a + (x ? groups(x.covers) : 0), 0)); })().catch(e => live && console.error(e));
-    return () => { live = false; };
-  }, [items, marks, score, kind, cv]);
+      counted = true; report();
+    })().catch(e => { if (live) { console.error(e); failed(); } });
+    return () => { live = false; for (const stop of stops) stop(); };
+  }, [items, marks, score, score && kind, cv]);
   // a cover drawn by hand goes with the paper's other covers (shareState boxes), so it is there in Check the covers too; a click on a
   // cover takes it off, and on the dashed outline of one taken off puts it back (src/examples.js exuBind, exuToggle)
   const covered = () => { state().saveSoon(); setCv(v => v + 1); };
   const addCover = (k, b) => {
     const s = shown.current[k], it = items[k]; if (!s) return;
     const TW = s.W + s.side, x0 = Math.min(b.x * TW, s.W) / s.W, x1 = Math.min((b.x + b.w) * TW, s.W) / s.W; if (x1 - x0 < 0.002) return;
-    const sh = shareState(); (sh.boxes[boxKey(it.f.path, it.p)] ||= []).push([R4(x0), b.y, R4(x1 - x0), b.h]); covered();
+    const box = [R4(x0), b.y, R4(x1 - x0), b.h];
+    if (!validBox(box)) return;
+    const sh = shareState(); (sh.boxes[boxKey(it.f.path, it.p)] ||= []).push(box); covered();
   };
   const toggle = (k, fx, fy) => {
     const s = shown.current[k], it = items[k]; if (!s) return;
@@ -152,7 +170,11 @@ function UseExample({ st, redo, onClose }) {
     const inside = q => x >= q.x - 2 && x <= q.x + q.w + 2 && y >= q.y - 2 && y <= q.y + q.h + 2;
     const hit = s.covers.filter(inside).sort((a, b) => a.w * a.h - b.w * b.h)[0];
     if (hit && hit.own) { const own = sh.boxes[key] || [], at = own.findIndex(b => Math.abs(b[0] * s.W - hit.x) < 1 && Math.abs(b[1] * s.H - hit.y) < 1); if (at >= 0) own.splice(at, 1); if (!own.length) delete sh.boxes[key]; }
-    else if (hit) (sh.off ||= {})[key] = [...(sh.off[key] || []), [hit.x / s.W, hit.y / s.H, hit.w / s.W, hit.h / s.H].map(R4)];
+    else if (hit) {
+      const box = [hit.x / s.W, hit.y / s.H, hit.w / s.W, hit.h / s.H].map(R4);
+      if (!validBox(box)) return;
+      (sh.off ||= {})[key] = [...(sh.off[key] || []), box];
+    }
     else { const g = s.gone.find(inside); if (!g) return; const off = (sh.off || {})[key] || [], at = off.findIndex(b => sameSpot(g, b, s.W, s.H)); if (at >= 0) off.splice(at, 1); if (!off.length && sh.off) delete sh.off[key]; }
     covered();
   };
@@ -173,7 +195,7 @@ function UseExample({ st, redo, onClose }) {
         const it = items[k], js = await docOf(it, docs.current), v1 = vpRot(it.f, it.p, await js.getPage(it.p + 1), 1);
         const r = await pageAt(st, it, docs.current, Math.min(4, (kind === 'part' ? 2400 : 1600) / v1.width), { marks, score });
         let c = r.c;
-        if (kind === 'part') { const sx = Math.round(part.x * c.width), sy = Math.round(part.y * c.height), sw = Math.max(1, Math.round(part.w * c.width)), sh = Math.max(1, Math.round(part.h * c.height)); const o = document.createElement('canvas'); o.width = sw; o.height = sh; o.getContext('2d').drawImage(c, sx, sy, sw, sh, 0, 0, sw, sh); c.width = 0; c = o; }
+        if (kind === 'part') { const sx = Math.round(part.x * c.width), sy = Math.round(part.y * c.height), sw = Math.max(1, Math.round(part.w * c.width)), sh = Math.max(1, Math.round(part.h * c.height)); const o = document.createElement('canvas'); o.width = sw; o.height = sh; o.getContext('2d').drawImage(c, sx, sy, sw, sh, 0, 0, sw, sh); c.width = c.height = 0; c = o; }
         if (sc && !blobs.length) X.exScoreOn(c, sc);
         blobs.push(await X.exJpg(c)); pages.push({ w: c.width, h: c.height }); c.width = c.height = 0;
       }
@@ -191,6 +213,7 @@ function UseExample({ st, redo, onClose }) {
     <div class="esuse" data-esuse>
       <div class="espv" ref={wrap}>{err ? <p class="mute">{t('class.es_cant_draw')}</p> : !items ? <p class="mute">{t('class.es_getting')}</p> : !items.length ? <p class="mute">{t('class.es_no_pages')}</p>
         : items.map((_, k) => <div class={'espg' + (kind === 'part' ? ' part' : '')} data-espg={k} onPointerDown={e => down(e, k)} onPointerMove={move} onPointerUp={up}>
+          <div data-espic />
           {(box && box.k === k ? box : part && part.k === k && kind === 'part' ? part : null) && (b => <div class={kind === 'part' || b !== box ? 'escrop' : 'escrop cover'} style={{ left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.w * 100 + '%', height: b.h * 100 + '%' }} />)(box && box.k === k ? box : part)}
           <span class="mute small">{t('class.rp_n_of', { n: k + 1, of: items.length })}</span></div>)}</div>
       <aside class="esside">

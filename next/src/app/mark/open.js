@@ -11,7 +11,7 @@ import { library, gradingSetup, meta } from '../../students/index.js';
 import { keepPapers, saveLibrary, saveWork, bringBack } from '../../students/write.js';
 import * as K from './carry.js';
 import { PARTS } from '../router.js';
-import { setOpenWork } from '../openwork.js';
+import { flushOpen, openHold, UnsavedPaper } from '../openwork.js';
 import { saving } from '../../services/saving.js';
 import { savedStamp } from '../../shared/tabs.js';
 import './lines.js';
@@ -41,6 +41,8 @@ function gradeDefaultApply(lib) {
   Object.assign(DEFAULT_SETUP, d);
 }
 async function begin() {
+  // A quick return must wait for the previous screen's final save.
+  await flushOpen();
   useStore(prefs);
   const lib = library.json(null) || { classes: [], loose: { id: '', units: [] } };
   for (const c of lib.classes || []) { c.units ||= []; c.names ||= []; }
@@ -48,7 +50,6 @@ async function begin() {
   // fflate: a download kept as a ZIP is unzipped, and a .doc is told from a Word file, as the current app does
   gradeDefaultApply(lib);
   use({ lib, keptMeta: await keptRows(), setup: setupOver(gradingSetup.json(null)), batch: null, cur: 0, fflate: state().fflate || await PARTS.zip() });
-  setOpenWork(null);
   return lib;
 }
 // The files of a download as intake reads them: ZIPs opened (a ZIP inside a student's folder opens inside that folder), junk left out.
@@ -94,7 +95,15 @@ async function studentsOf(raw) {
 // question(q): how the screen asks which rubric to use when the card and the saved work disagree (returns 'a', 'b' or null).
 // onStep(n, of): papers coming down from her Google Drive, the first time a download is opened on this device (src/app/drive.js dvPull).
 export async function openKept(id, { question, onStep } = {}) {
-  const lib = await begin();
+  let lib;
+  try { lib = await begin(); }
+  catch (e) {
+    // Export what I have must still open the unsaved paper, even if
+    // neither copy could be written. Do not read a stale copy over it.
+    const { batch, cur, setup, lib } = state();
+    if (e instanceof UnsavedPaper && batch === openHold() && batch?.id === id) return { batch, cur, setup, lib };
+    throw e;
+  }
   let rec = await E.paperGet(id);
   const S = saving();
   if (!rec && S && S.inDrive(id)) { await S.pull(id, onStep); rec = await E.paperGet(id); }
@@ -157,6 +166,13 @@ async function workAt(bid) {
   await new Promise(r => setTimeout(r, 400));
   return (await read()) || null;
 }
+// Install the counterpart to loadEdits as soon as the batch is opened.
+// Include edited Word papers and removals synchronously in every snapshot,
+// including the final one taken when leaving the page (src/folder.js stampWork).
+function stampWork(b, data) {
+  for (const st of b.students) for (const f of st.files) if (f.edited) ((data.s[st.key] ||= { f: {}, g: st.grade, h: {} }).e ||= {})[f.path] = f.edited;
+  if (b.goneNow) data.gone = b.goneNow;
+}
 async function assemble({ raw, label, students, lib, assignment, question, earlier, paperList }) {
   const bid = E.batchIdOf(raw);
   // Capture the window stamp BEFORE reading. A save while opening the
@@ -169,8 +185,7 @@ async function assemble({ raw, label, students, lib, assignment, question, earli
   let setup = state().setup;
   if (rub.su) setup = setupOver(rub.su);
   delete setup.spot;
-  use({ batch, setup });
-  setOpenWork(batch.id, batch);
+  use({ batch, setup, stampWork });
   batch.keptWork = keptWork;
   // no work saved for it yet (papers just brought in): its first save makes the record (students/write.js saveWork fresh)
   if (!keptWork && !prefs.get(bid, null)) batch.fresh = true;

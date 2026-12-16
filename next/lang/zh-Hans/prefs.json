@@ -452,5 +452,6 @@
  "prefs.ai_all": "助手和它们的链接…",
  "prefs.su_see": "先阅读",
  "prefs.su_see_h": "给助手的提示词",
- "prefs.su_file": "选择文件…"
+ "prefs.su_file": "选择文件…",
+ "prefs.su_file_hint": "Markdown 文件（.md）、.json 文件或 .txt 文件都可以，只要里面有设置的那一段。"
 }

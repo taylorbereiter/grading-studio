@@ -3,11 +3,9 @@
 // student is named or counted by name. Read once per save of that download (the current app's homeStat keeps one per download).
 import { newestWork } from './index.js';
 import * as C from './counts.js';
-import { setupOver, rowTop, roundPct } from '../engines/gcore.js';
-import { pastScore } from '../engines/ginsight.js';
 
 const NEXT_DAYS = 30, seen = new Map();
-function workStat(d) {
+function workStat(d, { setupOver, rowTop, roundPct }, { pastScore }) {
   const su = setupOver(d.setup), pcts = [], crit = su.mode === 'rubric' ? su.criteria : [], rows = crit.map((c, i) => ({ name: String(c), top: rowTop(su, i), sum: 0, n: 0, low: 0 }));
   for (const k of new Set([...Object.keys(d.s || {}), ...Object.keys(d.read || {})])) {
     const g = { ...(((d.s || {})[k] || {}).g || {}), read: (d.read || {})[k] }, p = pastScore(d.setup, g);
@@ -23,7 +21,11 @@ export async function nextCard(lib, kept, g, now = Date.now()) {
   const m = [...g.back, ...g.old].filter(m => done(m) && !(m.newer && kept.has(m.newer)) && now - m.t < NEXT_DAYS * 864e5).sort((a, b) => b.t - a.t)[0];
   if (!m) return null;
   let s = seen.get(m.id);
-  if (!s || s.t !== m.t) { const d = await newestWork(m.id); s = { t: m.t, v: d ? workStat(d) : null }; seen.set(m.id, s); }
+  if (!s || s.t !== m.t) {
+    const [d, GC, GB] = await Promise.all([newestWork(m.id), import('../engines/gcore.js'), import('../engines/gbook.js')]);
+    s = { t: m.t, v: d ? workStat(d, GC, GB) : null };
+    seen.set(m.id, s);
+  }
   if (!s.v || !s.v.rows.length) return null;
   const rows = s.v.rows, low = rows.reduce((a, b) => (b.avg / b.top < a.avg / a.top ? b : a));
   // rows can be on different scales, so they are compared by their share of the top (0.05 of a point on 0 to 4)

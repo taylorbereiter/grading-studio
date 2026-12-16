@@ -1,7 +1,9 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import { batch, pdfjsLib, workerReady, maxPoints, gradeOf, fmtNum, COLORS } from './gcore.js';
-import { vpRot, skewXf, vpDraw, viewable, fileByPath, layoutOf, docIn, docAuto, batchClass, lightForPage, lightCanvas, namesNow, coverRx, one } from './gdraw.js';
+import { batchClass, namesNow, coverRx, one } from './ganon.js';
+import { vpRot, skewXf, vpDraw, lightForPage, lightCanvas } from './gpaint.js';
+import { viewable, fileByPath, layoutOf, docIn, docAuto } from './gdraw.js';
 import { clamp } from './gmark.js';
 import { autoCovers, ownCovers, keptCovers, isScoreMark, classCommon, shareOpts, people, nameFreeText } from './gexport.js';
 import { QZ_PAD, quizPages, qzDoc, qzShift } from './gquiz.js';
@@ -80,4 +82,4 @@ function exScoreOn(c, text) {
   ctx.fillText(text, c.width - s, s * 0.8);
   ctx.restore();
 }
-export { exAnswerPic, exItems, exScoreText, exScoreMarks, exScoreOn, exScoreTop, exJpg, coverRx, exWho, exFrom, exTitleNow };
+export { exAnswerPic, exCovers, exItems, exScoreText, exScoreMarks, exScoreOn, exScoreTop, exJpg, coverRx, exWho, exFrom, exTitleNow };

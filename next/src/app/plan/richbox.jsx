@@ -13,7 +13,7 @@ import { useRef, useLayoutEffect, useState, useId } from 'preact/hooks';
 import { Mic } from '../../ui/services.jsx';
 import { t } from '../../i18n/t.js';
 import * as T from '../../engines/plantools.js';
-import { RT_COLORS } from '../../engines/planner.js';
+import { RT_COLORS } from '../../engines/planbase.js';
 import './edit-lines.js';
 
 const COLOR_LINE = { red: 'edit.color_red', orange: 'edit.color_orange', green: 'edit.color_green', blue: 'edit.color_blue', purple: 'edit.color_purple', gray: 'edit.color_gray' };
@@ -91,11 +91,10 @@ export function RichBox({ label, hint, value, onInput, ...rest }) {
   const el = useRef(), last = useRef(null), id = useId(), [on, setOn] = useState({});
   useLayoutEffect(() => { if (value !== last.current) { el.current.innerHTML = T.rtHtml(value || '', true) || rtEmpty(); last.current = value; } }, [value]);
   const state = () => setOn(rtState(el.current));
-  const changed = () => { const v = rtValue(el.current); last.current = v; onInput(v); state(); };
-  const said = w => { const b = el.current; if (document.activeElement !== b) toEnd(b); document.execCommand('insertText', false, (w.match(/^\s/) ? '' : ' ') + w); changed(); };
+  const changed = e => { const v = rtValue(el.current); last.current = v; onInput(v, e?.dictated); state(); };
   return <div class="fld rtfield">
     <span class="lab" id={id}>{label}</span>
-    <RtTools on={on} run={cmd => { rtRun(el.current, cmd); changed(); }} labelledby={id}><span class="grow" /><Mic onText={said} /></RtTools>
+    <RtTools on={on} run={cmd => { rtRun(el.current, cmd); changed(); }} labelledby={id}><span class="grow" /><Mic target={() => el.current} /></RtTools>
     <div class="rtbox ls-slide-text" ref={el} contentEditable="true" spellcheck={true} role="textbox" aria-multiline="true" aria-labelledby={id} data-raw
       onInput={changed} onKeyDown={e => { if (rtKeys(e, el.current)) changed(); }} onKeyUp={state} onMouseUp={state} onPaste={e => { if (rtPaste(e)) changed(); }} {...rest} />
     {hint && <small class="hint">{hint}</small>}

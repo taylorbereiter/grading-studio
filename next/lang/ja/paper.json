@@ -283,6 +283,7 @@
  },
  "paper.cc_took": "目隠しを外しました。{key} で元に戻せます。",
  "paper.cc_cant": "このページを表示できませんでした。",
+ "paper.cc_skip": "この答案をスキップ",
  "paper.cc_all": "すべて {n}",
  "paper.cc_todo": "未確認 {n}",
  "paper.cc_flagged": "印付き {n}",

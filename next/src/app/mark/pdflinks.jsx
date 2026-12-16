@@ -11,20 +11,19 @@ import * as K from '../../engines/gmark.js';
 import * as V from '../../engines/gmedia.js';
 import { prefs } from '../../students/prefs.js';
 import { copyText } from '../../services/clipboard.js';
-import { PARTS } from '../router.js';
-import { setPaperCache, buildEntry, fitScale, bmpKey } from './paper.js';
+import { setPaperCache, buildEntry, releasePage } from './paper.js';
 import { frameTicks, frameTicking, frameMedia } from './frame.js';
 import './lines.js';
 import './setup-lines.js';
 
-// LRU cache of parsed student papers & rendered bitmaps, plugged into paper.js once this lazy part loads.
+// LRU cache of parsed student papers, plugged into paper.js once this lazy part loads.
 const MAX_CACHE = 8, cache = new Map();
 let cacheBatch = null;
 const fileSig = st => st.files.map(f => f.path + ':' + (f.data ? f.data.length : 0) + ':' + (f.edited || 0) + ':' + JSON.stringify(f.rot || 0) + ':' + JSON.stringify(f.skew || 0)).join('|') + JSON.stringify([st.layout, st.forder, st.inc]);
 function dropEntry(st) {
   const e = cache.get(st); if (!e) return;
   cache.delete(st);
-  for (const pg of e.pages || []) if (pg._task) { try { pg._task.cancel(); } catch {} pg._task = null; }
+  for (const pg of e.pages) releasePage(pg);
   for (const d of e.docs || []) try { d.destroy(); } catch {}
 }
 function syncBatch() {
@@ -60,10 +59,11 @@ setPaperCache({
     return e;
   },
   async open(st, live, before, { fresh = false } = {}, build) {
+    ++preSeq;
     syncBatch();
     if (fresh) dropEntry(st);
     const sig = fileSig(st), hit = !fresh && cache.get(st);
-    // a paper read ahead (prefetchNext) or opened before is kept, but what has to happen as a paper opens still does: marks from other
+    // a paper read ahead or opened before is kept, but what has to happen as a paper opens still does: marks from other
     // apps made hers (gs.impAuto). When that changed it, its pages are read again, without the marks the other app drew.
     // (shown at once, as before: its pages are drawn only while they are the ones open)
     if (hit && hit.sig === sig) { hit.t = Date.now(); activate(hit); if (!before || !await changedBy(st, before)) return hit; if (!live()) return null; }
@@ -92,51 +92,27 @@ export function watchMod(el) {
   return () => { removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', bl); };
 }
 
-// Quietly prefetches and pre-renders an adjacent student's first page into the LRU cache.
+// Read the next paper once. A fold only changes the view of the current paper.
 let preSeq = 0;
-export function prefetchSoon(batch, cur, got, size, zoom, order) {
-  if (!got || !size[0] || !order || !order.length) return;
-  const pos = order.indexOf(cur), nextIdx = pos >= 0 ? order[pos + 1] : cur + 1;
-  const st = nextIdx != null ? batch.students[nextIdx] : null;
-  if (!st || st === batch.students[cur]) return;
-  const tm = setTimeout(() => prefetchNext(st, size[0], size[1], zoom), 40);
-  return () => clearTimeout(tm);
-}
-export async function prefetchNext(st, room, tall, zoom) {
-  syncBatch();
-  const b0 = state().batch, pdfjs = state().pdfjsLib;
-  if (!b0 || !pdfjs || !st || !room || !st.files.some(D.viewable)) return;
-  const my = ++preSeq, alive = () => my === preSeq && state().batch === b0;
-  try {
-    let entry = cache.get(st);
+export function prefetchSoon(batch, cur, got, order) {
+  if (!got || !order?.length) return;
+  const pos = order.indexOf(cur), st = batch.students[pos >= 0 ? order[pos + 1] : cur + 1];
+  if (!st || st === batch.students[cur] || !st.files.some(D.viewable)) return;
+  const tm = setTimeout(async () => {
+    syncBatch();
     const sig = fileSig(st);
-    if (!entry || entry.sig !== sig) {
-      if (entry) dropEntry(st);
-      entry = await buildEntry(st, alive, null);
-      if (!entry || !alive()) return;
+    if (cache.get(st)?.sig === sig) return;
+    const my = ++preSeq, live = () => my === preSeq && state().batch === batch && state().cur === cur;
+    try {
+      const entry = await buildEntry(st, live);
+      if (!entry) return;
+      if (!live()) { for (const d of entry.docs) d.destroy(); return; }
+      dropEntry(st);
       entry.sig = sig; entry.t = Date.now();
-      cache.set(st, entry);
-      evict(st);
-    }
-    const pg = entry.pages[0];
-    if (!pg || !alive()) return;
-    const dpr = window.devicePixelRatio || 1, s = fitScale(pg, room, tall, (state().disp || {}).fit, zoom), wantKey = bmpKey(pg, s, dpr);
-    if (pg.bmp && pg._bk === wantKey) return;
-    if (D.anonOn() && !pg.covers) {
-      try { const CV = await PARTS.covers(); if (!alive()) return; pg.covers = await CV.pageCovers(pg); } catch { pg.covers = []; }
-    }
-    if (!alive()) return;
-    const vp = D.vpRot(pg.file, pg.idx, pg.page, s * dpr);
-    const bmp = document.createElement('canvas');
-    bmp.width = Math.ceil(vp.width); bmp.height = Math.ceil(vp.height);
-    const bctx = bmp.getContext('2d'); bctx.fillStyle = '#fff'; bctx.fillRect(0, 0, bmp.width, bmp.height);
-    const task = pg._task = pg.page.render({ canvasContext: bctx, viewport: vp, transform: D.skewXf(pg.file, pg.idx, vp), annotationMode: pdfjs.AnnotationMode.ENABLE });
-    try { await task.promise; } catch { return; }
-    finally { if (pg._task === task) pg._task = null; }
-    if (!alive()) return;
-    pg.bmp = bmp; pg._bk = wantKey;
-    D.loadLines(pg);
-  } catch {}
+      cache.set(st, entry); evict(st);
+    } catch (e) { if (live()) console.error(e); }
+  }, 80);
+  return () => { clearTimeout(tm); };
 }
 
 const RATES = [1, 1.25, 1.5, 2];
@@ -328,7 +304,7 @@ export function copyLink(url) {
 }
 
 // Clickable link overlay rendered inside .pg over the PDF page (leaving the comments margin untouched).
-export function PageLinks({ pg }) {
+export function PageLinks({ pg, stamping }) {
   const [, bump] = useState(0);
   const rot = D.rotOf(pg.file, pg.idx);
   useEffect(() => {
@@ -340,8 +316,15 @@ export function PageLinks({ pg }) {
   const list = pg.links;
   if (!list || !list.length || !pg.W || !pg.H) return null;
   const pageFrac = (pg.W / (pg.W + pg.side)) * 100;
-  const down = (e, lk) => {
+  const menu = e => {
+    if (!pg.canvas || !pg.s) return;
+    const r = pg.canvas.getBoundingClientRect(), x = (e.clientX - r.left) / pg.s, y = (e.clientY - r.top) / pg.s;
+    if (state().openStampMenu) { e.preventDefault(); e.stopPropagation(); K.commitEditors(); state().openStampMenu(pg, x, y, e.clientX, e.clientY); }
+  };
+  const down = e => {
     if (e.button !== 0) return;
+    // Stamp sits over Select. A tap here must still reach Open link and Copy link.
+    if (stamping && (e.pointerType === 'touch' || e.pointerType === 'pen')) return menu(e);
     // In Select mode without Ctrl/Cmd, if a teacher mark sits on top of this link, let the teacher pick their mark instead of opening the URL.
     if (!(e.ctrlKey || e.metaKey) && state().tool === 'select' && pg.canvas && pg.s) {
       const r = pg.canvas.getBoundingClientRect(), x = (e.clientX - r.left) / pg.s, y = (e.clientY - r.top) / pg.s;
@@ -354,13 +337,12 @@ export function PageLinks({ pg }) {
     {list.map((lk, i) => <a key={i} class="pg-link" href={lk.url} target="_blank" rel="noopener noreferrer" data-pdflink={lk.url}
       title={lk.url} aria-label={t('mark.m_open_link') + ': ' + lk.host}
       style={{ left: (lk.x / pg.W * 100) + '%', top: (lk.y / pg.H * 100) + '%', width: (lk.w / pg.W * 100) + '%', height: (lk.h / pg.H * 100) + '%' }}
-      onPointerDown={e => down(e, lk)}
-      onClick={e => { if (e.defaultPrevented) return; e.stopPropagation(); }}
-      onContextMenu={e => {
-        if (!pg.canvas || !pg.s) return;
-        const r = pg.canvas.getBoundingClientRect(), x = (e.clientX - r.left) / pg.s, y = (e.clientY - r.top) / pg.s;
-        if (state().openStampMenu) { e.preventDefault(); e.stopPropagation(); K.commitEditors(); state().openStampMenu(pg, x, y, e.clientX, e.clientY); }
-      }} />)}
+      onPointerDown={down}
+      onClick={e => {
+        if (stamping && (e.pointerType === 'touch' || e.pointerType === 'pen')) e.preventDefault();
+        if (!e.defaultPrevented) e.stopPropagation();
+      }}
+      onContextMenu={menu} />)}
   </div>;
 }
 

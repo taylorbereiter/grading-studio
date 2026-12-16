@@ -42,7 +42,7 @@ export function MySetup() {
     const s = await exportSetup(), b = new Blob([s], { type: 'application/json' }), a = document.createElement('a');
     a.href = URL.createObjectURL(b); a.download = 'grading-studio-setup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
-  // a setup saved as a file (src/setupin.js stpFile): read into the box and checked at once
+  // a setup saved as a file (src/setupin.js stpFile), or a Markdown file with the block inside: read into the box and checked at once
   const chosen = async e => {
     const f = e.currentTarget.files[0]; e.currentTarget.value = ''; if (!f) return;
     if (f.size > 400000) { setGot({ err: 'long' }); return; }
@@ -59,8 +59,9 @@ export function MySetup() {
     <TextBox label={t('prefs.su_paste')} value={text} onInput={v => { setText(v); if (got) setGot(null); }} rows={5} spellcheck={false} data-raw data-supaste />
     <div class="row gap"><Button variant="primary" disabled={busy || !text.trim()} onClick={() => check()} data-sucheck>{t('prefs.su_check')}</Button>
       <Button variant="quiet" icon="upload" disabled={busy} onClick={() => file.current.click()} data-sufile>{t('prefs.su_file')}</Button>
-      <input type="file" accept=".json,.txt,application/json,text/plain" hidden ref={file} onChange={chosen} data-sufilein />
+      <input type="file" accept=".md,.markdown,.json,.txt,text/markdown,application/json,text/plain" hidden ref={file} onChange={chosen} data-sufilein />
       {last && <Button disabled={busy} onClick={back} data-suundo>{t('prefs.su_undo')}</Button>}</div>
+    <p class="hint" data-sufilehint>{t('prefs.su_file_hint')}</p>
     {got && got.err && <p class="err" role="alert" data-suerr>{t(ERR[got.err])}</p>}
     {got && got.parts && <div class="st-preview" data-supreview role="region" aria-label={t('prefs.su_preview')}>
       {got.S.left.length > 0 && <p class="hint" data-suleft>{t('prefs.su_left', { n: got.S.left.length })}</p>}

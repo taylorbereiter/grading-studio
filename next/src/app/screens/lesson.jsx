@@ -15,7 +15,7 @@ import { toneOf } from '../colors.js';
 import { assistant } from '../../services/assistant.js';
 import { register } from '../../services/shortcuts.js';
 import { addCommand } from '../../services/commands.js';
-import { engine } from '../../planning/engine.js';
+import { engine, loadPlanPptx } from '../../planning/engine.js';
 import { saveLesson, saveVersion } from '../../planning/write.js';
 import { Slide } from '../plan/slide.jsx';
 import { stateOf, arrived, classOf, today, at } from '../plan/lessons.js';
@@ -93,9 +93,9 @@ function StateSeg({ l, slot, onSave }) {
     options={[{ value: 'draft', label: t('plan.draft') }, { value: 'ready', label: t('plan.ready') }, { value: 'taught', label: t('plan.taught'), disabled: !slot }]} />;
 }
 
-function download(p, l) {
+async function download(p, l) {
   try {
-    const E = engine(p), blob = new Blob([E.buildPptx(l)], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+    const E = engine(p), { buildPptx } = await loadPlanPptx(), blob = new Blob([buildPptx(l)], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = E.fileBase(l) + '.pptx'; document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   } catch (e) { console.error(e); toast(t('plan.pptx_failed')); }

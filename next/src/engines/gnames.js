@@ -1,7 +1,9 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import { batch, docs, tr, saveSoon, pdfjsLib, nameFlagsShow } from './gcore.js';
-import { vpRot, skewXf, viewable, fileByPath, anonOn, shownName, anonRx, wordAlts, runAlts, initialAlts, altsRx, namesNow, ownNames } from './gdraw.js';
+import { anonOn, shownName, anonRx, wordAlts, runAlts, initialAlts, altsRx, namesNow, ownNames } from './ganon.js';
+import { vpRot, skewXf } from './gpaint.js';
+import { viewable, fileByPath } from './gdraw.js';
 import { boxKey } from './gopen.js';
 import { shareState, autoCovers, ownCovers, sameSpot, keptCovers, ensureCounts, wordScore, nameFindOn, paperKey, coverList, coverSig } from './gexport.js';
 import { textOf } from './greport.js';
@@ -13,9 +15,9 @@ function anonShuffle() {
   batch.anon = { ...(batch.anon || {}), order: k };
 }
 // src/app/anon.js
-async function anonCovers(st, pg) {
+async function anonCovers(st, pg, required) {
   try { const vp = vpRot(pg.file, pg.idx, pg.page, 1); return keptCovers(await autoCovers(pg.page, vp, anonRx(st), skewXf(pg.file, pg.idx, vp)), pg.file.path, pg.idx, pg.W, pg.H).concat(ownCovers(pg.file.path, pg.idx, pg.W, pg.H)); }
-  catch { return ownCovers(pg.file.path, pg.idx, pg.W, pg.H); }
+  catch (e) { if (required) throw e; return ownCovers(pg.file.path, pg.idx, pg.W, pg.H); }
 }
 // src/names.js
 const NOT_LATIN = /(?![\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}])\p{L}/u;

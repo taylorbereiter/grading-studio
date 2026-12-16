@@ -4,19 +4,18 @@
 // (mark/editors.js), and where a save goes. The lifted saveNow builds the same record the current app builds and hands it to
 // writeWork, which saves it through students/write.js saveWork: the only way the new app writes a download's work.
 import { saveFailed, saveWorked, guardExit } from '../saving/trouble.js';
+import { displayScale, releaseCanvas } from './canvas.js';
 import * as K from '../../engines/gmark.js';
 import { use, state, COLORS, setCheckInk, rowSteps, rowTop, roundPct, pointsFor, gradeOf, totalInk } from '../../engines/gcore.js';
-import { bboxOf, stampBox, drawStamp } from '../../engines/gdraw.js';
+import { bboxOf, stampBox, drawStamp } from '../../engines/gpaint.js';
 import { prefs } from '../../students/prefs.js';
 import { PARTS } from '../router.js';
 import { editText, openNote } from './editors.js';
-import { renderPage } from './paper.js';
 import * as undoList from '../../services/undo.js';
 import { t } from '../../i18n/t.js';
 import { toast as uiToast } from '../../ui/index.js';
 import './lines.js';
 import '../engine-lines.js';   // the engines' own words (feedback page, typed notes' bar, Quick mark) in the language
-import { setOpenFlush } from '../openwork.js';
 
 let saveT = null, saveSeq = 0, listeners = new Set(), saveState = 'saved';
 const tell = () => listeners.forEach(f => f());
@@ -128,8 +127,9 @@ export function setPoints(raw, box) {
 // the points box left, or a score slider taken up again (pressed, or reached with the keyboard): the next change is a step of its own
 export const leftPoints = () => { ptsVisit = slideFor = null; };
 export function setStatus(k) { const st = open(); if (!st) return; K.gradeSnap(st); K.setStatus(st, k); tell(); }
-export function setComment(text, { quiet } = {}) {
+export function setComment(text, { quiet, dictated } = {}) {
   const st = open(); if (!st) return;
+  if (dictated && !dictated.snapped && text !== st.grade.comment) { K.gradeSnap(st); dictated.snapped = true; }
   st.grade.comment = text; K.touchGrade(st);
   const was = saveState;
   saveSoon(quiet && was === 'saving');
@@ -184,23 +184,20 @@ export function endOnce() { const o = state().once; if (!o) return; use({ once: 
 
 // Saving: partners kept in step first (src/app/keep.js saveSoon), the same half-second wait as the current app, then the record saveNow builds goes to saveWork in place of the saved one.
 // groupSync comes with the group engine (mark/group.jsx), loaded with the file tools; until then there are no group changes to share
-let groupSync = () => {};
+let groupSync = () => {}, edit;
 export const useGroupSync = f => { groupSync = f; };
-function saveSoon(quiet) { groupSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; K.saveNow(); }, 500); const prev = saveState; saveState = 'saving'; if (!quiet || prev !== 'saving') tell(); }
+export const onEdit = f => { edit = f; };
+function saveSoon(quiet) { groupSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; K.saveNow(); }, 500); const prev = saveState; saveState = 'saving'; edit?.(); if (!quiet || prev !== 'saving') tell(); }
 let W0 = null, leaving = false;
-// What goes on each save before it is stamped (src/folder.js stampWork): a Word paper edited in the app, and what was taken off, so a
-// copy elsewhere doesn't bring it back. The stamps themselves, and the merge with another window's save, are students/write.js saveWork's.
-function stampWork(b, data) {
-  for (const st of b.students) for (const f of st.files) if (f.edited) ((data.s[st.key] ||= { f: {}, g: st.grade, h: {} }).e ||= {})[f.path] = f.edited;
-  if (b.goneNow) data.gone = b.goneNow;
-}
 // The record saveNow builds holds her live scores and marks (g is st.grade, f a file's marks). The save stamps what it holds, then writes
 // it after a wait (the full copy) and hands it on (the folder and Drive queues, which write it later still): a copy, taken here, keeps
 // what is written the same as what was stamped, whatever she changes meanwhile (each change saves again).
 async function writeWork(b, data) {
   // 'saving' from the moment a write starts until the last one ends with no other due: an earlier write that ends while a change
   // waits its half second, or while a later write is under way, doesn't say saved (saveNowDone waits on it)
-  const seq = ++saveSeq; saveState = 'saving'; data = JSON.parse(JSON.stringify(data));
+  // Keep the revision that belongs to this snapshot. A later edit can
+  // leave on the direct link during the await for the write module.
+  const seq = ++saveSeq, sent = b.published; saveState = 'saving'; data = JSON.parse(JSON.stringify(data));
   try {
     if (leaving) {
       if (!W0?.saveWorkLeaving(b.id, d => Object.assign(d, data), { hold: b })) throw new Error('save');
@@ -209,7 +206,7 @@ async function writeWork(b, data) {
     }
     // the save layer (students/write.js) loads with the first save, so it isn't part of the tools' first load
     const W = W0 = await PARTS.write();
-    const r = await W.saveWork(b.id, d => Object.assign(d, data), { fresh: !!b.fresh, hold: b });
+    const r = await W.saveWork(b.id, d => Object.assign(d, data), { fresh: !!b.fresh, hold: b, sent });
     if (r.superseded && seq !== saveSeq) return;
     if (r.full || r.quick) delete b.fresh;
     if (seq === saveSeq && !saveT) saveState = r.full ? 'saved' : r.quick ? 'partly' : 'not';
@@ -230,8 +227,14 @@ const again = (b, data) => async () => {
 // Waits for a save that is due and any under way (for leaving the screen, and for the checks).
 // Word edits waiting out their pause (mark/word.js) are written first.
 export const flushers = new Set();
-export async function saveNowDone() { await Promise.all([...flushers].map(f => f())); if (saveT) { clearTimeout(saveT); saveT = null; K.saveNow(); } while (saveState === 'saving') await new Promise(r => setTimeout(r, 30)); }
-setOpenFlush(saveNowDone);
+export async function saveNowDone() {
+  await Promise.all([...flushers].map(f => f()));
+  // A cancelled exit may leave only a quick copy. A storage guard
+  // may have cleared too. A retry still goes through every guard.
+  if (saveT || saveState === 'partly' || saveState === 'not' || saveState.startsWith('cannot:')) { clearTimeout(saveT); saveT = null; K.saveNow(); }
+  while (saveState === 'saving') await new Promise(r => setTimeout(r, 30));
+  return saveState === 'saved';
+}
 
 // Every page on screen gets the current app's pointer handling once its canvas is there.
 // Track bound canvases directly on the DOM element too so the same canvas never receives duplicate pointer listeners.
@@ -242,8 +245,8 @@ export function bind(pg, wrap) {
   pg.bound = true; c._boundPg = pg;
   K.bindPage(pg); reach(pg);
 }
-// The marks a tablet can't right-click for (inventory 294): a finger or a pencil held still for half a second opens the same menu as a
-// right-click, and the Stamp tool in the strip opens it wherever she taps. A right-click still works.
+// A tap with Stamp reaches the whole right-click menu (inventory 294). A finger or
+// pencil pausing at the start of a stroke belongs to the tool that's already in hand.
 let stampOn = false;
 export const stampTool = () => stampOn;
 export function setStampTool(on) { K.commitEditors(); stampOn = !!on; if (on && state().once) endOnce(); tell(); }
@@ -253,17 +256,8 @@ function menuHere(pg, cx, cy) {
   K.commitEditors(); if (state().once) endOnce(); openMenu(pg, x, y, cx, cy); return true;
 }
 function reach(pg) {
-  const c = pg.canvas; let tm = 0, at = null;
-  const stop = () => { clearTimeout(tm); tm = 0; at = null; };
   // the Stamp tool: before the current app's own handling, so no mark is started
   pg.wrap.addEventListener('pointerdown', e => { if (!stampOn || e.target !== pg.canvas || e.button !== 0) return; e.preventDefault(); e.stopPropagation(); menuHere(pg, e.clientX, e.clientY); }, true);
-  c.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'mouse' || e.button !== 0) return; stop();
-    at = { x: e.clientX, y: e.clientY, id: e.pointerId };
-    tm = setTimeout(() => { const a = at; stop(); if (!a) return; c.dispatchEvent(new Event('gsdrop')); menuHere(pg, a.x, a.y); }, 550);
-  });
-  c.addEventListener('pointermove', e => { if (at && e.pointerId === at.id && Math.hypot(e.clientX - at.x, e.clientY - at.y) > 8) stop(); });
-  for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, stop);
 }
 
 // The hooks: called by the lifted code when it would, in the current app, redraw a panel, open an editor or say something.
@@ -273,6 +267,10 @@ function onLeave() {
   leaving = true;
   try { K.commitEditors(); clearTimeout(saveT); saveT = null; K.saveNow(true); }
   finally { leaving = false; }
+  // A cancelled exit need not fire focus. A frozen page resumes its
+  // timers on return. Promote only this quick copy, never a later edit.
+  const seq = saveSeq;
+  setTimeout(() => { if (seq === saveSeq && saveState === 'partly') saveNowDone(); }, 250);
   return saveState === 'partly';
 }
 // The engines' own notes, said in the language (they write English): only the ones the screen has a line for. The rest stay quiet,
@@ -289,11 +287,11 @@ export function startMarking({ toast, openStudent }) {
   entries.length = 0; undoList.forget();
   use({
     undoStack: steps(), redoStack: [],
-    saveSoon, writeWork, stampWork,
+    saveSoon, writeWork,
     renderTools: tell, renderList: tell, renderGrade: tell,
     toast: engineSay,   // the lifted code's own words are the current app's; the screen says what it needs in its own lines
     openStudent: i => openStudent && openStudent(i),
-    renderPage: pg => pg.canvas && renderPage(pg, pg.s),
+    renderPage: pg => pg.refresh?.(),
     editText, openNote,
     setTool: chooseTool, openStampMenu: openMenu, endOnce,
     placeScore, stopScorePlace: stopPlace,
@@ -384,7 +382,7 @@ function startPlace(text, extra = {}) {
     const pg = state().pages.find(q => q.canvas === e.target);
     if (!pg || !pg.s) { gh.hidden = true; return; }
     const m = { t: 'stamp', k: 'score', x: 0, y: 0, color: totalInk(), text, ...extra }; m.size = K.newStampSize(m.k);
-    const b = stampBox(m), dpr = window.devicePixelRatio || 1, k = pg.s;
+    const b = stampBox(m), k = pg.s, dpr = displayScale(b.w, b.h, k * (devicePixelRatio || 1), 450_000) / k;
     gh.width = Math.ceil(b.w * k * dpr) + 2; gh.height = Math.ceil(b.h * k * dpr) + 2;
     gh.style.width = gh.width / dpr + 'px'; gh.style.height = gh.height / dpr + 'px';
     gh.style.left = (e.clientX - gh.width / dpr / 2) + 'px'; gh.style.top = (e.clientY - gh.height / dpr / 2) + 'px';
@@ -394,7 +392,7 @@ function startPlace(text, extra = {}) {
   const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stopPlace(); } };
   const away = e => { if (!state().pages.some(q => q.canvas === e.target)) stopPlace(); };
   document.addEventListener('pointermove', move, true); document.addEventListener('keydown', key, true); document.addEventListener('pointerdown', away, true);
-  placing = { text, extra, stop: () => { document.removeEventListener('pointermove', move, true); document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', away, true); gh.remove(); } };
+  placing = { text, extra, stop: () => { document.removeEventListener('pointermove', move, true); document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', away, true); releaseCanvas(gh); gh.remove(); } };
   use({ scorePlacing: placing }); tell();
 }
 function stopPlace() { if (placing) { placing.stop(); placing = null; use({ scorePlacing: null }); tell(); } }

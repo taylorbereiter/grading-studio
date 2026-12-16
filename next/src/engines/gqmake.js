@@ -1,7 +1,7 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import { batch, cur, pages, tr, fmtNum } from './gcore.js';
-import { one } from './gdraw.js';
+import { one } from './ganon.js';
 import { pv } from './gopen.js';
 import { r1, me } from './gmark.js';
 import { esc, num } from './gexport.js';

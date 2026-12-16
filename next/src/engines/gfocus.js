@@ -26,7 +26,7 @@ const fcChime = () => H.chime(), fcAudioWake = () => H.wake(), tkPageRender = ()
 // changed there keeps them rather than leaving only the timer's
 const ME_OLD = { sys: 'ManageBac', unit: 'Atlas', scale12: true, ai: 'Claude' };
 const me = () => lib.me || ME_OLD, meDrop = (k, v) => { const m = { ...me() }; if (v) m[k] = v; else delete m[k]; lib.me = m; };
-// The music's moods, by id (engines/glofi.js LOFI_STYLES, which next/test/focus.test.js holds this to): fcConf only checks a mood is one.
+// The music's moods, by id (derived from src/lofi.js LOFI_STYLES by next/build.js): fcConf only checks a mood is one.
 const LOFI_STYLES = ['rain', 'library', 'coffee', 'night', 'tape', 'garden', 'blue', 'quiet'].map(id => ({ id }));
 const tr = s => s;
 import { keptState, keptBack, homeGroups } from './gkept.js';

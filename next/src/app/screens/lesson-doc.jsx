@@ -72,7 +72,7 @@ export function DocEditor({ p, l, id, save, onClose }) {
   };
   const docx = async () => { if (timer.current) { clearTimeout(timer.current); await keep(); } saveAs(name + '.docx', await T.docxOf(pg.current.innerHTML, name)); };
   // Words said go in where the cursor is, as typed words do.
-  const said = words => { const el = pg.current; if (!el) return; if (!el.contains(document.activeElement) && document.activeElement !== el) el.focus(); document.execCommand('insertText', false, (words.match(/^\s/) ? '' : ' ') + words); changed(); };
+  const said = put => { const el = pg.current; if (!el) return; if (!el.contains(document.activeElement) && document.activeElement !== el) el.focus(); put(); };
   if (!f) return null;
   return <Sheet open wide title={t('tool.doc_title')} icon={<Icon name="note" />} onClose={onClose}
     footer={<><small class="mute" role="status">{state === 'saving' ? t('tool.saving') : state === 'saved' ? t('tool.saved') : ''}</small><span class="grow" />
@@ -83,7 +83,7 @@ export function DocEditor({ p, l, id, save, onClose }) {
       <TextInput label={t('tool.doc_name')} value={name} onInput={rename} data-focus="doc-name" />
       <div class="doctools" role="toolbar" aria-label={t('tool.doc_tools')}>
         {DOC_TOOLS.map(x => x ? <button type="button" class={'btn sm quiet dt-' + x[0]} onMouseDown={e => { e.preventDefault(); tool(x[0]); }} data-dt={x[0]}>{t(x[1])}</button> : <span class="dsep" />)}
-        <span class="grow" /><Mic onText={said} /><IconButton icon="book" size="sm" label={t('plan.beside')} state={bes ? 'on' : undefined} aria-pressed={String(bes)} onClick={() => setBes(!bes)} data-focus="doc-beside" />
+        <span class="grow" /><Mic key={id} target={() => pg.current} onInsert={said} /><IconButton icon="book" size="sm" label={t('plan.beside')} state={bes ? 'on' : undefined} aria-pressed={String(bes)} onClick={() => setBes(!bes)} data-focus="doc-beside" />
       </div>
       <div class="docpage" ref={pg} contentEditable="true" spellcheck={true} role="textbox" aria-multiline="true" aria-label={t('tool.doc_page')} data-raw onInput={changed}
         onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && /^[biu]$/i.test(e.key)) { e.preventDefault(); tool({ b: 'bold', i: 'italic', u: 'underline' }[e.key.toLowerCase()]); } }} data-docpage />

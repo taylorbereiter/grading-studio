@@ -14,6 +14,7 @@ import * as S from '../../engines/gsetup.js';
 import { prefs } from '../../students/prefs.js';
 import { library } from '../../students/index.js';
 import { libs } from './paper.js';
+import { previews, previewWidth } from './previews.js';
 import { t } from '../../i18n/t.js';
 import * as C from './change.js';
 import { PARTS } from '../router.js';
@@ -28,21 +29,30 @@ const ANS = () => [['miss', t('qk.qb_ans_miss')], ['all', t('qk.qb_ans_all')], [
 const AT = () => [['right', t('qk.qb_at_right')], ['under', t('qk.qb_at_under')], ['mark', t('qk.qb_at_mark')]];
 const atWord = k => t(k === 'under' ? 'qk.qb_atw_under' : k === 'mark' ? 'qk.qb_atw_mark' : 'qk.qb_atw_right');
 
-// One page, drawn once (qzPage at 1100 across) and kept while the editor is open.
-function PageImg({ st, n, onSize }) {
-  const box = useRef(), [got, setGot] = useState(false);
+// The size doesn't need a render. Keep it when the page scrolls away so
+// the question boxes above the preview always use the same coordinates.
+function PageImg({ st, n, onSize, view }) {
+  const box = useRef();
   useEffect(() => {
-    let live = true, c = null;
-    setGot(false);
-    Z.qzPage(st, n, 1100).then(pg => { if (!live) { if (pg) pg.c.width = 0; return; } if (!pg) return; c = pg.c; c.className = 'qbimg'; box.current.replaceChildren(c); setGot(true); onSize(); }, e => console.error(e));
-    return () => { live = false; if (c) { c.width = 0; c.remove(); } };
+    let live = true, stop;
+    Z.qzPageSize(st, n).then(size => {
+      if (!live || !size) return;
+      const { W, H } = size, el = box.current;
+      el.style.aspectRatio = W + '/' + H;
+      stop = view.watch(el, async (limit, request) => {
+        const pg = await Z.qzPage(st, n, previewWidth(size, 1100, limit), request);
+        if (pg) { pg.c.className = 'qbimg'; return pg.c; }
+      });
+      onSize();
+    }, e => { if (live) console.error(e); });
+    return () => { live = false; stop?.(); };
   }, [st.key, n]);
-  // the canvas goes into a box of its own, which Preact leaves empty
-  return <div class="qbimgbox">{!got && <span class="mute">{t('qk.qm_drawing')}</span>}<div ref={box} class="qbcv" /></div>;
+  return <div class="qbimgbox"><div ref={box} class="qbcv" data-loading={t('qk.qm_drawing')} /></div>;
 }
 
 export function QuickBoxes({ onClose, onSaved }) {
   const bb = state().batch, who = Z.quizWho();
+  const [view] = useState(previews);
   const Q = useRef(null);
   if (!Q.current) {
     const q = bb.quiz ? J(bb.quiz) : { qs: [], how: 'x', side: 'left', total: null, shift: {} };
@@ -203,7 +213,7 @@ export function QuickBoxes({ onClose, onSaved }) {
       <div class="qbpages" ref={pagesEl} tabIndex={-1} data-qbpages>{!ready ? <div class="loading" aria-busy="true" /> : Array.from({ length: nPages }, (_, n) => {
         const d = drag.current;
         return <div class="qbpg" key={st.key + '|' + n} onPointerDown={e => down(e, n)} onPointerMove={move} onPointerUp={up} data-qbpg={n}>
-          <div class="qbpn">{t('qk.qb_page', { n: n + 1 })}</div><PageImg st={st} n={n} onSize={re} />
+          <div class="qbpn">{t('qk.qb_page', { n: n + 1 })}</div><PageImg st={st} n={n} view={view} onSize={re} />
           {W.qs.map((x, i) => {
             if (x.n !== n) return null;
             const on = x.id === sel, [px, py] = pinAt(x), lab = Z.quizLabel(x, i);

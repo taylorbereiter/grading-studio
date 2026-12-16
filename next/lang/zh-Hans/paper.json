@@ -283,6 +283,7 @@
  },
  "paper.cc_took": "已去掉遮盖。按 {key} 可以恢复。",
  "paper.cc_cant": "无法显示这一页。",
+ "paper.cc_skip": "跳过这份作业",
  "paper.cc_all": "全部 {n}",
  "paper.cc_todo": "未检查 {n}",
  "paper.cc_flagged": "已标记 {n}",

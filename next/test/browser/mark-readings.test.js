@@ -148,22 +148,35 @@ test('C-053 C-078 C-079 C-080 C-081 C-083 C-084 C-085 C-039 C-040 C-041: Reading
   assert.match(await p.$eval('[data-rdcard="The reading.pdf"] summary', e => e.textContent), /shown with every paper, not sent back/);
   // C-040 zoom: + and − and back to the width; the pages drawn wider, and the zoom kept for this file
   const sel = '[data-rdcard="The reading.pdf"]';
-  await p.waitForFunction(s => document.querySelectorAll(s + ' canvas').length === 2 && document.querySelector(s + ' canvas').width > 0, { timeout: 30000 }, sel);
+  // This is the third card. Its page slots exist even when the reading
+  // is below the screen. Scroll to it and wait for ink on the first page.
+  await p.$eval(sel, card => card.scrollIntoView({ block: 'center' }));
+  const drawn = () => p.waitForFunction(s => {
+    const cs = document.querySelectorAll(s + ' canvas'), c = cs[0];
+    if (cs.length !== 2 || !c.width || !c.height) return false;
+    const data = c.getContext('2d').getImageData(0, 0, c.width, Math.ceil(c.height / 4)).data;
+    for (let i = 0; i < data.length; i += 4) if (data[i] < 200 && data[i + 3]) return true;
+    return false;
+  }, { timeout: 6000, polling: 80 }, sel);
+  await drawn();
   const w0 = await p.$eval(sel + ' canvas', c => c.getBoundingClientRect().width);
   await p.click(sel + ' [data-rz="+"]');
   await p.waitForFunction(s => document.querySelector(s + ' [data-rz="1"]').textContent === '125%', {}, sel);
   assert.equal(await p.evaluate(() => localStorage.getItem('gs.refZoom.The reading.pdf')), '1.25');
   assert.ok(await p.$eval(sel + ' canvas', c => c.getBoundingClientRect().width) > w0 * 1.2, 'drawn wider');
+  await drawn();
   await p.click(sel + ' [data-rz="-"]'); await p.click(sel + ' [data-rz="-"]');
   await p.waitForFunction(s => document.querySelector(s + ' [data-rz="1"]').textContent === '80%', {}, sel);
   await p.click(sel + ' [data-rz="1"]');
   await p.waitForFunction(s => document.querySelector(s + ' [data-rz="1"]').textContent === '100%', {}, sel);
+  await drawn();
   // C-041 Ctrl + scroll on the reading zooms the reading, not the papers
   const zoomBefore = await p.evaluate(() => window.__mark.state().zoom);
   const box = await (await p.$(sel + ' .rd-scroll')).boundingBox();
   await p.mouse.move(box.x + box.width / 2, box.y + Math.min(100, box.height / 2));
   await p.keyboard.down('Control'); await p.mouse.wheel({ deltaY: -200 }); await p.keyboard.up('Control');
   await p.waitForFunction(s => parseInt(document.querySelector(s + ' [data-rz="1"]').textContent) > 100, {}, sel);
+  await drawn();
   assert.equal(await p.evaluate(() => window.__mark.state().zoom), zoomBefore, 'the papers did not zoom');
   // the card folds, and stays folded for this file
   await p.click(sel + ' summary');

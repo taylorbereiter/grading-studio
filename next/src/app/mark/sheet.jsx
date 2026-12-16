@@ -10,7 +10,9 @@ import { Button, Checkbox, Dialog, Progress, Segmented, toast } from '../../ui/i
 import { copyText } from '../../services/clipboard.js';
 import { t } from '../../i18n/t.js';
 import { state, use, gradeOf, maxPoints, fmtNum, noScore, ownGrade, refound, pdfjsLib } from '../../engines/gcore.js';
-import { shownName, viewable, layoutOf, vpRot, skewXf, drawMarks, marksMine, anonOn, anonOrder } from '../../engines/gdraw.js';
+import { displayScale, pagePoint, releaseCanvas, validBox } from './canvas.js';
+import { previews, paintPreview, previewRequest } from './previews.js';
+import { shownName, viewable, layoutOf, vpRot, skewXf, drawMarks, marksMine } from '../../engines/gdraw.js';
 import * as K from '../../engines/gmark.js';
 import * as W from '../../engines/gword.js';
 import { prefs } from '../../students/prefs.js';
@@ -20,7 +22,6 @@ import { fileLabel, fileTag } from './anonfile.js';
 import './paper-lines.js';
 import './setup-lines.js';
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r4 = v => Math.round(v * 10000) / 10000;
 async function copy(text, say) {
   toast(await copyText(text) ? say : t('copy.failed'));
@@ -174,33 +175,48 @@ export function Sheet({ E, onOpen }) {
   </div>;
 }
 
-// One page of a file drawn into a canvas at k points a pixel, with her marks (not comments), for boxing a spot on it.
-async function drawPage(doc, f, p, k) {
-  const page = await doc.getPage(p + 1), dpr = window.devicePixelRatio || 1, v1 = vpRot(f, p, page, 1), vp = vpRot(f, p, page, k * dpr);
-  const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+// The box is saved in paper coordinates. Its preview resolution is local to
+// this dialog and has no effect on the score reader or the printed sheet.
+async function drawPage(page, f, p, k, limit = 4_000_000, request) {
+  const v1 = vpRot(f, p, page, 1), scale = displayScale(v1.width, v1.height, k * (window.devicePixelRatio || 1), limit);
+  const vp = vpRot(f, p, page, scale), c = document.createElement('canvas');
   Object.assign(c.style, { width: v1.width * k + 'px', height: v1.height * k + 'px' });
-  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-  await page.render({ canvasContext: ctx, viewport: vp, transform: skewXf(f, p, vp), annotationMode: pdfjsLib.AnnotationMode.ENABLE }).promise;
+  const ctx = await paintPreview(c, page, { viewport: vp, transform: skewXf(f, p, vp), annotationMode: pdfjsLib.AnnotationMode.ENABLE }, request);
   const mk = marksMine((f.marks || {})[p] || [], f).filter(m => m.t !== 'note');
-  if (mk.length) { ctx.save(); ctx.scale(k * dpr, k * dpr); drawMarks(ctx, mk, v1.width, v1.height, 0, null); ctx.restore(); }
-  page.cleanup();
-  return { c, v1 };
+  if (mk.length) { ctx.save(); ctx.scale(scale, scale); drawMarks(ctx, mk, v1.width, v1.height, 0, null); ctx.restore(); }
+  return c;
 }
 // A Word paper is made into pages to box on, as Convert to PDF makes them (mark/change.js toPdf): the Word part and html2canvas first.
 async function wordReady() { await PARTS.word(); await (await PARTS.outEngine()).wordTools(); }
 // A box dragged on a canvas, as fractions of it. onBox(sel) when let go; paint(sel) shows one.
 function boxer(c, onBox) {
-  const ctx = c.getContext('2d'), base = ctx.getImageData(0, 0, c.width, c.height), dpr = window.devicePixelRatio || 1;
+  const ctx = c.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  let base;
   const paint = sel => {
-    ctx.putImageData(base, 0, 0); if (!sel) return;
+    if (base) ctx.putImageData(base, 0, 0);
+    if (!sel) { base = null; return; }
+    base ||= ctx.getImageData(0, 0, c.width, c.height);
     ctx.fillStyle = 'rgba(31,111,178,.14)'; ctx.fillRect(sel.x * c.width, sel.y * c.height, sel.w * c.width, sel.h * c.height);
     ctx.strokeStyle = '#1F6FB2'; ctx.lineWidth = 2 * dpr; ctx.strokeRect(sel.x * c.width, sel.y * c.height, sel.w * c.width, sel.h * c.height);
   };
-  let d0 = null, sel = null;
-  const rel = e => { const r = c.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)]; };
-  c.onpointerdown = e => { e.preventDefault(); c.setPointerCapture(e.pointerId); d0 = rel(e); sel = null; };
-  c.onpointermove = e => { if (!d0) return; const [x, y] = rel(e); sel = { x: Math.min(x, d0[0]), y: Math.min(y, d0[1]), w: Math.abs(x - d0[0]), h: Math.abs(y - d0[1]) }; paint(sel); };
-  c.onpointerup = () => { if (!d0) return; d0 = null; onBox(sel, paint); };
+  let d0 = null, id;
+  const box = e => {
+    const pt = pagePoint(c, e);
+    if (!pt) return null;
+    const [x, y] = pt;
+    return { x: Math.min(x, d0[0]), y: Math.min(y, d0[1]), w: Math.abs(x - d0[0]), h: Math.abs(y - d0[1]) };
+  };
+  c.onpointerdown = e => {
+    if (d0 || e.button !== 0 || !(d0 = pagePoint(c, e))) return;
+    e.preventDefault(); c.setPointerCapture(id = e.pointerId);
+  };
+  c.onpointermove = e => { if (d0 && e.pointerId === id) { const sel = box(e); if (sel) paint(sel); } };
+  c.onpointerup = c.onpointercancel = c.onlostpointercapture = e => {
+    if (!d0 || e.pointerId !== id) return;
+    const sel = e.type === 'pointerup' && box(e);
+    d0 = null;
+    onBox(sel && validBox([sel.x, sel.y, sel.w, sel.h]) ? sel : null, paint);
+  };
   return paint;
 }
 
@@ -225,30 +241,38 @@ function BoxEach({ E, start, onDone }) {
   }, []);
   useEffect(() => {
     if (pos < 0 || !body.current) return;
-    let live = true; const { f } = L[pos], host = body.current; host.replaceChildren(); host.scrollTop = 0; setMsg(f.kind === 'docx' && f.wpdfOf !== f.data ? t('paper.gs_word_wait') : '');
+    let live = true, doc;
+    const { f } = L[pos], host = body.current, view = previews(), stops = [];
+    host.replaceChildren(); host.scrollTop = 0; setMsg(f.kind === 'docx' && f.wpdfOf !== f.data ? t('paper.gs_word_wait') : '');
+    const failed = () => setMsg(t('paper.gs_cant_open'));
     (async () => {
-      let doc;
-      try { if (f.kind === 'docx') await wordReady(); doc = await pdfjsLib.getDocument({ data: (await X.paperBytes(f)).slice(), isEvalSupported: false }).promise; }
-      catch (e) { console.error(e); if (live) setMsg(t('paper.gs_cant_open')); return; }
+      if (f.kind === 'docx') await wordReady();
+      doc = await pdfjsLib.getDocument({ data: (await X.paperBytes(f)).slice(), isEvalSupported: false }).promise;
       if (!live) { doc.destroy(); return; }
       setMsg('');
-      const avail = host.clientWidth - 40;
-      for (let p = 0; p < doc.numPages && live; p++) {
-        const pg0 = await doc.getPage(p + 1), v = vpRot(f, p, pg0, 1);
+      const avail = Math.max(1, host.clientWidth - 40);
+      for (let p = 0; p < doc.numPages; p++) {
+        const pg = await doc.getPage(p + 1), v = vpRot(f, p, pg, 1);
+        if (!live) return;
         const k = f.kind === 'docx' ? Math.min(1.5, avail / v.width) : Math.min(1.8, avail / v.width, Math.max(host.clientHeight - 50, 480) / v.height);
-        const { c } = await drawPage(doc, f, p, k); if (!live) break;
-        c.dataset.boxpage = p;
-        const paint = boxer(c, (sel, paint) => {
-          if (!sel || sel.w < 0.015 || sel.h < 0.008) { paint(f.hand && f.hand.page === p ? f.hand : null); return; }
-          f.hand = { page: p, x: r4(sel.x), y: r4(sel.y), w: r4(sel.w), h: r4(sel.h) }; f.scan = undefined; E.marking().changedNow();
-          paint(sel); setTimeout(() => { if (live) go(1); }, 250);
-        });
-        if (f.hand && f.hand.page === p) paint(f.hand);
-        host.appendChild(c);
+        const slot = document.createElement('div');
+        Object.assign(slot.style, { width: '100%', maxWidth: v.width * k + 'px', aspectRatio: v.width + '/' + v.height, margin: '0 auto 14px' });
+        host.appendChild(slot);
+        stops.push(view.watch(slot, async (limit, request) => {
+          const c = await drawPage(pg, f, p, k, limit, request);
+          c.style.width = c.style.height = '100%';
+          c.dataset.boxpage = p;
+          const paint = boxer(c, (sel, paint) => {
+            if (!sel || sel.w < 0.015 || sel.h < 0.008) { paint(f.hand && f.hand.page === p ? f.hand : null); return; }
+            f.hand = { page: p, x: r4(sel.x), y: r4(sel.y), w: r4(sel.w), h: r4(sel.h) }; f.scan = undefined; E.marking().changedNow();
+            paint(sel); setTimeout(() => { if (live) go(1); }, 250);
+          });
+          if (f.hand && f.hand.page === p) paint(f.hand);
+          return c;
+        }, failed));
       }
-      doc.destroy();
-    })();
-    return () => { live = false; };
+    })().catch(e => { if (live) { console.error(e); failed(); } });
+    return () => { live = false; for (const stop of stops) stop(); doc?.destroy(); };
   }, [pos]);
   const r = L[pos];
   return <Dialog open title={r ? shownName(r.st, r.i) : t('paper.gs_box_title')} onClose={onDone}
@@ -264,16 +288,24 @@ function PickSpot({ E, onDone }) {
   const [which, setWhich] = useState((su.spot && su.spot.page) || 'first'), [sel, setSel] = useState(null), host = useRef(null);
   useEffect(() => { if (!f) { toast(t('paper.gs_none_to_pick')); onDone(false); } }, []);
   useEffect(() => {
-    if (!f || !host.current) return; let live = true; setSel(null);
+    if (!f || !host.current) return;
+    let live = true, canvas;
+    const request = previewRequest();
+    setSel(null);
     (async () => {
       const doc = await pdfjsLib.getDocument({ data: (await E.X.paperBytes(f)).slice(), isEvalSupported: false }).promise;
-      const pn = which === 'last' ? doc.numPages - 1 : 0, pg0 = await doc.getPage(pn + 1), k = Math.min(1.4, 640 / vpRot(f, pn, pg0, 1).width);
-      const { c } = await drawPage(doc, f, pn, k); doc.destroy(); if (!live) return;
-      c.dataset.spotpage = '';
-      boxer(c, (s, paint) => { const ok = s && s.w >= 0.02 && s.h >= 0.01 ? s : null; paint(ok); setSel(ok); });
-      host.current.replaceChildren(c);
-    })().catch(e => console.error(e));
-    return () => { live = false; };
+      try {
+        const pn = which === 'last' ? doc.numPages - 1 : 0, pg = await doc.getPage(pn + 1), k = Math.min(1.4, 640 / vpRot(f, pn, pg, 1).width);
+        if (!live) return;
+        const c = canvas = await drawPage(pg, f, pn, k, undefined, request);
+        request.cancel = null;
+        if (!live) return releaseCanvas(c);
+        c.dataset.spotpage = '';
+        boxer(c, (s, paint) => { const ok = s && s.w >= 0.02 && s.h >= 0.01 ? s : null; paint(ok); setSel(ok); });
+        host.current.replaceChildren(c);
+      } finally { doc.destroy(); }
+    })().catch(e => { if (live) console.error(e); });
+    return () => { live = false; request.cancel?.(); releaseCanvas(canvas); canvas?.remove(); };
   }, [which]);
   const keep = async () => { su.spot = { page: which, ...sel }; await E.marking().keepSetup(); onDone(true); };
   return <Dialog open title={t('paper.gs_spot_title')} onClose={() => onDone(false)}

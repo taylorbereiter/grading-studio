@@ -283,6 +283,7 @@
  },
  "paper.cc_took": "Abdeckung entfernt. {key} setzt sie wieder.",
  "paper.cc_cant": "Diese Seite ließ sich nicht anzeigen.",
+ "paper.cc_skip": "Diese Arbeit überspringen",
  "paper.cc_all": "Alle {n}",
  "paper.cc_todo": "Nicht geprüft {n}",
  "paper.cc_flagged": "Markiert {n}",
