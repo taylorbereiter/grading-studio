@@ -25,6 +25,7 @@
  "inout.r_on_one": "生徒ごとに1つのPDF",
  "inout.r_on_folders": "生徒のフォルダー",
  "inout.r_on_names": "生徒名のファイル名",
+ "inout.r_on_nonames": "名前なし、名簿順の番号",
  "inout.r_on_sheet": "成績シート",
  "inout.r_on_edit": "書き込みを後で編集可",
  "inout.r_on_key": "記号の説明",

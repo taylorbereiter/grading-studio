@@ -253,12 +253,14 @@ export function Return({ E, cur, onOpen, onCovers, onShare, onSheet, rescans = [
         {RC && fails.length > 0 && <RC.Fails failed={fails} onClose={() => setFails([])} />}
         {state1}
         <details class="xopts" open={optsOpen} onToggle={e => { const v = e.currentTarget.open; if (v !== optsOpen) { setOptsOpen(v); store.set('gs.xopts', v); } }}><summary data-xoptssay>{RC ? RC.optsSay({ o, keep, sheet, dpi }) : t('setup.r_options')}</summary>
-          <Checkbox label={t('setup.r_keep')} checked={keep} onChange={setKeep} />
+          <Checkbox label={t('setup.r_keep')} checked={keep && !o.nonames} disabled={o.nonames} onChange={setKeep} />
           <Checkbox label={t('setup.r_one')} checked={o.one} onChange={v => opt('one', v)} /><p class="hint mute">{t('setup.r_one_hint')}</p>
-          <Checkbox label={t('setup.r_names')} checked={o.names} onChange={v => opt('names', v)} />
-          <p class="hint mute">{o.names ? (p.example ? t('setup.r_names_like', { name: anonOn() ? '…' : p.example }) : '') : t('setup.r_names_off')}</p>
-          <Checkbox label={t('setup.r_sheet')} checked={sheet} onChange={setSheet} />
-          <Checkbox label={t('setup.r_edit')} checked={o.edit} onChange={v => opt('edit', v)} /><p class="hint mute">{t('setup.r_edit_hint')}</p>
+          <Checkbox label={t('setup.r_names')} checked={o.names && !o.nonames} disabled={o.nonames} onChange={v => opt('names', v)} />
+          <p class="hint mute">{o.nonames ? '' : o.names ? (p.example ? t('setup.r_names_like', { name: anonOn() ? '…' : p.example }) : '') : t('setup.r_names_off')}</p>
+          <Checkbox label={t('setup.r_nonames')} checked={o.nonames} onChange={v => opt('nonames', v)} />
+          {o.nonames && <p class="hint mute">{t('setup.r_nonames_like', { name: p.example })}</p>}
+          <Checkbox label={t('setup.r_sheet')} checked={sheet && !o.nonames} disabled={o.nonames} onChange={setSheet} />
+          <Checkbox label={t('setup.r_edit')} checked={o.edit && !o.nonames} disabled={o.nonames} onChange={v => opt('edit', v)} /><p class="hint mute">{t('setup.r_edit_hint')}</p>
           <Checkbox label={t('setup.r_key')} checked={o.key} onChange={v => opt('key', v)} />{RC && <RC.KeyHint p={p} onChange={toMarkKey} />}
           <Checkbox label={t('setup.r_fb')} checked={o.fb} onChange={v => opt('fb', v)} /><p class="hint mute">{t('setup.r_fb_hint')}</p>
           <Checkbox label={t('setup.r_all')} checked={o.all} onChange={v => opt('all', v)} />

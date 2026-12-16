@@ -25,6 +25,7 @@
  "inout.r_on_one": "每位學生一個 PDF",
  "inout.r_on_folders": "學生資料夾",
  "inout.r_on_names": "依學生命名檔案",
+ "inout.r_on_nonames": "不含姓名，依名單編號",
  "inout.r_on_sheet": "成績表",
  "inout.r_on_edit": "批改可再修改",
  "inout.r_on_key": "批改符號說明",

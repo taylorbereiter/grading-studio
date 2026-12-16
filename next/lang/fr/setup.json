@@ -375,6 +375,8 @@
  "setup.r_names": "Nommer chaque fichier par élève et devoir",
  "setup.r_names_like": "Par exemple « {name} ». Notée s’il y a une note, Commentaires sinon.",
  "setup.r_names_off": "Les fichiers gardent le nom avec lequel ils ont été rendus.",
+ "setup.r_nonames": "Sans noms : numéroter chaque fichier selon sa place dans la liste",
+ "setup.r_nonames_like": "Par exemple « {name} ». Pas de dossiers par élève, pas de feuille de notes, pas de nom sur la page de commentaires, et les noms tapés sur les pages sont masqués. Vérifiez vous-même les noms manuscrits et les fichiers Word.",
  "setup.r_sheet": "Ajouter la feuille de notes (un extrait de chaque note saisie)",
  "setup.r_edit": "Garder les annotations modifiables",
  "setup.r_edit_hint": "Réimportez un fichier plus tard et modifiez ses annotations. Les fichiers sont environ deux fois plus lourds.",

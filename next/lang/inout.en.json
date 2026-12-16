@@ -25,6 +25,7 @@
  "inout.r_on_one": "one PDF a student",
  "inout.r_on_folders": "student folders",
  "inout.r_on_names": "files named by student",
+ "inout.r_on_nonames": "no names, numbered by roster",
  "inout.r_on_sheet": "grade sheet",
  "inout.r_on_edit": "marks stay editable",
  "inout.r_on_key": "mark key",

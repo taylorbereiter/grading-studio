@@ -377,6 +377,8 @@
  "setup.r_names": "Jede Datei nach Person und Aufgabe benennen",
  "setup.r_names_like": "Etwa „{name}“. Bewertet, wenn eine Bewertung vorhanden ist, sonst Rückmeldung.",
  "setup.r_names_off": "Dateien behalten den Namen, mit dem sie abgegeben wurden.",
+ "setup.r_nonames": "Keine Namen: jede Datei nach ihrem Platz in der Klassenliste nummerieren",
+ "setup.r_nonames_like": "Etwa „{name}“. Keine Schülerordner, kein Notenblatt, kein Name auf der Feedbackseite, und getippte Namen auf den Seiten werden abgedeckt. Handschriftliche Namen und Word-Dateien selbst prüfen.",
  "setup.r_sheet": "Notenblatt anfügen (ein Ausschnitt jeder eingetragenen Note)",
  "setup.r_edit": "Markierungen bearbeitbar lassen",
  "setup.r_edit_hint": "Hol eine Datei später wieder herein und ändere ihre Markierungen. Die Dateien sind etwa doppelt so groß.",

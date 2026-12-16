@@ -80,7 +80,7 @@ export const LOCAL = [
     'gs.markKey', 'gs.markSizes', 'gs.nameFind', 'gs.openSeen', 'gs.panels', 'gs.pctView', 'gs.penSeen', 'gs.penW', 'gs.press', 'gs.ptsInk',
     'gs.qmCopySeen', 'gs.qmNoteAs', 'gs.qmSize', 'gs.qmWords', 'gs.rate', 'gs.rdOpen', 'gs.recentStamps', 'gs.refH.', 'gs.refOpen.', 'gs.refZoom.',
     'gs.sheetall', 'gs.solo', 'gs.sp', 'gs.spsize', 'gs.tdBy', 'gs.tnTime', 'gs.touch', 'gs.trCap', 'gs.vidH', 'gs.wordPdf', 'gs.xall', 'gs.xcU',
-    'gs.xearly', 'gs.xedit', 'gs.xfb', 'gs.xnames', 'gs.xone', 'gs.xopts', 'gs.zoom',
+    'gs.xearly', 'gs.xedit', 'gs.xfb', 'gs.xnames', 'gs.xnonames', 'gs.xone', 'gs.xopts', 'gs.zoom',
   ].map(k => [k, 'students', 'pref', 'json', 'a grading screen setting']),
   // notes between windows, and steps under way
   ['gsc.saved.', 'shared', 'coord', 'text', 'which window saved this download last (src/saving.js)'],

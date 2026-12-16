@@ -123,6 +123,10 @@ function oneLeftOver(o) {
 // src/app/export.js
 const xNames = () => store.get('gs.xnames', true) !== false;
 // src/app/export.js
+const xNoNames = () => store.get('gs.xnonames', false) === true;
+// src/app/export.js
+const rosterNum = st => { const all = batch.students, i = all.indexOf(st); return String(i + 1).padStart(Math.max(2, String(all.length).length), '0'); };
+// src/app/export.js
 const fileSafe = s => String(s || '').replace(/[\\/:*?"<>|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
 // src/app/export.js
 const asgName = () => { const a = batch.assignment, f = a && findItem(a.id); return (f && f.it && f.it.name) || (a && a.name) || batch.name; };
@@ -137,6 +141,12 @@ function outWord(st) {
 function outStem(st, rn) { return [(rn || rosterNames()).get(st) || st.key, asgName(), outWord(st)].map(fileSafe).filter(Boolean).join(' - '); }
 // src/app/export.js
 function nameOut(items) {
+  if (xNoNames() && items.length) {
+    for (const o of items) { const e = (o.path.match(/\.[^./]+$/) || [''])[0]; o.path = [rosterNum(o.st), asgName(), outWord(o.st)].map(fileSafe).filter(Boolean).join(' - ') + e; }
+    const used = new Set();
+    for (const o of items) { let p = o.path, k = 2; while (used.has(p.toLowerCase())) p = o.path.replace(/(\.[^./]+)?$/, ' (' + k++ + ')$1'); used.add(p.toLowerCase()); o.path = p; }
+    return items;
+  }
   if (!xNames() || !items.length) return items;
   const rn = rosterNames(), by = new Map(), ext = p => (p.match(/\.[^./]+$/) || [''])[0];
   for (const o of items) { if (!by.has(o.st)) by.set(o.st, []); by.get(o.st).push(o); }
@@ -158,6 +168,8 @@ function nameOut(items) {
 }
 // src/app/export.js
 async function flattenDoc(st, d, dpi, edit, key, fb, tn) {
+  const bare = xNoNames(), rx = bare ? coverRx(st) : null, ro = bare ? (await classCommon(), shareOpts(st)) : null;
+  if (bare) edit = false;   // the original pages carry the name
   // a score stamp goes out saying the score as it is now
   syncScoreStamps(st);
   await workerReady;
@@ -174,6 +186,7 @@ async function flattenDoc(st, d, dpi, edit, key, fb, tn) {
   const out = await PDFLib.PDFDocument.create();
   // so a flattened file brought back in can say why its marks can't be changed
   out.setCreator('Grading Studio'); out.setProducer('Grading Studio');
+  if (bare) { out.setTitle(''); out.setAuthor(''); }
   try {
     const said = fb ? fbData(st, d) : null, notes = !!tn && tnOut(st);
     // only Word papers: a Letter page
@@ -183,6 +196,11 @@ async function flattenDoc(st, d, dpi, edit, key, fb, tn) {
     if (said && notes) await tnAddPages(out, st, W0, H0, dpi, true);
     for (const [path, p] of d.pages) {
       const { f, js, lib } = await src(path);
+      if (bare) {   // the page as an assistant's copy draws it: her marks (names in them scrubbed), the lighting, and black boxes over names
+        const r = await sharePage(st, f, js, p, dpi / 72, rx, ro, { light: !!lightOpts().exp });
+        out.addPage([r.W + r.side, r.H]).drawImage(await out.embedJpg(await canvasJpg(r.c, 0.88)), { x: 0, y: 0, width: r.W + r.side, height: r.H });
+        r.c.width = r.c.height = 0; continue;
+      }
       const marks = marksMine(f.marks[p] || [], f, st).concat((f.kami && f.kami[p] && f.kami[p].notes) || []);
       const Lx = lightOpts().exp ? lightForPage(st, f, p) : null;
       // A locked (encrypted) PDF can't be copied page for page; its copies come out blank, so those pages are redrawn instead.
@@ -1419,7 +1437,7 @@ function fbData(st, d) {
   const comment = ((old ? old.comment : st.grade.comment) || '').trim(), scored = g.total != null && !g.partial && !ibSetup();   // an MYP task goes back with its levels, no total
   const trySay = old ? tr(tryName(tn)) : cnt ? tr('Retake') + (cnt.tryNow && cnt.pct !== g.pct ? ' · ' + tr('counts as') + ' ' + fmtPct(cnt.pct) : '') : '';
   if (!scored && !rows.length && !comment && !notes.length) return null;
-  const rn = rosterNames(), who = rn.get(st) || st.key;   // the paper goes back to its student, so it carries their name even while she marks with names hidden
+  const rn = rosterNames(), who = xNoNames() ? '#' + rosterNum(st) : rn.get(st) || st.key;   // the paper goes back to its student, so it carries their name even while she marks with names hidden; with No names, their number
   return { title: (batch.assignment && batch.assignment.name) || batch.name, sub: [who, c && c.name, tr('returned ' + fmtDay(Date.now()))].filter(Boolean).join(' · '),
     total: scored ? g.total : null, max: g.outOf != null ? g.outOf : maxPoints(), pct: scored ? g.pct : null, status: [g.status ? tr(STATUS_LABEL[g.status]) : '', trySay].filter(Boolean).join(' · '), rows, comment, notes };
 }
@@ -2381,5 +2399,5 @@ function ibBounds(c) {
 }
 // src/ib.js
 function ibGradeOf(v, bounds) { if (v == null || v === '' || isNaN(v)) return null; const b = bounds.find(r => +v >= r[0]); return b ? b[1] : null; }
-export { exportPlan, nameOut, outStem, flattenDoc, oneLeftOver, xOne, xNames, xEdit, xAll, xEarly, gotEarly, canvasJpg, exportWhy, fbOn, keyOn, asgName, fileSafe, outWord, scanAll, buildSheetPdf, parseGrade, foundLabel, manyReads, readsCount, disagreeNote, unopenable, wordFound, wordScore, gradeRows, tableHead, tableRow, gradesSummary, cellCopy, totalText, statusText, rowShown, scoreText, cellOut, csvCell, tsvLine, bandOf, ibSetup, meGrade, pctAvgText, setKey, keyRows, classStats, leftOutText, spreadBins, onThisScale, partNote, STATUS_LABEL, triesSay, anchorDocs, anchorDocPdf, anchorFile, anchorsHere, ANCHORS, anchorOf, anchorLabel, setAnchor, anchorCoverOn, wordPagesPdf, WP_MAX, scanFile, sheetRows, appScored, appShots, rowGraded, splitReads, readKey, readingDoubt, quietReads, paperScore, rivalReads, paperBytes, fileIn, sharePage, shareDocs, classCommon, nameFreeText, shareOpts, nameFindOn };
+export { exportPlan, nameOut, xNoNames, rosterNum, outStem, flattenDoc, oneLeftOver, xOne, xNames, xEdit, xAll, xEarly, gotEarly, canvasJpg, exportWhy, fbOn, keyOn, asgName, fileSafe, outWord, scanAll, buildSheetPdf, parseGrade, foundLabel, manyReads, readsCount, disagreeNote, unopenable, wordFound, wordScore, gradeRows, tableHead, tableRow, gradesSummary, cellCopy, totalText, statusText, rowShown, scoreText, cellOut, csvCell, tsvLine, bandOf, ibSetup, meGrade, pctAvgText, setKey, keyRows, classStats, leftOutText, spreadBins, onThisScale, partNote, STATUS_LABEL, triesSay, anchorDocs, anchorDocPdf, anchorFile, anchorsHere, ANCHORS, anchorOf, anchorLabel, setAnchor, anchorCoverOn, wordPagesPdf, WP_MAX, scanFile, sheetRows, appScored, appShots, rowGraded, splitReads, readKey, readingDoubt, quietReads, paperScore, rivalReads, paperBytes, fileIn, sharePage, shareDocs, classCommon, nameFreeText, shareOpts, nameFindOn };
 export { shareState, autoCovers, ownCovers, sameSpot, keptCovers, ensureCounts, paperKey, coverList, coverSig, scanP, scanClip, IB_TOP, ibCrit, isScoreMark, people, esc, num };

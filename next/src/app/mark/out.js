@@ -166,8 +166,8 @@ export const leftOut = s => X.leftOutText(s);
 
 /* ---------- Return ---------- */
 // The options the current Return box keeps (the same keys), read fresh each time.
-export const opts = () => ({ one: X.xOne(), names: X.xNames(), edit: X.xEdit(), key: X.keyOn(), fb: X.fbOn(), all: X.xAll(), early: X.xEarly() });
-const KEYS = { one: 'gs.xone', names: 'gs.xnames', edit: 'gs.xedit', fb: 'gs.xfb', all: 'gs.xall', early: 'gs.xearly' };
+export const opts = () => ({ one: X.xOne(), names: X.xNames(), nonames: X.xNoNames(), edit: X.xEdit(), key: X.keyOn(), fb: X.fbOn(), all: X.xAll(), early: X.xEarly() });
+const KEYS = { one: 'gs.xone', names: 'gs.xnames', nonames: 'gs.xnonames', edit: 'gs.xedit', fb: 'gs.xfb', all: 'gs.xall', early: 'gs.xearly' };
 export const anchorCover = v => store.set('gs.anchorCover', !!v);
 export function setOpt(k, v) { if (k === 'key') X.setKey(o => { o.on = v; }); else if (KEYS[k]) store.set(KEYS[k], v); }
 // What would go back now: the files, from how many students, who is left out and why (the current Return box's counts).
@@ -236,7 +236,7 @@ export async function exportAll({ keep = true, dpi = 150, sheet = true, dir = nu
     onStep('read', 0, 1);
     await readPapers((n, t) => onStep('read', n, t));
     const items = X.nameOut(X.exportPlan(keep));
-    if (sheet) await putOut(('Grade sheet - ' + b.name + '.pdf').replace(/[\\/:*?"<>|]+/g, '-'), X.buildSheetPdf);
+    if (sheet && !o.nonames) await putOut(('Grade sheet - ' + b.name + '.pdf').replace(/[\\/:*?"<>|]+/g, '-'), X.buildSheetPdf);
     let nOut = 0;
     for (let i = 0; i < items.length; i++) {
       onStep('bake', i, items.length);
@@ -264,7 +264,7 @@ export async function exportOne(st) {
     const files = {}, failed = [];
     let fbGiven = false, tnGiven = false;
     for (const it of items) {
-      const base = it.path.split('/').pop(), name = o.names || base.includes(st.key) ? base : st.key + ' - ' + base;
+      const base = it.path.split('/').pop(), name = o.nonames || o.names || base.includes(st.key) ? base : st.key + ' - ' + base;
       try {
         files[name] = it.raw ? it.f.data : await X.flattenDoc(st, it.d, 150, o.edit, o.key, o.fb && (it.one || !fbGiven) && (fbGiven = true), !tnGiven && (tnGiven = true));
         if (it.one) for (const x of X.oneLeftOver(it)) files[x.path.split('/').pop()] = x.bytes;
@@ -274,7 +274,7 @@ export async function exportOne(st) {
     if (!names.length) throw new Error('the file couldn’t be made');
     let blob, name;
     if (names.length === 1) { name = names[0]; blob = new Blob([files[name]], { type: /\.pdf$/i.test(name) ? 'application/pdf' : 'application/octet-stream' }); }
-    else { const z = {}; for (const n of names) z[n] = [files[n], { level: 0 }]; name = (o.names ? X.outStem(st) : st.key + ' - ' + b.name) + '.zip'; blob = new Blob([state().fflate.zipSync(z)], { type: 'application/zip' }); }
+    else { const z = {}; for (const n of names) z[n] = [files[n], { level: 0 }]; name = (o.nonames ? X.fileSafe(X.rosterNum(st) + ' - ' + X.asgName()) : o.names ? X.outStem(st) : st.key + ' - ' + b.name) + '.zip'; blob = new Blob([state().fflate.zipSync(z)], { type: 'application/zip' }); }
     if (state().batch === b) M.markSent(st);
     return { name, blob, n: names.length, failed };
   } finally { busy = false; }

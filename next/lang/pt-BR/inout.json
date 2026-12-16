@@ -25,6 +25,7 @@
  "inout.r_on_one": "um PDF por aluno",
  "inout.r_on_folders": "pastas dos alunos",
  "inout.r_on_names": "arquivos com o nome do aluno",
+ "inout.r_on_nonames": "sem nomes, numerados pela lista",
  "inout.r_on_sheet": "folha de notas",
  "inout.r_on_edit": "correções editáveis",
  "inout.r_on_key": "legenda das marcas",

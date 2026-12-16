@@ -309,7 +309,7 @@ const GRADING = [
     // what goes back to students (src/app/export.js, src/feedback.js, src/exportreport.js, src/anchors.js): which files, their names,
     // each paper with its marks baked in, the feedback page; the grades read off the papers and the grade sheet (src/app/gradesheet.js);
     // the Grades tab's rows (src/app/dialogs.js) and Returned (src/tabs.js)
-    'exportPlan', 'nameOut', 'outStem', 'flattenDoc', 'oneLeftOver', 'xOne', 'xNames', 'xEdit', 'xAll', 'xEarly', 'gotEarly', 'canvasJpg', 'exportWhy', 'fbOn', 'keyOn', 'asgName', 'fileSafe', 'outWord',
+    'exportPlan', 'nameOut', 'xNoNames', 'rosterNum', 'outStem', 'flattenDoc', 'oneLeftOver', 'xOne', 'xNames', 'xEdit', 'xAll', 'xEarly', 'gotEarly', 'canvasJpg', 'exportWhy', 'fbOn', 'keyOn', 'asgName', 'fileSafe', 'outWord',
     'scanAll', 'buildSheetPdf', 'parseGrade', 'foundLabel', 'manyReads', 'readsCount', 'disagreeNote',
     // the files nothing could be drawn from (src/exportreport.js unopenable); the check before returning's unmarked files are in
     // next/src/app/mark/out.js (src/grades.js unmarkedFile), so the drawing engine doesn't grow for them
