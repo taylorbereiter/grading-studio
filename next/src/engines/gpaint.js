@@ -407,9 +407,9 @@ const isSticker = k => STICKERS.some(s => s[0] === k);
 // src/stamps.js
 const isScoreStamp = k => k === 'score' || k === 'crit';
 // src/stamps.js
-const stampScore = t => String(t || '').split(' + ')[0];
+const stampScore = t => String(t || '').split(/ [+\u2212] /)[0];
 // src/stamps.js
-const scoreLines = m => { const t = String(m.text || ''), i = t.indexOf(' + '), L = stampScore(t).split(' = ').map(x => x.replace('/', ' / ')); if (i >= 0) L.push(t.slice(i + 1)); return L; };   // with no percent line the extra credit is the second line
+const scoreLines = m => { const t = String(m.text || ''), i = t.search(/ [+\u2212] /), L = stampScore(t).split(' = ').map(x => x.replace('/', ' / ')); if (i >= 0) L.push(t.slice(i + 1)); return L; };   // with no percent line the extra credit is the second line
 // src/stamps.js
 function scoreSize(m) {
   if (m.k === 'crit') return critSize(m);

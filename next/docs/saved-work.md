@@ -144,6 +144,7 @@ The current app's own legs (web address and double-clicked copy, main against th
 | `gs.wordPdf` | students | pref | json | a grading screen setting | wordpdf.js |
 | `gs.xall` | students | pref | json | a grading screen setting | app/export.js |
 | `gs.xcU` | students | pref | json | a grading screen setting | grades.js |
+| `gs.mcU` | students | pref | json | a grading screen setting | (no longer in the source) |
 | `gs.xearly` | students | pref | json | a grading screen setting | app/export.js |
 | `gs.xedit` | students | pref | json | a grading screen setting | app/export.js |
 | `gs.xfb` | students | pref | json | a grading screen setting | app/export.js, feedback.js |

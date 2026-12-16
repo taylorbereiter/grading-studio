@@ -223,6 +223,7 @@
  "help.extra_credit_q": "How do I give extra credit?",
  "help.extra_credit_a1": "On one paper, open the ⋯ beside the score and choose **Extra credit points**. It takes points or a percent.",
  "help.extra_credit_a2": "For extra credit that is not tied to a paper, press **+ Extra credit** on the class’s **Grades** tab. Term setup says whether it adds to the term grade and whether a grade can pass 100%.",
+ "help.extra_credit_a3": "To take a little off instead, choose **Minus credit points** in the same ⋯. It also takes points or a percent, and in the gradebook you can type a score as “8 - 1”.",
  "help.extra_credit_w": "bonus points extra",
  "help.retake_q": "A student is redoing an assignment. How do I keep the first score?",
  "help.retake_a1": "Open the ⋯ beside Missing, Excused and Late on their paper and choose **Start a retake**. The first try’s score, comment and paper are kept, and the score panel empties for the retake. Add the new paper with **+ Add**.",

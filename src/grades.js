@@ -4,7 +4,7 @@ const STATUS_LABEL = { missing: 'Missing', excused: 'Excused', late: 'Late' };
 function noScore(st) { const s = st.grade.status; return s === 'missing' || s === 'excused'; }
 const hasSheet = g => g.sheet != null && g.sheet !== '';
 // Anything she has put on this student besides files: a score, a comment or a status.
-const gradeHasWork = g => !!g && ((g.rubric || []).some(v => v != null) || (g.points != null && g.points !== '') || (g.pk != null && g.pk !== '') || hasSheet(g) || !!g.comment || !!g.status || !!g.fb || !!+g.xc || tnHasG(g));
+const gradeHasWork = g => !!g && ((g.rubric || []).some(v => v != null) || (g.points != null && g.points !== '') || (g.pk != null && g.pk !== '') || hasSheet(g) || !!g.comment || !!g.status || !!g.fb || !!+g.xc || !!+g.mc || tnHasG(g));
 // A score she gave this student, here or typed on the Grade sheet. A highlighted Word rubric doesn't write over it.
 const hasOwnScore = st => ownGrade(st).total != null || hasSheet(st.grade);
 // The same, in words: 'a score of 10', 'a comment'…
@@ -115,7 +115,7 @@ function pctSet(st, raw, redraw) {
 }
 /* ---------------- retakes: a second try that keeps the first ---------------- */
 // How the tries are kept and which one counts: start.js (withTries). Here: starting one, taking it off, and what the score panel says.
-const TRY_KEEP = ['rubric', 'points', 'pk', 'sheet', 'xc', 'xcU', 'q', 'qAuto', 'qAutoL', 'comment'];
+const TRY_KEEP = ['rubric', 'points', 'pk', 'sheet', 'xc', 'xcU', 'mc', 'mcU', 'q', 'qAuto', 'qAutoL', 'comment'];
 const tryName = n => n === 1 ? 'First try' : 'Try ' + n;
 // Which earlier try a file belongs to (1 is the first), or 0 for the try in hand: it was on the paper when a retake began.
 function tryOfFile(st, f) {
@@ -136,7 +136,7 @@ function retakeStart(st) {
   was.files = st.files.filter(f => !tryOfFile(st, f) && !(batch.carry && batch.carry.flags[f.path] === 'new') && (!f.virtual || (f.kind === 'docx' && (f.edited || (wordScore(f) && f.wscore.total != null))))).map(f => f.path);
   (g.tries ||= []).push(was);
   g.rubric = []; g.points = ''; g.comment = '';
-  for (const k of ['pk', 'sheet', 'xc', 'xcU', 'q', 'qAuto', 'qAutoL', 'atR']) delete g[k];
+  for (const k of ['pk', 'sheet', 'xc', 'xcU', 'mc', 'mcU', 'q', 'qAuto', 'qAutoL', 'atR']) delete g[k];
   if (g.status === 'late') g.status = '';
   touchGrade(st); if (st.found !== undefined) refound(st);
   rowOnOf = null; saveSoon(); renderList(); renderGrade();
@@ -152,7 +152,7 @@ function retakeOff(st) {
   tryOffArm = null;
   const was = ts.pop(); if (!ts.length) delete g.tries;
   g.rubric = []; g.points = ''; g.comment = '';
-  for (const k of ['pk', 'sheet', 'xc', 'xcU', 'q', 'qAuto', 'qAutoL', 'atR']) delete g[k];
+  for (const k of ['pk', 'sheet', 'xc', 'xcU', 'mc', 'mcU', 'q', 'qAuto', 'qAutoL', 'atR']) delete g[k];
   for (const k of TRY_KEEP) if (was[k] != null) g[k] = was[k];
   if (was.late && !g.status) g.status = 'late';
   touchGrade(st); if (st.found !== undefined) refound(st);

@@ -25,7 +25,7 @@ const groupOwn = g => !!(g && g.own);
 // g.own 2: "Group score, adjust a partner". The score is the group's, kept on each partner; a field one partner was given on
 // their own (Write for: Just <name>) is in their grade.adj and stays theirs. Fields: each rubric row by number, points, pk, xc, status.
 const groupAdj = g => !!(g && g.own === 2);
-const ADJ_KEYS = ['points', 'pk', 'xc', 'xcU', 'status'];
+const ADJ_KEYS = ['points', 'pk', 'xc', 'xcU', 'mc', 'mcU', 'status'];
 const adjFields = sts => [...Array(Math.max(0, ...sts.map(s => (s.grade.rubric || []).length), setup && setup.criteria ? setup.criteria.length : 0)).keys(), ...ADJ_KEYS];
 const adjGet = (gr, f) => JSON.stringify(typeof f === 'number' ? (gr.rubric || [])[f] ?? null : gr[f] ?? null);
 function adjPut(gr, f, from) {
@@ -56,7 +56,7 @@ function adjReset(st, f) {
   if (st.grade.adj) { delete st.grade.adj[f]; if (!Object.keys(st.grade.adj).length) delete st.grade.adj; }
   stampSoon(st); saveSoon(); renderList(); renderGrade(); groupBandRefresh();
 }
-const adjName = f => typeof f === 'number' ? (setup.criteria && setup.criteria[f]) || 'Row ' + (f + 1) : { points: 'Points', pk: 'Percent', xc: 'Extra credit', xcU: 'Extra credit', status: 'Status' }[f];
+const adjName = f => typeof f === 'number' ? (setup.criteria && setup.criteria[f]) || 'Row ' + (f + 1) : { points: 'Points', pk: 'Percent', xc: 'Extra credit', xcU: 'Extra credit', mc: 'Minus credit', mcU: 'Minus credit', status: 'Status' }[f];
 const adjSay = (gr, f) => { const v = JSON.parse(adjGet(gr, f)); return v == null || v === '' ? '–' : f === 'status' ? (STATUS_LABEL[v] || v) : String(v); };
 // Above the score panel, for a group with a group score: who the scores you change go to, and what is adjusted for this partner.
 function groupScoreNote(st) {

@@ -220,7 +220,7 @@ function gradeOf(st) {
   return st.grade.outAvg ? { ...r, out: true } : r;   // left out of the average: the score stays and copies, it just isn't counted
 }
 // src/app/start.js
-function tryGrade(st) { const g0 = scoreOf(st); return addXc(g0, st.grade.xc, g0.outOf != null ? g0.outOf : maxPoints(), st.grade.xcU); }
+function tryGrade(st) { const g0 = scoreOf(st); return addXc(g0, st.grade.xc, g0.outOf != null ? g0.outOf : maxPoints(), st.grade.xcU, st.grade.mc, st.grade.mcU); }
 // src/app/start.js
 const RETAKE_RULES = [['high', 'Highest', 'The best try counts'], ['last', 'Latest', 'The newest try counts, even if it is lower'], ['avg', 'Average', 'The average of the tries counts']];
 // src/app/start.js
@@ -238,18 +238,26 @@ function withTries(r, tries, max, full) {
     if (c.total == null && max) c.total = Math.round(c.pct * max) / 100;
   } else c = all.reduce((a, t) => t.pct >= a.pct ? t : a);
   const out = { ...r, total: c.total, pct: c.pct, tries: was, tryNow: now, tryRule: rule, tryOwn: { total: r.total, pct: r.pct } };
-  if (c !== now) { for (const k of ['xc', 'xcU', 'base', 'bpct', 'paper', 'outOf']) delete out[k]; if (c.max != null && c.max !== max) out.outOf = c.max; }
+  if (c !== now) { for (const k of ['xc', 'xcU', 'mc', 'mcU', 'base', 'bpct', 'paper', 'outOf']) delete out[k]; if (c.max != null && c.max !== max) out.outOf = c.max; }
   if (!now) { out.done = false; out.wait = true; delete out.partial; }   // the retake has no full score yet: the earlier tries stand
   return out;
 }
 // src/app/start.js
-function addXc(r, xc, max, unit) {
-  xc = +xc; if (!xc || isNaN(xc) || r.total == null) return r;
-  if (unit === 'pct') return { ...r, total: max ? r.total + Math.round(xc * max) / 100 : r.total, base: r.total, bpct: r.pct, xc, xcU: 'pct', pct: r.pct == null ? r.pct : roundPct(r.pct + xc) };
-  return { ...r, total: r.total + xc, base: r.total, bpct: r.pct, xc, pct: r.pct == null || !max ? r.pct : roundPct(r.pct + xc / max * 100) };
+function addXc(r, xc, max, unit, mc, mcUnit) {
+  xc = +xc > 0 ? +xc : 0; mc = +mc > 0 ? +mc : 0;
+  if ((!xc && !mc) || r.total == null) return r;
+  const pts = (n, u) => u === 'pct' ? (max ? Math.round(n * max) / 100 : 0) : n, pp = (n, u) => u === 'pct' ? n : max ? n / max * 100 : 0;
+  const out = { ...r, total: Math.max(0, r.total + pts(xc, unit) - pts(mc, mcUnit)), base: r.total, bpct: r.pct, pct: r.pct == null ? r.pct : Math.max(0, roundPct(r.pct + pp(xc, unit) - pp(mc, mcUnit))) };
+  if (xc) { out.xc = xc; if (unit === 'pct') out.xcU = 'pct'; }
+  if (mc) { out.mc = mc; if (mcUnit === 'pct') out.mcU = 'pct'; }
+  return out;
 }
 // src/app/start.js
-const xcSay = g => g.bpct != null && g.pct != null && g.pct - g.bpct > 0 ? fmtNum(g.pct - g.bpct) + '%' : fmtNum(g.xc) + (g.xcU === 'pct' ? '%' : '');
+const xcSay = g => !g.mc && g.bpct != null && g.pct != null && g.pct - g.bpct > 0 ? fmtNum(g.pct - g.bpct) + '%' : fmtNum(g.xc) + (g.xcU === 'pct' ? '%' : '');
+// src/app/start.js
+const mcSay = g => !g.xc && g.bpct != null && g.pct != null && g.bpct - g.pct > 0 ? fmtNum(g.bpct - g.pct) + '%' : fmtNum(g.mc) + (g.mcU === 'pct' ? '%' : '');
+// src/app/start.js
+const creditSay = g => (g.xc ? ' + ' + xcSay(g) + ' extra credit' : '') + (g.mc ? ' \u2212 ' + mcSay(g) + ' minus credit' : '');
 // src/app/start.js
 function scoreOf(st) {
   const own = ownGrade(st);
@@ -318,5 +326,5 @@ function quizCount(st) { const m = quizMarks(st); return quizOn() ? batch.quiz.q
 function quizPart(st) { const n = quizCount(st); return quizOn() && n > 0 && n < batch.quiz.qs.length; }
 // src/ib.js
 function ibSetup(su) { su = su || setup; return su.mode === 'rubric' && Array.isArray(su.ib) && su.ib.some(Boolean); }
-export { setupOver, DEFAULT_SETUP, setupMax, rowsMax, rowTop, rowHalf, rowSteps, rowLevels, rowsTop, rowsSay, rowScaleOf, SCALE12, SCALE_FIVES, RUBRIC_STEPS, maxPoints, roundPct, pointsWith, pointsFor, percentFor, percentWith, gradeOf, tryGrade, scoreOf, ownGrade, withTries, retakeRule, RETAKE_RULES, addXc, xcSay, fmtNum, fmtPct, noScore, COLORS, HL, NOTE_COLORS, TEXT_COLORS, PTS_AMBER, QZ_GOLD, ptsColor, totalInk, setCheckInk };
+export { setupOver, DEFAULT_SETUP, setupMax, rowsMax, rowTop, rowHalf, rowSteps, rowLevels, rowsTop, rowsSay, rowScaleOf, SCALE12, SCALE_FIVES, RUBRIC_STEPS, maxPoints, roundPct, pointsWith, pointsFor, percentFor, percentWith, gradeOf, tryGrade, scoreOf, ownGrade, withTries, retakeRule, RETAKE_RULES, addXc, xcSay, mcSay, creditSay, fmtNum, fmtPct, noScore, COLORS, HL, NOTE_COLORS, TEXT_COLORS, PTS_AMBER, QZ_GOLD, ptsColor, totalInk, setCheckInk };
 export { ibSetup, ROW_TOP, wordPart, quizCount, quizPart, topOk, quizOn, quizMarks };

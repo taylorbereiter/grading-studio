@@ -137,7 +137,7 @@ function gradeOf(st) {
   return st.grade.outAvg ? { ...r, out: true } : r;   // left out of the average: the score stays and copies, it just isn't counted
 }
 // The score of the try in hand, on its own: what the sliders and the points box show. gradeOf is what counts once earlier tries are weighed in.
-function tryGrade(st) { const g0 = scoreOf(st); return addXc(g0, st.grade.xc, g0.outOf != null ? g0.outOf : maxPoints(), st.grade.xcU); }
+function tryGrade(st) { const g0 = scoreOf(st); return addXc(g0, st.grade.xc, g0.outOf != null ? g0.outOf : maxPoints(), st.grade.xcU, st.grade.mc, st.grade.mcU); }
 /* Retakes. grade.tries holds the earlier tries, oldest first, each frozen as it stood when the next one began:
    { t, total, max, pct, late, files: [paths on the paper then], and the rubric rows, points, comment… it had, so taking the retake off puts them back }.
    The score fields of the grade itself are the newest try. Which one counts is the teacher's own rule, for every class (lib.book.retake):
@@ -157,7 +157,7 @@ function withTries(r, tries, max, full) {
     if (c.total == null && max) c.total = Math.round(c.pct * max) / 100;
   } else c = all.reduce((a, t) => t.pct >= a.pct ? t : a);
   const out = { ...r, total: c.total, pct: c.pct, tries: was, tryNow: now, tryRule: rule, tryOwn: { total: r.total, pct: r.pct } };
-  if (c !== now) { for (const k of ['xc', 'xcU', 'base', 'bpct', 'paper', 'outOf']) delete out[k]; if (c.max != null && c.max !== max) out.outOf = c.max; }
+  if (c !== now) { for (const k of ['xc', 'xcU', 'mc', 'mcU', 'base', 'bpct', 'paper', 'outOf']) delete out[k]; if (c.max != null && c.max !== max) out.outOf = c.max; }
   if (!now) { out.done = false; out.wait = true; delete out.partial; }   // the retake has no full score yet: the earlier tries stand
   return out;
 }
@@ -165,13 +165,23 @@ function withTries(r, tries, max, full) {
 // the assignment's scale exactly as before; then each extra point adds its share of the total as percentage points. So 12/15 read as
 // 85% on a school's scale, plus 1 extra point, is 85 + 6.67 = 92% (13/15 on the paper). A score can go above 100% this way.
 // unit 'pct' (grade.xcU): the extra credit is percentage points on the paper's percent instead, and the total grows by that share of the points.
-function addXc(r, xc, max, unit) {
-  xc = +xc; if (!xc || isNaN(xc) || r.total == null) return r;
-  if (unit === 'pct') return { ...r, total: max ? r.total + Math.round(xc * max) / 100 : r.total, base: r.total, bpct: r.pct, xc, xcU: 'pct', pct: r.pct == null ? r.pct : roundPct(r.pct + xc) };
-  return { ...r, total: r.total + xc, base: r.total, bpct: r.pct, xc, pct: r.pct == null || !max ? r.pct : roundPct(r.pct + xc / max * 100) };
+// Minus credit (grade.mc, grade.mcU) is the same thing the other way: a little taken off the score, in points or percentage points.
+// Neither one changes how the score itself is read; the total and the percent never go below 0.
+function addXc(r, xc, max, unit, mc, mcUnit) {
+  xc = +xc > 0 ? +xc : 0; mc = +mc > 0 ? +mc : 0;
+  if ((!xc && !mc) || r.total == null) return r;
+  const pts = (n, u) => u === 'pct' ? (max ? Math.round(n * max) / 100 : 0) : n, pp = (n, u) => u === 'pct' ? n : max ? n / max * 100 : 0;
+  const out = { ...r, total: Math.max(0, r.total + pts(xc, unit) - pts(mc, mcUnit)), base: r.total, bpct: r.pct, pct: r.pct == null ? r.pct : Math.max(0, roundPct(r.pct + pp(xc, unit) - pp(mc, mcUnit))) };
+  if (xc) { out.xc = xc; if (unit === 'pct') out.xcU = 'pct'; }
+  if (mc) { out.mc = mc; if (mcUnit === 'pct') out.mcU = 'pct'; }
+  return out;
 }
-// Extra credit said on its own: the percent it adds, or in its own unit when that rounds to nothing or there is no percent.
-const xcSay = g => g.bpct != null && g.pct != null && g.pct - g.bpct > 0 ? fmtNum(g.pct - g.bpct) + '%' : fmtNum(g.xc) + (g.xcU === 'pct' ? '%' : '');
+// Extra credit said on its own: the percent it adds, or in its own unit when that rounds to nothing, there is no percent, or minus
+// credit is on the same paper. Minus credit the same way.
+const xcSay = g => !g.mc && g.bpct != null && g.pct != null && g.pct - g.bpct > 0 ? fmtNum(g.pct - g.bpct) + '%' : fmtNum(g.xc) + (g.xcU === 'pct' ? '%' : '');
+const mcSay = g => !g.xc && g.bpct != null && g.pct != null && g.bpct - g.pct > 0 ? fmtNum(g.bpct - g.pct) + '%' : fmtNum(g.mc) + (g.mcU === 'pct' ? '%' : '');
+// What follows the score on a stamp or a grade row: " + 5% extra credit", " − 1 minus credit", or both.
+const creditSay = g => (g.xc ? ' + ' + xcSay(g) + ' extra credit' : '') + (g.mc ? ' \u2212 ' + mcSay(g) + ' minus credit' : '');
 function scoreOf(st) {
   const own = ownGrade(st);
   if (own.total != null) return own;

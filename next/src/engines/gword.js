@@ -1,6 +1,6 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
-import { batch, cur, setup, pages, tr, saveSoon, fflate, toast, renderList, gradeMarksChanged, groupJust, store, SCALE12, rowTop, rowsMax, rowScaleOf, maxPoints, percentWith, gradeOf, xcSay, ownGrade, fmtNum, noScore, ibSetup } from './gcore.js';
+import { batch, cur, setup, pages, tr, saveSoon, fflate, toast, renderList, gradeMarksChanged, groupJust, store, SCALE12, rowTop, rowsMax, rowScaleOf, maxPoints, percentWith, gradeOf, creditSay, ownGrade, fmtNum, noScore, ibSetup } from './gcore.js';
 import { one } from './ganon.js';
 import { rgb, draw, stampHidden } from './gpaint.js';
 
@@ -21,7 +21,7 @@ function scoreStampText(gr, st) {
   if (ibSetup()) return ibStampText(st || batch.students[cur]);
   const max = gr.outOf != null ? gr.outOf : maxPoints();
   // Extra credit goes on a line of its own under the score it was added to: "17/20 = 85% + 5% extra credit" (src/stamps.js draws the three lines).
-  if (gr.xc && gr.base != null) return fmtNum(gr.base) + (max ? '/' + fmtNum(max) : '') + (gr.bpct != null ? ' = ' + gr.bpct + '%' : '') + ' + ' + xcSay(gr) + ' extra credit';
+  if ((gr.xc || gr.mc) && gr.base != null) return fmtNum(gr.base) + (max ? '/' + fmtNum(max) : '') + (gr.bpct != null ? ' = ' + gr.bpct + '%' : '') + creditSay(gr);
   return fmtNum(gr.total) + (max ? '/' + fmtNum(max) : '') + (gr.pct != null ? ' = ' + gr.pct + '%' : '');
 }
 // src/app/panels.js
