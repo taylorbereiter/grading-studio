@@ -254,7 +254,7 @@ const GRADING = [
     // grade maths (src/app/start.js, grades.js, ib.js, quiz.js)
     'setupOver', 'DEFAULT_SETUP', 'setupMax', 'rowsMax', 'rowTop', 'rowHalf', 'rowSteps', 'rowLevels', 'rowsTop', 'rowsSay', 'rowScaleOf', 'SCALE12', 'SCALE_FIVES',
     'RUBRIC_STEPS', 'maxPoints', 'roundPct', 'pointsWith', 'pointsFor', 'percentFor', 'percentWith', 'gradeOf', 'tryGrade', 'scoreOf', 'ownGrade', 'withTries',
-    'retakeRule', 'RETAKE_RULES', 'addXc', 'xcSay', 'fmtNum', 'fmtPct', 'noScore',
+    'retakeRule', 'RETAKE_RULES', 'addXc', 'xcSay', 'mcSay', 'creditSay', 'fmtNum', 'fmtPct', 'noScore',
     // the marks' colours
     'COLORS', 'HL', 'NOTE_COLORS', 'TEXT_COLORS', 'PTS_AMBER', 'QZ_GOLD', 'ptsColor', 'totalInk', 'setCheckInk',
   ]],

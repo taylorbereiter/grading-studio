@@ -223,6 +223,7 @@
  "help.extra_credit_q": "Comment donner des points bonus ?",
  "help.extra_credit_a1": "Sur une copie, ouvrez le ⋯ à côté de la note et choisissez **Points bonus**. Vous pouvez donner des points ou un pourcentage.",
  "help.extra_credit_a2": "Pour des points bonus qui ne sont pas liés à une copie, cliquez sur **+ Points bonus** dans l’onglet **Notes** de la classe. Configurer les périodes indique s’ils s’ajoutent à la note de la période et si une note peut dépasser 100 %.",
+ "help.extra_credit_a3": "Pour enlever un peu, choisissez **Points en moins** dans le même ⋯. Cela accepte aussi des points ou un pourcentage, et dans le carnet de notes vous pouvez taper une note comme « 8 - 1 ».",
  "help.extra_credit_w": "bonus points supplémentaires",
  "help.retake_q": "Un élève refait un devoir. Comment garder la première note ?",
  "help.retake_a1": "Ouvrez le ⋯ à côté de Missing, Excused et Late sur sa copie et choisissez **Commencer un rattrapage**. La note, le commentaire et la copie du premier essai sont gardés, et le panneau de notes se vide pour le nouvel essai. Ajoutez la nouvelle copie avec **+ Add**.",

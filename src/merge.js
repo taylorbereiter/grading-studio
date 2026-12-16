@@ -886,7 +886,7 @@ function todoMerge(a, b) {
 function typedSide(r) {
   if (!r) return null;
   const v = r.p != null ? r.p + '%' : r.v;
-  const points = [...(r.tries || []), v].filter(x => x != null).join(' → ') + (r.xc ? ' +' + r.xc : '');
+  const points = [...(r.tries || []), v].filter(x => x != null).join(' → ') + (r.xc ? ' +' + r.xc : '') + (r.mc ? ' \u2212' + r.mc : '');
   return { g: { points, status: r.st, rubric: Object.entries(r.l || {}).map(([k, x]) => k + ' ' + x), comment: typeof r.fb === 'string' ? r.fb : '' } };
 }
 function typedMerge(field, x, y, bLater, dev, now, answers, scores, fv) {

@@ -812,6 +812,21 @@ export function setXcUnit(st, u) {
   tell();
 }
 export const xcUnitNow = () => (prefs.get('gs.xcU', 'pts') === 'pct' ? 'pct' : 'pts');
+// Minus credit: the same the other way, a little taken off the score (grade.mc, grade.mcU). Its unit is kept apart (gs.mcU).
+export function setMc(st, raw, u) {
+  const v = raw === '' || raw == null || isNaN(+raw) ? 0 : Math.max(0, Math.round(+raw * 2) / 2);
+  if ((+st.grade.mc || 0) === v) return;
+  K.gradeSnap(st);
+  if (v) { if (!(+st.grade.mc > 0)) { if (u === 'pct') st.grade.mcU = 'pct'; else delete st.grade.mcU; } st.grade.mc = v; }
+  else { delete st.grade.mc; delete st.grade.mcU; }
+  K.touchGrade(st); tell();
+}
+export function setMcUnit(st, u) {
+  prefs.set('gs.mcU', u);
+  if (st.grade.mc) { K.gradeSnap(st); if (u === 'pct') st.grade.mcU = 'pct'; else delete st.grade.mcU; K.touchGrade(st); }
+  tell();
+}
+export const mcUnitNow = () => (prefs.get('gs.mcU', 'pts') === 'pct' ? 'pct' : 'pts');
 // A percent as the score (pctSet): "73", "73%" or nothing; whole percents, halves up. It stays the score; rubric rows don't change it.
 export function setPk(st, raw) {
   const s = String(raw == null ? '' : raw).replace('%', '').replace(',', '.').trim(), v = s === '' || isNaN(+s) || +s < 0 ? null : roundPct(+s);
@@ -823,7 +838,7 @@ export function setPk(st, raw) {
   return true;
 }
 // Retakes (retakeStart, retakeOff): a second try keeps the first, its score, comment and papers; which try counts is retakeRule.
-const TRY_KEEP = ['rubric', 'points', 'pk', 'sheet', 'xc', 'xcU', 'q', 'qAuto', 'qAutoL', 'comment'];
+const TRY_KEEP = ['rubric', 'points', 'pk', 'sheet', 'xc', 'xcU', 'mc', 'mcU', 'q', 'qAuto', 'qAutoL', 'comment'];
 function triesStep(st, fn, what) {
   const was = J(st.grade); fn(); const now = J(st.grade), i = b().students.indexOf(st);
   const put = g => { st.grade = J(g); K.touchGrade(st); if (st.found !== undefined) state().refound(st); tell(); show(i); };
@@ -843,7 +858,7 @@ export function retakeStart(st) {
   triesStep(st, () => {
     (g.tries ||= []).push(was);
     g.rubric = []; g.points = ''; g.comment = '';
-    for (const k of ['pk', 'sheet', 'xc', 'xcU', 'q', 'qAuto', 'qAutoL', 'atR']) delete g[k];
+    for (const k of ['pk', 'sheet', 'xc', 'xcU', 'mc', 'mcU', 'q', 'qAuto', 'qAutoL', 'atR']) delete g[k];
     if (g.status === 'late') g.status = '';
   }, 'retake');
   return was;
@@ -854,7 +869,7 @@ export function retakeOff(st) {
   triesStep(st, () => {
     const was = ts.pop(); if (!ts.length) delete g.tries;
     g.rubric = []; g.points = ''; g.comment = '';
-    for (const k of ['pk', 'sheet', 'xc', 'xcU', 'q', 'qAuto', 'qAutoL', 'atR']) delete g[k];
+    for (const k of ['pk', 'sheet', 'xc', 'xcU', 'mc', 'mcU', 'q', 'qAuto', 'qAutoL', 'atR']) delete g[k];
     for (const k of TRY_KEEP) if (was[k] != null) g[k] = was[k];
     if (was.late && !g.status) g.status = 'late';
   }, 'retake off');

@@ -44,7 +44,7 @@ export const TOPICS = [
   { id: 'my_setup', sec: 'start', q: 'help.my_setup_q', a: ['help.my_setup_a1', 'help.my_setup_a2', 'help.my_setup_a3', 'help.my_setup_a4'], w: 'help.my_setup_w', go: ['help.my_setup_go', '#/settings/classes'] },
   { id: 'grading_way', sec: 'score', q: 'help.grading_way_q', a: ['help.grading_way_a1', 'help.grading_way_a2'], w: 'help.grading_way_w', go: ['help.grading_way_go', '#/settings/grading'] },
   { id: 'status', sec: 'score', q: 'help.status_q', a: ['help.status_a1', 'help.status_a2'], w: 'help.status_w' },
-  { id: 'extra_credit', sec: 'score', q: 'help.extra_credit_q', a: ['help.extra_credit_a1', 'help.extra_credit_a2'], w: 'help.extra_credit_w' },
+  { id: 'extra_credit', sec: 'score', q: 'help.extra_credit_q', a: ['help.extra_credit_a1', 'help.extra_credit_a2', 'help.extra_credit_a3'], w: 'help.extra_credit_w' },
   { id: 'retake', sec: 'score', q: 'help.retake_q', a: ['help.retake_a1', 'help.retake_a2', 'help.retake_a3'], w: 'help.retake_w' },
   { id: 'past_work', sec: 'score', q: 'help.past_work_q', a: ['help.past_work_a1', 'help.past_work_a2'], w: 'help.past_work_w' },
   { id: 'return', sec: 'back', q: 'help.return_q', a: ['help.return_a1', 'help.return_a2', 'help.return_a3', 'help.return_a4'], w: 'help.return_w' },

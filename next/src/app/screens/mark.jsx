@@ -16,7 +16,7 @@ import { assistant } from '../../services/assistant.js';
 import { openPages, peekPages, fitScale } from '../mark/paper.js';
 import { paperView, renderPage } from '../mark/paper-view.js';
 import { installTouch, listenForInput } from '../mark/touch.js';
-import { use, gradeOf, maxPoints, fmtNum, state, rowSteps, rowTop, setupOver, DEFAULT_SETUP, SCALE12, SCALE_FIVES, noScore, xcSay, ibSetup, quizOn } from '../../engines/gcore.js';
+import { use, gradeOf, maxPoints, fmtNum, state, rowSteps, rowTop, setupOver, DEFAULT_SETUP, SCALE12, SCALE_FIVES, noScore, xcSay, mcSay, ibSetup, quizOn } from '../../engines/gcore.js';
 import { prefs } from '../../students/prefs.js';
 import { onSaved } from '../../shared/saved.js';
 import { shownName, anonOn, anonOrder, quizLabel } from '../../engines/gdraw.js';
@@ -50,8 +50,8 @@ function rowScore(st, pts, fm) {
   // an MYP task: each criterion's level in turn, as the current app's list has them (src/ib.js ibListSay)
   if (ibSetup() && g.total != null) { const su = state().setup; return { text: su.ib.map((k, i) => (k ? (st.grade.rubric[i] == null ? '–' : fmtNum(st.grade.rubric[i])) : null)).filter(x => x !== null).join(' '), done: !!g.done }; }
   if (g.total == null) return g.pct != null ? { text: fmtNum(g.pct) + '%', done: !!g.done } : null;
-  const x = !!g.xc && g.base != null, pc = x ? g.bpct : g.pct, tot = x ? g.base : g.total, of = g.outOf != null ? g.outOf : maxPoints();
-  const more = x ? ' +' + (!pts && !g.partial ? xcSay(g) : fmtNum(g.xc) + (g.xcU === 'pct' ? '%' : '')) : '';
+  const x = !!(g.xc || g.mc) && g.base != null, pc = x ? g.bpct : g.pct, tot = x ? g.base : g.total, of = g.outOf != null ? g.outOf : maxPoints();
+  const more = !x ? '' : (g.xc ? ' +' + (!pts && !g.partial ? xcSay(g) : fmtNum(g.xc) + (g.xcU === 'pct' ? '%' : '')) : '') + (g.mc ? ' \u2212' + (!pts && !g.partial ? mcSay(g) : fmtNum(g.mc) + (g.mcU === 'pct' ? '%' : '')) : '');
   if (!pts && !g.partial && pc != null) return { text: fmtNum(pc) + '%' + more, done: !!g.done };
   return { text: (!of || g.partial ? fmtNum(tot) : fmtNum(tot) + '\u2009/\u2009' + fmtNum(of)) + more, done: !!g.done };
 }

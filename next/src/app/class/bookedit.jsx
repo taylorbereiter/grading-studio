@@ -164,6 +164,7 @@ export function AddSheet({ c, cols, conf, labelOf, itId, xc: wantXc, onClose }) 
       if (fm ? r.fb || r.st : v != null || r.st) out[n] = fm && r.fb ? { v: null, st: r.st || '', fb: true } : { v, st: r.st || '' };
       if (out[n] && !fm && v != null && r.tries && r.tries.length) out[n].tries = r.tries;
       if (out[n] && !fm && v != null && +r.xc > 0) out[n].xc = r.xc;
+      if (out[n] && !fm && v != null && +r.mc > 0) out[n].mc = r.mc;
       const o = ty0 && ty0.s && ty0.s[n];
       if (out[n] && !fm && v != null && r.p != null && keepP && o && o.v === +r.v) { out[n].v = o.v; out[n].p = r.p; }
     }

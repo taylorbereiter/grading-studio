@@ -492,6 +492,7 @@ test('D-901 B-001 B-008: New and Edit assignment bring in a rubric: a Word rubri
   await p.click('[data-newasg]');
   await p.waitForSelector('dialog[open] [data-asg-dlg]');
   await p.type('dialog[open] input[data-asg-name]', 'Book talk');
+  await p.waitForSelector('dialog[open] [data-rubup]');   // the Rubric part loads on its own after the dialog opens
   assert.match(await p.$eval('dialog[open] [data-rubup]', e => e.textContent), /Not set yet/);
   await rubricFile(p, docx);
   const got = await p.$eval('dialog[open] [data-rugot]', e => e.textContent);

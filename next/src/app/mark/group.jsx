@@ -25,10 +25,10 @@ const nameOf = st => shownName(st, b().students.indexOf(st));
 const namesOf = list => list.map(nameOf).join(', ');
 // a score changed for one partner of a group score (src/groups.js adjName, adjSay)
 const ST = { missing: 'paper.pw_st_missing', excused: 'paper.pw_st_excused', late: 'paper.pw_st_late' };
-const fieldName = f => typeof f === 'number' ? (state().setup.criteria || [])[f] || t('setup.gw_f_row', { n: f + 1 }) : t({ points: 'setup.gw_f_pts', pk: 'setup.gw_f_pct', xc: 'setup.gw_f_xc', status: 'setup.gw_f_status' }[f]);
+const fieldName = f => typeof f === 'number' ? (state().setup.criteria || [])[f] || t('setup.gw_f_row', { n: f + 1 }) : t({ points: 'setup.gw_f_pts', pk: 'setup.gw_f_pct', xc: 'setup.gw_f_xc', mc: 'setup.gw_f_mc', status: 'setup.gw_f_status' }[f]);
 const fieldSay = (gr, f) => f === 'status' ? (gr.status ? t(ST[gr.status] || 'paper.pw_st_late') : '–') : G.adjSay(gr, f);
 function Adjusted({ st }) {
-  const adj = Object.keys(st.grade.adj || {}).map(k => (/^\d+$/.test(k) ? +k : k)).filter(f => f !== 'xcU');
+  const adj = Object.keys(st.grade.adj || {}).map(k => (/^\d+$/.test(k) ? +k : k)).filter(f => f !== 'xcU' && f !== 'mcU');
   if (!adj.length) return null;
   const use = f => { G.adjReset(st, f); toast(t('setup.gw_used', { field: fieldName(f) }), { undo: C.undo }); };
   return <ul class="mk-grpadj" aria-label={t('setup.gw_adj_list')} data-grpadj>{adj.map(f => { const m = G.groupMates(st).find(s => !(s.grade.adj && s.grade.adj[f]));

@@ -181,6 +181,18 @@ test('under the score: leave out of the average, extra credit, a retake that kee
   await p.click('[data-smxc]'); await p.$eval('[data-smxc]', e => e.select());
   await p.type('[data-smxc]', '2'); await p.keyboard.press('Enter');
   await p.waitForFunction(() => window.__mark.state().batch.students[0].grade.xc === 2);
+
+  // Minus credit, the other way: 1 point taken off beside the 2 extra (9 + 2 - 1), shown after the score in the list; Undo takes it away
+  await menu('^Minus credit');
+  await p.waitForSelector('[data-smmc]');
+  await p.type('[data-smmc]', '1'); await p.keyboard.press('Enter');
+  await p.waitForFunction(() => window.__mark.state().batch.students[0].grade.mc === 1, { timeout: 5000 });
+  const mg = await p.evaluate(() => { const G = window.__mark.gradeOf(window.__mark.state().batch.students[0]); return [G.base, G.xc, G.mc, G.total]; });
+  assert.deepEqual(mg, [9, 2, 1, 10]);
+  await p.waitForFunction(() => document.body.textContent.includes('\u2212'), { timeout: 5000 });
+  await p.click('[data-undo]');
+  await p.waitForFunction(() => window.__mark.state().batch.students[0].grade.mc == null);
+  assert.equal(await p.evaluate(() => window.__mark.gradeOf(window.__mark.state().batch.students[0]).total), 11);
   const first = await g();
 
   // a retake: the first try kept, the score starts again; the retake scored lower; Highest counts, then Latest

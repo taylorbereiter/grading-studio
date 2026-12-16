@@ -36,8 +36,8 @@ const isSticker = k => STICKERS.some(s => s[0] === k);
 // gives it another row's score. Placed only when the teacher asks, row by row. Not a total, so the grade sheet never reads it as the score.
 const isScoreStamp = k => k === 'score' || k === 'crit';
 // Extra credit follows the score after " + " ("17/20 = 85% + 5% extra credit") and is a third, smaller line; the grade sheet reads only the score before it.
-const stampScore = t => String(t || '').split(' + ')[0];
-const scoreLines = m => { const t = String(m.text || ''), i = t.indexOf(' + '), L = stampScore(t).split(' = ').map(x => x.replace('/', ' / ')); if (i >= 0) L.push(t.slice(i + 1)); return L; };   // with no percent line the extra credit is the second line
+const stampScore = t => String(t || '').split(/ [+\u2212] /)[0];
+const scoreLines = m => { const t = String(m.text || ''), i = t.search(/ [+\u2212] /), L = stampScore(t).split(' = ').map(x => x.replace('/', ' / ')); if (i >= 0) L.push(t.slice(i + 1)); return L; };   // with no percent line the extra credit is the second line
 function scoreSize(m) {
   if (m.k === 'crit') return critSize(m);
   const s = m.size || 52, [a, b, c] = scoreLines(m);

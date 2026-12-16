@@ -24,7 +24,7 @@ const tryName = n => (n === 1 ? t('setup.sm_try1') : t('setup.sm_try_n', { n }))
 const tryScore = x => (x.total != null ? fmtNum(x.total) + ' / ' + fmtNum(x.max) + ' · ' : '') + fmtPct(x.pct);
 const fm = () => { const a = state().batch.assignment; return !!a && a.type === 'fm'; };
 
-let xcOpenFor = null, pkOpenFor = null;   // the paper whose box is open before it has a value
+let xcOpenFor = null, mcOpenFor = null, pkOpenFor = null;   // the paper whose box is open before it has a value
 export function ScoreMore({ st }) {
   const [, again] = useState(0), re = () => again(n => n + 1);
   // The box a menu line opens takes the keyboard as it is drawn, not a moment later: a timer came after keys already typed on a busy
@@ -39,15 +39,17 @@ export function ScoreMore({ st }) {
   });
   if (!st || noScore(st)) return null;
   const g = st.grade, su = state().setup, rub = su.mode === 'rubric' && !ibSetup(), tries = g.tries || [];
-  if (xcOpenFor && xcOpenFor !== st.key) xcOpenFor = null; if (pkOpenFor && pkOpenFor !== st.key) pkOpenFor = null;
+  if (xcOpenFor && xcOpenFor !== st.key) xcOpenFor = null; if (mcOpenFor && mcOpenFor !== st.key) mcOpenFor = null; if (pkOpenFor && pkOpenFor !== st.key) pkOpenFor = null;
   const showXc = +g.xc > 0 || xcOpenFor === st.key, showPk = rub && (g.pk != null || pkOpenFor === st.key);
   const u = g.xc ? (g.xcU === 'pct' ? 'pct' : 'pts') : C.xcUnitNow();
+  const showMc = +g.mc > 0 || mcOpenFor === st.key, mu = g.mc ? (g.mcU === 'pct' ? 'pct' : 'pts') : C.mcUnitNow();
   const addRetake = () => { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.onchange = async () => { const made = await C.addFiles(st, [...i.files].map(file => ({ path: file.name, file })));
     if (made.notKept) toast(t('setup.f_not_kept', { name: fileLabel(st, made.notKept[0]) })); if (made.length) toast(t('setup.f_added', { n: made.length, name: shownName(st, state().batch.students.indexOf(st)) })); re(); }; i.click(); };
   const focus = sel => { want.current = sel; };
   const items = [
     { label: g.outAvg ? t('setup.sm_out_back') : t('setup.sm_out'), icon: 'minus', onSelect: () => { C.outAvg(st); re(); } },
     { label: t('setup.sm_xc'), icon: 'plus', onSelect: () => { xcOpenFor = st.key; re(); focus('[data-smxc]'); } },
+    { label: t('setup.sm_mc'), icon: 'minus', onSelect: () => { mcOpenFor = st.key; re(); focus('[data-smmc]'); } },
     ...(rub ? [{ label: t('setup.sm_pk'), icon: 'half', onSelect: () => { pkOpenFor = st.key; re(); focus('[data-smpk]'); } }] : []),
     ...(fm() ? [] : [{ label: tries.length ? t('setup.sm_retake_more') : t('setup.sm_retake'), icon: 'redo', onSelect: () => {
       const was = C.retakeStart(st);
@@ -63,6 +65,10 @@ export function ScoreMore({ st }) {
         aria-label={t(u === 'pct' ? 'setup.sm_xc_pct' : 'setup.sm_xc_pts')} onChange={e => { C.setXc(st, e.currentTarget.value, u); if (!(+st.grade.xc > 0)) xcOpenFor = null; re(); }}
         onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} data-smxc /></label>
       <Segmented size="sm" label={t('setup.sm_xc_in')} value={u} onChange={v => { C.setXcUnit(st, v); re(); }} options={[{ value: 'pts', label: t('setup.sm_pts') }, { value: 'pct', label: '%' }]} /></p>}
+    {showMc && <p class="mk-note mk-xc"><label>{t('setup.sm_mc_label')} <HeldInput class="input" type="number" step="0.5" min="0" value={+g.mc ? fmtNum(+g.mc) : ''}
+        aria-label={t(mu === 'pct' ? 'setup.sm_mc_pct' : 'setup.sm_mc_pts')} onChange={e => { C.setMc(st, e.currentTarget.value, mu); if (!(+st.grade.mc > 0)) mcOpenFor = null; re(); }}
+        onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} data-smmc /></label>
+      <Segmented size="sm" label={t('setup.sm_mc_in')} value={mu} onChange={v => { C.setMcUnit(st, v); re(); }} options={[{ value: 'pts', label: t('setup.sm_pts') }, { value: 'pct', label: '%' }]} /></p>}
     {showPk && <p class="mk-note mk-xc"><label>{t('setup.sm_pk_label')} <HeldInput class="input" type="text" inputmode="decimal" value={g.pk != null ? String(g.pk) : ''} aria-label={t('setup.sm_pk_label')}
         onChange={e => { C.setPk(st, e.currentTarget.value); if (st.grade.pk == null) pkOpenFor = null; re(); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} data-smpk /></label>
       <Button size="sm" variant="quiet" onClick={() => { C.setPk(st, ''); pkOpenFor = null; re(); }} data-smpkoff>{t('setup.sm_remove')}</Button>
