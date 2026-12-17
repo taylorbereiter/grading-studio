@@ -1,1 +1,0 @@
-import{b as o}from"./chunk-F4U3E47Z.js";import{z as a}from"./chunk-26S7ZQT5.js";var e=a("planning","gsp.panel");function l(n){n===void 0?e.remove():e.setJson(n),o({kind:"pref",id:e.key,side:"planning"})}export{l as a};
