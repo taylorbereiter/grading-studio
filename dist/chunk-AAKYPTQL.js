@@ -1,0 +1,1 @@
+import{U as o}from"./chunk-GOPUMAMR.js";import{X as t}from"./chunk-M4ZGKTUT.js";var e=0;function f(i){![].concat(i).some(a=>/\.(heic|heif)$/i.test(a||""))||Date.now()-e<4e3||(e=Date.now(),o(t("inout.heic_reading"),{ms:4e3}))}export{f as a};

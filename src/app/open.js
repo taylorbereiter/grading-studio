@@ -81,6 +81,7 @@ async function intake(entries, label, assignment, fromKeep) {   // entries: [{ p
   if (earlier) await carryRubric(earlier);
   await loadAdded();
   if (setup.rubricPage) await applyRubricPage(batch.students.filter(st => !st.files.some(f => f.virtual)));   // a late file can be the first thing of theirs it can sit with
+  if (rubricMissing()) { const b0 = batch; setTimeout(() => { if (batch === b0) toast('This assignment’s rubric file isn’t in this browser, so the rubric copies can’t show. Marks on them are kept. Choose the rubric file again in Rubric setup.', 12000); }, 600); }
   await loadRefs();
   await loadEdits();
   batch.revs = revsOf(revsBase(saved));   // from before anything can change it: a record's lists are shared with her live marks and scores

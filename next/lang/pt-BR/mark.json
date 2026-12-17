@@ -311,5 +311,6 @@
  "mark.not_papers": "É um arquivo para levar, não trabalhos. Para trazê-lo, use Trazer trabalho em Configurações, Salvamento e sincronização.",
  "mark.m_open_link": "Abrir link",
  "mark.m_copy_link": "Copiar link",
- "mark.pdf_links": "Links neste trabalho"
+ "mark.pdf_links": "Links neste trabalho",
+ "mark.rp_missing": "O arquivo da rubrica desta tarefa não está neste navegador, então as cópias da rubrica não podem aparecer. As marcas nelas estão guardadas. Escolha o arquivo da rubrica de novo em Configurar rubrica."
 }

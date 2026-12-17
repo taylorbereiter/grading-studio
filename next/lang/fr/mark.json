@@ -309,5 +309,6 @@
  "mark.not_papers": "C’est un fichier à emporter, pas des copies. Pour l’importer, utilisez Importer du travail dans Réglages, Enregistrement et synchronisation.",
  "mark.m_open_link": "Ouvrir le lien",
  "mark.m_copy_link": "Copier le lien",
- "mark.pdf_links": "Liens dans cette copie"
+ "mark.pdf_links": "Liens dans cette copie",
+ "mark.rp_missing": "Le fichier de la grille de ce devoir n’est pas dans ce navigateur, donc les copies de la grille ne peuvent pas s’afficher. Les annotations dessus sont conservées. Choisissez à nouveau le fichier de la grille dans Configurer la grille."
 }

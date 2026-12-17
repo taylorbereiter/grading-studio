@@ -36,6 +36,28 @@ function saveNow(leaving) {
   if (tabsBehind(batch)) return saveBehind(batch, data, was, leaving);
   return writeWork(batch, data);
 }
+// src/app/keep.js
+function rubricHeld(st) {
+  const out = { f: {}, h: {}, tr: {}, r: {}, sk: {}, im: {} }, prev = batch.lastS && batch.lastS[st.key];
+  if (!prev || !setup.rubricPage || st.files.some(f => f.virtual)) return out;
+  const here = new Set(st.files.concat(st.gone || []).map(f => f.path));
+  for (const k of Object.keys(out)) for (const [p, v] of Object.entries(prev[k] || {})) if (rubricPath(p) && !here.has(p)) out[k][p] = v;
+  return out;
+}
+// src/app/keep.js
+function layoutKept(st) {
+  const prev = batch.lastS && batch.lastS[st.key];
+  if (!st.layout || !prev || !prev.L || !setup.rubricPage || st.files.some(f => f.virtual)) return st.layout;
+  const here = new Set(st.files.map(f => f.path)), on = new Set(st.layout.flatMap(d => d.pages.map(([q, p]) => q + '|' + p)));
+  let L = null;
+  prev.L.forEach((d, i) => (d.pages || []).forEach(([q, p], k) => {
+    if (!rubricPath(q) || here.has(q) || on.has(q + '|' + p)) return;
+    L = L || st.layout.map(x => ({ ...x, pages: x.pages.slice() }));
+    const doc = L[Math.min(i, L.length - 1)]; if (!doc) return;
+    doc.pages.splice(Math.min(k, doc.pages.length), 0, [q, p]);
+  }));
+  return L || st.layout;
+}
 // src/app/draw.js
 function keepOnPage(m, W, H) {
   if (m.bw) {
@@ -412,6 +434,10 @@ function syncScoreStamps(st) {
   }
   return changed;
 }
+// src/app/dialogs.js
+const RUBRIC_NAME = 'Rubric page.pdf';
+// src/app/dialogs.js
+const rubricPath = p => { const base = String(p).split('/').pop(), rp = setup.rubricPage; return base === RUBRIC_NAME || (!!rp && !!rp.name && base === rp.name.replace(/[\\/]+/g, '-')); };
 // src/app/gradesheet.js
 let scanned = false;
 // src/app/claude.js
@@ -1004,16 +1030,17 @@ function gpShortNext(left) {
 export { bindPage, undo, redo, snap, changed, pushUndo, gradeSnap, fieldSnap, commitEditors, stepSize, saveNow, placeStamp, redrawAll, hitMark, moveMark, keepOnPage, deleteSelected, gripDrag, r1, clamp, turnMarks, stepOf, reshape, thumbCache, setRot, circleWord, highlightWord, textBoxHere, scoreTouched, setStatus, touchGrade, nextUnscored, stampName, isSticker, isProof, PROOF, PUNCT, BRAINROT, wordUnder, newCheckSize, stickerAspect, RECENT_STAMPS, canResize, setHlMode, hlMode, hlBarClick, critStampOf, scoreStampText, stampOwner, newStampSize, fmNow, groupStep, gradeStep };
 
 function studentRecord(st) {
-  const f = {};
+  const held = rubricHeld(st);   // marks on a rubric copy whose file is missing from this browser just now stay saved
+  const f = { ...held.f };
   for (const fl of st.files.concat(st.gone || [])) if (Object.values(fl.marks).some(a => a.length)) f[fl.path] = fl.marks;   // a removed file keeps its marks for Bring back
   const g = st.grade;
-  const hb = {};
+  const hb = { ...held.h };
   for (const fl of st.files) if (fl.hand) hb[fl.path] = fl.hand;
   const inc = st.inc && Object.keys(st.inc).length ? st.inc : undefined;
-  const tr = {}; for (const fl of st.files) if (fl.tr) tr[fl.path] = fl.tr;
-  const im = {}, imn = []; for (const fl of st.files) { if (impHas(fl)) im[fl.path] = fl.imp; if (fl.impNo) imn.push(fl.path); }
-  const rt = scanOwn(st, 'rot', 'didTurn', rotToSave), sk = scanOwn(st, 'skew', 'didSkew');
+  const tr = { ...held.tr }; for (const fl of st.files) if (fl.tr) tr[fl.path] = fl.tr;
+  const im = { ...held.im }, imn = []; for (const fl of st.files) { if (impHas(fl)) im[fl.path] = fl.imp; if (fl.impNo) imn.push(fl.path); }
+  const rt = { ...held.r, ...scanOwn(st, 'rot', 'didTurn', rotToSave) }, sk = { ...held.sk, ...scanOwn(st, 'skew', 'didSkew') };
   if (Object.keys(im).length || imn.length || Object.keys(rt).length || Object.keys(sk).length || Object.keys(tr).length || Object.keys(hb).length || st.layout || st.forder || inc || Object.keys(f).length || g.rubric.some(v => v != null) || g.points !== '' || g.comment || hasSheet(g) || g.status || g.at)
-    return { f, g, h: hb, L: st.layout || undefined, Lp: st.layout ? 1 : undefined, o: st.forder || undefined, inc, tr: Object.keys(tr).length ? tr : undefined, r: Object.keys(rt).length ? rt : undefined, sk: Object.keys(sk).length ? sk : undefined, im: Object.keys(im).length ? im : undefined, imn: imn.length ? imn : undefined };
+    return { f, g, h: hb, L: layoutKept(st) || undefined, Lp: st.layout ? 1 : undefined, o: st.forder || undefined, inc, tr: Object.keys(tr).length ? tr : undefined, r: Object.keys(rt).length ? rt : undefined, sk: Object.keys(sk).length ? sk : undefined, im: Object.keys(im).length ? im : undefined, imn: imn.length ? imn : undefined };
 }
 export { studentRecord, actStep, groupOf, liftStatus, me };

@@ -196,6 +196,8 @@ async function assemble({ raw, label, students, lib, assignment, question, earli
   if (earlier) await K.carryRubric(earlier);
   await E.loadAdded();
   if (setup.rubricPage) await E.applyRubricPage(batch.students.filter(st => !st.files.some(f => f.virtual)));
+  // her rubric file isn't in this browser, so no copies could go on the papers; the marks on them are kept for when she chooses it again
+  if (E.rubricMissing()) setTimeout(() => { const b = state().batch; if (/^#\/mark\//.test(location.hash) && b && b.id === bid) toast(t('mark.rp_missing'), { ms: 12000 }); }, 600);
   await E.loadRefs();
   await E.loadEdits();
   batch.revs = E.revsOf(E.revsBase(saved));

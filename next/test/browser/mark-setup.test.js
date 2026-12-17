@@ -117,6 +117,7 @@ test('rubric setup: rows renamed, taken out (the scores after it move up), added
   await p.evaluate(() => window.__mark.saved());
   const kept = await su(p), scores = await rub(p, 0);
   const pages = await p.evaluate(() => window.__mark.state().batch.students.filter(st => st.files.some(f => !f.virtual)).map(st => st.files.filter(f => f.virtual).map(f => f.path)));
+  const markAt = await p.evaluate(() => location.hash);
   await p.close();
   // the current app opens the same setup, scores and rubric page
   const m = await page(ctx, errors);
@@ -128,6 +129,14 @@ test('rubric setup: rows renamed, taken out (the scores after it move up), added
   assert.deepEqual(await m.evaluate(() => window.__gs.state().batch.students[0].grade.rubric.slice()), scores);
   await m.waitForFunction(() => window.__gs.state().batch.students.filter(st => st.files.some(f => !f.virtual)).every(st => st.files.some(f => f.virtual)), { timeout: 30000 });
   assert.deepEqual(await m.evaluate(() => window.__gs.state().batch.students.filter(st => st.files.some(f => !f.virtual)).map(st => st.files.filter(f => f.virtual).map(f => f.path))), pages, 'the same rubric pages for every student with work');
+  await m.close();
+  // her rubric file gone from this browser: the new app says so, instead of quietly showing papers with no rubric copies
+  const q = await page(ctx, errors);
+  await q.goto(srv.url + 'blank'); await q.evaluate(k => localStorage.removeItem('gs.rp.' + k), rp.id);
+  await q.goto(srv.url + 'next/' + markAt);
+  await q.waitForFunction(() => window.__mark && window.__mark.ready && window.__mark.read, { timeout: 60000 });
+  await q.waitForFunction(() => [...document.querySelectorAll('.toast')].some(e => /rubric file isn’t in this browser/.test(e.textContent)), { timeout: 15000 });
+  assert.ok(await q.evaluate(() => window.__mark.state().batch.students.every(st => !st.files.some(f => f.virtual))));
   assert.deepEqual(errors, []);
   await ctx.close();
 });

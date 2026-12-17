@@ -210,6 +210,7 @@ function restore() {
     if (s.o) st.forder = s.o;
     st.grade = { rubric: [], points: '', comment: '', ...s.g };
     for (const fl of st.files) { if (s.f[fl.path]) fl.marks = s.f[fl.path]; if (s.h && s.h[fl.path]) fl.hand = s.h[fl.path]; if (s.tr && s.tr[fl.path]) fl.tr = s.tr[fl.path]; if (s.r && s.r[fl.path]) fl.rot = s.r[fl.path]; if (s.sk && s.sk[fl.path]) fl.skew = s.sk[fl.path]; if (s.im && s.im[fl.path]) fl.imp = s.im[fl.path]; if (s.imn && s.imn.includes(fl.path)) fl.impNo = 1; }
+    { const vf = st.files.find(fl => fl.virtual), at = vf && !s.f[vf.path] && rubricHeldAt(st, s, vf.path); if (at) { vf.marks = s.f[at]; if (s.h && s.h[at]) vf.hand = s.h[at]; } }
     if (s.L) { st.layout = s.L.map(d => ({ ...d, pages: d.pages.filter(([path]) => st.files.some(f => f.path === path)) })); st.layoutOld = !s.Lp; }
     if (s.inc) st.inc = s.inc;
     n++;
@@ -289,12 +290,26 @@ function syncScoreStamps(st) {
 // src/app/dialogs.js
 const RUBRIC_NAME = 'Rubric page.pdf';
 // src/app/dialogs.js
+const rubricPath = p => { const base = String(p).split('/').pop(), rp = setup.rubricPage; return base === RUBRIC_NAME || (!!rp && !!rp.name && base === rp.name.replace(/[\\/]+/g, '-')); };
+// src/app/dialogs.js
+function rubricHeldAt(st, rec, path) {
+  if (!rec || !rec.f) return null;
+  if (rec.f[path]) return path;
+  const held = new Set(st.files.concat(st.gone || []).map(f => f.path));
+  return Object.keys(rec.f).find(p => rubricPath(p) && !held.has(p)) || null;
+}
+// src/app/dialogs.js
+let rubricGone = false;
+// src/app/dialogs.js
+const rubricMissing = () => rubricGone;
+// src/app/dialogs.js
 const rubricBytes = () => { const rp = setup.rubricPage; if (!rp) return null; const b64 = store.get('gs.rp.' + rp.id, null); if (!b64) return null; const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
 // src/app/dialogs.js
 async function applyRubricPage(only) {
   const bytes = rubricBytes(), rp = setup.rubricPage, isWord = !!rp && WORD_RX.test(rp.name || '');
   let n = 0;
   if (bytes && !isWord) { try { n = (await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true })).getPageCount(); } catch {} }
+  rubricGone = !!rp && (!bytes || (!isWord && !n));
   for (const st of only || batch.students) {
     const old = st.files.find(f => f.virtual);
     st.files = st.files.filter(f => !f.virtual);
@@ -315,6 +330,10 @@ async function applyRubricPage(only) {
     const dir = any && any.path.includes('/') ? any.path.slice(0, any.path.lastIndexOf('/') + 1) : st.key + '/';
     const f = { path: dir + RUBRIC_NAME, name: 'Rubric page', kind: 'pdf', data: bytes, size: bytes.length, marks: old && old.path === dir + RUBRIC_NAME ? old.marks : {}, hand: old && old.hand, virtual: true, numPages: n };
     st.files.push(f);
+    if (!old) {   // put back on the paper (chosen again in Rubric setup): the marks kept for it while its file was missing come with it
+      const rec = batch.lastS && batch.lastS[st.key], at = rubricHeldAt(st, rec, f.path);
+      if (at) { f.marks = rec.f[at]; if (rec.h && rec.h[at]) f.hand = rec.h[at]; }
+    }
     if (st.layout) {
       const pg = [...Array(n).keys()].map(p => [f.path, p]);
       if (st.layout.length) st.layout[0].pages = setup.rubricPos === 'start' ? pg.concat(st.layout[0].pages) : st.layout[0].pages.concat(pg);
@@ -834,5 +853,5 @@ const ibTaskLevels = st => setup.ib.map((k, i) => [k, noScore(st) ? null : st.gr
 function ibStampText(st) { return ibTaskLevels(st).filter(x => x[1] != null).map(([k, v]) => k + ' ' + fmtNum(v)).join('   '); }
 // src/phone.js
 const ph = { cols: null, ver: -1, busy: null, lib: null, later: false };
-export { paperGet, srcRead, spellLikeSaved, groupRaw, houseFile, makeFile, batchIdOf, revsBase, restore, rosterSort, loadAdded, loadEdits, applyRubricPage, loadRefs, photoTurns, natural, newestWork, cardOfKept, findItem, holders, rubricsDiffer, workScored, rubricFitting, junk, unzipInto, qmkFor, revsOf, partHashes, batchClass, compareFiles, compareNames, matchLevel, mapBoxes, mapLit, mapPaths, rubricNamed, sameBytes, nfc, carryRoster, lostPages, studentOf, hasGsTail, underId, REF_KEY, isNotes };
+export { paperGet, srcRead, spellLikeSaved, groupRaw, houseFile, makeFile, batchIdOf, revsBase, restore, rosterSort, loadAdded, loadEdits, applyRubricPage, rubricMissing, loadRefs, photoTurns, natural, newestWork, cardOfKept, findItem, holders, rubricsDiffer, workScored, rubricFitting, junk, unzipInto, qmkFor, revsOf, partHashes, batchClass, compareFiles, compareNames, matchLevel, mapBoxes, mapLit, mapPaths, rubricNamed, sameBytes, nfc, carryRoster, lostPages, studentOf, hasGsTail, underId, REF_KEY, isNotes };
 export { GS_TAIL, syncScoreStamps, boxKey, hasSheet, stampSoon, tryOfFile, canvasJpg, groupFileOf, groupOwn, hash, realType, moveFileNow, setRot, setSkew, goneNow, gradeHasWork, pv, ibStampText };
