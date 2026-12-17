@@ -856,6 +856,7 @@ button.mk-swrow{cursor:pointer}button.mk-swrow:hover,.mk-swrow.on{background:var
 .mk-paper>.mk-sph{container-type:inline-size}.mk-sph [data-spmode]{flex:none}.mk-sph .sptab{min-width:4.5em}
 @container (max-width:440px){.mk-sph [data-spmode] .spml{display:none}}
 .mk-sprub{display:flex;flex-direction:column;gap:12px;padding:12px;background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-r)}
+.mk-sprub .sporder{display:flex;justify-content:flex-end}
 .mk-sprub .sprow h4{display:flex;gap:8px;margin:0 0 6px;font-size:var(--t2)}
 .mk-sprub .sprow h4 span{flex:1}.mk-sprub .sprow h4 em{font-style:normal;color:var(--mute)}
 .mk-sprub .splv{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}

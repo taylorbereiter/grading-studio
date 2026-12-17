@@ -6,7 +6,7 @@ import { watchWindows } from '../mark/windows.js';
 import { h, Fragment } from 'preact';
 import { useRove } from '../mark/rove.js';
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'preact/hooks';
-import { Tabs, Button, IconButton, Icon, EmptyState, Dialog, Progress, Avatar, TextInput, Menu, Mic, toast } from '../../ui/index.js';
+import { Tabs, Button, IconButton, Icon, EmptyState, Dialog, Progress, Avatar, TextInput, Menu, Mic, Segmented, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { go, href, PARTS } from '../router.js';
 import { register, pieces } from '../../services/shortcuts.js';
@@ -246,15 +246,19 @@ function SideBar({ tabs, on, at, onPick, onClose, onAt, onSize, canTwo, canOne }
     <IconButton icon="x" size="sm" label={t('mark.sp_close')} kbd="B" onClick={onClose} data-spclose />
   </div>;
 }
-// The rubric in full: every row with what each score means; a click gives that score, as in the score panel.
+// The rubric in full: every row with what each score means, highest score first unless this rubric is set to lowest first
+// (setup.lowFirst, the switch at the top); a click gives that score, as in the score panel.
 function SideRubric({ st, onSetup }) {
   const su = state().setup, g = st.grade.rubric, M = MK && MK.M, words = (i, v) => ((su.levels && su.levels[i]) || {})[v] || '';
   const any = su.criteria.some((_, i) => rowSteps(su, i).some(v => words(i, v)));
+  const low = !!su.lowFirst;
   return <div class="in-sp mk-sprub">
+    <div class="sporder"><Segmented size="sm" label={t('mark.sp_order')} value={low ? 'low' : 'high'} disabled={!M} onChange={v => M.setLevelOrder(v === 'low')}
+      options={[{ value: 'high', label: t('mark.sp_high_first') }, { value: 'low', label: t('mark.sp_low_first') }]} /></div>
     {!any && <p class="mute">{t('mark.sp_no_words')} <button type="button" class="link" onClick={onSetup} data-spedit>{t('mark.su_menu')}</button></p>}
     {su.criteria.map((c, i) => { const v = g[i];
       return <section class="sprow"><h4><span data-raw>{c}</span><em>{v == null ? '' : fmtNum(v) + ' / ' + rowTop(su, i)}</em></h4>
-        <div class="splv">{rowSteps(su, i).filter(w => w % 1 === 0 && (w > 0 || words(i, w))).map(w =>
+        <div class="splv">{rowSteps(su, i).filter(w => w % 1 === 0 && (w > 0 || words(i, w))).sort((x, y) => (low ? x - y : y - x)).map(w =>
           <button type="button" class={'splvb' + (v === w ? ' on' : '')} aria-pressed={v === w ? 'true' : 'false'} disabled={!M} onClick={() => M.setRow(i, w)} data-sprow={i} data-spv={w}><b>{w}</b>{words(i, w) && <span data-raw>{words(i, w)}</span>}</button>)}</div></section>; })}
   </div>;
 }

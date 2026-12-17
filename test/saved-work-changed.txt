@@ -11,3 +11,6 @@ localStorage:gsp.timeCount
 # The same lazy migration applies to class-level MYP criteria and DP
 # predictions, keyed by a hash of term, student and criterion. The lv and
 # pred records stay in their original format. No earlier grade is rewritten.
+# An assignment's setup (gs.setup, and the setup kept on its gs.lib item) and a saved rubric may gain lowFirst: true
+# when the teacher sets the side pane's Rubric to list the lowest score first. Without it, the highest score is first.
+# Nothing is migrated; older pages ignore the key.
