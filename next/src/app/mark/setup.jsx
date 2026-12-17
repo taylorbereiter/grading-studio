@@ -147,7 +147,7 @@ export function SetupDialog({ onClose }) {
 
   const useRubric = r => {
     for (const k of ['top', 'tops', 'half']) delete d[k];   // the saved rubric's own row scale, or 0 to 4 with halves when it says none
-    Object.assign(d, rowScaleOf(r), { mode: 'rubric', criteria: r.criteria.slice(), levels: r.levels ? J(r.levels) : undefined, goals: Array.isArray(r.goals) ? r.goals.slice() : undefined, scale: r.scale ? { ...r.scale } : null, rubricName: r.name });
+    Object.assign(d, rowScaleOf(r), { mode: 'rubric', criteria: r.criteria.slice(), levels: r.levels ? J(r.levels) : undefined, goals: Array.isArray(r.goals) ? r.goals.slice() : undefined, scale: r.scale ? { ...r.scale } : null, lowFirst: r.lowFirst || undefined, rubricName: r.name });
     from.length = 0; r.criteria.forEach((_, i) => from.push(i)); n0.current = r.criteria.length;   // a saved rubric's rows go by place
     open.clear(); re(); toast(t('setup.sb_filled', { name: r.name }));
   };
@@ -156,6 +156,7 @@ export function SetupDialog({ onClose }) {
     const old = bk.rubrics.find(r => r.name.toLowerCase() === name.toLowerCase());
     const r = { id: old ? old.id : uid(), name, criteria: d.criteria.map((c, i) => c.trim() || t('setup.su_row_n', { n: i + 1 })), levels: S.tidyLevels(d), scale: d.scale ? { ...d.scale } : null, ...rowScaleOf(d), at: Date.now() };
     if (!r.levels) delete r.levels;
+    if (d.lowFirst) r.lowFirst = true;   // the order its scores are shown in comes with it
     const tags = S.goalsTidy(d); if (tags) r.goals = tags;   // a saved rubric keeps its rows' learning goals
     const unit = keyRef(bk, key, old && old.unit); if (unit) r.unit = unit;
     try { await keepRubric(t('setup.sb_step_save'), r); } catch (e) { console.error(e); return toast(t('setup.sb_not_saved')); }

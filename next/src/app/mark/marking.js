@@ -309,6 +309,15 @@ export async function keepSetup(share) {
     if (f && share && f.group) for (const c of (l.classes || []).concat([l.loose]).filter(Boolean)) for (const u of c.units || []) for (const x of u.items) if (x !== f && x.group === f.group && !x.setup) x.setup = JSON.parse(JSON.stringify(f.setup)); }); b.assignment.setup = { ...s.setup, spot: undefined }; }
   tell();
 }
+// Which end of each rubric row the side pane's Rubric lists first: setup.lowFirst for lowest first, unset for highest first.
+// Kept with the assignment's setup (some rubrics run one way, some the other), as one undo step.
+export async function setLevelOrder(low) {
+  const was = !!state().setup.lowFirst; low = !!low;
+  if (was === low) return;
+  const set = async v => { const su = { ...state().setup }; if (v) su.lowFirst = true; else delete su.lowFirst; use({ setup: su }); await keepSetup(); };
+  await set(low);
+  K.pushUndo({ act: { back: () => set(was), again: () => set(low) }, what: 'setup' });
+}
 // A score the Word rubric gave (the lifted rubricToGrade / wordScoreGone), as one undo step, saved and shown.
 export function wordGrade(st, fn) { K.gradeSnap(st); fn(); saveSoon(); tell(); }
 export const changedNow = () => { saveSoon(); tell(); };
