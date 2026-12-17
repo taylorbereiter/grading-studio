@@ -680,6 +680,14 @@ test('the side pane: B opens it with the rubric in full, a file beside the other
   await p.click('[data-spwhere]'); await p.waitForSelector('.pop [role="menuitemradio"]');
   await p.evaluate(() => [...document.querySelectorAll('.pop [role="menuitemradio"]')][0].click());
   await p.waitForSelector('.mk-paper.sp-right'); assert.equal((await ls()).at, undefined);
+  // One at a time: only the chosen thing shows, full width; the rubric alone; back to side by side keeps the side
+  await p.click('[data-spmode="one"]'); await p.waitForSelector('.mk-paper.sp-one .mk-sph [data-spmode="two"]');
+  assert.equal((await ls()).one, true);
+  await p.waitForFunction(() => { const on = [...document.querySelectorAll('.mk-paper > section.doc')].filter(d => d.offsetHeight > 0); return on.length === 1 && on[0].classList.contains('sp-on'); });
+  await p.click('.mk-sph [data-sptab="rubric"]');
+  await p.waitForFunction(() => document.querySelector('.mk-paper.sp-one > .mk-sprub') && [...document.querySelectorAll('.mk-paper > section.doc')].every(d => d.offsetHeight === 0));
+  await p.click('[data-spmode="two"]'); await p.waitForSelector('.mk-paper.sp-right');
+  assert.equal((await ls()).one, undefined);
   // the next student: still open; B closes it and the next student opens without it
   await blur(); await p.keyboard.press('ArrowDown');
   await p.waitForFunction(i => window.__mark.state().cur !== i, {}, two);
