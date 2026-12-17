@@ -6992,6 +6992,7 @@ await applyRubricPage();
 if (earlier) await carryRubric(earlier);
 await loadAdded();
 if (setup.rubricPage) await applyRubricPage(batch.students.filter(st => !st.files.some(f => f.virtual)));
+if (rubricMissing()) { const b0 = batch; setTimeout(() => { if (batch === b0) toast('This assignment’s rubric file isn’t in this browser, so the rubric copies can’t show. Marks on them are kept. Choose the rubric file again in Rubric setup.', 12000); }, 600); }
 await loadRefs();
 await loadEdits();
 batch.revs = revsOf(revsBase(saved));
@@ -7199,17 +7200,18 @@ if (batch.vrot) data.vrot = batch.vrot;
 if (batch.clips && batch.clips.length) data.clips = batch.clips;
 if (batch.goal) data.goal = batch.goal;
 for (const st of batch.students) {
-const f = {};
+const held = rubricHeld(st);
+const f = { ...held.f };
 for (const fl of st.files.concat(st.gone || [])) if (Object.values(fl.marks).some(a => a.length)) f[fl.path] = fl.marks;
 const g = st.grade;
-const hb = {};
+const hb = { ...held.h };
 for (const fl of st.files) if (fl.hand) hb[fl.path] = fl.hand;
 const inc = st.inc && Object.keys(st.inc).length ? st.inc : undefined;
-const tr = {}; for (const fl of st.files) if (fl.tr) tr[fl.path] = fl.tr;
-const im = {}, imn = []; for (const fl of st.files) { if (impHas(fl)) im[fl.path] = fl.imp; if (fl.impNo) imn.push(fl.path); }
-const rt = scanOwn(st, 'rot', 'didTurn', rotToSave), sk = scanOwn(st, 'skew', 'didSkew');
+const tr = { ...held.tr }; for (const fl of st.files) if (fl.tr) tr[fl.path] = fl.tr;
+const im = { ...held.im }, imn = []; for (const fl of st.files) { if (impHas(fl)) im[fl.path] = fl.imp; if (fl.impNo) imn.push(fl.path); }
+const rt = { ...held.r, ...scanOwn(st, 'rot', 'didTurn', rotToSave) }, sk = { ...held.sk, ...scanOwn(st, 'skew', 'didSkew') };
 if (Object.keys(im).length || imn.length || Object.keys(rt).length || Object.keys(sk).length || Object.keys(tr).length || Object.keys(hb).length || st.layout || st.forder || inc || Object.keys(f).length || g.rubric.some(v => v != null) || g.points !== '' || g.comment || hasSheet(g) || g.status || g.at)
-data.s[st.key] = { f, g, h: hb, L: st.layout || undefined, Lp: st.layout ? 1 : undefined, o: st.forder || undefined, inc, tr: Object.keys(tr).length ? tr : undefined, r: Object.keys(rt).length ? rt : undefined, sk: Object.keys(sk).length ? sk : undefined, im: Object.keys(im).length ? im : undefined, imn: imn.length ? imn : undefined };
+data.s[st.key] = { f, g, h: hb, L: layoutKept(st) || undefined, Lp: st.layout ? 1 : undefined, o: st.forder || undefined, inc, tr: Object.keys(tr).length ? tr : undefined, r: Object.keys(rt).length ? rt : undefined, sk: Object.keys(sk).length ? sk : undefined, im: Object.keys(im).length ? im : undefined, imn: imn.length ? imn : undefined };
 }
 data.scan = scanSave();
 const listed = new Set(batch.students.map(st => st.key));
@@ -7225,6 +7227,26 @@ function pickedUpNew(id) {
 if (!/^#\/a\//.test(location.hash)) return false;
 try { const said = JSON.parse(sessionStorage.getItem('gs.pickedUp') || '[]'); if (said.includes(id)) return false; sessionStorage.setItem('gs.pickedUp', JSON.stringify(said.concat(id).slice(-40))); } catch (e) {}
 return true;
+}
+function rubricHeld(st) {
+const out = { f: {}, h: {}, tr: {}, r: {}, sk: {}, im: {} }, prev = batch.lastS && batch.lastS[st.key];
+if (!prev || !setup.rubricPage || st.files.some(f => f.virtual)) return out;
+const here = new Set(st.files.concat(st.gone || []).map(f => f.path));
+for (const k of Object.keys(out)) for (const [p, v] of Object.entries(prev[k] || {})) if (rubricPath(p) && !here.has(p)) out[k][p] = v;
+return out;
+}
+function layoutKept(st) {
+const prev = batch.lastS && batch.lastS[st.key];
+if (!st.layout || !prev || !prev.L || !setup.rubricPage || st.files.some(f => f.virtual)) return st.layout;
+const here = new Set(st.files.map(f => f.path)), on = new Set(st.layout.flatMap(d => d.pages.map(([q, p]) => q + '|' + p)));
+let L = null;
+prev.L.forEach((d, i) => (d.pages || []).forEach(([q, p], k) => {
+if (!rubricPath(q) || here.has(q) || on.has(q + '|' + p)) return;
+L = L || st.layout.map(x => ({ ...x, pages: x.pages.slice() }));
+const doc = L[Math.min(i, L.length - 1)]; if (!doc) return;
+doc.pages.splice(Math.min(k, doc.pages.length), 0, [q, p]);
+}));
+return L || st.layout;
 }
 function restore() {
 const data = newestWork(store.get(batch.id, null), batch.keptWork);
@@ -7243,6 +7265,7 @@ const s = data.s[st.key]; if (!s) continue;
 if (s.o) st.forder = s.o;
 st.grade = { rubric: [], points: '', comment: '', ...s.g };
 for (const fl of st.files) { if (s.f[fl.path]) fl.marks = s.f[fl.path]; if (s.h && s.h[fl.path]) fl.hand = s.h[fl.path]; if (s.tr && s.tr[fl.path]) fl.tr = s.tr[fl.path]; if (s.r && s.r[fl.path]) fl.rot = s.r[fl.path]; if (s.sk && s.sk[fl.path]) fl.skew = s.sk[fl.path]; if (s.im && s.im[fl.path]) fl.imp = s.im[fl.path]; if (s.imn && s.imn.includes(fl.path)) fl.impNo = 1; }
+{ const vf = st.files.find(fl => fl.virtual), at = vf && !s.f[vf.path] && rubricHeldAt(st, s, vf.path); if (at) { vf.marks = s.f[at]; if (s.h && s.h[at]) vf.hand = s.h[at]; } }
 if (s.L) { st.layout = s.L.map(d => ({ ...d, pages: d.pages.filter(([path]) => st.files.some(f => f.path === path)) })); st.layoutOld = !s.Lp; }
 if (s.inc) st.inc = s.inc;
 n++;
@@ -9122,18 +9145,19 @@ draft.levels = tidyLevels(draft);
 { const rs = rowScaleOf(draft); for (const k of ['top', 'tops', 'half']) delete draft[k]; if (draft.mode === 'rubric') Object.assign(draft, rs); }
 draft.goals = goalsTidy(draft);
 if (batch && rubDlg.goalAll !== (batch.goal || '')) { if (rubDlg.goalAll) batch.goal = rubDlg.goalAll; else delete batch.goal; }
-if (newPage === null) { if (draft.rubricPage) store.del('gs.rp.' + draft.rubricPage.id); draft.rubricPage = null; }
+const rpWas = draft.rubricPage && draft.rubricPage.id;
+if (newPage === null) draft.rubricPage = null;
 else if (newPage) {
 const id = uid();
 let bin = ''; for (let i = 0; i < newPage.bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, newPage.bytes.subarray(i, i + 0x8000));
 if (!store.set('gs.rp.' + id, btoa(bin))) { toast('That rubric file is too big to keep. Try a smaller PDF or a screenshot.'); return; }
-if (draft.rubricPage) store.del('gs.rp.' + draft.rubricPage.id);
 draft.rubricPage = { id, name: newPage.name };
 }
 const pageChanged = JSON.stringify(draft.rubricPage) !== JSON.stringify(setup.rubricPage) || draft.rubricPos !== setup.rubricPos;
 rowsTakenOut();
 setup = draft; store.set('gs.setup', { ...setup, spot: undefined, rubricPage: undefined });
 if (batch && batch.assignment) { batch.assignment.setup = { ...setup, spot: undefined }; shareRubric(batch.assignment); saveLib(); }
+if (rpWas && rpWas !== (draft.rubricPage && draft.rubricPage.id)) rubricFileDrop(rpWas);
 if (batch) batch.students.forEach(refound);
 closeDlg(); renderGrade(); renderList(); saveSoon();
 for (const el of document.querySelectorAll('.docx')) if (el.wordShow) el.wordShow();
@@ -9143,11 +9167,25 @@ else wordLinesFollow();
 }, live);
 }
 const RUBRIC_NAME = 'Rubric page.pdf';
+function rubricFileDrop(id) {
+for (const c of holders()) for (const u of c.units) for (const it of u.items) if (it.setup && it.setup.rubricPage && it.setup.rubricPage.id === id) return;
+store.del('gs.rp.' + id);
+}
+const rubricPath = p => { const base = String(p).split('/').pop(), rp = setup.rubricPage; return base === RUBRIC_NAME || (!!rp && !!rp.name && base === rp.name.replace(/[\\/]+/g, '-')); };
+function rubricHeldAt(st, rec, path) {
+if (!rec || !rec.f) return null;
+if (rec.f[path]) return path;
+const held = new Set(st.files.concat(st.gone || []).map(f => f.path));
+return Object.keys(rec.f).find(p => rubricPath(p) && !held.has(p)) || null;
+}
+let rubricGone = false;
+const rubricMissing = () => rubricGone;
 const rubricBytes = () => { const rp = setup.rubricPage; if (!rp) return null; const b64 = store.get('gs.rp.' + rp.id, null); if (!b64) return null; const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
 async function applyRubricPage(only) {
 const bytes = rubricBytes(), rp = setup.rubricPage, isWord = !!rp && WORD_RX.test(rp.name || '');
 let n = 0;
 if (bytes && !isWord) { try { n = (await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true })).getPageCount(); } catch {} }
+rubricGone = !!rp && (!bytes || (!isWord && !n));
 for (const st of only || batch.students) {
 const old = st.files.find(f => f.virtual);
 st.files = st.files.filter(f => !f.virtual);
@@ -9167,6 +9205,10 @@ const any = real[0] || st.files.find(f => f.path.includes('/')) || (old && old.p
 const dir = any && any.path.includes('/') ? any.path.slice(0, any.path.lastIndexOf('/') + 1) : st.key + '/';
 const f = { path: dir + RUBRIC_NAME, name: 'Rubric page', kind: 'pdf', data: bytes, size: bytes.length, marks: old && old.path === dir + RUBRIC_NAME ? old.marks : {}, hand: old && old.hand, virtual: true, numPages: n };
 st.files.push(f);
+if (!old) {
+const rec = batch.lastS && batch.lastS[st.key], at = rubricHeldAt(st, rec, f.path);
+if (at) { f.marks = rec.f[at]; if (rec.h && rec.h[at]) f.hand = rec.h[at]; }
+}
 if (st.layout) {
 const pg = [...Array(n).keys()].map(p => [f.path, p]);
 if (st.layout.length) st.layout[0].pages = setup.rubricPos === 'start' ? pg.concat(st.layout[0].pages) : st.layout[0].pages.concat(pg);
@@ -17899,12 +17941,14 @@ const r = got.r, live = batch && batch.assignment === it;
 const d = JSON.parse(JSON.stringify(live ? setup : setupOver(it.setup || store.get('gs.setup', null))));
 if (got.rows) rubricRowsInto(d, r);
 if (live) { openSetup({ draft: d, page: got.copy ? { bytes: r.page, name: r.name } : undefined }); return false; }
+let rpWas = null;
 if (got.copy) {
 const k = rubricKeep(r); if (!k) { toast('That rubric file is too big to keep. Try a smaller PDF or a screenshot.'); return false; }
-if (d.rubricPage) store.del('gs.rp.' + d.rubricPage.id);
+rpWas = d.rubricPage && d.rubricPage.id;
 d.rubricPage = k; d.rubricPos = r.word ? 'start' : 'end';
 }
 delete d.spot; it.setup = d; shareRubric(it); saveLib();
+if (rpWas) rubricFileDrop(rpWas);
 toast('The rubric is set for “' + it.name + '”');
 return true;
 }

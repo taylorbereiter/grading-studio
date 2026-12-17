@@ -127,12 +127,14 @@ function ruPut(it, got) {
   const d = JSON.parse(JSON.stringify(live ? setup : setupOver(it.setup || store.get('gs.setup', null))));
   if (got.rows) rubricRowsInto(d, r);
   if (live) { openSetup({ draft: d, page: got.copy ? { bytes: r.page, name: r.name } : undefined }); return false; }
+  let rpWas = null;
   if (got.copy) {
     const k = rubricKeep(r); if (!k) { toast('That rubric file is too big to keep. Try a smaller PDF or a screenshot.'); return false; }
-    if (d.rubricPage) store.del('gs.rp.' + d.rubricPage.id);
+    rpWas = d.rubricPage && d.rubricPage.id;
     d.rubricPage = k; d.rubricPos = r.word ? 'start' : 'end';
   }
   delete d.spot; it.setup = d; shareRubric(it); saveLib();
+  if (rpWas) rubricFileDrop(rpWas);   // only once no other assignment's setup names it
   toast('The rubric is set for “' + it.name + '”');
   return true;
 }

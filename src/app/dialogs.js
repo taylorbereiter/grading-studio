@@ -165,18 +165,19 @@ function openSetup(pre) {
       { const rs = rowScaleOf(draft); for (const k of ['top', 'tops', 'half']) delete draft[k]; if (draft.mode === 'rubric') Object.assign(draft, rs); }   // only a scale that isn't 0 to 4 with halves is written down
       draft.goals = goalsTidy(draft);
       if (batch && rubDlg.goalAll !== (batch.goal || '')) { if (rubDlg.goalAll) batch.goal = rubDlg.goalAll; else delete batch.goal; }
-      if (newPage === null) { if (draft.rubricPage) store.del('gs.rp.' + draft.rubricPage.id); draft.rubricPage = null; }
+      const rpWas = draft.rubricPage && draft.rubricPage.id;   // the file it had: let go below, once no other assignment's setup still uses it
+      if (newPage === null) draft.rubricPage = null;
       else if (newPage) {
         const id = uid();
         let bin = ''; for (let i = 0; i < newPage.bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, newPage.bytes.subarray(i, i + 0x8000));
         if (!store.set('gs.rp.' + id, btoa(bin))) { toast('That rubric file is too big to keep. Try a smaller PDF or a screenshot.'); return; }
-        if (draft.rubricPage) store.del('gs.rp.' + draft.rubricPage.id);
         draft.rubricPage = { id, name: newPage.name };
       }
       const pageChanged = JSON.stringify(draft.rubricPage) !== JSON.stringify(setup.rubricPage) || draft.rubricPos !== setup.rubricPos;
       rowsTakenOut();
       setup = draft; store.set('gs.setup', { ...setup, spot: undefined, rubricPage: undefined });
       if (batch && batch.assignment) { batch.assignment.setup = { ...setup, spot: undefined }; shareRubric(batch.assignment); saveLib(); }
+      if (rpWas && rpWas !== (draft.rubricPage && draft.rubricPage.id)) rubricFileDrop(rpWas);
       if (batch) batch.students.forEach(refound);
       closeDlg(); renderGrade(); renderList(); saveSoon();
       for (const el of document.querySelectorAll('.docx')) if (el.wordShow) el.wordShow();   // the percent over an open Word rubric follows the new setup
@@ -187,11 +188,31 @@ function openSetup(pre) {
 }
 // The rubric page is added to every student as a file of its own ("Rubric page"), placed inside their first file.
 const RUBRIC_NAME = 'Rubric page.pdf';
+// Her rubric file (gs.rp.<id>) is let go only when no assignment's setup still names it. A setup copied to the other classes of a
+// group, or to linked classes, names the same file, so replacing it on one of them must not take it from the others.
+function rubricFileDrop(id) {
+  for (const c of holders()) for (const u of c.units) for (const it of u.items) if (it.setup && it.setup.rubricPage && it.setup.rubricPage.id === id) return;
+  store.del('gs.rp.' + id);
+}
+// A path where a student's copy of the rubric sits, under its own name or the name of her Word rubric.
+const rubricPath = p => { const base = String(p).split('/').pop(), rp = setup.rubricPage; return base === RUBRIC_NAME || (!!rp && !!rp.name && base === rp.name.replace(/[\\/]+/g, '-')); };
+// The saved work for a rubric copy that has just been put on a paper: its own path, or (when the student's folder has moved since)
+// another rubric path no file of theirs holds. rec: one student's saved record.
+function rubricHeldAt(st, rec, path) {
+  if (!rec || !rec.f) return null;
+  if (rec.f[path]) return path;
+  const held = new Set(st.files.concat(st.gone || []).map(f => f.path));
+  return Object.keys(rec.f).find(p => rubricPath(p) && !held.has(p)) || null;
+}
+// The rubric file named in the setup isn't in this browser (or can't be read), so no copy could be put on the papers.
+let rubricGone = false;
+const rubricMissing = () => rubricGone;
 const rubricBytes = () => { const rp = setup.rubricPage; if (!rp) return null; const b64 = store.get('gs.rp.' + rp.id, null); if (!b64) return null; const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
 async function applyRubricPage(only) {
   const bytes = rubricBytes(), rp = setup.rubricPage, isWord = !!rp && WORD_RX.test(rp.name || '');
   let n = 0;
   if (bytes && !isWord) { try { n = (await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true })).getPageCount(); } catch {} }
+  rubricGone = !!rp && (!bytes || (!isWord && !n));
   for (const st of only || batch.students) {
     const old = st.files.find(f => f.virtual);
     st.files = st.files.filter(f => !f.virtual);
@@ -212,6 +233,10 @@ async function applyRubricPage(only) {
     const dir = any && any.path.includes('/') ? any.path.slice(0, any.path.lastIndexOf('/') + 1) : st.key + '/';
     const f = { path: dir + RUBRIC_NAME, name: 'Rubric page', kind: 'pdf', data: bytes, size: bytes.length, marks: old && old.path === dir + RUBRIC_NAME ? old.marks : {}, hand: old && old.hand, virtual: true, numPages: n };
     st.files.push(f);
+    if (!old) {   // put back on the paper (chosen again in Rubric setup): the marks kept for it while its file was missing come with it
+      const rec = batch.lastS && batch.lastS[st.key], at = rubricHeldAt(st, rec, f.path);
+      if (at) { f.marks = rec.f[at]; if (rec.h && rec.h[at]) f.hand = rec.h[at]; }
+    }
     if (st.layout) {
       const pg = [...Array(n).keys()].map(p => [f.path, p]);
       if (st.layout.length) st.layout[0].pages = setup.rubricPos === 'start' ? pg.concat(st.layout[0].pages) : st.layout[0].pages.concat(pg);

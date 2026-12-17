@@ -484,6 +484,48 @@ test('marks on the rubric page stay for a student whose only viewable file is a 
   await close();
 });
 
+/* the rubric file missing from this browser: the marks on the copies wait for it, and come back with it */
+test('marks on rubric copies survive saves while the rubric file is missing, and come back when it is chosen again', async () => {
+  const { page, close } = await openApp(browser);
+  await openZip(page, zip); const id = await idOf(page); await settle(page);
+  const rb64 = Buffer.from(await makePaper({ title: 'Rubric page' })).toString('base64');
+  await page.evaluate(async rb64 => { localStorage.setItem('gs.rp.t2', JSON.stringify(rb64)); window.__gs.state().setup.rubricPage = { id: 't2', name: 'Rubric.pdf' }; await window.__gs.applyRubricPage(); }, rb64);
+  // a check on the first student's rubric copy, and a layout of her own that keeps the copy after her work
+  const before = await page.evaluate(() => {
+    const st = window.__gs.state().batch.students[0], v = st.files.find(f => f.virtual);
+    v.marks = { 0: [{ t: 'check', x: 10, y: 10 }] };
+    st.layout = [{ name: 'Paper', file: st.files.find(f => !f.virtual && f.numPages).path, pages: st.files.filter(f => (f.kind === 'pdf' || f.kind === 'img') && f.numPages).flatMap(f => [...Array(f.numPages).keys()].map(p => [f.path, p])) }];
+    window.__gs.saveNow();
+    return { key: st.key, path: v.path, L: JSON.stringify(st.layout) };
+  });
+  await settle(page); await closeUp(page);
+  // the file goes from this browser: the copies can't show, she is told, and a save on another student keeps the marks
+  await page.evaluate(() => localStorage.removeItem('gs.rp.t2'));
+  await reopen(page, id);
+  const gone = await page.evaluate(k => !window.__gs.state().batch.students.find(x => x.key === k).files.some(f => f.virtual), before.key);
+  assert.ok(gone, 'no copy can be put on the paper without the file');
+  await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some(e => /rubric file isn’t in this browser/.test(e.textContent)), { timeout: 8000 });
+  await scoreStudent(page, 1, '3');
+  await page.evaluate(() => window.__gs.saveNow()); await settle(page);
+  const kept = await fullCopy(page, id);
+  assert.equal((kept.s[before.key].f[before.path][0] || []).length, 1, 'the saved marks on the rubric copy stay');
+  assert.deepEqual(kept.s[before.key].L, JSON.parse(before.L), 'the rubric copy keeps its place in her layout');
+  await closeUp(page);
+  // chosen again: the copy is back where it was, with its check
+  await page.evaluate(rb64 => localStorage.setItem('gs.rp.t2', JSON.stringify(rb64)), rb64);
+  await reopen(page, id);
+  const back = await page.evaluate(k => { const st = window.__gs.state().batch.students.find(x => x.key === k), f = st.files.find(x => x.virtual); return f && { path: f.path, n: (f.marks[0] || []).length, L: JSON.stringify(st.layout) }; }, before.key);
+  assert.deepEqual(back, { path: before.path, n: 1, L: before.L });
+  // and chosen again while the paper is open: the kept marks come onto the new copy
+  await page.evaluate(() => { localStorage.removeItem('gs.rp.t2'); });
+  await closeUp(page); await reopen(page, id);
+  await page.evaluate(async rb64 => { localStorage.setItem('gs.rp.t3', JSON.stringify(rb64)); window.__gs.state().setup.rubricPage = { id: 't3', name: 'Rubric.pdf' }; await window.__gs.applyRubricPage(); }, rb64);
+  const again = await page.evaluate(k => { const f = window.__gs.state().batch.students.find(x => x.key === k).files.find(x => x.virtual); return f && (f.marks[0] || []).length; }, before.key);
+  assert.equal(again, 1);
+  assert.deepEqual(page.errors, []);
+  await close();
+});
+
 /* smaller things */
 test('very old work with no record in the big store comes across with a proper row', async () => {
   const L = await loadLegacy(), seed = L.seed();

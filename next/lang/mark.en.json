@@ -315,5 +315,6 @@
  "mark.not_papers": "That’s a take-home file, not papers. To bring it in, use Bring work in, in Settings, Saving and sync.",
  "mark.m_open_link": "Open link",
  "mark.m_copy_link": "Copy link",
- "mark.pdf_links": "Links in this paper"
+ "mark.pdf_links": "Links in this paper",
+ "mark.rp_missing": "This assignment’s rubric file isn’t in this browser, so the rubric copies can’t show. Marks on them are kept. Choose the rubric file again in Rubric setup."
 }
