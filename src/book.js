@@ -91,9 +91,10 @@ function bkTypedCell(ty, r, sc) {
   if (!r) return null;
   if (r.st === 'missing' || r.st === 'excused') return { st: r.st, typed: true };
   if (r.v == null || r.v === '' || isNaN(+r.v)) return r.fb ? { fb: true, typed: true } : null;
-  const v = +r.v, max = ty.max ? +ty.max : null, one = x => ({ pct: max ? percentWith(x, max, sc) : roundPct(x), total: max ? x : null, max }), xc = +r.xc || 0;
+  const v = +r.v, max = ty.max ? +ty.max : null, one = x => ({ pct: max ? percentWith(x, max, sc) : roundPct(x), total: max ? x : null, max }), xc = +r.xc || 0, mc = +r.mc || 0;
   let p0 = r.p != null && max ? { pct: +r.p, total: pointsWith(+r.p, max, sc), max } : one(v);
   if (xc > 0) p0 = { ...p0, total: p0.total != null ? p0.total + xc : null, pct: roundPct(p0.pct + (max ? xc / max * 100 : xc)) };
+  if (mc > 0) p0 = { ...p0, total: p0.total != null ? Math.max(0, p0.total - mc) : null, pct: Math.max(0, roundPct(p0.pct - (max ? mc / max * 100 : mc))) };   // "8 - 1": minus credit
   const was = (r.tries || []).filter(x => x != null && !isNaN(+x)).map(x => one(+x)), p = was.length ? withTries(p0, was, max, true) : p0;
   return { pct: p.pct, total: p.total, max, st: r.st || '', typed: true, fb: true, ...(was.length ? { tries: triesSay(p) } : {}) };
 }
@@ -602,6 +603,7 @@ function bkAddSave() {
     if (fm ? r.fb || r.st : v != null || r.st) s[n] = fm && r.fb ? { v: null, st: r.st || '', fb: true } : { v, st: r.st || '' }
     if (s[n] && !fm && v != null && r.tries && r.tries.length) s[n].tries = r.tries;   // a retake typed in the table stays when the scores are edited here
     if (s[n] && !fm && v != null && +r.xc > 0) s[n].xc = r.xc;   // so does extra credit typed as "8 + 1"
+    if (s[n] && !fm && v != null && +r.mc > 0) s[n].mc = r.mc;   // and minus credit typed as "8 - 1"
     const o = was && was.s && was.s[n];
     if (s[n] && !fm && v != null && r.p != null && keepP && o && o.v === +r.v) { s[n].v = o.v; s[n].p = r.p; }   // and a typed percent, while its points and the column's total are unchanged
   }
@@ -636,8 +638,9 @@ function bkParse(t, r, col) {
     return Object.keys(l).length ? { l, st: '' } : null;
   }
   if (st) return { v: null, st };
-  let xc = 0; const mx = t.match(/\s*\+\s*(\d+(?:[.,]\d+)?)$/); if (mx) { xc = hp(mx[1].replace(',', '.')); t = t.slice(0, mx.index).trim(); }   // "8 + 1": extra credit on top
-  const late = r.st === 'late' ? 'late' : '', max = col.typed ? col.typed.max : col.d ? bkColMax(col) : null, add = o => xc > 0 ? { ...o, xc } : o;
+  let xc = 0, mc = 0; const mx = t.match(/\s*\+\s*(\d+(?:[.,]\d+)?)$/); if (mx) { xc = hp(mx[1].replace(',', '.')); t = t.slice(0, mx.index).trim(); }   // "8 + 1": extra credit on top
+  const mm = t.match(/\s+[-\u2212\u2013]\s*(\d+(?:[.,]\d+)?)$/); if (mm) { mc = hp(mm[1].replace(',', '.')); t = t.slice(0, mm.index).trim(); }   // "8 - 1": minus credit taken off
+  const late = r.st === 'late' ? 'late' : '', max = col.typed ? col.typed.max : col.d ? bkColMax(col) : null, add = o => ({ ...o, ...(xc > 0 ? { xc } : {}), ...(mc > 0 ? { mc } : {}) });
   if (max && /^\d+([.,]\d+)?\s*%$/.test(t)) { const p = roundPct(+t.replace('%', '').replace(',', '.').trim()); return add({ v: Math.round(p * max) / 100, p, st: late }); }   // "73%" in a points column: the percent stays the score
   if (max && t.includes('%')) return undefined;   // a percent goes in on its own, not in a retake
   const vs = t.split('>').map(x => x.trim().replace('%', '').replace(',', '.')); if (!vs.every(ok)) return undefined;
@@ -649,7 +652,7 @@ function bkCellVal(r, col) {
   if (r.st === 'missing' || r.st === 'excused') return r.st;
   if (col.typed && col.typed.lv) { const vs = ((col.it && col.it.crit) || []).map(k => r.l && r.l[k] != null ? r.l[k] : '-'); return vs.some(x => x !== '-') ? vs.join(' ') : ''; }
   if (col.type === 'xc') return +r.v > 0 ? fmtNum(+r.v) : '';
-  return r.v == null ? '' : (r.tries || []).map(fmtNum).concat(r.p != null ? r.p + '%' : fmtNum(r.v)).join(' > ') + (+r.xc > 0 ? ' + ' + fmtNum(+r.xc) : '');
+  return r.v == null ? '' : (r.tries || []).map(fmtNum).concat(r.p != null ? r.p + '%' : fmtNum(r.v)).join(' > ') + (+r.xc > 0 ? ' + ' + fmtNum(+r.xc) : '') + (+r.mc > 0 ? ' - ' + fmtNum(+r.mc) : '');
 }
 // A graded download's "out of", for a score typed in for a student who has no paper in it.
 const bkColMax = col => { for (const x of bkClassCols(bkClass(), [col])[0].cells.values()) if (x.max) return x.max; return null; };

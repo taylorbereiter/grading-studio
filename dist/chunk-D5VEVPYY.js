@@ -1,1 +1,0 @@
-import{U as t}from"./chunk-X6PVKVWU.js";import{X as a}from"./chunk-CLN5VTCO.js";import{a as r}from"./chunk-26S7ZQT5.js";function n(o){return o instanceof r||o?.name==="ReadOnly"?a("plan.read_only"):a("plan.not_saved")}function l(o){console.error(o),t(n(o))}export{n as a,l as b};

@@ -6823,7 +6823,7 @@ if (noScore(st)) return { total: null, pct: null, done: true, status: st.grade.s
 const g0 = tryGrade(st), g = withTries(g0, st.grade.tries, g0.outOf != null ? g0.outOf : maxPoints(), !!g0.done && !g0.partial && g0.total != null), r = st.grade.status === 'late' ? { ...g, status: 'late' } : g;
 return st.grade.outAvg ? { ...r, out: true } : r;
 }
-function tryGrade(st) { const g0 = scoreOf(st); return addXc(g0, st.grade.xc, g0.outOf != null ? g0.outOf : maxPoints(), st.grade.xcU); }
+function tryGrade(st) { const g0 = scoreOf(st); return addXc(g0, st.grade.xc, g0.outOf != null ? g0.outOf : maxPoints(), st.grade.xcU, st.grade.mc, st.grade.mcU); }
 /* Retakes. grade.tries holds the earlier tries, oldest first, each frozen as it stood when the next one began:
 { t, total, max, pct, late, files: [paths on the paper then], and the rubric rows, points, comment… it had, so taking the retake off puts them back }.
 The score fields of the grade itself are the newest try. Which one counts is the teacher's own rule, for every class (lib.book.retake):
@@ -6843,16 +6843,22 @@ c = { pct: roundPct(all.reduce((a, t) => a + t.pct, 0) / all.length), max: same 
 if (c.total == null && max) c.total = Math.round(c.pct * max) / 100;
 } else c = all.reduce((a, t) => t.pct >= a.pct ? t : a);
 const out = { ...r, total: c.total, pct: c.pct, tries: was, tryNow: now, tryRule: rule, tryOwn: { total: r.total, pct: r.pct } };
-if (c !== now) { for (const k of ['xc', 'xcU', 'base', 'bpct', 'paper', 'outOf']) delete out[k]; if (c.max != null && c.max !== max) out.outOf = c.max; }
+if (c !== now) { for (const k of ['xc', 'xcU', 'mc', 'mcU', 'base', 'bpct', 'paper', 'outOf']) delete out[k]; if (c.max != null && c.max !== max) out.outOf = c.max; }
 if (!now) { out.done = false; out.wait = true; delete out.partial; }
 return out;
 }
-function addXc(r, xc, max, unit) {
-xc = +xc; if (!xc || isNaN(xc) || r.total == null) return r;
-if (unit === 'pct') return { ...r, total: max ? r.total + Math.round(xc * max) / 100 : r.total, base: r.total, bpct: r.pct, xc, xcU: 'pct', pct: r.pct == null ? r.pct : roundPct(r.pct + xc) };
-return { ...r, total: r.total + xc, base: r.total, bpct: r.pct, xc, pct: r.pct == null || !max ? r.pct : roundPct(r.pct + xc / max * 100) };
+function addXc(r, xc, max, unit, mc, mcUnit) {
+xc = +xc > 0 ? +xc : 0; mc = +mc > 0 ? +mc : 0;
+if ((!xc && !mc) || r.total == null) return r;
+const pts = (n, u) => u === 'pct' ? (max ? Math.round(n * max) / 100 : 0) : n, pp = (n, u) => u === 'pct' ? n : max ? n / max * 100 : 0;
+const out = { ...r, total: Math.max(0, r.total + pts(xc, unit) - pts(mc, mcUnit)), base: r.total, bpct: r.pct, pct: r.pct == null ? r.pct : Math.max(0, roundPct(r.pct + pp(xc, unit) - pp(mc, mcUnit))) };
+if (xc) { out.xc = xc; if (unit === 'pct') out.xcU = 'pct'; }
+if (mc) { out.mc = mc; if (mcUnit === 'pct') out.mcU = 'pct'; }
+return out;
 }
-const xcSay = g => g.bpct != null && g.pct != null && g.pct - g.bpct > 0 ? fmtNum(g.pct - g.bpct) + '%' : fmtNum(g.xc) + (g.xcU === 'pct' ? '%' : '');
+const xcSay = g => !g.mc && g.bpct != null && g.pct != null && g.pct - g.bpct > 0 ? fmtNum(g.pct - g.bpct) + '%' : fmtNum(g.xc) + (g.xcU === 'pct' ? '%' : '');
+const mcSay = g => !g.xc && g.bpct != null && g.pct != null && g.bpct - g.pct > 0 ? fmtNum(g.bpct - g.pct) + '%' : fmtNum(g.mc) + (g.mcU === 'pct' ? '%' : '');
+const creditSay = g => (g.xc ? ' + ' + xcSay(g) + ' extra credit' : '') + (g.mc ? ' \u2212 ' + mcSay(g) + ' minus credit' : '');
 function scoreOf(st) {
 const own = ownGrade(st);
 if (own.total != null) return own;
@@ -8634,8 +8640,8 @@ function hasMarks(st) { return st.files.some(f => fileMarked(f) || f.edited); }
 let listPts = !!store.get('gs.listPts', false);
 function setListPts(on) { listPts = !!on; if (listPts) store.set('gs.listPts', true); else store.del('gs.listPts'); }
 function listScore(g, strip) {
-const x = !!g.xc && g.base != null, pc = x ? g.bpct : g.pct, t = x ? g.base : g.total;
-const more = !x ? '' : strip ? '+' : '<small>+' + (!listPts && !g.partial ? xcSay(g) : fmtNum(g.xc) + (g.xcU === 'pct' ? '%' : '')) + '</small>';
+const x = !!(g.xc || g.mc) && g.base != null, pc = x ? g.bpct : g.pct, t = x ? g.base : g.total;
+const more = !x ? '' : strip ? (g.xc ? '+' : '') + (g.mc ? '\u2212' : '') : '<small>' + (g.xc ? '+' + (!listPts && !g.partial ? xcSay(g) : fmtNum(g.xc) + (g.xcU === 'pct' ? '%' : '')) : '') + (g.mc ? '\u2212' + (!listPts && !g.partial ? mcSay(g) : fmtNum(g.mc) + (g.mcU === 'pct' ? '%' : '')) : '') + '</small>';
 if (g.total == null) return fmtNum(g.pct) + '%';
 if (!listPts && !g.partial && pc != null) return fmtNum(pc) + '%' + more;
 const of = g.outOf != null ? g.outOf : maxPoints();
@@ -8767,10 +8773,10 @@ function totalHtml(st) {
 const gr = noScore(st) ? gradeOf(st) : tryGrade(st), own = ownGrade(st);
 if (noScore(st)) return '<b>' + STATUS_LABEL[gr.status] + '</b><span style="width:100%;font-size:12.5px">No score counts. Giving a score takes this off.</span>';
 if (ibSetup()) return ibTotalHtml(st);
-const x = !!gr.xc && gr.base != null, t = x ? gr.base : gr.total, plus = x ? '<small class="xcplus"> +' + xcSay(gr) + '</small>' : '';
+const x = !!(gr.xc || gr.mc) && gr.base != null, t = x ? gr.base : gr.total, plus = x ? '<small class="xcplus">' + (gr.xc ? ' +' + xcSay(gr) : '') + (gr.mc ? ' \u2212' + mcSay(gr) : '') + '</small>' : '';
 let h = '<b>' + (t == null ? '–' : fmtNum(t)) + '</b><span>/ ' + (gr.outOf != null ? fmtNum(gr.outOf) : maxPoints()) + '</span><span class="pc">' + (gr.pct == null ? plus : x && gr.bpct != null ? fmtPct(gr.bpct) + plus + bandSay(gr.pct) : fmtPct(gr.pct) + bandSay(gr.pct)) + '</span>';
 if (gr.total != null) h += '<button class="btn sm ghost" id="stampScore" title="Put the score on the paper: ' + esc(scoreStampText(gr)) + '">' + STAMP_ICON + 'Stamp</button>';
-if (gr.xc) h += '<span class="xcsay" style="width:100%">' + fmtNum(gr.base) + ' earned + ' + fmtNum(gr.xc) + (gr.xcU === 'pct' ? '%' : '') + ' extra credit</span>';
+if (gr.xc || gr.mc) h += '<span class="xcsay" style="width:100%">' + fmtNum(gr.base) + ' earned' + (gr.xc ? ' + ' + fmtNum(gr.xc) + (gr.xcU === 'pct' ? '%' : '') + ' extra credit' : '') + (gr.mc ? ' \u2212 ' + fmtNum(gr.mc) + (gr.mcU === 'pct' ? '%' : '') + ' minus credit' : '') + '</span>';
 if (gr.partial) h += '<span class="sc-warn" style="width:100%">Partial: ' + partNote(st) + '. This total isn’t final.</span>';
 if (gr.paper) h += '<span style="width:100%;font-size:12.5px">From the paper (Grade sheet)</span>';
 const ps = paperScore(st);
@@ -8787,7 +8793,7 @@ const critRowOf = m => setup.mode !== 'rubric' ? -1 : ibSetup() ? setup.ib.index
 function scoreStampText(gr, st) {
 if (ibSetup()) return ibStampText(st || batch.students[cur]);
 const max = gr.outOf != null ? gr.outOf : maxPoints();
-if (gr.xc && gr.base != null) return fmtNum(gr.base) + (max ? '/' + fmtNum(max) : '') + (gr.bpct != null ? ' = ' + gr.bpct + '%' : '') + ' + ' + xcSay(gr) + ' extra credit';
+if ((gr.xc || gr.mc) && gr.base != null) return fmtNum(gr.base) + (max ? '/' + fmtNum(max) : '') + (gr.bpct != null ? ' = ' + gr.bpct + '%' : '') + creditSay(gr);
 return fmtNum(gr.total) + (max ? '/' + fmtNum(max) : '') + (gr.pct != null ? ' = ' + gr.pct + '%' : '');
 }
 function syncScoreStamps(st) {
@@ -15669,8 +15675,8 @@ const stickersReady = Promise.all(STICKERS.map(([k]) => new Promise(done => {
 })));
 const isSticker = k => STICKERS.some(s => s[0] === k);
 const isScoreStamp = k => k === 'score' || k === 'crit';
-const stampScore = t => String(t || '').split(' + ')[0];
-const scoreLines = m => { const t = String(m.text || ''), i = t.indexOf(' + '), L = stampScore(t).split(' = ').map(x => x.replace('/', ' / ')); if (i >= 0) L.push(t.slice(i + 1)); return L; };
+const stampScore = t => String(t || '').split(/ [+\u2212] /)[0];
+const scoreLines = m => { const t = String(m.text || ''), i = t.search(/ [+\u2212] /), L = stampScore(t).split(' = ').map(x => x.replace('/', ' / ')); if (i >= 0) L.push(t.slice(i + 1)); return L; };
 function scoreSize(m) {
   if (m.k === 'crit') return critSize(m);
   const s = m.size || 52, [a, b, c] = scoreLines(m);
@@ -16104,7 +16110,7 @@ Object.assign(window.__gs, { unpackExport, keyRows, drawKeyPage, openMarkKey, ma
 const STATUS_LABEL = { missing: 'Missing', excused: 'Excused', late: 'Late' };
 function noScore(st) { const s = st.grade.status; return s === 'missing' || s === 'excused'; }
 const hasSheet = g => g.sheet != null && g.sheet !== '';
-const gradeHasWork = g => !!g && ((g.rubric || []).some(v => v != null) || (g.points != null && g.points !== '') || (g.pk != null && g.pk !== '') || hasSheet(g) || !!g.comment || !!g.status || !!g.fb || !!+g.xc || tnHasG(g));
+const gradeHasWork = g => !!g && ((g.rubric || []).some(v => v != null) || (g.points != null && g.points !== '') || (g.pk != null && g.pk !== '') || hasSheet(g) || !!g.comment || !!g.status || !!g.fb || !!+g.xc || !!+g.mc || tnHasG(g));
 const hasOwnScore = st => ownGrade(st).total != null || hasSheet(st.grade);
 function gradeWords(st) {
 const g = st.grade, own = ownGrade(st).total, out = [];
@@ -16202,7 +16208,7 @@ scoreTouched(st); saveSoon(); renderList();
 if (redraw) renderGrade(); else { const tt = $('#grade .total'); if (tt) tt.innerHTML = totalHtml(st); }
 }
 /* ---------------- retakes: a second try that keeps the first ---------------- */
-const TRY_KEEP = ['rubric', 'points', 'pk', 'sheet', 'xc', 'xcU', 'q', 'qAuto', 'qAutoL', 'comment'];
+const TRY_KEEP = ['rubric', 'points', 'pk', 'sheet', 'xc', 'xcU', 'mc', 'mcU', 'q', 'qAuto', 'qAutoL', 'comment'];
 const tryName = n => n === 1 ? 'First try' : 'Try ' + n;
 function tryOfFile(st, f) {
 const ts = st && st.grade && st.grade.tries; if (!ts || !ts.length || !f) return 0;
@@ -16221,7 +16227,7 @@ for (const k of TRY_KEEP) if (g[k] != null && g[k] !== '' && !(Array.isArray(g[k
 was.files = st.files.filter(f => !tryOfFile(st, f) && !(batch.carry && batch.carry.flags[f.path] === 'new') && (!f.virtual || (f.kind === 'docx' && (f.edited || (wordScore(f) && f.wscore.total != null))))).map(f => f.path);
 (g.tries ||= []).push(was);
 g.rubric = []; g.points = ''; g.comment = '';
-for (const k of ['pk', 'sheet', 'xc', 'xcU', 'q', 'qAuto', 'qAutoL', 'atR']) delete g[k];
+for (const k of ['pk', 'sheet', 'xc', 'xcU', 'mc', 'mcU', 'q', 'qAuto', 'qAutoL', 'atR']) delete g[k];
 if (g.status === 'late') g.status = '';
 touchGrade(st); if (st.found !== undefined) refound(st);
 rowOnOf = null; saveSoon(); renderList(); renderGrade();
@@ -16236,7 +16242,7 @@ if (has && tryOffArm !== st) { tryOffArm = st; renderGrade(); return; }
 tryOffArm = null;
 const was = ts.pop(); if (!ts.length) delete g.tries;
 g.rubric = []; g.points = ''; g.comment = '';
-for (const k of ['pk', 'sheet', 'xc', 'xcU', 'q', 'qAuto', 'qAutoL', 'atR']) delete g[k];
+for (const k of ['pk', 'sheet', 'xc', 'xcU', 'mc', 'mcU', 'q', 'qAuto', 'qAutoL', 'atR']) delete g[k];
 for (const k of TRY_KEEP) if (was[k] != null) g[k] = was[k];
 if (was.late && !g.status) g.status = 'late';
 touchGrade(st); if (st.found !== undefined) refound(st);
@@ -17971,9 +17977,10 @@ function bkTypedCell(ty, r, sc) {
 if (!r) return null;
 if (r.st === 'missing' || r.st === 'excused') return { st: r.st, typed: true };
 if (r.v == null || r.v === '' || isNaN(+r.v)) return r.fb ? { fb: true, typed: true } : null;
-const v = +r.v, max = ty.max ? +ty.max : null, one = x => ({ pct: max ? percentWith(x, max, sc) : roundPct(x), total: max ? x : null, max }), xc = +r.xc || 0;
+const v = +r.v, max = ty.max ? +ty.max : null, one = x => ({ pct: max ? percentWith(x, max, sc) : roundPct(x), total: max ? x : null, max }), xc = +r.xc || 0, mc = +r.mc || 0;
 let p0 = r.p != null && max ? { pct: +r.p, total: pointsWith(+r.p, max, sc), max } : one(v);
 if (xc > 0) p0 = { ...p0, total: p0.total != null ? p0.total + xc : null, pct: roundPct(p0.pct + (max ? xc / max * 100 : xc)) };
+if (mc > 0) p0 = { ...p0, total: p0.total != null ? Math.max(0, p0.total - mc) : null, pct: Math.max(0, roundPct(p0.pct - (max ? mc / max * 100 : mc))) };
 const was = (r.tries || []).filter(x => x != null && !isNaN(+x)).map(x => one(+x)), p = was.length ? withTries(p0, was, max, true) : p0;
 return { pct: p.pct, total: p.total, max, st: r.st || '', typed: true, fb: true, ...(was.length ? { tries: triesSay(p) } : {}) };
 }
@@ -18447,6 +18454,7 @@ const v = fm || r.v === '' || r.v == null || isNaN(+r.v) ? null : Math.round(+r.
 if (fm ? r.fb || r.st : v != null || r.st) s[n] = fm && r.fb ? { v: null, st: r.st || '', fb: true } : { v, st: r.st || '' }
 if (s[n] && !fm && v != null && r.tries && r.tries.length) s[n].tries = r.tries;
 if (s[n] && !fm && v != null && +r.xc > 0) s[n].xc = r.xc;
+if (s[n] && !fm && v != null && +r.mc > 0) s[n].mc = r.mc;
 const o = was && was.s && was.s[n];
 if (s[n] && !fm && v != null && r.p != null && keepP && o && o.v === +r.v) { s[n].v = o.v; s[n].p = r.p; }
 }
@@ -18479,8 +18487,9 @@ vs.forEach((x, i) => { if (x !== '-') l[crit[i]] = +x; });
 return Object.keys(l).length ? { l, st: '' } : null;
 }
 if (st) return { v: null, st };
-let xc = 0; const mx = t.match(/\s*\+\s*(\d+(?:[.,]\d+)?)$/); if (mx) { xc = hp(mx[1].replace(',', '.')); t = t.slice(0, mx.index).trim(); }
-const late = r.st === 'late' ? 'late' : '', max = col.typed ? col.typed.max : col.d ? bkColMax(col) : null, add = o => xc > 0 ? { ...o, xc } : o;
+let xc = 0, mc = 0; const mx = t.match(/\s*\+\s*(\d+(?:[.,]\d+)?)$/); if (mx) { xc = hp(mx[1].replace(',', '.')); t = t.slice(0, mx.index).trim(); }
+const mm = t.match(/\s+[-\u2212\u2013]\s*(\d+(?:[.,]\d+)?)$/); if (mm) { mc = hp(mm[1].replace(',', '.')); t = t.slice(0, mm.index).trim(); }
+const late = r.st === 'late' ? 'late' : '', max = col.typed ? col.typed.max : col.d ? bkColMax(col) : null, add = o => ({ ...o, ...(xc > 0 ? { xc } : {}), ...(mc > 0 ? { mc } : {}) });
 if (max && /^\d+([.,]\d+)?\s*%$/.test(t)) { const p = roundPct(+t.replace('%', '').replace(',', '.').trim()); return add({ v: Math.round(p * max) / 100, p, st: late }); }
 if (max && t.includes('%')) return undefined;
 const vs = t.split('>').map(x => x.trim().replace('%', '').replace(',', '.')); if (!vs.every(ok)) return undefined;
@@ -18491,7 +18500,7 @@ function bkCellVal(r, col) {
 if (r.st === 'missing' || r.st === 'excused') return r.st;
 if (col.typed && col.typed.lv) { const vs = ((col.it && col.it.crit) || []).map(k => r.l && r.l[k] != null ? r.l[k] : '-'); return vs.some(x => x !== '-') ? vs.join(' ') : ''; }
 if (col.type === 'xc') return +r.v > 0 ? fmtNum(+r.v) : '';
-return r.v == null ? '' : (r.tries || []).map(fmtNum).concat(r.p != null ? r.p + '%' : fmtNum(r.v)).join(' > ') + (+r.xc > 0 ? ' + ' + fmtNum(+r.xc) : '');
+return r.v == null ? '' : (r.tries || []).map(fmtNum).concat(r.p != null ? r.p + '%' : fmtNum(r.v)).join(' > ') + (+r.xc > 0 ? ' + ' + fmtNum(+r.xc) : '') + (+r.mc > 0 ? ' - ' + fmtNum(+r.mc) : '');
 }
 const bkColMax = col => { for (const x of bkClassCols(bkClass(), [col])[0].cells.values()) if (x.max) return x.max; return null; };
 function bkPut(col, n, rec) {
@@ -19660,7 +19669,7 @@ if (total == null && hasSheet(g) && !isNaN(+g.sheet)) { total = +g.sheet; paper 
 let pct = percentWith(total, max, s.scale);
 if (g.pk != null && g.pk !== '' && !Array.isArray(s.ib)) { pct = +g.pk; total = pointsWith(pct, max, s.scale); partial = paper = false; }
 if (total == null && g.read && !(g.tries && g.tries.length)) { const d = g.read; paper = true; total = d.score; if (d.outOf != null) max = d.outOf; pct = d.pct != null ? d.pct : percentWith(total, max, s.scale); }
-const one = addXc({ total, max, pct, partial, paper, status: g.status || '', rows: rub ? s.criteria.map((c, i) => rowTop(s, i) === ROW_TOP ? [c, r[i]] : [c, r[i], rowTop(s, i)]).filter(x => x[1] != null) : [] }, g.xc, max, g.xcU);
+const one = addXc({ total, max, pct, partial, paper, status: g.status || '', rows: rub ? s.criteria.map((c, i) => rowTop(s, i) === ROW_TOP ? [c, r[i]] : [c, r[i], rowTop(s, i)]).filter(x => x[1] != null) : [] }, g.xc, max, g.xcU, g.mc, g.mcU);
 if (!g.tries || !g.tries.length) return one;
 const out = withTries(one, g.tries, max, one.total != null && !partial);
 if (out.outOf != null) { out.max = out.outOf; delete out.outOf; }
@@ -21599,7 +21608,7 @@ return out;
 function typedSide(r) {
 if (!r) return null;
 const v = r.p != null ? r.p + '%' : r.v;
-const points = [...(r.tries || []), v].filter(x => x != null).join(' → ') + (r.xc ? ' +' + r.xc : '');
+const points = [...(r.tries || []), v].filter(x => x != null).join(' → ') + (r.xc ? ' +' + r.xc : '') + (r.mc ? ' \u2212' + r.mc : '');
 return { g: { points, status: r.st, rubric: Object.entries(r.l || {}).map(([k, x]) => k + ' ' + x), comment: typeof r.fb === 'string' ? r.fb : '' } };
 }
 function typedMerge(field, x, y, bLater, dev, now, answers, scores, fv) {
@@ -25231,7 +25240,7 @@ if (!a.rubric) a.rubric = [];
 const GROUP_NOTES = ['tn'];
 const groupOwn = g => !!(g && g.own);
 const groupAdj = g => !!(g && g.own === 2);
-const ADJ_KEYS = ['points', 'pk', 'xc', 'xcU', 'status'];
+const ADJ_KEYS = ['points', 'pk', 'xc', 'xcU', 'mc', 'mcU', 'status'];
 const adjFields = sts => [...Array(Math.max(0, ...sts.map(s => (s.grade.rubric || []).length), setup && setup.criteria ? setup.criteria.length : 0)).keys(), ...ADJ_KEYS];
 const adjGet = (gr, f) => JSON.stringify(typeof f === 'number' ? (gr.rubric || [])[f] ?? null : gr[f] ?? null);
 function adjPut(gr, f, from) {
@@ -25259,7 +25268,7 @@ if (mate) adjPut(st.grade, f, mate.grade);
 if (st.grade.adj) { delete st.grade.adj[f]; if (!Object.keys(st.grade.adj).length) delete st.grade.adj; }
 stampSoon(st); saveSoon(); renderList(); renderGrade(); groupBandRefresh();
 }
-const adjName = f => typeof f === 'number' ? (setup.criteria && setup.criteria[f]) || 'Row ' + (f + 1) : { points: 'Points', pk: 'Percent', xc: 'Extra credit', xcU: 'Extra credit', status: 'Status' }[f];
+const adjName = f => typeof f === 'number' ? (setup.criteria && setup.criteria[f]) || 'Row ' + (f + 1) : { points: 'Points', pk: 'Percent', xc: 'Extra credit', xcU: 'Extra credit', mc: 'Minus credit', mcU: 'Minus credit', status: 'Status' }[f];
 const adjSay = (gr, f) => { const v = JSON.parse(adjGet(gr, f)); return v == null || v === '' ? '–' : f === 'status' ? (STATUS_LABEL[v] || v) : String(v); };
 function groupScoreNote(st) {
 const g = groupOf(st); if (!groupAdj(g)) return '';

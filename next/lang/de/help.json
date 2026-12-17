@@ -223,6 +223,7 @@
  "help.extra_credit_q": "Wie vergebe ich Zusatzpunkte?",
  "help.extra_credit_a1": "Öffnen Sie bei einer Arbeit das ⋯ neben der Bewertung und wählen Sie **Zusatzpunkte**. Möglich sind Punkte oder ein Prozentwert.",
  "help.extra_credit_a2": "Für Zusatzpunkte, die nicht an eine Arbeit gebunden sind, klicken Sie auf **+ Zusatzpunkte** im Tab **Noten** der Klasse. Unter Zeiträume einrichten steht, ob sie zur Zeitraumnote zählen und ob eine Note über 100 % gehen kann.",
+ "help.extra_credit_a3": "Um stattdessen etwas abzuziehen, wählen Sie **Punktabzug** im selben ⋯. Auch das geht in Punkten oder Prozent, und im Notenbuch können Sie eine Bewertung als „8 - 1“ eingeben.",
  "help.extra_credit_w": "bonus zusatzpunkte extra",
  "help.retake_q": "Jemand wiederholt eine Aufgabe. Wie behalte ich die erste Bewertung?",
  "help.retake_a1": "Öffnen Sie das ⋯ neben Missing, Excused und Late auf der Arbeit und wählen Sie **Nachholversuch starten**. Bewertung, Kommentar und Arbeit des ersten Versuchs bleiben erhalten, und das Bewertungsfeld wird für den neuen Versuch geleert. Fügen Sie die neue Arbeit mit **+ Add** hinzu.",

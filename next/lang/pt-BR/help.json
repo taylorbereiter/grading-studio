@@ -223,6 +223,7 @@
  "help.extra_credit_q": "Como dou pontos extras?",
  "help.extra_credit_a1": "Em um trabalho, abra o ⋯ ao lado da nota e escolha **Pontos extras**. Aceita pontos ou uma porcentagem.",
  "help.extra_credit_a2": "Para pontos extras que não estão ligados a um trabalho, clique em **+ Pontos extras** na aba **Notas** da turma. Configurar períodos diz se eles somam na nota do período e se uma nota pode passar de 100%.",
+ "help.extra_credit_a3": "Para tirar um pouco, escolha **Pontos descontados** no mesmo ⋯. Também aceita pontos ou uma porcentagem, e no diário de notas você pode digitar uma nota como “8 - 1”.",
  "help.extra_credit_w": "bônus pontos extras adicional",
  "help.retake_q": "Um aluno está refazendo uma tarefa. Como guardo a primeira nota?",
  "help.retake_a1": "Abra o ⋯ ao lado de Missing, Excused e Late no trabalho dele e escolha **Começar uma nova tentativa**. A nota, o comentário e o trabalho da primeira tentativa são guardados, e o painel de notas se esvazia para a nova tentativa. Adicione o novo trabalho com **+ Add**.",

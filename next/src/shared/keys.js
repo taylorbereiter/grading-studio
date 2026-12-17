@@ -79,7 +79,7 @@ export const LOCAL = [
     'gs.enterNext', 'gs.exCopied', 'gs.focusRun', 'gs.fullSide', 'gs.histOpen', 'gs.hl', 'gs.hlMode', 'gs.hlW', 'gs.impAuto', 'gs.ink', 'gs.listOpen', 'gs.listPts',
     'gs.markKey', 'gs.markSizes', 'gs.nameFind', 'gs.openSeen', 'gs.panels', 'gs.pctView', 'gs.penSeen', 'gs.penW', 'gs.press', 'gs.ptsInk',
     'gs.qmCopySeen', 'gs.qmNoteAs', 'gs.qmSize', 'gs.qmWords', 'gs.rate', 'gs.rdOpen', 'gs.recentStamps', 'gs.refH.', 'gs.refOpen.', 'gs.refZoom.',
-    'gs.sheetall', 'gs.solo', 'gs.sp', 'gs.spsize', 'gs.tdBy', 'gs.tnTime', 'gs.touch', 'gs.trCap', 'gs.vidH', 'gs.wordPdf', 'gs.xall', 'gs.xcU',
+    'gs.sheetall', 'gs.solo', 'gs.sp', 'gs.spsize', 'gs.tdBy', 'gs.tnTime', 'gs.touch', 'gs.trCap', 'gs.vidH', 'gs.wordPdf', 'gs.xall', 'gs.xcU', 'gs.mcU',
     'gs.xearly', 'gs.xedit', 'gs.xfb', 'gs.xnames', 'gs.xnonames', 'gs.xone', 'gs.xopts', 'gs.zoom',
   ].map(k => [k, 'students', 'pref', 'json', 'a grading screen setting']),
   // notes between windows, and steps under way
