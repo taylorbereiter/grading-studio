@@ -1,0 +1,1 @@
+import{h as s,i as n}from"./chunk-ITARX7QR.js";var i="(max-width:640px), (max-width:1023px) and (pointer:coarse)";function m(e){let[c,o]=s(()=>matchMedia(e).matches);return n(()=>{let t=matchMedia(e),a=()=>o(t.matches);return t.addEventListener("change",a),a(),()=>t.removeEventListener("change",a)},[e]),c}export{i as a,m as b};

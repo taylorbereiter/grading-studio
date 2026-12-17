@@ -36,7 +36,7 @@ const RATES = [1, 1.25, 1.5, 2];
 // The keys for the player on screen (src/app/wiring.js keydown, curMedia): Space plays or pauses, J and L go back or ahead 5 seconds.
 // The last player drawn is the one they drive, while it is on the page.
 let curMedia = null;
-const playing = () => !!(curMedia && curMedia.isConnected);
+const playing = () => !!(curMedia && curMedia.isConnected && !(curMedia.fr || curMedia).closest('.sp-off'));   // not one put away (One at a time)
 register({ id: 'mark-media-play', keys: ' ', label: 'setup.v_key_play', group: 'mark.tools', when: playing, run: () => { if (curMedia.paused) curMedia.play().catch(() => {}); else curMedia.pause(); } });
 register({ id: 'mark-media-back', keys: 'j', label: 'setup.v_key_back', group: 'mark.tools', when: playing, run: () => { curMedia.currentTime = Math.max(0, curMedia.currentTime - 5); } });
 register({ id: 'mark-media-ahead', keys: 'l', label: 'setup.v_key_ahead', group: 'mark.tools', when: playing, run: () => { curMedia.currentTime += 5; } });

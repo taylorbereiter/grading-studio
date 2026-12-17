@@ -850,6 +850,11 @@ button.mk-swrow{cursor:pointer}button.mk-swrow:hover,.mk-swrow.on{background:var
 .sp-right>.mk-sph .spgrip i,.sp-left>.mk-sph .spgrip i{width:4px;height:36px}
 .sp-top>.mk-sph .spgrip{left:0;right:0;top:calc(var(--sp-px) + 40px);height:12px;cursor:row-resize}
 .sp-top>.mk-sph .spgrip i{width:36px;height:4px}
+.mk-paper.sp-one{display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
+.mk-paper.sp-one>.sp-off{display:none}
+.mk-paper.sp-one>.mk-sprub{grid-row:2;width:100%;max-width:900px;justify-self:center}
+.mk-paper>.mk-sph{container-type:inline-size}.mk-sph [data-spmode]{flex:none}.mk-sph .sptab{min-width:4.5em}
+@container (max-width:440px){.mk-sph [data-spmode] .spml{display:none}}
 .mk-sprub{display:flex;flex-direction:column;gap:12px;padding:12px;background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-r)}
 .mk-sprub .sprow h4{display:flex;gap:8px;margin:0 0 6px;font-size:var(--t2)}
 .mk-sprub .sprow h4 span{flex:1}.mk-sprub .sprow h4 em{font-style:normal;color:var(--mute)}

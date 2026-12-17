@@ -177,7 +177,9 @@ function OtherFile({ st, f }) {
 // notes page, the rubric's words beside an essay, or one file beside another. B opens and closes it. The file it shows isn't moved:
 // the paper turns into a grid and that file takes the pane's place, so a video in it keeps playing. gs.sp, in this browser, as the
 // current app keeps it: { on: she opened it, so it stays for every student; noVid: she closed it on a video, so a video doesn't open
-// it; tab: the kind of thing it last showed; at: 'left' | 'top' (right when missing); w, h: its share of the width or height }.
+// it; tab: the kind of thing it last showed; at: 'left' | 'top' (right when missing); w, h: its share of the width or height;
+// one: One at a time, the bar's tabs choose the one thing shown, full width, and the rest are put away until picked }. `one` is its
+// own flag, not an `at`, so the classic app (src/sidepane.js), which reads the same gs.sp, keeps her side.
 const SP_SIDE = 260, SP_MAIN = 300, SP_TOP = 150, SP_HEAD = 44;
 const spConf = () => { const c = prefs.get('gs.sp', null); return c && typeof c === 'object' && !Array.isArray(c) ? c : {}; };
 function spSet(o) {
@@ -197,13 +199,27 @@ function spTabs(st, got, su) {
   }
   return out;
 }
+// One at a time: everything there is, whenever there are two things or more.
+function oneTabs(st, got, su) {
+  const out = [], vids = st.files.filter(f => f.kind === 'link' || f.kind === 'media');
+  if (su.mode === 'rubric' && su.criteria.length) out.push({ key: 'rubric', kind: 'rubric', tool: true });
+  for (const f of vids) out.push({ key: 'file:' + f.path, kind: 'video', label: anonOn() ? fileLabel(st, f.name) : f.kind === 'link' ? linkName(f) : f.name, tag: 'file:' + fileTag(st, f.path) });
+  for (const c of got.cards) out.push(c.kind === 'file' ? { key: 'file:' + c.f.path, kind: 'f:' + c.f.name, label: fileLabel(st, c.f.name), tag: 'file:' + fileTag(st, c.f.path) } : { key: docKey(c.d), kind: 'f:' + c.d.name, label: fileLabel(st, c.d.name), tag: 'doc:' + (anonOn() ? fileTag(st, c.d.file || c.d.pages[0][0]) : c.d.file || c.d.name) });
+  return out.length > 1 ? out : [];
+}
+// a player put away stops, so nothing plays unseen (a site's own player: YouTube and Vimeo hear a pause; Drive's can't be told)
+function hush(box) {
+  for (const m of box.querySelectorAll('video,audio')) try { m.pause(); } catch {}
+  for (const fr of box.querySelectorAll('iframe')) try { const o = new URL(fr.src).origin, w = fr.contentWindow; if (!w) continue;
+    if (/youtube/.test(o)) w.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), o); else if (/vimeo/.test(o)) w.postMessage(JSON.stringify({ method: 'pause' }), o); } catch {}
+}
 const spHasVideo = tabs => tabs.some(x => x.kind === 'video') && tabs.some(x => x.kind !== 'video' && !x.tool);
 const spChoose = tabs => { const c = spConf(); return tabs.find(x => x.kind === c.tab) || tabs.find(x => x.kind === 'video') || tabs.find(x => x.kind === 'rubric') || tabs[0]; };
 const spWanted = tabs => { const c = spConf(); return tabs.length > 0 && (!!c.on || (!c.noVid && spHasVideo(tabs))); };
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // The pane's bar: its tabs, where it sits, close; and the edge that sizes it (drag, double-click for the usual size, or the arrows).
-function SideBar({ tabs, on, at, onPick, onClose, onAt, onSize }) {
+function SideBar({ tabs, on, at, onPick, onClose, onAt, onSize, canTwo, canOne }) {
   const grip = useRef(null), last = useRef(0);
   const down = e => {
     e.preventDefault();
@@ -220,10 +236,12 @@ function SideBar({ tabs, on, at, onPick, onClose, onAt, onSize }) {
     const d = (at === 'top' ? { ArrowDown: 1, ArrowUp: -1 } : at === 'left' ? { ArrowRight: 1, ArrowLeft: -1 } : { ArrowLeft: 1, ArrowRight: -1 })[e.key]; if (!d) return;
     e.preventDefault(); e.stopPropagation(); const c = spConf(); onSize(clampN((at === 'top' ? c.h || 0.44 : c.w || 0.46) + d * 0.04, 0.15, 0.85));
   };
-  const AT = [['right', 'mark.sp_right'], ['left', 'mark.sp_left'], ['top', 'mark.sp_top']];
+  const AT = [...(canTwo ? [['right', 'mark.sp_right'], ['left', 'mark.sp_left'], ['top', 'mark.sp_top']] : []), ...(canOne ? [['one', 'mark.sp_one']] : [])];
+  const one = at === 'one', flip = one ? canTwo && 'two' : canOne && 'one';
   return <div class="mk-sph" data-sp>
-    <div ref={grip} class="spgrip" role="separator" tabindex="0" aria-orientation={at === 'top' ? 'horizontal' : 'vertical'} aria-label={t('mark.sp_size')} title={t('mark.sp_size_tip')} onPointerDown={down} onKeyDown={key} data-spgrip><i /></div>
-    <div class="sptabs" role="tablist" aria-label={t('mark.sp_tabs')}>{tabs.map(x => <button type="button" role="tab" class="sptab" aria-selected={x.key === on ? 'true' : 'false'} onClick={() => onPick(x.key)} data-sptab={x.tag || x.key} data-raw={x.tool ? undefined : ''}>{x.tool ? t('mark.sp_rubric') : x.label.replace(/\.(pdf|docx?|docm|txt|rtf|jpe?g|png|heic|mp4|mov|m4a|mp3|webm)$/i, '')}</button>)}</div>
+    {!one && <div ref={grip} class="spgrip" role="separator" tabindex="0" aria-orientation={at === 'top' ? 'horizontal' : 'vertical'} aria-label={t('mark.sp_size')} title={t('mark.sp_size_tip')} onPointerDown={down} onKeyDown={key} data-spgrip><i /></div>}
+    <div class="sptabs" role="tablist" aria-label={t(one ? 'mark.sp_one' : 'mark.sp_tabs')}>{tabs.map(x => <button type="button" role="tab" class="sptab" aria-selected={x.key === on ? 'true' : 'false'} onClick={() => onPick(x.key)} data-sptab={x.tag || x.key} data-raw={x.tool ? undefined : ''}>{x.tool ? t('mark.sp_rubric') : x.label.replace(/\.(pdf|docx?|docm|txt|rtf|jpe?g|png|heic|mp4|mov|m4a|mp3|webm)$/i, '')}</button>)}</div>
+    {flip && <Button size="sm" variant="quiet" icon={one ? 'slides' : 'file'} title={t(one ? 'mark.sp_two_tip' : 'mark.sp_one_tip')} onClick={() => onAt(flip)} aria-label={t(one ? 'mark.sp_two' : 'mark.sp_one')} data-spmode={flip}><span class="spml">{t(one ? 'mark.sp_two' : 'mark.sp_one')}</span></Button>}
     <Menu label={t('mark.sp_where')} trigger={b => <IconButton {...b} icon="dots" size="sm" label={t('mark.sp_where')} data-spwhere />} items={AT.map(([k, l]) => ({ label: t(l), checked: at === k, onSelect: () => onAt(k) }))} />
     <IconButton icon="x" size="sm" label={t('mark.sp_close')} kbd="B" onClick={onClose} data-spclose />
   </div>;
@@ -304,7 +322,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     // the old line from scrollTop alone. Remember it as the reader scrolls.
     const lineAt = (top, left) => {
       const p = el.getBoundingClientRect();
-      for (const canvas of el.querySelectorAll('.doc:not(.in-sp) canvas[data-page]')) {
+      for (const canvas of el.querySelectorAll('.doc:not(.in-sp):not(.sp-off) canvas[data-page]')) {
         const r = canvas.getBoundingClientRect(), dy = top - el.scrollTop + p.top - r.top;
         if (dy >= 0 && dy < r.height) return { canvas, y: dy / r.height, x: left > 0 ? (left - el.scrollLeft + p.left - r.left) / r.width : null };
         if (dy < 0) break;
@@ -343,7 +361,8 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
   if (!fresh || was.current[2] !== ver) seam.ready = false;   // the pages are opening again: not ready until they have
   // the side pane: what it can show, whether it is open and on what, and where it sits
   const [mine, setMine] = useState(null), [, spAgain] = useState(0);
-  const tabs = st && gotNow ? spTabs(st, gotNow, state().setup) : [];
+  const twoT = st && gotNow ? spTabs(st, gotNow, state().setup) : [], oneT = st && gotNow ? oneTabs(st, gotNow, state().setup) : [];
+  const one = !!spConf().one && oneT.length > 0, tabs = one ? oneT : twoT;
   const base = mine && st && mine.k === st.key ? mine : { k: st && st.key, shown: spWanted(tabs), key: (spChoose(tabs) || {}).key };
   const sel = base.shown ? tabs.find(x => x.key === base.key) || spChoose(tabs) : null;
   const spOpen = key => {
@@ -355,18 +374,21 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
   };
   const spClose = () => { spSet({ on: null, noVid: spHasVideo(tabs) ? true : spConf().noVid }); setMine({ ...base, shown: false }); };
   const spPick = key => { const x = tabs.find(y => y.key === key); if (!x) return; spSet({ tab: x.kind }); setMine({ k: st.key, shown: true, key }); };
+  // One at a time: whatever is put away stops playing
+  useEffect(() => { if (one && sel && area.current) for (const el of area.current.querySelectorAll(':scope > .sp-off')) hush(el); }, [one, sel && sel.key, st && st.key]);
   if (ctl) ctl.current = { toggle: () => (sel ? spClose() : spOpen()), open: spOpen, has: k => tabs.some(x => x.key === k) };
   useEffect(() => { if (onSp) onSp({ n: tabs.length, shown: !!sel }); }, [tabs.length, !!sel]);
   const c = spConf(), W = size[0], H = size[1];
-  let at = sel ? (c.at === 'left' || c.at === 'top' ? c.at : 'right') : '';
-  if (at && at !== 'top' && W < SP_SIDE + SP_MAIN + 16) at = 'top';   // a narrow window: one above the other
-  const side = at && at !== 'top', px = !at ? 0 : at === 'top' ? Math.round(clampN((c.h || 0.44) * H, SP_TOP, Math.max(SP_TOP, H - 180))) : Math.round(clampN((c.w || 0.46) * W, SP_SIDE, W - 16 - SP_MAIN));
+  let at = !sel ? '' : one ? 'one' : c.at === 'left' || c.at === 'top' ? c.at : 'right';
+  if ((at === 'right' || at === 'left') && W < SP_SIDE + SP_MAIN + 16) at = 'top';   // a narrow window: one above the other
+  const side = at === 'right' || at === 'left', px = !at || at === 'one' ? 0 : at === 'top' ? Math.round(clampN((c.h || 0.44) * H, SP_TOP, Math.max(SP_TOP, H - 180))) : Math.round(clampN((c.w || 0.46) * W, SP_SIDE, W - 16 - SP_MAIN));
   const inSp = k => !!at && sel.key === k;
-  const roomOf = k => !at ? W : inSp(k) ? (side ? px - 24 : W - 24) : side ? W - px - 16 : W;
+  const roomOf = k => !at || at === 'one' ? W : inSp(k) ? (side ? px - 24 : W - 24) : side ? W - px - 16 : W;
   const tallOf = k => at === 'top' && inSp(k) ? px - 24 : H;
-  const cl = k => inSp(k) ? ' in-sp' : '';
+  const cl = k => at === 'one' ? (inSp(k) ? ' sp-on' : ' sp-off') : inSp(k) ? ' in-sp' : '';
   const spSize = v => { spSet(at === 'top' ? { h: v } : { w: v }); spAgain(n => n + 1); };
-  const spAt = k => { spSet({ at: k === 'right' ? null : k }); spAgain(n => n + 1); };
+  // One at a time and back keep the side she chose; going one at a time first shows what was beside the paper, or the video
+  const spAt = k => { if (k === 'one') spSet({ one: true }); else if (k === 'two') spSet({ one: null }); else spSet({ one: null, at: k === 'right' ? null : k }); spAgain(n => n + 1); };
   const n = st ? st.files.length + 5 : 0;
   return <div class={'mk-paper' + (at ? ' sp-' + at : '')} ref={area} tabindex="-1" style={at ? { '--sp-px': px + 'px', '--sp-h': H + 'px', gridTemplateRows: side ? 'repeat(' + n + ', auto)' : undefined } : undefined}>
     {st && PM && <PM.ReadingCards key="rd" st={st} />}{!st ? null : !st.files.length ? <><EmptyState icon="inbox" title={t('mark.nothing_in')} />{FU && <FU.FilesFoot key={st.key} st={st} name={shownName(st, cur)} />}</>
@@ -378,7 +400,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
           {PL && <PL.DocLinks st={st} pages={c.pages} M={MK && MK.M} />}
           {c.pages.map(pg => <Page key={pg._id || (pg.file.path + '|' + pg.idx)} pg={pg} view={view} room={roomOf(docKey(c.d))} tall={tallOf(docKey(c.d))} zoom={zoom} FU={FU} PL={PL} />)}
         </section>)}{FU && <FU.FilesFoot key={st.key} st={st} name={shownName(st, cur)} />}
-        {at && <SideBar key="sp-bar" tabs={tabs} on={sel.key} at={at} onPick={spPick} onClose={spClose} onAt={spAt} onSize={spSize} />}
+        {at && <SideBar key="sp-bar" tabs={tabs} on={sel.key} at={at} onPick={spPick} onClose={spClose} onAt={spAt} onSize={spSize} canTwo={twoT.length > 0} canOne={oneT.length > 0} />}
         {at && sel.tool && <SideRubric key="sp-rubric" st={st} onSetup={onSetup} />}</>}
   </div>;
 }
