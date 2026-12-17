@@ -646,6 +646,20 @@ test('the side pane: B opens it with the rubric in full, a file beside the other
   await blur(); await p.keyboard.press('b');
   await p.waitForSelector('.mk-paper.sp-right .mk-sph [data-sptab="rubric"][aria-selected="true"]');
   assert.deepEqual(await ls(), { on: true });
+  // highest score first, left to right
+  const order = await p.$$eval('.mk-sprub section.sprow:first-of-type [data-spv]', l => l.map(b => +b.dataset.spv));
+  assert.ok(order.length > 1 && order.every((v, k) => !k || v < order[k - 1]), 'rubric levels run high to low: ' + order);
+  // the switch at the top turns this rubric to lowest first, kept with its setup; Undo puts it back
+  const lvs = () => p.$$eval('.mk-sprub section.sprow:first-of-type [data-spv]', l => l.map(b => +b.dataset.spv));
+  await p.click('.mk-sprub .sporder [data-v="low"]');
+  await p.waitForFunction(() => window.__mark.state().setup.lowFirst === true);
+  await p.waitForFunction(low => +document.querySelector('.mk-sprub section.sprow:first-of-type [data-spv]').dataset.spv === low, {}, order[order.length - 1]);
+  assert.deepEqual(await lvs(), order.slice().reverse());
+  assert.equal(JSON.parse(await p.evaluate(() => localStorage.getItem('gs.setup'))).lowFirst, true);
+  await p.click('.mk-sprub .sporder [data-v="high"]');
+  await p.waitForFunction(() => !window.__mark.state().setup.lowFirst);
+  await p.waitForFunction(top => +document.querySelector('.mk-sprub section.sprow:first-of-type [data-spv]').dataset.spv === top, {}, order[0]);
+  assert.deepEqual(await lvs(), order);
   await p.click('.mk-sprub [data-sprow="0"][data-spv="3"]');
   await p.waitForFunction(() => window.__mark.state().batch.students[window.__mark.state().cur].grade.rubric[0] === 3);
   // a student with two files: the second beside the first, narrower than the main column

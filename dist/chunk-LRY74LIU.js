@@ -1,0 +1,1 @@
+import{U as p,h as e,i as u,ta as a}from"./chunk-ZTVJZA7F.js";import{X as s}from"./chunk-PREG3K7Z.js";var f={};function S(t,r=!0){let[,c]=e(0);return u(()=>{r&&!f[t]&&a[t]().then(o=>{f[t]=o,c(i=>i+1)},o=>{console.error(o),p(s("app.chunk_failed"))})},[t,r]),f[t]||null}export{S as a};
