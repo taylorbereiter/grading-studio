@@ -965,12 +965,12 @@ async function build() {
       // The English area already ships with its screen. Ship only each translation's values, in the same key
       // order in all eight languages. Null keeps the slot for an untranslated (identical-to-English) line.
       const { english, CODES, PACKS } = require('./tools/lang-areas.js'), englishAreas = english();
-      // gs-lang-packs (app/lang-load.js): how each pack of a language's areas is fetched, a chunk each, and which pack an area is in.
-      b.onResolve({ filter: /^gs-lang(-packs|:)/ }, a => ({ path: a.path, namespace: 'gs-lang' }));
+      // app/lang-packs.js: how each pack of a language's areas is fetched, a chunk each, and which pack an area is in.
+      b.onLoad({ filter: /[\\/]next[\\/]src[\\/]app[\\/]lang-packs\.js$/ }, () => ({ loader: 'js', contents: 'export const PACK_OF=' + JSON.stringify(Object.fromEntries(Object.entries(PACKS).flatMap(([p, l]) => l.map(x => [x, p])))) +
+        ',PACKS={' + CODES.flatMap(c => Object.keys(PACKS).map(p => JSON.stringify(c + '/' + p) + ':()=>import("gs-lang:' + c + '/' + p + '")')).join(',') + '};' }));
+      b.onResolve({ filter: /^gs-lang:/ }, a => ({ path: a.path.slice(8), namespace: 'gs-lang' }));
       b.onLoad({ filter: /./, namespace: 'gs-lang' }, a => {
-        if (a.path === 'gs-lang-packs') return { loader: 'js', contents: 'export const PACK_OF=' + JSON.stringify(Object.fromEntries(Object.entries(PACKS).flatMap(([p, l]) => l.map(x => [x, p])))) +
-          ',PACKS={' + CODES.flatMap(c => Object.keys(PACKS).map(p => JSON.stringify(c + '/' + p) + ':()=>import("gs-lang:' + c + '/' + p + '")')).join(',') + '};' };
-        const [c, p] = a.path.slice(8).split('/');
+        const [c, p] = a.path.split('/');
         return { loader: 'js', resolveDir: path.join(NEXT, 'lang', c), contents: PACKS[p].map((x, i) => `import a${i} from './${x}.json';`).join('') + 'export default{' + PACKS[p].map((x, i) => x + ':a' + i).join(',') + '};' };
       });
       b.onLoad({ filter: /[\\/]next[\\/]lang[\\/](zh-Hant|zh-Hans|es|fr|de|pt-BR|ja|ko)[\\/]\w+\.json$/ }, a => {

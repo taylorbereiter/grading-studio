@@ -2,7 +2,7 @@
 // chose that language: one file per area (next/lang/<code>/<area>.json), fetched in a few packs, each with the screens that use it
 // (next/tools/lang-areas.js PACKS, next/build.js lines-json). English when one can't be fetched, as the current app does for that visit.
 // failed: one of them couldn't be fetched this visit (Settings > Display says so, src/settings.js setLangMiss).
-import { PACKS, PACK_OF } from 'gs-lang-packs';
+import { PACKS, PACK_OF } from './lang-packs.js';
 import { unpackArea } from '../i18n/unpack-area.js';
 import { addLines } from '../i18n/t.js';
 export let failed = false;

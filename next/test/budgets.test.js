@@ -29,9 +29,9 @@ test('the new app keeps to its size budgets', () => {
   const CODES = ['zh-Hant', 'zh-Hans', 'es', 'fr', 'de', 'pt-BR', 'ja', 'ko'], codeOf = x => { for (const i of Object.keys(x.o.inputs)) { const m = /next\/lang\/([\w-]+)\/\w+\.json$/.exec(i); if (m) return m[1]; } return null; };
   const langs = outs.filter(codeOf);
   assert.deepEqual([...new Set(langs.map(codeOf))].sort(), [...CODES].sort(), 'every language has its files');
-  for (const x of langs) { const c = codeOf(x); assert.ok(Object.keys(x.o.inputs).every(i => i.startsWith('next/lang/' + c + '/') || i.startsWith('gs-lang:gs-lang:' + c + '/')), x.f + ' holds one language and nothing else'); }
+  for (const x of langs) { const c = codeOf(x); assert.ok(Object.keys(x.o.inputs).every(i => i.startsWith('next/lang/' + c + '/') || i.startsWith('gs-lang:' + c + '/')), x.f + ' holds one language and nothing else'); }
   // The total is what one teacher can download: the app and one language, the largest (Taylor, 19 Nov 2026).
-  const shared = outs.filter(x => Object.keys(x.o.inputs).some(i => i === 'next/src/app/lang-load.js' || i === 'next/src/i18n/unpack-area.js'));
+  const shared = outs.filter(x => Object.keys(x.o.inputs).some(i => i === 'next/src/app/lang-load.js' || i === 'next/src/app/lang-packs.js' || i === 'next/src/i18n/unpack-area.js'));
   const sharedBytes = shared.reduce((n, x) => n + gz(x.f), 0);
   const sum = c => langs.filter(x => codeOf(x) === c).reduce((n, x) => n + gz(x.f), sharedBytes);
   const appOnly = total - sharedBytes - langs.reduce((n, x) => n + gz(x.f), 0), one = Math.max(...CODES.map(sum));

@@ -8,11 +8,11 @@ const CODES = ['zh-Hant', 'zh-Hans', 'es', 'fr', 'de', 'pt-BR', 'ja', 'ko'];
 // Which areas a teacher's browser fetches together: each pack of a language is one chunk (next/build.js), because many small files
 // squeeze far worse than a few larger ones. An area goes with the screens that use it; a new one must be put in one of these.
 const PACKS = {
-  first: ['core', 'home', 'todo', 'focus', 'school', 'building'],
+  first: ['core', 'home', 'saving', 'todo', 'focus', 'school', 'building'],
   class: ['class', 'arrive', 'inout', 'pct'],
   mark: ['mark', 'top', 'setup', 'paper', 'quick', 'reading', 'video', 'engine'],
   plan: ['plan', 'calendar', 'lesson', 'edit', 'more', 'present', 'review', 'tools'],
-  settings: ['settings', 'prefs', 'saving'],
+  settings: ['settings', 'prefs'],
   help: ['help'],
 };
 const SKIP = ['gallery.en.json'];   // the gallery page's own lines never ship

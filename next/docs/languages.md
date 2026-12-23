@@ -68,7 +68,7 @@ next/tools/lang-report.js    the review report
 next/test/lang-lines.test.js the line-by-line checks
 ```
 
-Each language becomes its own chunk, fetched when chosen and cached by the new app's service worker, as `lang/<code>.js` is today. The new
+Each language becomes a few chunks of its own ("Files by area", below), fetched when chosen and cached by the new app's service worker, as `lang/<code>.js` is today. The new
 app reads the same `gs.lang` key, so the choice carries between the old and new app.
 
 ### Key naming
@@ -186,19 +186,23 @@ with a column for "wording changed since the last report" so a review only reads
 - Stage 7 built each language as one `JSON.parse` string (next/build.js `lines-json`), about a third smaller than esbuild's named
   exports.
 - Its letters are written as themselves, not as `\u` escapes (next/build.js, after esbuild), about 10 KB smaller squeezed.
-- Size: each language chunk has its own limit (`langFile`, 120 KB), and the 3 MB total counts the app with one language, the
+- Size: each language has its own limit (`langFile`, 120 KB), and the 3 MB total counts the app with one language, the
   largest, because a teacher downloads only the one they choose (the teacher's decision, 19 Nov 2026).
 
 ## Files by area (stage 8, 19 Nov 2026)
 
 Each language is kept in files by area, the same areas as the English: `next/lang/<code>/<area>.json`, where `<area>` is the name of
 an English file `next/lang/<area>.en.json` and `core` stands for `en.json`. `@locale` is in `core`. `next/tools/lang-areas.js` reads and
-writes them (`readLang`, `writeLang`), and `lang-convert.js` uses it. Each file is a chunk of its own.
+writes them (`readLang`, `writeLang`), and `lang-convert.js` uses it.
 
-At the start (`app/language.js`), only `core` and the areas of the lines files already loaded are fetched. After that, a lines file
-(`addLines(LINES, '<area>')`) fetches its area in the chosen language as it loads, and `router.js` hands over a screen or part only once
+A language is fetched in a few packs of areas, not file by file: thirty small files squeezed to 117 KB for Japanese, the same words in
+six packs to 100 KB. `PACKS` in `next/tools/lang-areas.js` says which areas go together (those of the same screens), `next/build.js`
+makes each pack a chunk, and `app/lang-load.js` fetches it. A new area must be put in one pack; `lines.test.js` says so if it isn't.
+
+At the start (`app/language.js`), only the packs with `core` and the areas of the lines files already loaded are fetched. After that, a
+lines file (`addLines(LINES, '<area>')`) fetches its area in the chosen language as it loads (at once when its pack is here already), and `router.js` hands over a screen or part only once
 those have arrived (`addLines.ready()`), so nothing shows its English first. A new line goes into the English area file and into
 `next/lang/<code>/<area>.json` for each language. `lines.test.js` holds each language's files to the English areas, and checks that every
 lines file names the area of the English it imports. The build packs each area's values in sorted English key order and restores the original
 dictionary using the English area already shipped with the screen. A round-trip check compares each compiled dictionary with its source.
-One language's area chunks, including the shared language loader and unpacker, must fit `langFile` (120,000 bytes). The 3 MB total counts the app plus its largest language.
+One language's packs, including the shared language loader and unpacker, must fit `langFile` (120,000 bytes). The 3 MB total counts the app plus its largest language.

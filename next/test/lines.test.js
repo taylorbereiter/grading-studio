@@ -311,7 +311,7 @@ test('every compiled language area restores its exact source dictionary', async 
   for (const code of AREAS.CODES) {
     const source = AREAS.readAreas(code);
     for (const [pack, areas] of Object.entries(AREAS.PACKS)) {
-      const file = emitted.get('gs-lang:gs-lang:' + code + '/' + pack);
+      const file = emitted.get('gs-lang:' + code + '/' + pack);
       assert.ok(file, 'missing language module for ' + code + '/' + pack);
       const { default: got } = await import(href(path.join(next, '..', 'dist', path.basename(file))));
       assert.deepEqual(Object.keys(got).sort(), [...areas].sort());
