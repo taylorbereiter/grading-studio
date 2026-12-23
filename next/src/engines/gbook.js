@@ -92,16 +92,23 @@ const classById = id => lib.classes.find(c => c.id === id);
 // src/app/screens.js
 const EMAIL_RX = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 // src/app/screens.js
-function parseRosterRows(text) {
-  const out = [];
+function parseRosterRows(text, was) {
+  const out = [], have = new Set(was || []), commas = [...have].some(n => /,/.test(n)), pick = (list, d) => list.find(n => have.has(n)) || d;
+  const turn = n => { const m = n.match(/^([^,]+),\s*([^,]+)$/); if (!m || /^(jr|sr|i{2,3}|iv)\.?$/i.test(m[2])) return n; const a = m[1].trim(), b = m[2].trim(), c = a + ', ' + b, f = b + ' ' + a; return pick([n, c, a + ' ' + b, f], commas ? c : f); };
+  let head = null;
   for (const line of text.split(/\r?\n/)) {
-    const all = line.split(/\t|,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c => c.replace(/^"|"$/g, '').trim()).filter(Boolean);
-    // a header row
-    if (all.some(c => /^(e-?mail( address)?|student id|student number|id)$/i.test(c))) continue;
+    if (have.has(line.trim())) { out.push({ name: line.trim(), id: '', email: '' }); continue; }
+    const tab = /\t/.test(line), parts = line.split(tab ? /\t/ : /,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c => c.trim().replace(/^"|"$/g, '').trim()), all = parts.filter(Boolean);
     const cells = all.filter(c => !/^\d[\d\s-]*$/.test(c) && !EMAIL_RX.test(c));
-    if (!cells.length || /^(name|student|students|first|last|first name|last name|student name)$/i.test(cells[0])) continue;
-    const id = all.find(c => /^\d[\d\s-]*$/.test(c)), email = all.find(c => EMAIL_RX.test(c));
-    out.push({ name: cells.slice(0, 2).join(cells.length > 1 && !/,/.test(cells[0]) ? ' ' : ', '), id: id ? id.replace(/\s+/g, '') : '', email: email || '' });
+    // a header row; first and last names in columns of their own are read by their headings, whichever comes first
+    if (all.some(c => /^(e-?mail( address)?|student id|student number|id)$/i.test(c)) || (cells.length && /^((first|last|given|family)( name)?|surname|name|students?|student name)(\s*,\s*(first|last|given|family)( name)?)?$/i.test(cells[0]))) {
+      const f = parts.findIndex(c => /^(first|given)( name)?$/i.test(c)), l = parts.findIndex(c => /^((last|family)( name)?|surname)$/i.test(c)); head = f >= 0 && l >= 0 ? [f, l] : null; continue;
+    }
+    if (!cells.length) continue;
+    const id = all.find(c => /^\d[\d\s-]*$/.test(c)), email = all.find(c => EMAIL_RX.test(c)), [a, b] = cells;
+    const name = head && head.some(i => parts[i]) ? head.map(i => parts[i]).filter(Boolean).join(' ')
+      : have.has(a) || !b ? turn(a) : /,/.test(a) ? turn(a) : !tab && /^[^,"]+,\s+\S/.test(line.trim()) && !/\d/.test(b) ? turn(a + ', ' + b) : pick([a + ' ' + b, b + ' ' + a, a + ', ' + b, b + ', ' + a], a + ' ' + b);
+    out.push({ name, id: id ? id.replace(/\s+/g, '') : '', email: email || '' });
   }
   return out;
 }
@@ -345,6 +352,9 @@ function bkParse(t, r, col) {
     return Object.keys(l).length ? { l, st: '' } : null;
   }
   if (st) return { v: null, st };
+  // "late" marks the score already there late; "18 late" is a score handed in late
+  if (/^l(ate)?$/.test(t)) { if (r.v == null || r.v === '') return undefined; const { t: at, ...was } = r; return { ...was, st: 'late' }; }
+  const lt = t.match(/^(.*[\d%])\s*l(ate)?$/); if (lt) { t = lt[1]; r = { ...r, st: 'late' }; }
   let xc = 0, mc = 0; const mx = t.match(/\s*\+\s*(\d+(?:[.,]\d+)?)$/); if (mx) { xc = hp(mx[1].replace(',', '.')); t = t.slice(0, mx.index).trim(); }   // "8 + 1": extra credit on top
   const mm = t.match(/\s+[-\u2212\u2013]\s*(\d+(?:[.,]\d+)?)$/); if (mm) { mc = hp(mm[1].replace(',', '.')); t = t.slice(0, mm.index).trim(); }   // "8 - 1": minus credit taken off
   const late = r.st === 'late' ? 'late' : '', max = col.typed ? col.typed.max : col.d ? bkColMax(col) : null, add = o => ({ ...o, ...(xc > 0 ? { xc } : {}), ...(mc > 0 ? { mc } : {}) });

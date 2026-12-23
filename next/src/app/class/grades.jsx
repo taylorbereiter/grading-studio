@@ -16,6 +16,7 @@ import { fmtNum } from '../../engines/gcore.js';
 import { itemIn, ColDialog, TypesDialog, SetupSheet, AddSheet } from './bookedit.jsx';
 import { ChartsSheet } from './charts.jsx';
 import { openEntry } from './entry.jsx';
+import { tellTyped, badScore, maxOf, wasRounded, overMax, sayOver } from './typing.js';
 import { PhoneScores } from './phscores.jsx';
 import { useMatches } from '../layout.js';
 
@@ -35,6 +36,7 @@ function toggleLeft(id, n) {
   leftAll[k] = next;
   notifyLeft();
 }
+export function renameLeft(id, map) { const k = leftKey(id), was = leftAll[k]; if (was && [...map.keys()].some(n => was.has(n))) { leftAll[k] = new Set([...was].map(n => map.get(n) || n)); notifyLeft(); } }
 function clearLeft(id) {
   const k = leftKey(id);
   if (!leftAll[k] || !leftAll[k].size) return;
@@ -186,10 +188,13 @@ function why(r, conf, ct, labelOf) {
 // for a student with no paper) take keys.
 const editable = (col, cell) => !!(col.typed || (col.d && col.it)) && !(cell && !cell.typed);
 const fbOnly = col => col.type === 'fm' && !(col.typed && col.typed.lv);
-function putScore(col, n, rec, label) {
-  return change(label || t('class.u_score'), l => { const it = col.it && itemIn(l, col.it.id); if (!it) return; B.bkUse({ cls: col.cls }); B.bkPut({ ...col, it, typed: it.typed || null }, n, rec); }, true);
+// still: only while the score is this one, for a button on a toast about it (typed again since, that score stays). old: takes the
+// record this one goes over, as storage has it then (the table may not be drawn again yet from the save before).
+function putScore(col, n, rec, label, { still, old } = {}) {
+  return change(label || t('class.u_score'), l => { const it = col.it && itemIn(l, col.it.id); if (!it || (still && (recOf(it, n).v ?? null) !== still.v)) return; if (old) old.r = bare(recOf(it, n)); B.bkUse({ cls: col.cls }); B.bkPut({ ...col, it, typed: it.typed || null }, n, rec); }, true);
 }
 const recOf = (col, n) => ((col.typed || {}).s || {})[n] || {};
+const bare = r => { const { t: at, ...x } = r || {}; return Object.keys(x).length ? x : null; };
 const cellAt = (root, key, n) => root && root.querySelector('td[data-bked="' + CSS.escape(key) + '"][data-bkn="' + CSS.escape(n) + '"]');
 function nextCell(td, dr, dc) {
   const all = [...(dc ? td.parentElement : td.closest('tbody')).querySelectorAll(dc ? 'td[data-bked]' : 'td[data-bked="' + CSS.escape(td.dataset.bked) + '"]')];
@@ -209,12 +214,12 @@ class GradeRow extends Component {
       {flatCols.map(({ col, sep }) => { const cell = col.cells.get(n), ed = editable(col, cell), on = editKey === col.key;
         return <td key={col.key} class={(sep ? 'sep' : '') + (low(cell, col) ? ' lo' : '') + (ed ? ' ed' : '')} data-cell={col.key} data-copy={ticked(cell, col) ? '✓' : undefined}
           {...(ed ? { 'data-bked': col.key, 'data-bkn': n, tabIndex: stopKey === col.key ? 0 : -1 } : {})}>
-          {on ? <input class="cin" defaultValue={editSeed != null ? editSeed : B.bkCellVal(recOf(col, n), col)} aria-label={t('class.cell_label', { name: n })} data-cin
+          {on ? <span class="cinw"><input class="cin" defaultValue={editSeed != null ? editSeed : B.bkCellVal(recOf(col, n), col)} aria-label={t('class.cell_label', { name: n }) + (maxOf(col) ? ', ' + t('class.out_of', { n: fmt(maxOf(col)) }) : '')} data-cin
             ref={el => { if (el && !el.dataset.f) { el.dataset.f = '1'; el.focus(); if (editSeed != null) el.setSelectionRange(el.value.length, el.value.length); else el.select(); } }}
             onKeyDown={e => { const k = e.key, s = e.shiftKey ? -1 : 1;
               if (k === 'Enter' || k === 'Tab' || k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); onFinish(e.currentTarget, true, k === 'Tab' ? 0 : k === 'Enter' ? s : k === 'ArrowUp' ? -1 : 1, k === 'Tab' ? s : 0); }
               else if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); onFinish(e.currentTarget, false); } }}
-            onBlur={e => onFinish(e.currentTarget, true)} /> : cellNode(cell, show, col)}</td>; })}
+            onBlur={e => onFinish(e.currentTarget, true)} />{maxOf(col) ? <small aria-hidden="true" data-cin-max>/ {fmt(maxOf(col))}</small> : null}</span> : cellNode(cell, show, col)}</td>; })}
       {ct.map(([id], j) => <td key={id} class={'avg' + (j ? '' : ' sep')}>{r.by[id] != null ? pct(r.by[id]) : <span class="none">–</span>}{id === 'ic' && r.xcIc ? <span class="tag">{t('class.xc_short')}</span> : null}</td>)}
       <td class={'term' + (ct.length ? '' : ' sep')} title={why(r, conf, ct, labelOf)} data-grade={r.grade != null ? Math.round(r.grade * 100) / 100 : ''} data-copy={r.grade != null ? pct(r.grade) : '–'}>
         {r.grade != null ? pct(r.grade) : <span class="none">–</span>}{dp && <DpSay c={c} p={r.grade} n={n} term={term} />}{r.soFar && r.grade != null ? <small>{t('class.so_far')}</small> : null}{r.xcTerm ? <span class="tag">{t('class.xc_short')}</span> : null}</td></tr>;
@@ -247,11 +252,15 @@ function Table({ x, cols, show, ct, labelOf, term, tab, only, pick, left, avgDp,
   const first = useMemo(() => { for (const n of c.names) for (const { col } of flatCols) if (editable(col, col.cells.get(n))) return [col.key, n]; return null; }, [c.names, flatCols]);
   const stop = at && byKey(at[0]) && c.names.includes(at[1]) ? at : first;
   const go = (key, n) => { want.current = [key, n]; setAt([key, n]); };
-  const bad = () => toast(t('class.not_a_score'));
-  const commit = (col, n, text) => { const r = recOf(col, n), rec = B.bkParse(text, r, col); if (rec === undefined) { if (String(text).trim() !== B.bkCellVal(r, col)) bad(); return; } if (JSON.stringify(rec) !== JSON.stringify(B.bkParse(B.bkCellVal(r, col), r, col))) putScore(col, n, rec); };
+  const sorted = r => JSON.stringify(Object.entries(bare(r) || {}).sort());
+  const commit = (col, n, text) => {
+    const r = recOf(col, n), rec = B.bkParse(text, r, col), was = B.bkCellVal(r, col), old = { r: bare(r) }; if (String(text).trim() === was) return; if (rec === undefined) return badScore(col);
+    if (JSON.stringify(rec) !== JSON.stringify(B.bkParse(was, r, col)) && sorted(rec) !== sorted(r)) putScore(col, n, rec, '', { old });
+    if (col.type !== 'xc') tellTyped({ name: n, text, rec, old, col, max: maxOf(col), put: x => putScore(col, n, x, '', { still: rec }) });
+  };
   const open = (td, seed) => {
     const col = byKey(td.dataset.bked), n = td.dataset.bkn; if (!col) return;
-    if (fbOnly(col)) { const r = recOf(col, n); putScore(col, n, { ...r, v: null, fb: !r.fb }); go(col.key, n); return; }
+    if (fbOnly(col)) { const r = recOf(col, n); if (r.v != null) toast(t('class.fm_kept')); else putScore(col, n, { ...r, v: null, fb: !r.fb }); go(col.key, n); return; }   // a score from before it was formative stays
     setAtSame(col.key, n); setEdit({ key: col.key, n, seed });
   };
   const finishRef = useRef(null);
@@ -270,7 +279,8 @@ function Table({ x, cols, show, ct, labelOf, term, tab, only, pick, left, avgDp,
     if (k === 'Enter' || k === ' ') { e.preventDefault(); return open(td); }
     if (mv) { const to = nextCell(td, mv[0], mv[1]); if (to || k !== 'Tab') e.preventDefault(); if (to) go(to.dataset.bked, to.dataset.bkn); return; }
     if ((k === 'Delete' || k === 'Backspace') && col) { e.preventDefault(); putScore(col, td.dataset.bkn, null, t('class.u_cleared')); return; }
-    if (k.length === 1 && /[\d.,+me-]/i.test(k) && col && !fbOnly(col)) { e.preventDefault(); return open(td, k); }
+    // any letter opens the cell with it: "late" typed on a score used to lose its first letters and be read as e, Excused
+    if (k.length === 1 && /[\p{L}\d.,+-]/u.test(k) && !e.isComposing && col && !fbOnly(col)) { e.preventDefault(); return open(td, k); }
   };
   const onPaste = e => {
     const td = e.target.closest && e.target.closest('td[data-bked]'); if (!td) return;
@@ -278,18 +288,18 @@ function Table({ x, cols, show, ct, labelOf, term, tab, only, pick, left, avgDp,
     if (inp && !/[\t\n]/.test(text.trim())) return;
     e.preventDefault(); if (inp) { inp.dataset.off = '1'; setEdit(null); }
     const lines = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n'), rows = [...td.closest('tbody').rows], j0 = [...td.parentElement.children].indexOf(td), puts = [];
-    let row = rows.indexOf(td.parentElement), bads = 0, over = 0;
+    let row = rows.indexOf(td.parentElement), bads = 0, over = 0, round = 0, high = '';
     for (const line of lines) {
       const tr = rows[row++]; if (!tr) { over++; continue; }
       line.split('\t').forEach((v, j) => {
         const cell = tr.children[j0 + j], col = cell && cell.dataset.bked && byKey(cell.dataset.bked); if (!col || !v.trim() || fbOnly(col)) return;
         const n = cell.dataset.bkn, rec = B.bkParse(v, recOf(col, n), col); if (rec === undefined) { bads++; return; }
-        puts.push([col, n, rec]);
+        puts.push([col, n, rec]); if (col.type !== 'xc') { if (wasRounded(v, rec)) round++; const m = maxOf(col); if (!high && overMax(rec, m)) high = sayOver(n, rec, m); }
       });
     }
     if (puts.length) change(t('class.u_paste'), l => { for (const [col, n, rec] of puts) { const it = col.it && itemIn(l, col.it.id); if (!it) continue; const k = { ...col, it, typed: it.typed || null }; B.bkUse({ cls: col.cls }); B.bkPut(k, n, rec); } }, true);
     go(td.dataset.bked, td.dataset.bkn);
-    toast([t('class.pasted', { n: puts.length }), bads ? t('class.paste_bad', { n: bads }) : '', over ? t('class.paste_over') : ''].filter(Boolean).join(' '));
+    toast([t('class.pasted', { n: puts.length }), bads ? t('class.paste_bad', { n: bads }) : '', over ? t('class.paste_over') : '', high, round ? t('class.rounded_n', { n: round }) : ''].filter(Boolean).join(' '), high || round ? { ms: 8000 } : {});
   };
   const onBodyClick = e => {
     if (e.target.tagName === 'INPUT') return;

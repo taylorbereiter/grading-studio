@@ -91,7 +91,9 @@
 .book .colbtn:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .book td.ed{cursor:cell}
 .book td.ed:focus{outline:2px solid var(--acc);outline-offset:-2px}
-.book td .cin{width:100%;min-width:56px;height:30px;border:1px solid var(--acc);border-radius:var(--r1);padding:0 6px;font:inherit;text-align:right;background:var(--s);color:var(--ink)}
+.cinw{display:flex;align-items:center;gap:4px}
+.cinw small{flex:none;color:var(--mute);white-space:nowrap}
+.book td .cin{flex:1;width:100%;min-width:56px;height:30px;border:1px solid var(--acc);border-radius:var(--r1);padding:0 6px;font:inherit;text-align:right;background:var(--s);color:var(--ink)}
 .book tr.out td,.book tr.out th{color:var(--faint)}
 .book .cp-pick{margin-right:8px;vertical-align:middle}
 .cp-leftn{display:block;font-weight:400;font-size:var(--t1)}

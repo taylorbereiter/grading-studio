@@ -638,6 +638,9 @@ function bkParse(t, r, col) {
     return Object.keys(l).length ? { l, st: '' } : null;
   }
   if (st) return { v: null, st };
+  // "late" marks the score already there late; "18 late" is a score handed in late
+  if (/^l(ate)?$/.test(t)) { if (r.v == null || r.v === '') return undefined; const { t: at, ...was } = r; return { ...was, st: 'late' }; }
+  const lt = t.match(/^(.*[\d%])\s*l(ate)?$/); if (lt) { t = lt[1]; r = { ...r, st: 'late' }; }
   let xc = 0, mc = 0; const mx = t.match(/\s*\+\s*(\d+(?:[.,]\d+)?)$/); if (mx) { xc = hp(mx[1].replace(',', '.')); t = t.slice(0, mx.index).trim(); }   // "8 + 1": extra credit on top
   const mm = t.match(/\s+[-\u2212\u2013]\s*(\d+(?:[.,]\d+)?)$/); if (mm) { mc = hp(mm[1].replace(',', '.')); t = t.slice(0, mm.index).trim(); }   // "8 - 1": minus credit taken off
   const late = r.st === 'late' ? 'late' : '', max = col.typed ? col.typed.max : col.d ? bkColMax(col) : null, add = o => ({ ...o, ...(xc > 0 ? { xc } : {}), ...(mc > 0 ? { mc } : {}) });
@@ -821,7 +824,7 @@ function bkKey(e) {
     if (k === 'Enter' || k === ' ') { e.preventDefault(); return bkCellEdit(t); }
     if (mv) { const at = bkNext(t, mv[0], mv[1]), x = at && t.closest('tbody').querySelector('[data-bked="' + CSS.escape(at[0]) + '"][data-bkn="' + CSS.escape(at[1]) + '"]'); if (x || k !== 'Tab') e.preventDefault(); bkShow(x); return; }
     if ((k === 'Delete' || k === 'Backspace') && col) { e.preventDefault(); bkPut(col, t.dataset.bkn, null); bkSaveLib(); return bkFocus([col.key, t.dataset.bkn]); }
-    if (k.length === 1 && /[\d.,+me-]/i.test(k) && !fm) { e.preventDefault(); return bkCellEdit(t, k); }
+    if (k.length === 1 && /[\d.,+mel-]/i.test(k) && !fm) { e.preventDefault(); return bkCellEdit(t, k); }
   }
   if (bk.tab === 'one' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { const c = bkClass(); if (!c) return; const n = bk.stu + (e.key === 'ArrowRight' ? 1 : -1); if (n >= 0 && n < c.names.length) { e.preventDefault(); bkGoStu(n); } }
   if (e.key === 'Escape' && $('#bkPop')) { e.preventDefault(); e.stopPropagation(); bkPopClose(); }

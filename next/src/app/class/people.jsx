@@ -11,7 +11,8 @@ import { href, go, PARTS } from '../router.js';
 import * as undoList from '../../services/undo.js';
 import { useBook, classBook } from './data.js';
 import { engine as B, change, classIn } from '../../students/book.js';
-import { initials, pct, typeName, leftOf } from './grades.jsx';
+import { whoIsWho, renameStudents } from '../../students/rename.js';
+import { initials, pct, typeName, leftOf, renameLeft } from './grades.jsx';
 import { usePart } from '../parts.js';
 import { openMail } from './mail.js';
 import { copyText } from '../../services/clipboard.js';
@@ -28,6 +29,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 export function RosterDialog({ c, onClose }) {
   const [name, setName] = useState(c ? c.name : ''), [names, setNames] = useState(c ? c.names.join('\n') : ''), up = useRef([]), file = useRef(null);
   const [err, setErr] = useState(''), [Gc, setGc] = useState(null), [sure, setSure] = useState(false), bk = useBook();
+  const [first] = useState(() => (c ? c.names.slice() : [])), [asked, setAsked] = useState(null), [said, setSaid] = useState('');   // first: the list as it was when the box opened
   // its place in the sidebar (src/app/screens.js cmove): one up or one down, one undo step each, while the box stays open
   const all = bk && !bk.error ? bk.lib.classes : [], at = c ? all.findIndex(k => String(k.id) === String(c.id)) : -1;
   const place = d => change(t('class.u_order'), l => { const a = l.classes.findIndex(k => String(k.id) === String(c.id)), j = a + d; if (a < 0 || j < 0 || j >= l.classes.length) return; [l.classes[a], l.classes[j]] = [l.classes[j], l.classes[a]]; }, true).catch(e => console.error(e));
@@ -47,19 +49,45 @@ export function RosterDialog({ c, onClose }) {
   if (sure) return <Dialog open title={t('class.del_q', { name: c.name })} onClose={() => setSure(false)}
     actions={<><Button onClick={() => setSure(false)}>{t('common.cancel')}</Button><Button variant="primary" onClick={del} data-class-delok>{t('class.del_ok')}</Button></>}>
     <p>{t('class.del_say')}</p></Dialog>;
-  const read = async e => { const f = e.currentTarget.files[0]; if (!f) return; const rows = B.parseRosterRows(await f.text()); up.current = rows; setNames(rows.map(r => r.name).join('\n')); e.currentTarget.value = ''; };
-  const save = async () => {
-    const nm = name.trim(); if (!nm) { setErr(t('class.name_needed')); return; }
-    const pasted = B.parseRosterRows(names), u = up.current;
-    const rows = pasted.map(r => { const f = u.find(x => x.name === r.name) || {}; return { ...f, ...r, id: r.id || f.id || '', email: r.email || f.email || '' }; });
+  const read = async e => {
+    const box = e.currentTarget, f = box.files[0]; if (!f) return;
+    const rows = B.parseRosterRows(await f.text(), first); box.value = ''; if (!rows.length) { setSaid(t('class.no_names')); return; }
+    up.current = rows; setNames(rows.map(r => r.name).join('\n')); setSaid(t('class.roster_read', { n: rows.length, ids: rows.filter(r => r.id).length, mails: rows.filter(r => r.email).length }));
+  };
+  const save = () => {
+    if (!name.trim()) { setErr(t('class.name_needed')); return; }
+    const u = up.current, pasted = B.parseRosterRows(names, [...first, ...u.map(r => r.name)]), was = u.map(r => r.name);
+    // a line from a file changed since (a typing mistake put right) keeps the ID and email the file had for it
+    const fix = whoIsWho(was, pasted), from = new Map([...fix.sure, ...fix.ask.filter(x => x[2])].map(x => [x[1], x[0]]));
+    const rows = pasted.map(r => { const f = u.find(x => x.name === r.name) || u.find(x => x.name === from.get(r.name)) || {}; return { ...r, id: r.id || f.id || '', email: r.email || f.email || '' }; });
+    if (!c) return store(rows, new Map());
+    const { sure: known, ask } = whoIsWho(first, rows, c.info);
+    if (ask.length) setAsked({ list: ask, at: 0, map: known, rows }); else store(rows, known);
+  };
+  // map: old name -> new name, the same student. Their record moves first, so the rest finds them already under the new name.
+  const store = async (rows, map) => {
+    const nm = name.trim();
+    if (c && nm === c.name && rows.length === first.length && rows.every((r, i) => { const o = B.infoOf(c, r.name); return r.name === first[i] && (!r.id || r.id === o.id) && (!r.email || r.email === o.email); })) return onClose(c.id);
     let id = c && c.id;
-    await change(c ? t('class.u_roster') : t('class.u_new_class'), l => {
+    const ok = await change(c ? t('class.u_roster') : t('class.u_new_class'), l => {
       let k = c ? classIn(l, c.id) : null;
       if (!k) { k = { id: (id = uid()), name: nm, names: [], units: [] }; Object.assign(k, B.classNewWay()); l.classes.push(k); }
-      const was = k.names, wasInfo = k.info; k.name = nm; k.names = rows.map(r => r.name); B.keepInfo(k, was, rows); B.keepAtt(k, was, wasInfo);
+      const before = k.names, late = before.filter(n => !first.includes(n) && !rows.some(r => r.name === n));   // added elsewhere while the box was open
+      renameStudents(l, k, map);
+      const was = k.names, wasInfo = k.info; k.name = nm; k.names = rows.map(r => r.name).filter(n => !first.includes(n) || before.includes(n)).concat(late);
+      B.keepInfo(k, was, rows.filter(r => k.names.includes(r.name))); B.keepAtt(k, was, wasInfo);
     }, true);
+    if (c && map.size) renameLeft(c.id, map);
     onClose(id);
+    if (c && ok !== false) toast(t('class.roster_saved'), { undo: () => undoList.undo() });
   };
+  // A question for each name that looks like an old one corrected, before anything is saved: the name is what a student's record is kept under
+  if (asked) {
+    const [was, now] = asked.list[asked.at], say = yes => { const map = new Map(asked.map); if (yes) map.set(was, now); if (asked.at + 1 < asked.list.length) setAsked({ ...asked, map, at: asked.at + 1 }); else { setAsked(null); store(asked.rows, map); } };
+    return <Dialog key={'q' + asked.at} open title={t('class.rn_q', { was, now })} onClose={() => setAsked(null)}
+      actions={<><Button onClick={() => say(false)} data-rn-no>{t('class.rn_diff')}</Button><Button variant="primary" onClick={() => say(true)} data-autofocus data-rn-yes>{t('class.rn_same')}</Button></>}>
+      <p>{t('class.rn_say', { was, now })}</p></Dialog>;
+  }
   return <Dialog open title={t(c ? 'class.edit_roster' : 'class.new_class')} onClose={() => onClose(null)}
     actions={<>{c && <Button variant="quiet" onClick={() => setSure(true)} data-class-del>{t('class.del_class')}</Button>}<Button onClick={() => onClose(null)}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-roster-save>{t('class.save')}</Button></>}>
     <TextInput label={t('class.class_name')} value={name} onInput={setName} error={err} data-roster-name autofocus={!c} />
@@ -68,6 +96,7 @@ export function RosterDialog({ c, onClose }) {
     <p class="mute small">{t('class.roster_note')}</p>
     <Button size="sm" icon="upload" onClick={() => file.current.click()} data-roster-file>{t('class.upload_list')}</Button><DriveButton input={file} />
     <input type="file" ref={file} accept=".csv,.txt,text/csv,text/plain" hidden onChange={read} data-roster-input />
+    {said && <p class="small" role="status" data-roster-said>{said}</p>}
     {c && all.length > 1 && <p class="row gap"><Button size="sm" variant="quiet" icon="chu" disabled={at <= 0} onClick={() => place(-1)} data-class-up>{t('class.c_up')}</Button>
       <Button size="sm" variant="quiet" icon="chd" disabled={at < 0 || at >= all.length - 1} onClick={() => place(1)} data-class-down>{t('class.c_down')}</Button></p>}
     {!c && <Button size="sm" icon="school" onClick={() => PARTS.gc().then(m => setGc(() => m.ClassroomSheet))} data-roster-gc>{t('class.gc_open')}</Button>}
@@ -261,7 +290,7 @@ function Spellings({ c, n, other }) {
 function PasteIds({ c, onClose }) {
   const [v, setV] = useState('');
   const fill = async () => {
-    const rows = B.parseRosterRows(v).filter(r => r.id || r.email), pairs = B.rosterPairs(c.names, rows.map(r => r.name)), miss = []; let n = 0;
+    const rows = B.parseRosterRows(v, c.names).filter(r => r.id || r.email), pairs = B.rosterPairs(c.names, rows.map(r => r.name)), miss = []; let n = 0;
     await change(t('class.paste_ids_u'), l => { const k = classIn(l, c.id); if (!k) return; n = 0; miss.length = 0;
       for (const r of rows) { const who = k.names.find(x => pairs.get(x) === r.name); if (!who) { miss.push(r.name); continue; } B.setInfo(k, who, { ...(r.id ? { id: r.id } : {}), ...(r.email ? { email: r.email } : {}) }); n++; } }, true);
     onClose();

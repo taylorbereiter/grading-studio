@@ -136,7 +136,7 @@
  "class.new_term": "第 {n} 学期",
  "class.new_unit_1": "単元 1（新規）",
  "class.new_unit_typed": "新しい単元：入力済み",
- "class.not_a_score": "点数ではないため、セルはそのままにしました。",
+ "class.not_a_score": "点数ではないため、変更していません。18、18+2、m（未提出）、e（免除）、l（遅れ）のように入力してください。",
  "class.out_of_l": "満点",
  "class.over": "成績が 100% を超えてもよい",
  "class.paste_bad": {
@@ -150,7 +150,6 @@
   "one": "点数を 1 件貼り付けました。",
   "other": "点数を {n} 件貼り付けました。"
  },
- "class.pasted_check": "貼り付けました。下で確認してください。",
  "class.pct_grade": "成績に占める割合",
  "class.percent": "パーセント",
  "class.points": "点",
@@ -1482,5 +1481,32 @@
  "class.ph_notkept": "この課題の答案はこのブラウザに保存されていません。パソコンで開いてください。",
  "class.ph_elsewhere": "{name} はパソコンで開けます。",
  "class.ph_page": "{n} ページ",
- "class.ph_cant": "この答案を表示できませんでした。"
+ "class.ph_cant": "この答案を表示できませんでした。",
+ "class.rn_q": "{now} は {was} と同じ生徒ですか？",
+ "class.rn_say": "同じ場合、{was} の記録（点数、メモ、出欠、座席）はすべて新しい名前に移ります。",
+ "class.rn_same": "同じ生徒",
+ "class.rn_diff": "別の生徒",
+ "class.roster_saved": "名簿を保存しました。",
+ "class.roster_read": {
+  "one": "{n} 人を読み取りました。生徒 ID：{ids}。メール：{mails}。",
+  "other": "{n} 人を読み取りました。生徒 ID：{ids}。メール：{mails}。"
+ },
+ "class.no_names": "このファイルに名前が見つからないため、名簿はそのままにしました。",
+ "class.paste_read": "{total} 件中 {n} 件を読み取りました。",
+ "class.paste_none": "{names} の点数は読み取れなかったため、変更していません。",
+ "class.paste_count": "生徒 {total} 人に対して点数が {n} 件です。最後の数件を確認してください。",
+ "class.close_q": {
+  "one": "入力した {n} 件の点数を残しますか？",
+  "other": "入力した {n} 件の点数を残しますか？"
+ },
+ "class.keep_typing": "入力を続ける",
+ "class.throw_away": "破棄",
+ "class.over_max": "{name} は {max} 点満点で {n} 点です。",
+ "class.make_pct": "{n}% にする",
+ "class.rounded": "{n} に丸めました。点数は 0.5 点刻みです。",
+ "class.rounded_n": {
+  "one": "{n} 件の点数を 0.5 点刻みに丸めました。",
+  "other": "{n} 件の点数を 0.5 点刻みに丸めました。"
+ },
+ "class.fm_kept": "形成的な課題はフィードバックのみです。点数は残りますが、成績には入りません。"
 }

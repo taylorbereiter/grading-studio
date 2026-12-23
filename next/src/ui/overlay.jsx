@@ -25,10 +25,11 @@ let moved = () => {};
 // header's Close (on that one the first Space or Enter would close the sheet before she starts; with nothing else the browser has
 // already put it there).
 const firstIn = (d, initial) => (initial && d.querySelector(initial)) || d.querySelector('[data-autofocus],[autofocus]') || [...d.querySelectorAll(FOCUSABLE)].find(el => !el.closest('dialog>header,.toasts'));
-// Opens a <dialog> modal while open is true; Escape or a click on the dim area calls onClose. Gives focus back on closing.
+// Opens a <dialog> modal while open is true; Escape or a click on the dim area calls onClose (stay: Escape only, for a sheet with
+// typing in it that a stray click beside it must not close). Gives focus back on closing.
 // Shown in the same step that puts it on the page (a layout effect, not a later one): until showModal its fields are in the page
 // but can't take the focus, so keys typed in that moment went to the page behind, where a plain key is a shortcut ('n', 't').
-export function useModal(open, onClose, { initial } = {}) {
+export function useModal(open, onClose, { initial, stay } = {}) {
   const ref = useRef(), back = useRef(null), node = useRef(null);
   useLayoutEffect(() => {
     const d = ref.current; if (!d) return;
@@ -52,14 +53,17 @@ export function useModal(open, onClose, { initial } = {}) {
   }, []);
   const props = {
     ref,
-    onCancel: e => { e.preventDefault(); onClose && onClose(); },
+    // only this dialog's own: a file picker inside it closed without a file sends cancel too, and that one bubbles
+    onCancel: e => { if (e.target !== e.currentTarget) return; e.preventDefault(); onClose && onClose(); },
+    // a second Escape with nothing pressed in between closes it without asking (the browser's rule); shown again, then the owner decides
+    onClose: e => { const d = ref.current; if (e.target !== d || !open || !d.isConnected || d.open) return; d.showModal(); onClose && onClose(); },
     onKeyDown: e => trapTab(e, ref.current),
-    onClick: e => { if (e.target === ref.current) { const r = ref.current.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose && onClose(); } },
+    onClick: e => { if (e.target === ref.current && !stay) { const r = ref.current.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose && onClose(); } },
   };
   return props;
 }
-export function Sheet({ open, title, onClose, wide, children, footer, icon }) {
-  const id = useId(), p = useModal(open, onClose);
+export function Sheet({ open, title, onClose, wide, children, footer, icon, stay }) {
+  const id = useId(), p = useModal(open, onClose, { stay });
   return <dialog class={'sheet' + (wide ? ' wide' : '')} aria-labelledby={id} {...p}>
     {open && <>
       <header>{icon}<h2 id={id}>{title}</h2><IconButton icon="x" label={t('common.close')} onClick={onClose} tip={false} /></header>

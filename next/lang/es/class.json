@@ -136,7 +136,7 @@
  "class.new_term": "Periodo {n}",
  "class.new_unit_1": "Unidad 1 (nueva)",
  "class.new_unit_typed": "Una unidad nueva: Notas escritas",
- "class.not_a_score": "Eso no es una nota, así que la celda se quedó como estaba.",
+ "class.not_a_score": "Eso no es una nota, así que no cambió nada. Escribe 18, 18+2, m (no entregado), e (justificado) o l (con retraso).",
  "class.out_of_l": "Sobre",
  "class.over": "Permitir notas por encima del 100%",
  "class.paste_bad": {
@@ -150,7 +150,6 @@
   "one": "Una nota pegada.",
   "other": "{n} notas pegadas."
  },
- "class.pasted_check": "Pegado. Revísalas abajo.",
  "class.pct_grade": "Porcentaje de la nota",
  "class.percent": "Porcentaje",
  "class.points": "puntos",
@@ -1481,5 +1480,32 @@
  "class.ph_notkept": "Los trabajos de esta tarea no están guardados en este navegador. Ábrelos en tu computadora.",
  "class.ph_elsewhere": "{name} se abre en tu computadora.",
  "class.ph_page": "Página {n}",
- "class.ph_cant": "No se pudo mostrar este trabajo."
+ "class.ph_cant": "No se pudo mostrar este trabajo.",
+ "class.rn_q": "¿{now} es la misma persona que {was}?",
+ "class.rn_say": "Si es así, todo lo guardado de {was} (notas, observaciones, asistencia, asiento) pasa al nombre nuevo.",
+ "class.rn_same": "Es la misma",
+ "class.rn_diff": "Es otra persona",
+ "class.roster_saved": "Lista guardada.",
+ "class.roster_read": {
+  "one": "Se leyó {n} estudiante. ID: {ids}. Correos: {mails}.",
+  "other": "Se leyeron {n} estudiantes. ID: {ids}. Correos: {mails}."
+ },
+ "class.no_names": "No se encontraron nombres en ese archivo, así que la lista se quedó como estaba.",
+ "class.paste_read": "Se leyeron {n} de {total}.",
+ "class.paste_none": "No se leyó ninguna nota para {names}, así que no cambió nada para ellos.",
+ "class.paste_count": "{n} notas para {total} estudiantes. Revisa las últimas.",
+ "class.close_q": {
+  "one": "¿Conservar {n} nota que escribiste?",
+  "other": "¿Conservar las {n} notas que escribiste?"
+ },
+ "class.keep_typing": "Seguir escribiendo",
+ "class.throw_away": "Descartar",
+ "class.over_max": "{name} tiene {n} de {max}.",
+ "class.make_pct": "Cambiar a {n}%",
+ "class.rounded": "Se redondeó a {n}. Las notas van de medio en medio punto.",
+ "class.rounded_n": {
+  "one": "Se redondeó {n} nota al medio punto más cercano.",
+  "other": "Se redondearon {n} notas al medio punto más cercano."
+ },
+ "class.fm_kept": "El trabajo formativo es solo para comentarios. Las notas se conservan, pero no cuentan."
 }

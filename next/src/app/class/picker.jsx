@@ -13,7 +13,7 @@ import './lines.js';
 
 const MEM = new Map();
 function memOf(c) {
-  const k = c.id + '|' + c.names.length;
+  const k = c.id + '|' + c.names.join('\n');
   if (!MEM.has(k)) MEM.set(k, { away: new Set(), bag: [], turns: 0, last: '', again: false, by: 'size', n: 4, groups: null, pool: [], hand: false, undo: [], sel: null });
   return MEM.get(k);
 }
