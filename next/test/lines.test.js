@@ -285,8 +285,7 @@ test('every engine line is drawn by an engine', () => {
 // language sits in the file of its English area, and every lines file tells addLines the area of the English it brings.
 test('each language\'s files mirror the English areas, and every lines file names its area', () => {
   const EN_AREAS = AREAS.english();
-  const listed = /export const AREAS = (\[[^\]]*\])/.exec(text['app/lang-load.js']);
-  assert.deepEqual(JSON.parse(listed[1].replace(/'/g, '"')).sort(), Object.keys(EN_AREAS).sort(), 'app/lang-load.js AREAS lists every English area');
+  assert.deepEqual(Object.values(AREAS.PACKS).flat().sort(), Object.keys(EN_AREAS).sort(), 'tools/lang-areas.js PACKS has every English area once');
   for (const c of AREAS.CODES) {
     const got = AREAS.readAreas(c);
     assert.deepEqual(Object.keys(got).sort(), Object.keys(EN_AREAS).sort(), c + ' has one file per English area');
@@ -307,14 +306,16 @@ test('each language\'s files mirror the English areas, and every lines file name
 // Check the delivered modules as well as the source dictionaries: packing must never shift or lose a line.
 test('every compiled language area restores its exact source dictionary', async () => {
   const next = path.join(__dirname, '..'), meta = require('../../dist/meta.json');
-  const emitted = new Map(Object.entries(meta.outputs).map(([file, output]) => [output.entryPoint, file]));
+  const emitted = new Map(Object.entries(meta.outputs).map(([file, output]) => [output.entryPoint, file])), href = f => require('node:url').pathToFileURL(f).href;
+  const { unpackArea } = await import('data:text/javascript;base64,' + fs.readFileSync(path.join(next, 'src/i18n/unpack-area.js')).toString('base64')), EN_AREAS = AREAS.english();
   for (const code of AREAS.CODES) {
-    for (const [area, expected] of Object.entries(AREAS.readAreas(code))) {
-      const input = 'next/lang/' + code + '/' + area + '.json', file = emitted.get(input);
-      assert.ok(file, 'missing language module for ' + input);
-      const url = require('node:url').pathToFileURL(path.join(next, '..', 'dist', path.basename(file)));
-      const { default: actual } = await import(url.href);
-      assert.deepEqual(actual, expected, input);
+    const source = AREAS.readAreas(code);
+    for (const [pack, areas] of Object.entries(AREAS.PACKS)) {
+      const file = emitted.get('gs-lang:' + code + '/' + pack);
+      assert.ok(file, 'missing language module for ' + code + '/' + pack);
+      const { default: got } = await import(href(path.join(next, '..', 'dist', path.basename(file))));
+      assert.deepEqual(Object.keys(got).sort(), [...areas].sort());
+      for (const a of areas) assert.deepEqual(unpackArea(EN_AREAS[a], got[a]), source[a], code + '/' + a);
     }
   }
 });

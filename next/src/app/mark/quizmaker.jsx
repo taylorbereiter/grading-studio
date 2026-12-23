@@ -32,12 +32,11 @@ const itemIn = (l, id) => { for (const c of [...l.classes, l.loose]) for (const 
 const onScreen = () => document.documentElement.lang || 'en';
 const printedIn = m => (m.lay != null ? m.lang || 'en' : onScreen());
 // Runs fn (it draws or measures pages, synchronously) with the engines' words in the quiz's language; lang is from langFor.
-const inLang = (lang, fn) => { if (!lang) return fn(); useLanguage(lang.code, lang.lines); try { return fn(); } finally { useLanguage(lang.now, lang.was); } };
+const inLang = (lang, fn) => { if (!lang) return fn(); const was = useLanguage(lang.code, lang.lines); try { return fn(); } finally { useLanguage(lang.now, was); } };
 async function langFor(m) {
   const now = onScreen(), code = printedIn(m);
   if (code === now) return null;
-  const [was, l] = await Promise.all([lines(now), lines(code)]);
-  return { code, lines: l, now, was };
+  return { code, lines: await lines(code), now };
 }
 // Every student's copy with their name, in roster order, then the blank copies (qmkPrint).
 export function printQuiz(it, m, names, lang) {

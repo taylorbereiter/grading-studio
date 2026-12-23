@@ -964,25 +964,30 @@ async function build() {
     plugins: [{ name: 'lines-json', setup(b) {
       // The English area already ships with its screen. Ship only each translation's values, in the same key
       // order in all eight languages. Null keeps the slot for an untranslated (identical-to-English) line.
-      const englishAreas = require('./tools/lang-areas.js').english();
+      const { english, CODES, PACKS } = require('./tools/lang-areas.js'), englishAreas = english();
+      // app/lang-packs.js: how each pack of a language's areas is fetched, a chunk each, and which pack an area is in.
+      b.onLoad({ filter: /[\\/]next[\\/]src[\\/]app[\\/]lang-packs\.js$/ }, () => ({ loader: 'js', contents: 'export const PACK_OF=' + JSON.stringify(Object.fromEntries(Object.entries(PACKS).flatMap(([p, l]) => l.map(x => [x, p])))) +
+        ',PACKS={' + CODES.flatMap(c => Object.keys(PACKS).map(p => JSON.stringify(c + '/' + p) + ':()=>import("gs-lang:' + c + '/' + p + '")')).join(',') + '};' }));
+      b.onResolve({ filter: /^gs-lang:/ }, a => ({ path: a.path.slice(8), namespace: 'gs-lang' }));
+      b.onLoad({ filter: /./, namespace: 'gs-lang' }, a => {
+        const [c, p] = a.path.split('/');
+        return { loader: 'js', resolveDir: path.join(NEXT, 'lang', c), contents: PACKS[p].map((x, i) => `import a${i} from './${x}.json';`).join('') + 'export default{' + PACKS[p].map((x, i) => x + ':a' + i).join(',') + '};' };
+      });
       b.onLoad({ filter: /[\\/]next[\\/]lang[\\/](zh-Hant|zh-Hans|es|fr|de|pt-BR|ja|ko)[\\/]\w+\.json$/ }, a => {
         const area = path.basename(a.path, '.json'), english = englishAreas[area];
         const translated = JSON.parse(fs.readFileSync(a.path, 'utf8'));
-        const englishFile = area === 'core' ? 'en.json' : area + '.en.json';
         for (const key of Object.keys(translated)) {
           if (!Object.hasOwn(english, key) && !(area === 'core' && key === '@locale')) throw new Error(a.path + ': unknown line ' + key);
         }
         // one text, a line to a line: an empty one is not translated, and a count's two forms are split by ¦ (one alone when they are the same);
-        // ¶ is a line's own new line
+        // ¶ is a line's own new line. The language's locale follows the last line (core only). src/i18n/unpack-area.js reads it back.
         const values = Object.keys(english).sort().map(key => {
           if (!Object.hasOwn(translated, key)) return '';
           const v = translated[key], two = v && typeof v === 'object', parts = two ? [v.one, v.other] : [v];
           if (parts.some(x => typeof x !== 'string' || !x || /[¶¦]/.test(x)) || (two && Object.keys(v).join() !== 'one,other') || two !== (typeof english[key] === 'object')) throw new Error(a.path + ': cannot pack ' + key);
           return (two && v.one === v.other ? v.one : parts.join('¦')).replace(/\n/g, '¶');
         }).join('\n');
-        return { loader: 'js', contents: `import english from '../${englishFile}';
-          import { unpackArea } from '../../src/i18n/unpack-area.js';
-          export default unpackArea(english, ${JSON.stringify(values)}, ${JSON.stringify(translated['@locale'] || null)});` };
+        return { loader: 'js', contents: 'export default ' + JSON.stringify(values + (translated['@locale'] ? '\n' + translated['@locale'] : '')) + ';' };
       });
     } }, { name: 'keys-strip', setup(b) {
       // Runtime only needs key names, sides, kinds, formats and DB store names — not documentation prose (keys.js stays full on disk for tests and docs).
