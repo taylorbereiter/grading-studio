@@ -203,6 +203,17 @@ test('an empty timetable offers the classes she already has; pressing it leaves 
   await p.reload(); await p.waitForSelector('.ttclasses'); assert.equal((await p.$$('.ttclasses .ccrow')).length, 2);
   await done();
 });
+test('a browser with no lessons yet: reading never makes that store, so reloading in the middle of it cannot leave the Timetable blank', async () => {
+  const { p, done } = await open('settings/timetable', '[data-ttmine]', { setup: null, also: () => new Promise(r => { const q = indexedDB.deleteDatabase('gs-lessons'); q.onsuccess = q.onerror = () => r(); }) });
+  await p.evaluateOnNewDocument(() => { window.__opened = []; const was = IDBFactory.prototype.open; IDBFactory.prototype.open = function (n, ...v) { window.__opened.push(n + (v.length ? '@' + v[0] : '')); return was.call(this, n, ...v); }; });
+  for (let i = 0; i < 8; i++) { await p.reload({ waitUntil: 'domcontentloaded' }); await new Promise(r => setTimeout(r, (i * 37) % 200)); }
+  await p.reload(); await p.waitForSelector('[data-ttmine]');
+  assert.ok(!(await p.evaluate(() => window.__opened)).includes('gs-lessons'));
+  // and the first save makes it, as before
+  await p.click('[data-ttmine]'); await p.click('[data-focus="save-timetable"]'); await p.waitForFunction(() => document.querySelector('[data-focus="save-timetable"]').disabled);
+  await p.reload(); await p.waitForSelector('.ttclasses'); assert.equal((await p.$$('.ttclasses .ccrow')).length, 2);
+  await done();
+});
 
 /* ---------- how it looks ---------- */
 const lum = c => { const f = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
