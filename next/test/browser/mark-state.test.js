@@ -75,7 +75,8 @@ const apart = (a, b) => a.r <= b.x + 0.5 || b.r <= a.x + 0.5 || a.b <= b.y + 0.5
 const ctrlZ = async p => { await p.keyboard.down('Control'); await p.keyboard.press('z'); await p.keyboard.up('Control'); await frame(p); };
 const toasts = p => p.$$eval('.toast', l => l.map(e => e.textContent));
 const showToasts = p => p.addStyleTag({ content: '.toast{display:flex!important}' });   // the steady pages leave them out
-const until = (p, f, ...a) => p.waitForFunction(f, { timeout: 15000, polling: 50 }, ...a);
+// asked again from here each time: a wait left inside the page stops for good if it looks while the pages are being drawn again
+const until = async (p, f, ...a) => { for (const end = Date.now() + 15000; !(await p.evaluate(f, ...a).catch(() => false));) { if (Date.now() > end) throw new Error('waited too long for ' + f); await new Promise(r => setTimeout(r, 50)); } };
 
 test('Missing over scores already given: the button says so, the rows are set aside, and one line says the scores are kept; pressed again they count', () => run(RUB, async p => {
   await click(p, score(0, 4)); await click(p, score(1, 3)); await click(p, score(2, 2));
@@ -180,13 +181,13 @@ test('One at a time opens on the paper, with the rubric as the other tab, and si
   await until(p, () => { const t = document.querySelector('.sptab[aria-selected="true"]'); return t && t.dataset.sptab !== 'rubric'; });
   const shown = () => p.$eval('canvas[data-page]', e => { const r = e.getBoundingClientRect(), a = document.elementFromPoint(r.x + r.width / 3, Math.max(r.y, 160) + 60); return a === e; });
   assert.equal(await shown(), true, 'the paper is what shows');
-  await click(p, '[data-next-plain]'); await on(p, 1); await until(p, () => document.querySelector('canvas[data-page]'));
+  await click(p, '[data-next-plain]'); await on(p, 1); await p.waitForSelector('canvas[data-page]');
   assert.equal(await shown(), true, 'for the next student too');
   // the rubric is a press away, and stays once she has picked it
   await click(p, '[data-sptab="rubric"]'); await p.waitForSelector('[data-sprow]');
   await click(p, '[data-next-plain]'); await on(p, 2); assert.ok(await p.$('[data-sptab="rubric"][aria-selected="true"]'));
   await click(p, '.sptab:not([data-sptab="rubric"])'); await click(p, '[data-spmode="two"]');
-  await until(p, () => document.querySelector('canvas[data-page]'));
+  await p.waitForSelector('canvas[data-page]');
 }));
 
 test('the cards on Insights line up', () => run(RUB, async p => {

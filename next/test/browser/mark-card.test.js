@@ -9,7 +9,9 @@ const small = [360, 520, 225, 77]; // another toolbar height, not a device measu
 
 // Put the same part of the document at each height in the scroller, independently of zoom.
 function target(kind, fraction) {
-  const area = document.querySelector('.mk-paper'), p = area.getBoundingClientRect();
+  const area = document.querySelector('.mk-paper'), r = area.getBoundingClientRect(), strip = kind === 'text' && document.querySelector('.mk-tset');
+  // the strip with the ink colours is over the foot of the paper: the taps are above it
+  const p = { left: r.left, top: r.top, width: r.width, height: strip ? Math.min(r.bottom, strip.getBoundingClientRect().top - 12) - r.top : r.height };
   const word = kind === 'word';
   const el = word ? area.querySelectorAll('.wdoc .wp')[16].querySelector('[data-ri]')
     : area.querySelector('canvas[data-page$="Essay.pdf|2"]');
@@ -64,7 +66,10 @@ for (const zoom of [1.37, 1, 2]) test('touch cards stay on the paper at ' + Math
       for (const folded of (size[0] >= 880 ? [false, true] : [true])) {
         if (size[0] >= 880 && folded) { await p.keyboard.press('['); await frames(p); }
         for (const kind of ['note', 'word', 'text']) {
-          if (kind !== 'word') await p.tap('.mk-tools [data-tool=' + kind + ']');
+          if (kind !== 'word') {   // scrolled to first, clear of the Undo that stays at the foot of short tools
+            await p.$eval('.mk-tools [data-tool=' + kind + ']', e => e.scrollIntoView({ block: 'nearest' })); await frames(p);
+            await p.tap('.mk-tools [data-tool=' + kind + ']');
+          }
           for (const fraction of [.9, .5, .08]) {
             const at = await p.evaluate(target, kind, fraction);
             await frames(p);

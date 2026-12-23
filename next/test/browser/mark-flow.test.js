@@ -100,10 +100,12 @@ test('a half-typed comment or text box survives the app being dropped in the bac
   assert.equal(await p.$eval('.mk-paper .pop textarea', e => e.value), 'Half typed', 'the box is still open');
   assert.deepEqual((await now(p)).marks, [], 'and nothing is put on the paper by it');
   await back(); await p.waitForFunction(() => document.querySelector('[data-save]').dataset.save === 'saved');
-  // Escape still means no comment, in what is saved too
+  // Escape keeps words just typed, as in a text box, and Undo takes them back out, in what is saved too
   await p.$eval('.mk-paper .pop textarea', e => e.focus()); await press(p, 'Escape');
   assert.equal(await p.$('.mk-paper .pop'), null);
   await p.evaluate(() => window.__mark.saved());
+  assert.deepEqual(await kept(), ['Half typed']);
+  await click(p, '[data-undo]'); await p.evaluate(() => window.__mark.saved());
   assert.deepEqual(await kept(), []);
   // one left open, and a text box, when the app is dropped without a word
   await comment(p, 200, 'Typed on the bus'); await press(p, 'Enter');
