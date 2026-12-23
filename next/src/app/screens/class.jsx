@@ -12,7 +12,7 @@ import { usePlan } from '../plan.js';
 import { toneOf, classTone } from '../colors.js';
 import { timetableClass } from '../../planning/plan.js';
 import { engine } from '../../planning/engine.js';
-import { lessonsOn, stateOf, arrived, STATE_LINE, periods, dayOff, today, plus, at, mondayOf, weekDays, newLesson } from '../plan/lessons.js';
+import { lessonsOn, stateOf, arrived, STATE_LINE, periods, strays, today, plus, at, mondayOf, shownDays, newLesson, lessonAt } from '../plan/lessons.js';
 import { saveFailed } from '../plan/save.js';
 import '../plan/rev-lines.js';
 import Later from './later.jsx';
@@ -26,15 +26,18 @@ import { classesForHome } from '../../crossings.js';
 const TABS = ['course', 'work', 'people', 'grades', 'todo'];
 const keep = (k, v) => { try { if (v === undefined) return JSON.parse(sessionStorage.getItem('gsn.class.' + k)); sessionStorage.setItem('gsn.class.' + k, JSON.stringify(v)); } catch {} return null; };
 
-// The class's periods from one Monday for n weeks: [{ day, m, lesson }].
+// The class's periods of one week: [{ day, m, lessons }]. A lesson on a day it doesn't meet (a day off, a time changed) has no m.
 function weekRows(p, c, mon) {
   const out = [];
-  for (const d of weekDays(p, mon)) { if (dayOff(p, d)) continue; for (const x of periods(p, d)) if (x.c.id === c.id) out.push({ day: d, m: x.m, lessons: lessonsOn(p, c.id, d) }); }
+  for (const d of shownDays(p, mon)) {
+    for (const x of periods(p, d)) if (x.c.id === c.id) out.push({ day: d, m: x.m, lessons: lessonsOn(p, c.id, d) });
+    for (const x of strays(p, d)) if (x.c.id === c.id) out.push({ day: d, m: null, lessons: x.lessons });
+  }
   return out;
 }
 function Pace({ p, c }) {
   const mon = mondayOf(p, today()), next = plus(mon, 7);
-  const now = weekRows(p, c, mon), nx = weekRows(p, c, next);
+  const met = r => r.m, now = weekRows(p, c, mon).filter(met), nx = weekRows(p, c, next).filter(met);
   const ready = now.filter(r => r.lessons.some(l => stateOf(l, c.id, r.day) !== 'draft')).length, empty = nx.filter(r => !r.lessons.length).length;
   return <section class="side-sec" aria-labelledby="h-pace"><h2 id="h-pace" class="sub">{t('plan.pace')}</h2>
     <p>{t('plan.pace_text', { n: ready, of: now.length })} {nx.length ? t('plan.pace_next', { n: empty }) : ''}</p>
@@ -66,7 +69,7 @@ function CourseLine({ p, c, lib }) {
   const loose = (p.lessons || []).filter(l => !(l.slots || []).length).sort((a, b) => (b.updated || 0) - (a.updated || 0));
   // The weeks to show: the unit's, or without units the four weeks around today.
   const weeks = u ? u.weeks.map((w, i) => ({ mon: plus(u.start, i * 7), focus: w && w.focus, n: i + 1 })) : [-1, 0, 1, 2].map(i => ({ mon: plus(mon, i * 7), focus: '', n: 0 }));
-  const plan = async day => { if (busy) return; setBusy(true); try { const l = await newLesson(p, c.id, day); go('lesson', l.id, 'edit'); } catch (e) { saveFailed(e); } finally { setBusy(false); } };
+  const plan = async day => { if (busy) return; setBusy(true); try { const l = await newLesson(p, c.id, day); go(...lessonAt(l, c.id, day, 'edit')); } catch (e) { saveFailed(e); } finally { setBusy(false); } };
   return <div class={'courseline' + (bes ? ' with-beside' : '')} onContextMenu={e => planCtx(e, { p, where: u ? { k: 'unit', v: u.title } : { k: 'planner' } })}>
     {bes && Bs && <Bs.default p={p} u={u} onClose={() => setBes(false)} />}
     {units.length > 0 && <nav class="ustrip" aria-label={t('plan.units')}>
@@ -86,16 +89,16 @@ function CourseLine({ p, c, lib }) {
           <Menu label={t('rev.unit_menu')} items={[{ id: 'new', label: t('plan.new_unit'), icon: 'plus', onSelect: newUnit }, { id: 'shots', label: t('plan.unit_from_shots'), icon: 'image', onSelect: fromShots }, { id: 'beside', label: t('plan.beside'), icon: 'book', checked: bes, onSelect: () => setBes(!bes) }]}
             trigger={q => <IconButton icon="dots" size="sm" label={t('rev.unit_menu')} {...q} data-focus="unit-menu" />} /></div>
         <ol class="weeks">{weeks.map(w => {
-          const rows = weekRows(p, c, w.mon), past = plus(w.mon, 6) < now, cur = w.mon === mon;
-          const taught = rows.filter(r => r.lessons.some(l => stateOf(l, c.id, r.day) === 'taught')).length, ready = rows.filter(r => r.lessons.some(l => stateOf(l, c.id, r.day) === 'ready')).length;
+          const rows = weekRows(p, c, w.mon), met = rows.filter(r => r.m), past = plus(w.mon, 6) < now, cur = w.mon === mon;
+          const taught = met.filter(r => r.lessons.some(l => stateOf(l, c.id, r.day) === 'taught')).length, ready = met.filter(r => r.lessons.some(l => stateOf(l, c.id, r.day) === 'ready')).length;
           const folded = fold && past;
           return <li class={'wk' + (cur ? ' cur' : '') + (past ? ' past' : '')}>
             <div class="wkh"><span class="wd mute" data-raw>{date(at(w.mon), { day: 'numeric', month: 'short' })}</span>
               <span><b>{w.n ? t('plan.week_n', { n: w.n }) : t('plan.week_of', { day: date(at(w.mon), { day: 'numeric', month: 'short' }) })}</b> {w.focus && <span data-raw>{w.focus}</span>}{cur && <span class="tag">{t('plan.this_week')}</span>}
-                <small class="mute">{past ? t('plan.week_taught', { n: taught, of: rows.length }) : t('plan.week_ready', { n: ready, of: rows.length })}</small></span></div>
+                <small class="mute">{past ? t('plan.week_taught', { n: taught, of: met.length }) : t('plan.week_ready', { n: ready, of: met.length })}</small></span></div>
             {!folded && <ul class="days">{rows.map(r => <li class={'dr' + (r.day === now ? ' today' : '')}>
               <span class="dd mute" data-raw>{date(at(r.day), { weekday: 'short', day: 'numeric' })}</span>
-              {r.lessons.length ? r.lessons.map(l => { const s = stateOf(l, c.id, r.day); return <a class={'dl st-' + s} href={href('lesson', l.id)} style={{ '--cc': toneOf(c.color) }}><i class="pip" /><span data-raw>{l.title || t('plan.untitled')}</span><span class={'st st-' + s}>{t(STATE_LINE[s])}</span>{arrived(l) && <span class="st st-new" data-notreviewed>{t('plan.not_reviewed')}</span>}</a>; })
+              {r.lessons.length ? r.lessons.map(l => { const s = stateOf(l, c.id, r.day); return <a class={'dl st-' + s} href={href(...lessonAt(l, c.id, r.day))} style={{ '--cc': toneOf(c.color) }}><i class="pip" /><span data-raw>{l.title || t('plan.untitled')}</span>{!r.m && <span class="noper"><Icon name="warn" size="xs" />{t('plan.no_class_day')}</span>}<span class={'st st-' + s}>{t(STATE_LINE[s])}</span>{arrived(l) && <span class="st st-new" data-notreviewed>{t('plan.not_reviewed')}</span>}</a>; })
                 : r.day >= now ? <button type="button" class="dl open" onClick={() => plan(r.day)} data-plan={c.id + '|' + r.day}><i class="pip" /><span>{t('plan.plan_this')}</span></button>
                 : <span class="dl none"><i class="pip" /><span class="mute">{t('plan.nothing_planned')}</span></span>}
             </li>)}{!rows.length && <li class="dr mute">{t('plan.no_periods')}</li>}</ul>}

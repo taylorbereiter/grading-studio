@@ -13,7 +13,6 @@
  "les.classes": "Klassen",
  "les.take_off": "Von {name} entfernen",
  "les.add_class": "Klasse",
- "les.not_meet": "Laut Stundenplan hat diese Klasse an dem Tag keinen Unterricht. Sie können sie trotzdem hinzufügen.",
  "les.add": "Hinzufügen",
  "les.plan_time_tip": "Zeit, die in die Planung dieser Stunde ging",
  "les.plan_min": "{n} Min. Planung",

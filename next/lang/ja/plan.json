@@ -9,6 +9,7 @@
  "plan.draft": "下書き",
  "plan.ready": "準備済み",
  "plan.taught": "実施済み",
+ "plan.off_taught": "実施済みの印を外しました。クラスのメモも一緒に外れました。",
  "plan.not_planned": "未計画",
  "plan.pptx_failed": "スライドを PowerPoint ファイルにできませんでした。",
  "plan.today_you_will": "今日の目標",
@@ -29,6 +30,7 @@
  "plan.all_slides": "すべてのスライド",
  "plan.class": "クラス",
  "plan.shared_on": "両方のクラスに配布",
+ "plan.taken_off": "{name} から外しました",
  "plan.also_give": "{names} にも配布",
  "plan.comments_for": "{name} へのコメント",
  "plan.n_lesson_comments": {
@@ -48,8 +50,15 @@
  "plan.not_saved": "変更を保存できませんでした。変更前の内容はそのまま残っています。",
  "plan.plan_this": "この授業を計画",
  "plan.moved": "{day} に移動しました",
+ "plan.move_next": "次の空いている時限に移す",
+ "plan.moved_n": {
+  "one": "{n} 回の授業を移動しました",
+  "other": "{n} 回の授業を移動しました"
+ },
  "plan.already_there": "その時限にはすでにその授業があります。",
  "plan.day_off": "休み",
+ "plan.no_class_day": "この日は授業なし",
+ "plan.not_meet": "時間割では、そのクラスはその日に授業がありません。それでも追加できます。",
  "plan.all_day": "終日",
  "plan.work_due": "提出期限",
  "plan.units_month": "今月の単元",
@@ -228,6 +237,10 @@
  "plan.add_meeting": "時間を追加",
  "plan.needs_name": "クラスには名前が必要です。",
  "plan.timetable_saved": "時間割を保存しました。",
+ "plan.stranded": {
+  "one": "クラスの授業がなくなった日に {n} 回の授業があります。カレンダーには残ります。",
+  "other": "クラスの授業がなくなった日に {n} 回の授業があります。カレンダーには残ります。"
+ },
  "plan.add_class": "クラスを追加",
  "plan.semester": "学期",
  "plan.sem_start": "開始",
@@ -370,6 +383,7 @@
  "plan.week_notes": "メモ",
  "plan.got_to_label": "クラスの進み具合",
  "plan.got_to_none": "未実施",
+ "plan.got_to_ask": "どのスライドまで進みましたか？",
  "plan.got_to_last": "スライド {n}（最後）",
  "plan.last_time": "前回この授業をしたとき",
  "plan.got_to_end": "最後まで進んだ",

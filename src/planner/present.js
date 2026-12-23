@@ -65,7 +65,7 @@ function normTaught(a) {
   const seen = new Map();
   for (const t of Array.isArray(a) ? a : []) {
     if (!t || typeof t !== 'object' || !/^\d{4}-\d\d-\d\d$/.test(t.date)) continue;
-    const of = Math.max(1, Math.round(+t.of) || Math.round(+t.slide) || 1), slide = Math.max(1, Math.min(of, Math.round(+t.slide) || 1));
+    const of = Math.max(1, Math.round(+t.of) || Math.round(+t.slide) || 1), slide = t.slide === 0 ? 0 : Math.max(1, Math.min(of, Math.round(+t.slide) || 1));   // 0: a note was written, where the class got to wasn't
     const o = { classId: typeof t.classId === 'string' ? t.classId : '', date: t.date, slide, of, note: String(t.note || '').replace(/\s+/g, ' ').trim().slice(0, 300), at: +t.at || 0 };
     if (Array.isArray(t.agenda) && Math.round(+t.agenda[1]) > 0) { const n = Math.round(+t.agenda[1]); o.agenda = [Math.max(0, Math.min(n, Math.round(+t.agenda[0]) || 0)), n]; }
     seen.set(o.classId + '|' + o.date, o);
@@ -73,12 +73,12 @@ function normTaught(a) {
   return [...seen.values()].sort((x, y) => x.date.localeCompare(y.date) || x.at - y.at);
 }
 const taughtAt = (l, classId, date) => (l.taught || []).find(t => t.classId === classId && t.date === date);
-const taughtWhere = t => t.slide >= t.of ? 'finished all ' + t.of + ' slides' : 'got to slide ' + t.slide + ' of ' + t.of;
+const taughtWhere = t => !t.slide ? 'taught' : t.slide >= t.of ? 'finished all ' + t.of + ' slides' : 'got to slide ' + t.slide + ' of ' + t.of;
 const taughtWho = t => (t.classId ? className(t.classId) + ' · ' : '') + shortDate(t.date);
 // On the week: one quiet word on the lesson's card for that class and day.
 function taughtChip(l, classId, date) {
   const t = taughtAt(l, classId, date); if (!t) return '';
-  return '<span class="pl-taught" title="' + esc(taughtWho(t) + ': ' + taughtWhere(t) + (t.note ? '. ' + t.note : '')) + '">Taught · ' + (t.slide >= t.of ? 'finished' : 'to slide ' + t.slide + ' of ' + t.of) + '</span>';
+  return '<span class="pl-taught" title="' + esc(taughtWho(t) + ': ' + taughtWhere(t) + (t.note ? '. ' + t.note : '')) + '">Taught' + (!t.slide ? '' : ' · ' + (t.slide >= t.of ? 'finished' : 'to slide ' + t.slide + ' of ' + t.of)) + '</span>';
 }
 // On the week: today's lesson can be presented from its card.
 function presentCardBtn(l, classId, date) {
@@ -122,7 +122,7 @@ function taughtDlg(l, pre) {
     closeDlg(); await lPut(l); taughtRedraw(l); toast('Noted on the lesson');
   };
   // Another class picked: show what was already noted for it.
-  box.onchange = e => { if (e.target.id !== 'tgC') return; const s = slots[+e.target.value], h = taughtAt(l, s.classId, s.date); if (h) { $('#tgS').value = h.slide; $('#tgN').value = h.note; } };
+  box.onchange = e => { if (e.target.id !== 'tgC') return; const s = slots[+e.target.value], h = taughtAt(l, s.classId, s.date); if (h) { $('#tgS').value = h.slide || 1; $('#tgN').value = h.note; } };
   box.onkeydown = e => { if (e.key === 'Enter' && e.target.id === 'tgN') { e.preventDefault(); save(); } };
   box.onclick = e => { if (e.target.closest('[data-x]')) return closeDlg(); if (e.target.closest('[data-ok]')) save(); };
 }
@@ -145,7 +145,8 @@ async function taughtFoldNow() {
     const classId = k.slice(i + 1, j), date = k.slice(j + 1), had = taughtAt(l, classId, date);
     if (!had || (had.at || 0) < +v.t) {
       const t = { classId, date, slide: v.slide, of: v.of, note: v.x, at: +v.t }; if (had && had.agenda) t.agenda = had.agenda;
-      l.taught = normTaught([...(l.taught || []).filter(x => x !== had), t]); put.add(l);
+      const says = t.slide || t.note || t.agenda;   // a note emptied again, with no place chosen, is no record
+      if (says || had) { l.taught = normTaught([...(l.taught || []).filter(x => x !== had), ...(says ? [t] : [])]); put.add(l); }
     }
     done.push([k, v.t]);
   }
@@ -161,7 +162,7 @@ window.addEventListener('storage', e => { if (e.key === TAUGHT_IN && e.newValue)
 /* ---------- starting ---------- */
 // Where to begin: the slide asked for; or, from slide 1, the slide this class stopped on last time if it stopped partway.
 function prResume(l, slot) {
-  const ts = (l.taught || []).filter(t => !slot || t.classId === slot.classId), t = ts[ts.length - 1];
+  const ts = (l.taught || []).filter(t => t.slide > 0 && (!slot || t.classId === slot.classId)), t = ts[ts.length - 1];
   return t && t.slide < l.slides.length && t.slide < t.of ? t : null;
 }
 async function presentStart(l, o) {

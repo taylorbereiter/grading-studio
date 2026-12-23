@@ -54,11 +54,14 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
   // Another window saved this lesson while it is open here: take it, unless she is typing.
   useEffect(() => { if (l.updated !== last.current && !timer.current) { setD(copy(l)); last.current = l.updated; } }, [l.updated]);
   // A save still waiting when the editor closes or the page is hidden goes at once (typed on the slide or beside it).
-  const flush = () => { if (timer.current) { clearTimeout(timer.current); timer.current = 0; save(dRef.current); } };
+  const flush = () => { if (timer.current) { clearTimeout(timer.current); timer.current = 0; save(onNow(dRef.current)); } };
   // Its undo steps go with it: Ctrl+Z after it closes never reaches back into the lesson from here.
   const steps = useRef(new Set());
   useEffect(() => { const f = () => document.hidden && flush(); document.addEventListener('visibilitychange', f); addEventListener('pagehide', flush); return () => { document.removeEventListener('visibilitychange', f); removeEventListener('pagehide', flush); flush(); steps.current.forEach(undo.drop); }; }, []);
   const dRef = useRef(d); dRef.current = d;
+  // What is saved from here is the slides, look and title, onto the lesson as it is now: a press beside the editor meanwhile (Ready, a
+  // material, a comment) stays.
+  const onNow = x => b => ({ ...(b.id === x.id ? b : lNow.current), slides: x.slides, look: x.look, title: x.title });
   // Each change is one step back with Ctrl+Z (src/planner/lessons.js slide editing undo); typing in one box is one step. A step puts
   // back only the slides, look and title, onto the lesson as it is now (what else changed since stays).
   const onto = x => () => keep({ ...lNow.current, slides: x.slides, look: x.look, title: x.title }), lNow = useRef(l); lNow.current = l;
@@ -72,7 +75,7 @@ export default function Editor({ p, l, cur, setCur, save, ai, onAsk = () => {} }
     setSaving(true);
     const go = async () => {
       timer.current = 0;
-      const s = await save(next);
+      const s = await save(onNow(next));
       if (s) { last.current = s.updated; dRef.current = syncMeta(dRef.current, s); setD(cur => syncMeta(cur, s)); }
       setSaving(false);
     };

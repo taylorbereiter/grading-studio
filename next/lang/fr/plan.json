@@ -9,6 +9,7 @@
  "plan.draft": "Brouillon",
  "plan.ready": "Prête",
  "plan.taught": "Faite",
+ "plan.off_taught": "N’est plus marquée comme faite. La note sur la classe est partie avec.",
  "plan.not_planned": "Non préparée",
  "plan.pptx_failed": "Les diapositives n’ont pas pu être converties en fichier PowerPoint.",
  "plan.today_you_will": "Aujourd’hui, vous allez",
@@ -29,6 +30,7 @@
  "plan.all_slides": "Toutes les diapositives",
  "plan.class": "Classe",
  "plan.shared_on": "Donnée aux deux classes",
+ "plan.taken_off": "Retirée de {name}",
  "plan.also_give": "Donner aussi à {names}",
  "plan.comments_for": "Commentaires pour {name}",
  "plan.n_lesson_comments": {
@@ -48,8 +50,15 @@
  "plan.not_saved": "Cette modification n’a pas pu être enregistrée. Votre travail est toujours là, tel qu’il était.",
  "plan.plan_this": "Préparer cette leçon",
  "plan.moved": "Déplacée au {day}",
+ "plan.move_next": "Déplacer au prochain créneau libre",
+ "plan.moved_n": {
+  "one": "{n} leçon déplacée",
+  "other": "{n} leçons déplacées"
+ },
  "plan.already_there": "Cette leçon est déjà sur ce créneau.",
  "plan.day_off": "Jour sans cours",
+ "plan.no_class_day": "Pas de cours ce jour-là",
+ "plan.not_meet": "D’après votre emploi du temps, cette classe n’a pas cours ce jour-là. Vous pouvez quand même l’ajouter.",
  "plan.all_day": "Toute la journée",
  "plan.work_due": "Travaux à rendre",
  "plan.units_month": "Séquences du mois",
@@ -223,6 +232,10 @@
  "plan.add_meeting": "Ajouter un horaire",
  "plan.needs_name": "Chaque classe a besoin d’un nom.",
  "plan.timetable_saved": "Emploi du temps enregistré.",
+ "plan.stranded": {
+  "one": "{n} leçon tombe un jour où sa classe n’a plus cours. Elle reste dans le calendrier.",
+  "other": "{n} leçons tombent des jours où leur classe n’a plus cours. Elles restent dans le calendrier."
+ },
  "plan.add_class": "Ajouter une classe",
  "plan.semester": "Semestre",
  "plan.sem_start": "Début",
@@ -365,6 +378,7 @@
  "plan.week_notes": "Mes notes",
  "plan.got_to_label": "Où la classe en est arrivée",
  "plan.got_to_none": "Pas encore faite",
+ "plan.got_to_ask": "À quelle diapositive en sont-ils arrivés ?",
  "plan.got_to_last": "Diapositive {n}, la fin",
  "plan.last_time": "La dernière fois que vous l’avez faite",
  "plan.got_to_end": "arrivée à la fin",

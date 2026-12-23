@@ -13,7 +13,6 @@
  "les.classes": "クラス",
  "les.take_off": "{name} から外す",
  "les.add_class": "クラス",
- "les.not_meet": "時間割では、そのクラスはその日に授業がありません。それでも追加できます。",
  "les.add": "追加",
  "les.plan_time_tip": "この授業の準備にかけた時間",
  "les.plan_min": "準備 {n} 分",

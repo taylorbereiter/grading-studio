@@ -17,7 +17,7 @@ import { startFocus } from '../focus/bus.js';
 import { linkOf } from '../plan/classlink.js';
 import '../plan/cal-lines.js';
 import { nameKey } from '../../planning/plan.js';
-import { classOf, lessonsOn, stateOf, arrived, STATE_LINE, periods, dayOff, eventsOn, newLesson, moveLesson, mondayOf, weekDays, today, plus, at, iso, mins } from '../plan/lessons.js';
+import { classOf, lessonsOn, stateOf, arrived, STATE_LINE, periods, strays, nextFree, dayOff, eventsOn, newLesson, moveLesson, lessonAt, mondayOf, shownDays, hasLesson, today, plus, at, iso, mins } from '../plan/lessons.js';
 
 const VIEWS = ['class', 'time', 'month', 'semester'];
 // calendar/all and calendar/loose open every lesson in a list (all, or those on no class or day) over the last view.
@@ -78,28 +78,31 @@ const linkItem = (c, url, onTool) => url ? { id: 'link', label: t('cal.class_pag
 // One lesson in a period: its title, the time, how far along it is, and the tags the current Planner's week cards carry (another
 // version's name, finished, where the class got to, the other classes it is on). Opens the lesson; drags to another of its
 // class's periods. Its menu (the dots on hover or focus, or a right-click) presents, downloads, copies, links the class page, deletes.
+// A card with no period (m empty: a day off, or a day the class doesn't meet) says so where the time is, and its menu moves it on.
 function LessonCard({ l, c, m, day, compact, onDrag, p, onTool, ai, links }) {
   const s = stateOf(l, c.id, day), tg = (l.taught || []).find(x => x.classId === c.id && x.date === day), others = (l.slots || []).filter(x => x.classId !== c.id);
   const calx = f => PARTS.calx().then(f).catch(e => console.error(e)), me = useRef(), url = links ? links.get(c.id) : linkOf(c);
   // a comment for the assistant on this lesson, or the lesson put in its box (src/planner/extras.js ctxOpen on a week card)
   const box = how => PARTS.ctx().then(M => M.lesson(how, p, l.id, me.current)).catch(e => console.error(e));
-  const items = [{ id: 'present', label: t('plan.present'), icon: 'play', onSelect: () => go('lesson', l.id, 'present', c.id, day) },
-    { id: 'edit', label: t('plan.edit_lesson'), icon: 'pen', onSelect: () => go('lesson', l.id, 'edit') },
+  const next = m ? null : nextFree(p, c.id, day);
+  const items = [...(next ? [{ id: 'next', label: t('plan.move_next'), sub: date(at(next), { weekday: 'short', day: 'numeric', month: 'short' }), icon: 'arrow', onSelect: () => calx(M => M.moveOn(p, [{ l, classId: c.id, date: day }])) }, { sep: true }] : []),
+    { id: 'present', label: t('plan.present'), icon: 'play', onSelect: () => go('lesson', l.id, 'present', c.id, day) },
+    { id: 'edit', label: t('plan.edit_lesson'), icon: 'pen', onSelect: () => go(...lessonAt(l, c.id, day, 'edit')) },
     { id: 'dl', label: t('plan.download_slides'), icon: 'download', onSelect: () => calx(M => M.download(p, l)) },
     { id: 'copy', label: t('plan.copy_to'), icon: 'copy', onSelect: () => onTool({ name: 'copy', l }) },
-    linkItem(c, url, onTool),
+    ...(c.gone ? [] : [linkItem(c, url, onTool)]),
     { id: 'note', label: t('cal.card_note', { name: ai }), icon: 'comment', onSelect: () => box('note') }, { id: 'box', label: t('cal.card_add', { name: ai }), icon: 'assist', onSelect: () => box('add') },
     { sep: true }, { id: 'del', label: t('plan.delete_lesson'), icon: 'trash', onSelect: () => calx(M => M.remove(l)) }];
   return <span class="lcw" ref={me} onContextMenu={e => { if (e.shiftKey) return; e.preventDefault(); const w = e.currentTarget; w.classList.add('ctx'); w.querySelector('[data-cardmenu]').click(); setTimeout(() => w.classList.remove('ctx'), 0); }}>
-    <a class={'lc st-' + s + (compact ? ' compact' : '')} href={href('lesson', l.id)} style={{ '--cc': toneOf(c.color) }} draggable="true"
+    <a class={'lc st-' + s + (compact ? ' compact' : '')} href={href(...lessonAt(l, c.id, day))} style={{ '--cc': toneOf(c.color) }} draggable="true"
     onDragStart={e => { e.dataTransfer.setData('text/x-gs-lesson', JSON.stringify({ id: l.id, classId: c.id, date: day })); e.dataTransfer.effectAllowed = 'move'; onDrag && onDrag(c.id); }}
     onDragEnd={() => onDrag && onDrag(null)} data-lesson={l.id}>
     <b data-raw>{l.title || t('plan.untitled')}</b>
-    <span class="lm"><span data-raw>{clock(m.start)}</span><State s={s} />{arrived(l) && <span class="st st-new" data-notreviewed><Icon name="assist" size="xs" />{t('plan.not_reviewed')}</span>}</span>
+    <span class="lm">{m ? <span data-raw>{clock(m.start)}</span> : <span class="noper" data-tag="noper" title={t('plan.no_class_day')}><Icon name="warn" size="xs" /><span class={compact ? 'vh' : ''}>{t('plan.no_class_day')}</span></span>}<State s={s} />{arrived(l) && <span class="st st-new" data-notreviewed><Icon name="assist" size="xs" />{t('plan.not_reviewed')}</span>}</span>
     {!compact && (l.variant || l.variantOf || l.final || (tg && tg.slide < tg.of) || others.length > 0) && <span class="ltags">
       {(l.variant || l.variantOf) && <span data-tag="variant" data-raw>{l.variant || t('cal.alt')}</span>}
       {l.final && <span data-tag="final"><Icon name="check" size="xs" />{t('cal.finished')}</span>}
-      {tg && tg.slide < tg.of && <span data-tag="taught">{t('cal.taught_to', { n: tg.slide })}</span>}
+      {tg && tg.slide > 0 && tg.slide < tg.of && <span data-tag="taught">{t('cal.taught_to', { n: tg.slide })}</span>}
       {others.length > 0 && <span data-tag="also">{t('cal.also', { name: [...new Set(others.map(x => (classOf(p, x.classId) || {}).name).filter(Boolean))].join(', ') })}</span>}</span>}
   </a>
   <Menu label={t('cal.card_menu', { title: l.title || t('plan.untitled') })} items={items} trigger={q => <IconButton icon="dots" size="sm" tip={false} label={t('cal.card_menu', { title: l.title || t('plan.untitled') })} {...q} data-cardmenu={l.id} />} /></span>;
@@ -107,7 +110,7 @@ function LessonCard({ l, c, m, day, compact, onDrag, p, onTool, ai, links }) {
 function PlanIt({ p, c, m, day, compact, busy, setBusy, onTool, ai, links }) {
   const go2 = async ask => {
     if (busy) return; setBusy(true);
-    try { const l = await newLesson(p, c.id, day); if (ask) { try { sessionStorage.setItem('gsn.ask', l.id); } catch { } } go('lesson', l.id, 'edit'); } catch (e) { saveFailed(e); } finally { setBusy(false); }
+    try { const l = await newLesson(p, c.id, day); if (ask) { try { sessionStorage.setItem('gsn.ask', l.id); } catch { } } go(...lessonAt(l, c.id, day, 'edit')); } catch (e) { saveFailed(e); } finally { setBusy(false); }
   };
   const url = links ? links.get(c.id) : linkOf(c);
   // One press makes a blank lesson; the menu beside it starts one another way (the design's empty-slot choices).
@@ -126,7 +129,7 @@ function DueChip({ x, clsIdx }) {
 }
 function TodoChip({ x }) { return <span class={'todo' + (x.done ? ' done' : '')}><Icon name={x.done ? 'check' : 'todo'} size="xs" /><span data-raw>{x.text}</span></span>; }
 
-// Where a dragged lesson may go: another period of the same class.
+// Where a dragged lesson may go: another period of the same class (a day it doesn't meet takes no drop). Undo puts it back.
 function useDrop(p, dragging) {
   return (c, day) => ({
     onDragOver: e => { if (dragging === c.id) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } },
@@ -135,7 +138,11 @@ function useDrop(p, dragging) {
       let d; try { d = JSON.parse(e.dataTransfer.getData('text/x-gs-lesson')); } catch { return; }
       if (!d || d.classId !== c.id || d.date === day) return;
       const l = p.lessons.find(x => x.id === d.id); if (!l) return;
-      try { const r = await moveLesson(l, { classId: d.classId, date: d.date }, { classId: c.id, date: day }); toast(r ? t('plan.moved', { day: date(at(day), { weekday: 'long', day: 'numeric', month: 'short' }) }) : t('plan.already_there')); } catch (err) { saveFailed(err); }
+      const from = { classId: d.classId, date: d.date }, to = { classId: c.id, date: day };
+      try {
+        if (!await moveLesson(l, from, to)) return toast(t('plan.already_there'));
+        toast(t('plan.moved', { day: date(at(day), { weekday: 'long', day: 'numeric', month: 'short' }) }), { undo: () => moveLesson(l, to, from, true).catch(saveFailed) });
+      } catch (err) { saveFailed(err); }
     },
   });
 }
@@ -143,20 +150,23 @@ function useDrop(p, dragging) {
 function ByClass({ p, days, dayInfo, shown, workIdx, clsIdx, layers, dragging, setDragging, busy, setBusy, onTool, ai, links }) {
   const drop = useDrop(p, dragging), now = today();
   const classes = p.setup.classes.filter(c => shown(c.id));
+  // lessons of a class no longer on the timetable, in a row of their own
+  const gone = dayInfo.some(x => x.strays.some(r => r.c.gone)) ? [{ id: '', name: t('plan.no_class'), gone: true }] : [];
   return <div class="cal byclass" role="table" aria-label={t('plan.by_class')} style={{ '--days': days.length }}>
     <div class="cr hd" role="row"><span role="columnheader" />{dayInfo.map(({ d, off, dt }) => <span role="columnheader" class={'dh' + (d === now ? ' now' : '') + (off ? ' off' : '')}><span data-raw>{date(dt, { weekday: 'short' })}</span> <b class="num">{dt.getDate()}</b></span>)}</div>
     {eventRow(p, days, layers, workIdx)}
-    {classes.map(c => {
+    {[...classes, ...gone].map(c => {
       const ck = nameKey(c.name);
       return <div class="cr" role="row">
         <span role="rowheader" class="rh"><span class="dot" style={{ '--cc': toneOf(c.color) }} /><b data-raw>{c.name}</b>{links.get(c.id) && <Icon name="link" size="xs" />}</span>
-        {dayInfo.map(({ d, off, ms }) => {
-          const mine = off ? [] : ms.filter(x => x.c.id === c.id);
+        {dayInfo.map(({ d, off, ms, strays: st }) => {
+          const mine = ms.filter(x => x.c.id === c.id), lost = st.filter(r => c.gone ? r.c.gone : r.c.id === c.id);
           const dayDue = layers.work ? workIdx.dueByDay.get(d) : null;
           const dues = dayDue ? dayDue.filter(x => x._nk === ck) : [];
-          return <span role="cell" class={'cc' + (d === now ? ' now' : '') + (off ? ' off' : '') + (dragging === c.id ? ' can' : '')} {...drop(c, d)}>
+          return <span role="cell" class={'cc' + (d === now ? ' now' : '') + (off ? ' off' : '') + (dragging === c.id && mine.length ? ' can' : '')} {...(mine.length ? drop(c, d) : {})}>
             {off && c === classes[0] ? <span class="offl" data-raw>{off.label || t('plan.day_off')}</span> : null}
             {layers.lessons && mine.map(x => { const ls = lessonsOn(p, c.id, d); return ls.length ? ls.map(l => <LessonCard l={l} c={c} m={x.m} day={d} onDrag={setDragging} p={p} onTool={onTool} ai={ai} links={links} />) : d >= now ? <PlanIt p={p} c={c} m={x.m} day={d} busy={busy} setBusy={setBusy} onTool={onTool} ai={ai} links={links} /> : null; })}
+            {layers.lessons && lost.flatMap(r => r.lessons.map(l => <LessonCard l={l} c={r.c} day={d} onDrag={setDragging} p={p} onTool={onTool} ai={ai} links={links} />))}
             {dues.map(x => <DueChip x={x} clsIdx={clsIdx} />)}
           </span>;
         })}
@@ -182,11 +192,12 @@ function ByTime({ p, days, dayInfo, shown, workIdx, clsIdx, layers, dragging, se
   const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => { const iv = setInterval(() => setNowTick(Date.now()), 60000); return () => clearInterval(iv); }, []);
   const nowD = new Date(nowTick), nowM = nowD.getHours() * 60 + nowD.getMinutes();
-  const anyDue = layers.work && days.some(d => workIdx.dueByDay.has(d));
+  const anyDue = layers.work && days.some(d => workIdx.dueByDay.has(d)), lost = layers.lessons ? dayInfo.map(x => x.strays.filter(r => shown(r.c.id))) : [];
   return <div class="cal bytime" style={{ '--days': days.length }}>
     <div class="cr hd"><span />{dayInfo.map(({ d, off, dt }) => <span class={'dh' + (d === now ? ' now' : '') + (off ? ' off' : '')}><span data-raw>{date(dt, { weekday: 'short' })}</span> <b class="num">{dt.getDate()}</b></span>)}</div>
     {eventRow(p, days, layers, workIdx) || null}
     {anyDue && <div class="cr ev"><span class="rh mute">{t('plan.work_due')}</span>{days.map(d => <span class="cc">{(workIdx.dueByDay.get(d) || []).map(x => <DueChip x={x} clsIdx={clsIdx} />)}</span>)}</div>}
+    {lost.some(x => x.length) && <div class="cr ev"><span class="rh mute">{t('plan.no_class_day')}</span>{lost.map((x, i) => <span class="cc">{x.flatMap(r => r.lessons.map(l => <LessonCard l={l} c={r.c} day={days[i]} compact onDrag={setDragging} p={p} onTool={onTool} ai={ai} links={links} />))}</span>)}</div>}
     <div class="tgrid" style={{ height: (to - from) * px + 'px' }}>
       <div class="hours">{hours.map(m => <span style={{ top: (m - from) * px + 'px' }} data-raw>{clock(String(Math.floor(m / 60)) + ':00')}</span>)}</div>
       {dayInfo.map(({ d, off, ms }) => <div class={'tcol' + (d === now ? ' now' : '') + (off ? ' off' : '')}>
@@ -195,7 +206,7 @@ function ByTime({ p, days, dayInfo, shown, workIdx, clsIdx, layers, dragging, se
         {!off && ms.filter(x => shown(x.c.id)).map(x => {
           const top = (mins(x.m.start) - from) * px, ht = Math.max(40, ((mins(x.m.end) || mins(x.m.start) + 45) - mins(x.m.start)) * px - 4), ls = lessonsOn(p, x.c.id, d);
           return <div class="tslot" style={{ top: top + 'px', height: ht + 'px' }} {...drop(x.c, d)}>
-            {layers.lessons && (ls.length ? <LessonCard l={ls[0]} c={x.c} m={x.m} day={d} onDrag={setDragging} p={p} onTool={onTool} ai={ai} links={links} /> : d >= now ? <PlanIt p={p} c={x.c} m={x.m} day={d} busy={busy} setBusy={setBusy} onTool={onTool} ai={ai} links={links} compact /> : <span class="lc past" style={{ '--cc': toneOf(x.c.color) }}><b data-raw>{x.c.name}</b></span>)}
+            {layers.lessons && (ls.length ? ls.map(l => <LessonCard l={l} c={x.c} m={x.m} day={d} compact={ls.length > 1} onDrag={setDragging} p={p} onTool={onTool} ai={ai} links={links} />) : d >= now ? <PlanIt p={p} c={x.c} m={x.m} day={d} busy={busy} setBusy={setBusy} onTool={onTool} ai={ai} links={links} compact /> : <span class="lc past" style={{ '--cc': toneOf(x.c.color) }}><b data-raw>{x.c.name}</b></span>)}
           </div>;
         })}
       </div>)}
@@ -207,7 +218,8 @@ function Month({ p, anchor, shown, workIdx, clsIdx, layers, weekends, setView, s
   const first = at(anchor.slice(0, 8) + '01'), now = today();
   const start = mondayOf(p, iso(first)), month = first.getMonth();
   const weeks = []; for (let w = start; at(w).getMonth() === month || at(w) < first || weeks.length === 0; w = plus(w, 7)) { weeks.push(w); if (weeks.length > 6) break; }
-  const offs = weekends ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4];
+  const full = weekends || (layers.lessons && weeks.some(w => hasLesson(p, plus(w, 5)) || hasLesson(p, plus(w, 6))));   // a lesson on a weekend is never left out
+  const offs = full ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4];
   const lastDay = plus(weeks[weeks.length - 1], 6), w0At = at(weeks[0]);
   const units = (p.units || []).filter(u => u && u.start && unitsShown(u, clsIdx, shown)).filter(u => { const end = unitEndOf(p, u); return u.start <= lastDay && end >= weeks[0]; });
   return <>
@@ -224,6 +236,7 @@ function Month({ p, anchor, shown, workIdx, clsIdx, layers, weekends, setView, s
         if (off) items.push(<span class="evc off" data-raw>{off.label || t('plan.day_off')}</span>);
         const empty = [];
         if (layers.lessons) for (const x of ms) { const ls = lessonsOn(p, x.c.id, d); if (ls.length) ls.forEach(l => items.push(<LessonCard l={l} c={x.c} m={x.m} day={d} compact p={p} onTool={onTool} ai={ai} links={links} />)); else if (d >= now) empty.push(x); }
+        if (layers.lessons) for (const r of strays(p, d)) if (shown(r.c.id)) r.lessons.forEach(l => items.push(<LessonCard l={l} c={r.c} day={d} compact p={p} onTool={onTool} ai={ai} links={links} />));
         if (empty.length === 1) items.push(<PlanIt p={p} c={empty[0].c} m={empty[0].m} day={d} compact busy={busy} setBusy={setBusy} onTool={onTool} ai={ai} links={links} />);
         else if (empty.length > 1) items.push(<button type="button" class="lc open compact" onClick={() => { setAnchor(d); setView('class'); }}><b>{t('plan.n_not_planned', { n: empty.length })}</b><span class="lm" data-raw>{clock(empty[0].m.start)}</span></button>);
         if (layers.work) for (const x of (workIdx.dueByDay.get(d) || [])) items.push(<DueChip x={x} clsIdx={clsIdx} />);
@@ -280,7 +293,7 @@ export default function Calendar({ route }) {
   useEffect(() => {
     if (!p || !cls || !day) return;
     const l = lessonsOn(p, cls, day)[0];
-    (l ? Promise.resolve(l) : newLesson(p, cls, day)).then(x => { startFocus('les:' + x.id); location.replace(href('lesson', x.id, l ? '' : 'edit')); }, saveFailed);
+    (l ? Promise.resolve(l) : newLesson(p, cls, day)).then(x => { startFocus('les:' + x.id); location.replace(href(...lessonAt(x, cls, day, l ? '' : 'edit'))); }, saveFailed);
   }, [!!p, cls, day]);
   const setView = v => { keep('view', v); go('calendar', v); };
   // The keys, when nothing is being typed and nothing is open over the calendar: T goes to today, the left and right arrows to
@@ -301,8 +314,8 @@ export default function Calendar({ route }) {
     <EmptyState icon="cal" title={t('home.no_timetable')} text={t('cal.no_timetable_text')} action={<><a class="btn pri" href={href('settings', 'timetable')} data-type-classes>{t('cal.type_classes')}</a>
       <Button onClick={() => PARTS.setupFile().then(m => m.loadSetupFile())} data-load-setup>{t('cal.setup_load')}</Button>
       <Button onClick={() => PARTS.calx().then(m => m.newLoose(p))} data-loose>{t('cal.new_loose')}</Button></>} /></div>;
-  const mon = mondayOf(p, anchor), days = weekDays(p, mon);
-  const dayInfo = days.map(d => { const off = dayOff(p, d); return { d, off, dt: at(d), ms: off ? [] : periods(p, d) }; });
+  const mon = mondayOf(p, anchor), days = shownDays(p, mon);
+  const dayInfo = days.map(d => { const off = dayOff(p, d); return { d, off, dt: at(d), ms: periods(p, d), strays: strays(p, d) }; });
   const move = n => setAnchor(stepped(view, anchor, n));
   const shown = id => !hidden.includes(String(id));
   const flip = id => { const n = shown(id) ? [...hidden, String(id)] : hidden.filter(x => x !== String(id)); setHidden(n); keep('hide', n); };

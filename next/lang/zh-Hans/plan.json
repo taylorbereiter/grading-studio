@@ -9,6 +9,7 @@
  "plan.draft": "草稿",
  "plan.ready": "已备好",
  "plan.taught": "已上课",
+ "plan.off_taught": "不再标为已上课，班级的记录也一并移除。",
  "plan.not_planned": "未备课",
  "plan.pptx_failed": "无法把幻灯片生成 PowerPoint 文件。",
  "plan.today_you_will": "今天你将",
@@ -29,6 +30,7 @@
  "plan.all_slides": "全部幻灯片",
  "plan.class": "班级",
  "plan.shared_on": "两个班级都有",
+ "plan.taken_off": "已从 {name} 移除",
  "plan.also_give": "也给 {names}",
  "plan.comments_for": "给 {name} 的意见",
  "plan.n_lesson_comments": {
@@ -48,8 +50,15 @@
  "plan.not_saved": "这次修改无法保存。你原来的内容还在。",
  "plan.plan_this": "为这节课备课",
  "plan.moved": "已移到 {day}",
+ "plan.move_next": "移到下一个空课时",
+ "plan.moved_n": {
+  "one": "已移动 {n} 节课",
+  "other": "已移动 {n} 节课"
+ },
  "plan.already_there": "那一节已经有这节课了。",
  "plan.day_off": "放假",
+ "plan.no_class_day": "这天没有课",
+ "plan.not_meet": "按你的课表，这个班级那天没有课。仍然可以添加。",
  "plan.all_day": "全天",
  "plan.work_due": "作业截止",
  "plan.units_month": "本月单元",
@@ -228,6 +237,10 @@
  "plan.add_meeting": "添加时间",
  "plan.needs_name": "每个班级都需要名称。",
  "plan.timetable_saved": "课程表已保存。",
+ "plan.stranded": {
+  "one": "有 {n} 节课落在班级已不上课的日子，仍会留在日历上。",
+  "other": "有 {n} 节课落在班级已不上课的日子，仍会留在日历上。"
+ },
  "plan.add_class": "添加班级",
  "plan.semester": "学期",
  "plan.sem_start": "开始",
@@ -370,6 +383,7 @@
  "plan.week_notes": "我的笔记",
  "plan.got_to_label": "班级上到哪里",
  "plan.got_to_none": "尚未上课",
+ "plan.got_to_ask": "上到第几张幻灯片？",
  "plan.got_to_last": "幻灯片 {n}，最后一张",
  "plan.last_time": "你上次教这节课时",
  "plan.got_to_end": "上完了",

@@ -9,6 +9,7 @@
  "plan.draft": "Entwurf",
  "plan.ready": "Fertig",
  "plan.taught": "Gehalten",
+ "plan.off_taught": "Nicht mehr als gehalten markiert. Die Notiz zur Klasse wurde mit entfernt.",
  "plan.not_planned": "Nicht geplant",
  "plan.pptx_failed": "Aus den Folien ließ sich keine PowerPoint-Datei erstellen.",
  "plan.today_you_will": "Heute werdet ihr",
@@ -29,6 +30,7 @@
  "plan.all_slides": "Alle Folien",
  "plan.class": "Klasse",
  "plan.shared_on": "Für beide Klassen",
+ "plan.taken_off": "Von {name} entfernt",
  "plan.also_give": "Auch für {names}",
  "plan.comments_for": "Kommentare für {name}",
  "plan.n_lesson_comments": {
@@ -48,8 +50,15 @@
  "plan.not_saved": "Diese Änderung ließ sich nicht speichern. Ihre Arbeit ist unverändert noch da.",
  "plan.plan_this": "Diese Stunde planen",
  "plan.moved": "Verschoben auf {day}",
+ "plan.move_next": "Ins nächste freie Zeitfenster verschieben",
+ "plan.moved_n": {
+  "one": "{n} Stunde verschoben",
+  "other": "{n} Stunden verschoben"
+ },
  "plan.already_there": "Diese Stunde liegt schon in diesem Zeitfenster.",
  "plan.day_off": "Freier Tag",
+ "plan.no_class_day": "An diesem Tag kein Unterricht",
+ "plan.not_meet": "Laut Stundenplan hat diese Klasse an dem Tag keinen Unterricht. Sie können sie trotzdem hinzufügen.",
  "plan.all_day": "Ganztägig",
  "plan.work_due": "Abgaben",
  "plan.units_month": "Einheiten in diesem Monat",
@@ -227,6 +236,10 @@
  "plan.add_meeting": "Zeit hinzufügen",
  "plan.needs_name": "Jede Klasse braucht einen Namen.",
  "plan.timetable_saved": "Stundenplan gespeichert.",
+ "plan.stranded": {
+  "one": "{n} Stunde liegt an einem Tag, an dem ihre Klasse keinen Unterricht mehr hat. Sie bleibt im Kalender.",
+  "other": "{n} Stunden liegen an Tagen, an denen ihre Klasse keinen Unterricht mehr hat. Sie bleiben im Kalender."
+ },
  "plan.add_class": "Klasse hinzufügen",
  "plan.semester": "Halbjahr",
  "plan.sem_start": "Beginn",
@@ -368,6 +381,7 @@
  "plan.week_notes": "Meine Notizen",
  "plan.got_to_label": "Wie weit die Klasse kam",
  "plan.got_to_none": "Noch nicht gehalten",
+ "plan.got_to_ask": "Bis zu welcher Folie kamen sie?",
  "plan.got_to_last": "Folie {n}, das Ende",
  "plan.last_time": "Als Sie sie zuletzt gehalten haben",
  "plan.got_to_end": "bis zum Ende gekommen",

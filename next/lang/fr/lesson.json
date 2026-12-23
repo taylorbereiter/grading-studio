@@ -13,7 +13,6 @@
  "les.classes": "Classes",
  "les.take_off": "La retirer de {name}",
  "les.add_class": "Classe",
- "les.not_meet": "D’après votre emploi du temps, cette classe n’a pas cours ce jour-là. Vous pouvez quand même l’ajouter.",
  "les.add": "Ajouter",
  "les.plan_time_tip": "Temps passé à préparer cette séance",
  "les.plan_min": "{n} min de préparation",

@@ -9,6 +9,7 @@
  "plan.draft": "Borrador",
  "plan.ready": "Lista",
  "plan.taught": "Impartida",
+ "plan.off_taught": "Ya no figura como impartida. La nota sobre la clase se quitó con ella.",
  "plan.not_planned": "Sin planificar",
  "plan.pptx_failed": "No se pudieron convertir las diapositivas en un archivo PowerPoint.",
  "plan.today_you_will": "Hoy vas a",
@@ -29,6 +30,7 @@
  "plan.all_slides": "Todas las diapositivas",
  "plan.class": "Clase",
  "plan.shared_on": "Dada a las dos clases",
+ "plan.taken_off": "Quitada de {name}",
  "plan.also_give": "Dar también a {names}",
  "plan.comments_for": "Comentarios para {name}",
  "plan.n_lesson_comments": {
@@ -48,8 +50,15 @@
  "plan.not_saved": "No se pudo guardar ese cambio. Tu trabajo sigue como estaba.",
  "plan.plan_this": "Planificar esta lección",
  "plan.moved": "Movida al {day}",
+ "plan.move_next": "Mover a la próxima sesión libre",
+ "plan.moved_n": {
+  "one": "{n} lección movida",
+  "other": "{n} lecciones movidas"
+ },
  "plan.already_there": "Ya hay esa lección en esa sesión.",
  "plan.day_off": "Día libre",
+ "plan.no_class_day": "Sin clase este día",
+ "plan.not_meet": "Según tu horario, esa clase no tiene sesión ese día. Puedes añadirla igualmente.",
  "plan.all_day": "Todo el día",
  "plan.work_due": "Entregas",
  "plan.units_month": "Unidades de este mes",
@@ -228,6 +237,10 @@
  "plan.add_meeting": "Añadir un horario",
  "plan.needs_name": "Cada clase necesita un nombre.",
  "plan.timetable_saved": "Horario guardado.",
+ "plan.stranded": {
+  "one": "{n} lección está en un día en que su clase ya no tiene sesión. Sigue en el calendario.",
+  "other": "{n} lecciones están en días en que su clase ya no tiene sesión. Siguen en el calendario."
+ },
  "plan.add_class": "Añadir una clase",
  "plan.semester": "Semestre",
  "plan.sem_start": "Empieza",
@@ -370,6 +383,7 @@
  "plan.week_notes": "Mis notas",
  "plan.got_to_label": "Hasta dónde llegó la clase",
  "plan.got_to_none": "Aún sin impartir",
+ "plan.got_to_ask": "¿A qué diapositiva llegaron?",
  "plan.got_to_last": "Diapositiva {n}, el final",
  "plan.last_time": "La última vez que la impartiste",
  "plan.got_to_end": "llegó al final",

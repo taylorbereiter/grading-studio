@@ -13,7 +13,7 @@ import { engine } from '../../planning/engine.js';
 import { saveFailed } from './save.js';
 import './cal-lines.js';
 import './lines.js';
-import { lessonsOn, periods, dayOff, eventsOn, newLesson, mondayOf, weekDays, today, plus, at, mins } from './lessons.js';
+import { lessonsOn, periods, dayOff, eventsOn, newLesson, lessonAt, mondayOf, weekDays, today, plus, at, mins } from './lessons.js';
 
 const UNIT_COLORS = ['#1F6FB2', '#7B3FC4', '#B71E42', '#0E7C66', '#B35C00', '#3D5A80', '#8E3B8A', '#2F6B2F'];
 const raw = s => <span data-raw>{s}</span>;
@@ -82,7 +82,7 @@ export function NextWeekLine({ p }) {
 
 function Ahead({ p, onTool }) {
   const gs = gaps(p), pc = pace(p), d0 = today(), when = d => d === d0 ? t('plan.today') : d === plus(d0, 1) ? t('cal.tomorrow') : date(at(d), { weekday: 'short', day: 'numeric', month: 'short' });
-  const plan = async (c, d) => { try { const l = await newLesson(p, c.id, d); go('lesson', l.id, 'edit'); } catch (e) { saveFailed(e); } };
+  const plan = async (c, d) => { try { const l = await newLesson(p, c.id, d); go(...lessonAt(l, c.id, d, 'edit')); } catch (e) { saveFailed(e); } };
   return <section class="card ahead" aria-labelledby="h-ahead">
     <div class="ahh"><h2 id="h-ahead">{t('cal.ahead')}</h2><span class="mute">{gs.length ? t('cal.ahead_n', { n: gs.length }) : t('cal.ahead_none')}</span>
       {pc && <span class="pace" title={t('cal.pace_title')} data-pace={Math.round(pc.s)}>{t('cal.pace', { time: paceTime(pc.s), n: pc.n })}</span>}</div>

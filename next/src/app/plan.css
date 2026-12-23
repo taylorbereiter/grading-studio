@@ -172,6 +172,9 @@
 .talkn{position:absolute;right:8px;top:8px;background:var(--acc);color:var(--white);border-radius:var(--rf);font-size:var(--t1);padding:1px 8px;display:flex;gap:4px;align-items:center}
 .lside{display:flex;flex-direction:column;gap:14px}
 .lside section{margin:0;padding:16px 18px;background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-r)}
+.lside .after{display:flex;flex-direction:column;gap:12px}.lside .after .sub{margin:0}
+.after .ask .input{box-shadow:0 0 0 1px var(--acc),0 0 0 4px var(--acc-ring)}
+.noper{display:inline-flex;align-items:center;gap:3px;color:var(--warn);font-weight:500}
 .lside p{margin:0 0 4px;display:flex;align-items:center}
 .lside .acts{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding-top:16px;border-top:1px solid var(--line)}
 .sv{max-width:1080px;margin:0 auto}

@@ -9,6 +9,7 @@
  "plan.draft": "Draft",
  "plan.ready": "Ready",
  "plan.taught": "Taught",
+ "plan.off_taught": "No longer marked as taught. The note about the class went with it.",
  "plan.not_planned": "Not planned",
  "plan.pptx_failed": "The slides couldn’t be made into a PowerPoint file.",
  "plan.today_you_will": "Today you will",
@@ -29,6 +30,7 @@
  "plan.all_slides": "All slides",
  "plan.class": "Class",
  "plan.shared_on": "Given to both classes",
+ "plan.taken_off": "Taken off {name}",
  "plan.also_give": "Also give to {names}",
  "plan.comments_for": "Comments for {name}",
  "plan.n_lesson_comments": {
@@ -48,8 +50,15 @@
  "plan.not_saved": "That change couldn’t be saved. Your work as it was is still there.",
  "plan.plan_this": "Plan this lesson",
  "plan.moved": "Moved to {day}",
+ "plan.move_next": "Move to the next free class",
+ "plan.moved_n": {
+  "one": "Moved {n} lesson",
+  "other": "Moved {n} lessons"
+ },
  "plan.already_there": "There is already that lesson on that period.",
  "plan.day_off": "Day off",
+ "plan.no_class_day": "No class this day",
+ "plan.not_meet": "That class doesn’t meet that day on your timetable. You can still add it.",
  "plan.all_day": "All day",
  "plan.work_due": "Work due",
  "plan.units_month": "Units this month",
@@ -228,6 +237,10 @@
  "plan.add_meeting": "Add a time",
  "plan.needs_name": "Every class needs a name.",
  "plan.timetable_saved": "Timetable saved.",
+ "plan.stranded": {
+  "one": "{n} lesson is on a day its class no longer meets. It stays on the calendar.",
+  "other": "{n} lessons are on days their class no longer meets. They stay on the calendar."
+ },
  "plan.add_class": "Add a class",
  "plan.semester": "Semester",
  "plan.sem_start": "Starts",
@@ -370,6 +383,7 @@
  "plan.week_notes": "My notes",
  "plan.got_to_label": "Where the class got to",
  "plan.got_to_none": "Not taught yet",
+ "plan.got_to_ask": "Which slide did they get to?",
  "plan.got_to_last": "Slide {n}, the end",
  "plan.last_time": "Last time you taught it",
  "plan.got_to_end": "got to the end",

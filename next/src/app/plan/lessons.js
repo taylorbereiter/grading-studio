@@ -1,8 +1,9 @@
 // What the planning screens say about lessons: where each class's lesson is, whether it is ready, and the few writes the calendar
-// makes (a new lesson in an empty period, a lesson moved to another of its class's periods). Every write goes through
-// planning/write.js saveLesson, so the record is the one the current Planner writes (src/planner/lessons.js createLesson, the
-// week view's drag).
+// makes (a new lesson in an empty period, a lesson moved to another of its class's periods). A new lesson goes through
+// planning/write.js saveLesson and a move changes the stored one (planning/lesson-change.js), so the record is the one the current
+// Planner writes (src/planner/lessons.js createLesson, the week view's drag).
 import { saveLesson } from '../../planning/write.js';
+import { changeLesson } from '../../planning/lesson-change.js';
 import { engine } from '../../planning/engine.js';
 import { t } from '../../i18n/t.js';
 import './lines.js';
@@ -17,9 +18,10 @@ const IDX = new WeakMap();
 function idxOf(p) {
   if (!p || typeof p !== 'object') return null;
   let x = IDX.get(p); if (x) return x;
-  const s = new Map(), o = new Map(), c = new Map(), m = [[], [], [], [], [], [], []], evExact = new Map(), evRange = [];
+  const s = new Map(), o = new Map(), c = new Map(), on = new Map(), m = [[], [], [], [], [], [], []], evExact = new Map(), evRange = [];
   for (const l of (p.lessons || [])) if (Array.isArray(l.slots)) for (const t of l.slots) {
     const k = t.classId + '\0' + t.date, a = s.get(k); if (!a) s.set(k, [l]); else if (!a.includes(l)) a.push(l);
+    if (!on.has(t.date)) on.set(t.date, new Set()); on.get(t.date).add(t.classId);
   }
   for (const d of (p.setup?.daysOff || [])) if (d?.date && !o.has(d.date)) o.set(d.date, d);
   for (const k of (p.setup?.classes || [])) {
@@ -39,7 +41,7 @@ function idxOf(p) {
     if (e.to) evRange.push({ e, i });
     else if (e.date) { const a = evExact.get(e.date); if (a) a.push({ e, i }); else evExact.set(e.date, [{ e, i }]); }
   }
-  return IDX.set(p, x = { s, o, c, m, evExact, evRange }), x;
+  return IDX.set(p, x = { s, o, c, on, m, evExact, evRange }), x;
 }
 // The lessons on a class's period. A lesson planned for two sections is in both.
 export const lessonsOn = (p, classId, day) => (idxOf(p)?.s.get(classId + '\0' + day) || []).slice();
@@ -60,6 +62,23 @@ export function periods(p, day) {
   if (!x || !p.setup || x.o.has(day)) return [];
   const a = x.m[at(day).getDay()];
   return a ? a.map(({ c, m }) => ({ c, m, date: day })) : [];
+}
+// The classes with a lesson on a day they don't meet: a day off, a time changed since, a class taken off the timetable. The calendar
+// shows these too, or the lesson would look deleted: [{ c, lessons }], in the timetable's order, a class no longer there last.
+export function strays(p, day) {
+  const x = idxOf(p), ids = x && x.on.get(day); if (!ids) return [];
+  const met = new Set(periods(p, day).map(r => String(r.c.id))), all = [...x.c.keys()];
+  return [...ids].filter(id => !met.has(String(id))).sort((a, b) => (all.indexOf(String(a)) + 1 || 1e3) - (all.indexOf(String(b)) + 1 || 1e3))
+    .map(id => ({ c: classOf(p, id) || { id, name: t('plan.no_class'), gone: true }, lessons: lessonsOn(p, id, day) }));
+}
+// The class's next period after a day, from today on, with nothing planned yet ("taken" too), or null.
+export function nextFree(p, classId, day, taken = new Set()) {
+  const now = today();
+  for (let i = 1, d = day < now ? plus(now, -1) : day; i <= 120; i++) {
+    const at2 = plus(d, i);
+    if (!lessonsOn(p, classId, at2).length && !taken.has(classId + '|' + at2) && periods(p, at2).some(r => r.c.id === classId)) return at2;
+  }
+  return null;
 }
 export const dayOff = (p, day) => idxOf(p)?.o.get(day) || null;
 export function eventsOn(p, day) {
@@ -86,12 +105,29 @@ export async function newLesson(p, classId, day) {
   const l = E.deckStart(E.normLesson({ title: name, slots, slides: [{ layout: 'title', title: name, fmt: 2 }, { layout: 'content', title: '', body: '', fmt: 2 }] }));
   return saveLesson(l);
 }
-// A lesson moved from one period of a class to another (the week view's drag): its slot changes, nothing else.
-export async function moveLesson(l, from, to) {
-  const slots = l.slots.map(s => (s.classId === from.classId && s.date === from.date ? { classId: to.classId, date: to.date } : s));
-  if (slots.some((s, i) => slots.findIndex(x => x.classId === s.classId && x.date === s.date) !== i)) return null;
-  return saveLesson({ ...l, slots });
+// The agenda slide's title starts with the day it was made for ("10/30 Agenda", engines/planbase.js deckStart). On another day it says
+// that day; a title the teacher wrote stays.
+const md = d => at(d).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }) + ' ';
+export function agendaDay(slides, from, to) {
+  return slides.map(s => { const old = s.layout === 'agenda' && from.map(md).find(x => String(s.title || '').startsWith(x)); return old ? { ...s, title: md(to) + s.title.slice(old.length) } : s; });
 }
+// A lesson moved from one period of a class to another (the week view's drag), on the lesson as it is stored now: its slot changes,
+// and the agenda slide's day once no class has it on the old one (with back, an undo, whoever is on it). null: it is already there.
+export function moveLesson(l, from, to, back) {
+  return changeLesson(l.id, cur => {
+    const slots = (cur.slots || []).map(s => (s.classId === from.classId && s.date === from.date ? { classId: to.classId, date: to.date } : s));
+    if (slots.some((s, i) => slots.findIndex(x => x.classId === s.classId && x.date === s.date) !== i)) return;
+    return { ...cur, slots, slides: !back && slots.some(s => s.date === from.date) ? cur.slides : agendaDay(cur.slides || [], [from.date], to.date) };
+  });
+}
+// A lesson's address for one class and day: named only when it is on more than one, so the page opens for the one pressed.
+export const lessonAt = (l, classId, day, view) => ((l.slots || []).length > 1 && classId && day ? ['lesson', l.id, view || 'lesson', classId, day] : ['lesson', l.id, view || '']);
 // The Monday of the week a day is in (a school that meets on Sunday counts Sunday with the week after it, as the Planner does).
 export function mondayOf(p, day) { return iso(engine(p).mondayOf(at(day))); }
 export function weekDays(p, mon) { return engine(p).plWeekOffs().map(i => plus(mon, i)); }
+export const hasLesson = (p, day) => !!idxOf(p)?.on.has(day);
+// The same, with a weekend day too when a lesson is on it.
+export function shownDays(p, mon) {
+  const days = weekDays(p, mon);
+  return [-1, 0, 1, 2, 3, 4, 5, 6].map(i => plus(mon, i)).filter(d => days.includes(d) || (hasLesson(p, d) && mondayOf(p, d) === mon));
+}

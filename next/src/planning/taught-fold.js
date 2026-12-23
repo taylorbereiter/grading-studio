@@ -35,12 +35,17 @@ async function foldNow() {
         if (!had || (had.at || 0) < +note.t) {
           const t = { classId, date, slide: note.slide, of: note.of, note: note.x, at: +note.t };
           if (had && had.agenda) t.agenda = had.agenda;
-          taught = normTaught([...taught.filter(x => !matches(x)), t]);
-          changed = true;
+          const says = !!(t.slide || t.note || t.agenda);   // a note emptied again, with no place chosen, is no record
+          taught = normTaught([...taught.filter(x => !matches(x)), ...(says ? [t] : [])]);
+          changed ||= says || !!had;
         }
         done.push([key, note.t]);
       }
-      if (changed) return { ...lesson, taught };
+      if (changed) {
+        const next = { ...lesson, taught };
+        if (!taught.length) delete next.taught;
+        return next;
+      }
     });
   }
   if (done.length) foldedTaught(done);

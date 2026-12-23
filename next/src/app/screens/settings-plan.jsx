@@ -98,6 +98,8 @@ async function keep(base, d) {
   await saveKv('setup', next);
   return next;
 }
+// Saved: and any lesson that has no class on its day any more is said, never left to be missed (plan/card-menu.jsx).
+const said = (was, next) => { toast(t('plan.timetable_saved')); return PARTS.calx().then(m => m.sayStranded(was, next)).catch(e => console.error(e)); };
 export function TimetableSettings() {
   const p = usePlan();
   const [d, setD] = useState(null), [base, setBase] = useState(null), [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false);
@@ -110,7 +112,7 @@ export function TimetableSettings() {
       now.current = { ...now.current, dirty: false };
       const had = new Map((base.classes || []).map(c => [c.id, c]));
       const mine = { ...d, classes: (d.classes || []).map(c => (c.name.trim() ? c : had.has(c.id) ? { ...c, name: had.get(c.id).name } : null)).filter(Boolean) };
-      keep(base, mine).then(() => toast(t('plan.timetable_saved')), saveFailed);
+      keep(base, mine).then(next => said(base, next), saveFailed);
     };
     window.addEventListener('pagehide', leave);
     return () => { window.removeEventListener('pagehide', leave); leave(); };
@@ -125,7 +127,7 @@ export function TimetableSettings() {
     setBusy(true);
     try {
       const next = await keep(base, d);
-      now.current.dirty = false; setD(copy(next)); setBase(copy(next)); setDirty(false); toast(t('plan.timetable_saved'));
+      now.current.dirty = false; setD(copy(next)); setBase(copy(next)); setDirty(false); said(base, next);
     } catch (e) { saveFailed(e); } finally { setBusy(false); }
   };
   // a setup file put in place of the timetable: what she had changed here goes only once one is read

@@ -13,7 +13,6 @@
  "les.classes": "班级",
  "les.take_off": "从 {name} 移除",
  "les.add_class": "班级",
- "les.not_meet": "按你的课表，这个班级那天没有课。仍然可以添加。",
  "les.add": "添加",
  "les.plan_time_tip": "备这节课所用的时间",
  "les.plan_min": "备课 {n} 分钟",

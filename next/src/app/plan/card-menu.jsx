@@ -9,8 +9,8 @@ import { t, date } from '../../i18n/t.js';
 import { go, href, PARTS } from '../router.js';
 import { engine, loadPlanPptx } from '../../planning/engine.js';
 import { saveLesson, deleteLesson, saveKv, savePref, saveLessonFile } from '../../planning/write.js';
-import { lessonBlob } from '../../planning/plan.js';
-import { today, classOf, at } from './lessons.js';
+import { lessonBlob, loadPlan } from '../../planning/plan.js';
+import { today, classOf, at, periods, nextFree, moveLesson, agendaDay } from './lessons.js';
 import './lines.js';
 import { manageBacLinks } from '../../planning/index.js';
 import { saveFailed } from './save.js';
@@ -21,17 +21,18 @@ export { UnitSheet } from './unit-edit.jsx';
 const copy = x => JSON.parse(JSON.stringify(x));
 function saveAs(name, b) { const a = document.createElement('a'), url = URL.createObjectURL(b); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
 
-// A copy of the lesson for another class or day, as the lesson menu makes it (plan/lesson-menu.jsx CopyTo, written again here so
-// the lesson page's chunk stays whole; src/planner/extras.js copyLesson): its own slides, notes and materials, so
-// changing one doesn't change the other; not taught, not ready.
+// A copy of the lesson for another class or day, from the lesson menu too (plan/lesson-menu.jsx; src/planner/extras.js copyLesson):
+// its own slides, notes and materials, so changing one doesn't change the other; not taught, not ready.
 export function CopyTo({ p, l, onClose }) {
   const E = engine(p), cls = (p.setup && p.setup.classes) || [], s0 = (l.slots || [])[0];
   const [c, setC] = useState(s0 ? s0.classId : ''), [d, setD] = useState(s0 ? s0.date : today()), [title, setTitle] = useState(l.title || ''), [busy, setBusy] = useState(false);
+  const meets = !c || !/^\d{4}-\d\d-\d\d$/.test(d) || periods(p, d).some(m => m.c.id === c);
   const make = async () => {
     setBusy(true);
     try {
       const j = copy(l); delete j._file; delete j._mod; delete j._sync; delete j.pending; delete j.taught; delete j.ready;
       j.id = E.lid(); j.title = title.trim() || l.title; j.slots = c && d ? [{ classId: c, date: d }] : []; j.created = j.updated = Date.now(); j.status = ''; j.claudeNote = '';
+      if (c && d) j.slides = agendaDay(j.slides, (l.slots || []).map(s => s.date), d);
       j.slides = j.slides.map(s => ({ ...s, id: E.lid() })); j.files = [];
       for (const f of l.files || []) { const b = await lessonBlob(f.id); if (!b) continue; const id = E.lid(); await saveLessonFile(b, id); j.files.push({ ...f, id, added: Date.now() }); }
       const n = await saveLesson(E.normLesson(j));
@@ -42,10 +43,34 @@ export function CopyTo({ p, l, onClose }) {
     footer={<><span class="grow" /><Button variant="quiet" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy} onClick={make} data-focus="copy-make">{t('plan.make_copy')}</Button></>}>
     <div class="actedit">
       {cls.length > 0 && <><Select label={t('plan.class')} value={c} options={[{ value: '', label: t('plan.no_class') }, ...cls.map(x => ({ value: x.id, label: x.name }))]} onChange={setC} data-raw />
-        <TextInput label={t('plan.date')} type="date" value={d} onInput={setD} /></>}
+        <TextInput label={t('plan.date')} type="date" value={d} onInput={setD} />
+        {!meets && <p class="mute" role="status" data-focus="copy-warn">{t('plan.not_meet')}</p>}</>}
       <TextInput label={t('plan.lesson_title')} value={title} onInput={setTitle} data-focus="copy-title" />
       <p class="mute">{t('plan.copy_own')}</p></div>
   </Sheet>;
+}
+
+// Lessons on a day their class doesn't meet, each to the class's next period with nothing planned (list: [{ l, classId, date }]).
+// One Undo puts them all back.
+export async function moveOn(p, list) {
+  const taken = new Set(), done = [], undo = async () => { try { for (const x of done) await moveLesson(x.l, x.to, x.from, true); } catch (e) { saveFailed(e); } };
+  try {
+    for (const { l, classId, date: day } of [...list].sort((a, b) => a.date.localeCompare(b.date))) {
+      const d = nextFree(p, classId, day, taken); if (!d) continue;
+      const from = { classId, date: day }, to = { classId, date: d }; taken.add(classId + '|' + d);
+      if (await moveLesson(l, from, to)) done.push({ l, from, to });
+    }
+  } catch (e) { saveFailed(e); }
+  if (done.length) toast(done.length === 1 ? t('plan.moved', { day: date(at(done[0].to.date), { weekday: 'long', day: 'numeric', month: 'short' }) }) : t('plan.moved_n', { n: done.length }), { undo });
+}
+// After the timetable changed: lessons still to teach that had a period and lost it (a day off added, a class's days changed, a class
+// taken off) are said, with a press that moves them on. Until then the calendar shows them on their old day, marked.
+export async function sayStranded(was, now) {
+  const p = await loadPlan(true), old = { setup: was, lessons: [] }, cur = { setup: now, lessons: p.lessons }, offBefore = new Set(((was && was.daysOff) || []).map(x => x.date));
+  const on = (x, s) => periods(x, s.date).some(r => r.c.id === s.classId), newOff = s => (now.daysOff || []).some(x => x.date === s.date) && !offBefore.has(s.date);
+  const list = (cur.lessons || []).flatMap(l => (l.slots || []).filter(s => (s.date >= today() || newOff(s)) && on(old, s) && !on(cur, s) && !(l.taught || []).some(x => x.classId === s.classId && x.date === s.date)).map(s => ({ l, classId: s.classId, date: s.date })));
+  if (!list.length) return;
+  toast(t('plan.stranded', { n: new Set(list.map(x => x.l.id)).size }), { ms: 15000, ...(list.some(x => nextFree(cur, x.classId, x.date)) ? { action: { label: t('plan.move_next'), run: () => moveOn(cur, list) } } : {}) });
 }
 
 // The finished PowerPoint when it is up to date with the slides, else one made from the slides (as the lesson's Download does).
