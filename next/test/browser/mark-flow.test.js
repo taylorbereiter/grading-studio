@@ -126,6 +126,10 @@ test('Enter goes to the next paper after the mouse: scores, a status, a saved co
   assert.deepEqual((await now(p)).rubric.slice(0, 2), [[3, 3, 3], [3, 2.5, 2.5]]);
   const nothing = async what => { await press(p, 'Enter'); await on(p, 2); assert.equal(await p.evaluate(() => document.activeElement === document.body || document.activeElement.matches('.mk-title,.mk-paper')), true, what + ' gave the keyboard back'); };
   await click(p, '[data-status="late"]'); await nothing('Late'); assert.equal((await now(p)).status[2], 'late');
+  await p.evaluate(() => { localStorage.setItem('gs.bank', JSON.stringify(['Clear and careful.', 'Look again.'])); dispatchEvent(new StorageEvent('storage', { key: 'gs.bank' })); });
+  const said = () => p.$eval('.mk-cmt', e => e.value);
+  await click(p, '[data-cbank]'); await nothing('a saved comment'); assert.equal(await said(), 'Clear and careful.');
+  await click(p, '[data-cbmore]'); await click(p, '.mk-cbm [role=menuitem][title="Look again."]'); await nothing('one from the list'); assert.equal(await said(), 'Clear and careful. Look again.');
   const z = () => p.$eval('[data-zoom0]', e => e.textContent), z0 = await z();
   await click(p, '.mk-zoom [aria-label="Zoom in"]'); const z1 = await z(); assert.notEqual(z1, z0); await nothing('Zoom in'); assert.equal(await z(), z1);
   await click(p, '[data-tool="check"]'); await click(p, '[data-sw="green"]'); await paperAt(p, 200, 240); await paperAt(p, 260, 240); await nothing('a colour');
