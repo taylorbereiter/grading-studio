@@ -66,5 +66,9 @@
  "arrive.ln_say": "这批文件还没有关联到作业，所以分数不会计入成绩册。",
  "arrive.ln_go": "关联到作业…",
  "arrive.ln_none": "这个班级没有等待文件的作业。",
- "arrive.ln_done": "已关联到{name}"
+ "arrive.ln_done": "已关联到{name}",
+ "arrive.sc_t": "是一份作业，还是全班的？",
+ "arrive.sc_say": "“{name}”有 {n} 页，文件名没有对应到任何学生。这是一名学生的作业，还是全班的扫描件？",
+ "arrive.sc_split": "按学生拆分",
+ "arrive.sc_one": "一份作业"
 }

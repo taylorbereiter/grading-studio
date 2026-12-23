@@ -1331,5 +1331,10 @@
   "other": "{n} files weren’t added: {names}"
  },
  "setup.w_late_add": "Add late papers…",
- "setup.w_bring_back": "Bring the papers back"
+ "setup.w_bring_back": "Bring the papers back",
+ "setup.op_need": {
+  "one": "1 paper needs a name.",
+  "other": "{n} papers need a name."
+ },
+ "setup.op_name": "Name them"
 }

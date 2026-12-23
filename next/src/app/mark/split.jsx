@@ -29,12 +29,12 @@ const clean = s => s.replace(/[\\/:*?"<>|]+/g, ' ').trim();
 
 // The split's state (the current app's SP), one object, so the lifted helpers that take it (spView, spXf, spWho, spLight, scanHint)
 // work on it unchanged.
-async function start(file, asg, into, lib) {
+async function start(file, asg, into, lib, cls) {
   const pdfjs = await libs(), data = new Uint8Array(await file.arrayBuffer());
   const doc = await pdfjs.getDocument({ data: data.slice(), isEvalSupported: false }).promise;
   const classes = (lib && lib.classes) || [];
   const c = into ? D.batchClass()
-    : asg && asg.classId ? classes.find(k => k.id === asg.classId) || null : classes.find(k => (k.names || []).length) || null;
+    : (asg && asg.classId) || cls ? classes.find(k => k.id === ((asg && asg.classId) || cls)) || null : classes.find(k => (k.names || []).length) || null;
   if (!into) use({ lib });
   const size = +prefs.get('gs.spsize', 1);
   const me = { name: file.name.replace(/\.pdf$/i, ''), data, doc, n: doc.numPages, thumbs: [], ink: [], sc: {}, rot: {}, skew: {}, owner: Array(doc.numPages).fill(''), more: {}, raw: [], re: new Set(), L: null, Lp: {}, keepL: true, several: false, skip: new Set(), sel: new Set(), anchor: 0,
@@ -242,13 +242,14 @@ async function raster(out, doc, i, dpi) {
 }
 
 // file: the scan; asg: the assignment card it's for; into: add to the open download; lib: the library (its classes and rosters).
+// cls: the class whose roster to start with, when no card says it.
 // onOpen(id): where the papers go when they open (the class page goes to the marking screen).
-export function Split({ file, asg, into, lib, onClose }) {
+export function Split({ file, asg, into, lib, cls, onClose }) {
   const S = useRef(null), [me, setMe] = useState(null), [, tick] = useState(0), redraw = () => tick(k => k + 1);
   const [q, setQ] = useState(''), [big, setBig] = useState(null), [blank, setBlank] = useState(null), [light, setLight] = useState(false), [busy, setBusy] = useState(false), [adding, setAdding] = useState(false);
   const live = useRef(true), litRun = useRef(0);
   useEffect(() => { live.current = true; let m = null;
-    start(file, asg, into, lib).then(x => { if (!live.current) return x.doc.destroy(); m = x; S.current = x; window.__split = () => S.current; setMe(x);
+    start(file, asg, into, lib, cls).then(x => { if (!live.current) return x.doc.destroy(); m = x; S.current = x; window.__split = () => S.current; setMe(x);
       read(x, () => live.current && S.current === x, () => redraw()).then(() => redraw(), e => console.error(e)); }, e => { console.error(e); toast(t('setup.s_not_pdf', { name: file.name })); onClose(); });
     return () => { live.current = false; if (m && !m.gone) m.doc.destroy(); window.__split = null; }; }, []);
   const p = useModal(true, () => close());

@@ -4,11 +4,13 @@ import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import { PARTS } from '../router.js';
 
-// [{ sort, more }, the box while it is open]: the two questions go to mark/open.js bringIn.
+// [{ sort, more, scan }, the box while it is open]: the questions go to mark/open.js bringIn. scan is asked only of a PDF of three pages
+// or more: fewer is one paper.
 export function useArrive() {
   const [a, setA] = useState(null);
   const box = w => q => PARTS.arrive().then(B => new Promise(done => setA({ Box: B[w], ask: { ...q, done: v => { setA(null); done(v); } } })));
-  return [{ sort: box('ArriveBox'), more: box('MoreBox') }, a && <a.Box ask={a.ask} />];
+  const scan = async q => { const n = await (await PARTS.arrive()).pagesIn(q.data); return n < 3 ? 'one' : box('ScanBox')({ ...q, n }); };
+  return [{ sort: box('ArriveBox'), more: box('MoreBox'), scan }, a && <a.Box ask={a.ask} />];
 }
 // Papers to add to an assignment's own (bringIn's { add, list }): they wait for its marking screen, which opens Bring in files on them.
 export const addAfter = r => PARTS.bringin().then(B => { B.addAfter(r.add, r.list); arrived(r); return r.add; });

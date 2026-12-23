@@ -328,5 +328,7 @@
  "mark.m_open_link": "Link öffnen",
  "mark.m_copy_link": "Link kopieren",
  "mark.pdf_links": "Links in dieser Arbeit",
- "mark.rp_missing": "Die Rasterdatei dieser Aufgabe ist nicht in diesem Browser, daher können die Rasterkopien nicht angezeigt werden. Die Markierungen darauf bleiben erhalten. Wähle die Rasterdatei unter „Raster einrichten“ erneut aus."
+ "mark.rp_missing": "Die Rasterdatei dieser Aufgabe ist nicht in diesem Browser, daher können die Rasterkopien nicht angezeigt werden. Die Markierungen darauf bleiben erhalten. Wähle die Rasterdatei unter „Raster einrichten“ erneut aus.",
+ "mark.nd_h": "Name fehlt ({n})",
+ "mark.nd_who": "Von wem ist das?"
 }

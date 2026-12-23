@@ -6,7 +6,8 @@
 import { h, Fragment } from 'preact';
 import { Button, Card, Icon, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
-import { anonOn, shownName } from '../../engines/gdraw.js';
+import { anonOn } from '../../engines/gdraw.js';
+import { shownName } from './who.js';
 import { state } from '../../engines/gcore.js';
 import './inout-lines.js';
 import './setup-lines.js';

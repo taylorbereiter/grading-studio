@@ -1331,5 +1331,10 @@
   "other": "파일 {n}개는 추가하지 않았어요: {names}"
  },
  "setup.w_late_add": "늦게 낸 제출물 추가…",
- "setup.w_bring_back": "제출물 다시 가져오기"
+ "setup.w_bring_back": "제출물 다시 가져오기",
+ "setup.op_need": {
+  "one": "이름이 필요한 답안지가 {n}장 있어요.",
+  "other": "이름이 필요한 답안지가 {n}장 있어요."
+ },
+ "setup.op_name": "이름 지정"
 }

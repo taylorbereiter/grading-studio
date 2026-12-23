@@ -1312,5 +1312,10 @@
   "other": "{n} fichiers n’ont pas été ajoutés : {names}"
  },
  "setup.w_late_add": "Ajouter des copies en retard…",
- "setup.w_bring_back": "Réimporter les copies"
+ "setup.w_bring_back": "Réimporter les copies",
+ "setup.op_need": {
+  "one": "1 copie attend un nom.",
+  "other": "{n} copies attendent un nom."
+ },
+ "setup.op_name": "Indiquer les noms"
 }

@@ -187,6 +187,18 @@ async function lateFor(raw, assignment) {
   return missing && (missing >= 3 || missing * 3 >= a.size) ? { name: assignment.name, n: b.size, have: a.size, missing } : null;
 }
 
+const stem = s => s.replace(/\.[A-Za-z0-9]{1,5}$/, '');
+// One PDF by itself that says no student's name, not opened before, on Home or on an assignment with no papers yet, with a roster to
+// split it onto: it may be a scan of the whole class.
+async function wholeClass(got, entries, { lib, assignment, cls }) {
+  const r = got.raw[0]; if (entries.length !== 1 || got.raw.length !== 1 || r.zip || !/\.pdf$/i.test(entries[0].path)) return false;
+  const at = assignment && E.findItem(assignment.id), on = cls || (at && at.c), id = E.batchIdOf(got.raw);
+  if ((at && at.it.batchId) || state().keptMeta.has(id) || await kget('work', id)) return false;
+  const rosters = (lib.classes || []).filter(k => (k.names || []).length); if (on ? !rosters.some(k => k.id === on.id) : !rosters.length) return false;
+  const said = [...r.path.split('/').map(stem), got.from || ''];
+  return !rosters.some(k => { const people = k.names.map(n => person(n, k.info && k.info[n])); return said.some(s => s && whoIs(s, people).who.length); });
+}
+
 // question(q): how the screen asks which rubric to use when the card and the saved work disagree (returns 'a', 'b' or null).
 // onPaper(n, of): students' papers made ready to show.
 // onStep(n, of): papers coming down from her Google Drive, the first time a download is opened on this device (src/app/drive.js dvPull).
@@ -243,11 +255,18 @@ export class NothingIn extends Error { constructor(take, zip) { super('Nothing f
 // answers { to, only }, or null to stop; without it, what is sure is placed and the rest comes in as it stands.
 // more(q): these leave out students the assignment has papers from (lateFor): 'add' puts them with those papers, which returns
 // { add, list } for the marking screen to open and place them, 'over' starts again with these, and null stops.
-export async function bringIn(entries, { label, from, assignment, cls, question, carry, drive, sort, more } = {}) {
+// scan(q): one PDF that could be a scan of the whole class (wholeClass): 'split' returns { split, cls }, the file for the split box
+// (mark/split.jsx), 'one' goes on as one paper, and null stops.
+export async function bringIn(entries, { label, from, assignment, cls, question, carry, drive, sort, more, scan } = {}) {
   const lib = await begin();
   if (entries.length === 1 && /\.gswork$/i.test(entries[0].path)) throw new NothingIn(true);
   const got = await rawOf(entries, label, true, from);
   if (!got.raw.length) throw new NothingIn(false, got.bad.length ? 'bad' : got.lost ? 'packed' : '');
+  if (scan && await wholeClass(got, entries, { lib, assignment, cls })) {
+    const r = got.raw[0], name = r.path.split('/').pop(); r.data ||= new Uint8Array(await r.file.arrayBuffer());
+    const said = await scan({ name: stem(name), data: r.data }); if (!said) return null;
+    if (said === 'split') return { split: r.file || new File([r.data], name, { type: 'application/pdf' }), cls: cls ? cls.id : '' };
+  }
   const put = await sortOut(got, { lib, assignment, cls, sort });
   if (!put) return null;
   if (put.card) assignment = (E.findItem(put.card) || {}).it;

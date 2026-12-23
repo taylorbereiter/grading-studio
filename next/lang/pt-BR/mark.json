@@ -329,5 +329,7 @@
  "mark.m_open_link": "Abrir link",
  "mark.m_copy_link": "Copiar link",
  "mark.pdf_links": "Links neste trabalho",
- "mark.rp_missing": "O arquivo da rubrica desta tarefa não está neste navegador, então as cópias da rubrica não podem aparecer. As marcas nelas estão guardadas. Escolha o arquivo da rubrica de novo em Configurar rubrica."
+ "mark.rp_missing": "O arquivo da rubrica desta tarefa não está neste navegador, então as cópias da rubrica não podem aparecer. As marcas nelas estão guardadas. Escolha o arquivo da rubrica de novo em Configurar rubrica.",
+ "mark.nd_h": "Falta o nome ({n})",
+ "mark.nd_who": "De quem é?"
 }

@@ -1331,5 +1331,10 @@
   "other": "{n}件のファイルは追加されませんでした: {names}"
  },
  "setup.w_late_add": "遅れて出た提出物を追加…",
- "setup.w_bring_back": "提出物をもう一度取り込む"
+ "setup.w_bring_back": "提出物をもう一度取り込む",
+ "setup.op_need": {
+  "one": "名前が必要な答案が {n} 件あります。",
+  "other": "名前が必要な答案が {n} 件あります。"
+ },
+ "setup.op_name": "名前を付ける"
 }

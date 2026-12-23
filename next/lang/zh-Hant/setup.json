@@ -1331,5 +1331,10 @@
   "other": "{n} 個檔案沒有加入：{names}"
  },
  "setup.w_late_add": "加入遲交的作業…",
- "setup.w_bring_back": "重新匯入作業"
+ "setup.w_bring_back": "重新匯入作業",
+ "setup.op_need": {
+  "one": "{n} 份作業需要姓名。",
+  "other": "{n} 份作業需要姓名。"
+ },
+ "setup.op_name": "填上姓名"
 }

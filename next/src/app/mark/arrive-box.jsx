@@ -5,6 +5,7 @@ import { h, Fragment } from 'preact';
 import { useState } from 'preact/hooks';
 import { Button, Dialog, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
+import { libs } from './paper.js';
 import './arrive-lines.js';
 
 // ask: { plan, cls, title, pick, to, cards, card, done }. cards: the assignments they could be for, when nobody has said (Home).
@@ -52,6 +53,19 @@ export function MoreBox({ ask }) {
     actions={<><Button onClick={() => done(null)}>{t('common.cancel')}</Button><Button onClick={() => done('over')} data-arover>{t('arrive.more_over')}</Button><Button variant="primary" onClick={() => done('add')} data-aradd>{t('arrive.more_add')}</Button></>}>
     <div data-armore><p data-raw>{t('arrive.more_n', { n, name, have: t('arrive.more_have', { n: have }) })}</p>
       <p>{t('arrive.more_what')}</p><p class="mute">{t('arrive.more_else')}</p></div>
+  </Dialog>;
+}
+// How many pages a PDF has; none for one that won't open, which comes in as it always has and says so itself.
+export async function pagesIn(data) {
+  try { const doc = await (await libs()).getDocument({ data: data.slice(), isEvalSupported: false }).promise, n = doc.numPages; doc.destroy(); return n; } catch { return 0; }
+}
+// One PDF of several pages, named after nobody on a roster (mark/open.js wholeClass): one student's, or a scan of everyone's to split?
+// ask: { name, n, done }. done('split' | 'one' | null).
+export function ScanBox({ ask }) {
+  const { name, n, done } = ask;
+  return <Dialog open title={t('arrive.sc_t')} onClose={() => done(null)}
+    actions={<><Button onClick={() => done('one')} data-scone>{t('arrive.sc_one')}</Button><Button variant="primary" onClick={() => done('split')} data-scsplit>{t('arrive.sc_split')}</Button></>}>
+    <p data-raw data-scask>{t('arrive.sc_say', { name, n })}</p>
   </Dialog>;
 }
 // What to say once they are in, or why nothing came.

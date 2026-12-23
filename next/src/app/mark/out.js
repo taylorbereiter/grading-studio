@@ -6,7 +6,8 @@
 // through mark/marking.js, which saves through students/write.js.
 import * as X from '../../engines/gexport.js';
 import { use, state, gradeOf, fmtNum, noScore } from '../../engines/gcore.js';
-import { layoutOf, docIn, docAuto, fileByPath, shownName, anonOn, viewable } from '../../engines/gdraw.js';
+import { layoutOf, docIn, docAuto, fileByPath, anonOn, viewable } from '../../engines/gdraw.js';
+import { shownName } from './who.js';
 import { store } from '../../engines/gstore.js';
 import { PARTS } from '../router.js';
 import { libs as pdfReady } from './paper.js';

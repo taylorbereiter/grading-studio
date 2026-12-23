@@ -152,6 +152,7 @@ export default function ClassWork({ classId, sub }) {
       const drive = fromDrive.current; fromDrive.current = null;
       const got = list[0].file ? { list, label: from || '' } : picked(list);
       const r = await O.bringIn(got.list, { assignment: it, label: it ? it.name : got.label, from: got.label, cls, carry, drive, ...asks });
+      if (r && r.split) { const S = await PARTS.split(); return setSplit({ S, f: r.split, it }); }
       if (r && r.add) return go('mark', await addAfter(r));
       if (r && cls) (await PARTS.bringin()).classAfter(r.batch.id, cls.id);
       if (r && pv) (await PARTS.bringin()).partnersAfter(r.batch.id, pv);

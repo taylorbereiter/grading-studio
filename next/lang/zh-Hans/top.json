@@ -63,5 +63,6 @@
  "top.su_cls": "班级：{name}",
  "top.su_cls_none": "选择班级…",
  "top.su_cls_say": "名单上的每个人都会列出来。如果这批文件已关联到作业，那份作业也会移到该班级。",
- "top.st_which": "这批文件是哪个班级的？"
+ "top.st_which": "这批文件是哪个班级的？",
+ "top.st_new": "将 {name} 加入名单"
 }

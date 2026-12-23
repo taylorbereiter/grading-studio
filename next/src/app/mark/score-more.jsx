@@ -15,8 +15,8 @@ import './lines.js';
 import './setup-lines.js';
 import './paper-lines.js';
 import './inout-lines.js';
-import { tryOfFile } from '../../engines/gdraw.js';
-import { shownName, anonOn } from '../../engines/gdraw.js';
+import { tryOfFile, anonOn } from '../../engines/gdraw.js';
+import { shownName } from './who.js';
 import { fileLabel } from './anonfile.js';
 
 const RULE = { high: ['setup.sm_r_high', 'setup.sm_r_high_say', 'setup.sm_c_high'], last: ['setup.sm_r_last', 'setup.sm_r_last_say', 'setup.sm_c_last'], avg: ['setup.sm_r_avg', 'setup.sm_r_avg_say', 'setup.sm_c_avg'] };

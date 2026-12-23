@@ -329,5 +329,7 @@
  "mark.m_open_link": "Abrir enlace",
  "mark.m_copy_link": "Copiar enlace",
  "mark.pdf_links": "Enlaces en este trabajo",
- "mark.rp_missing": "El archivo de la rúbrica de esta tarea no está en este navegador, así que las copias de la rúbrica no se pueden mostrar. Las marcas en ellas se conservan. Vuelve a elegir el archivo de la rúbrica en Configurar rúbrica."
+ "mark.rp_missing": "El archivo de la rúbrica de esta tarea no está en este navegador, así que las copias de la rúbrica no se pueden mostrar. Las marcas en ellas se conservan. Vuelve a elegir el archivo de la rúbrica en Configurar rúbrica.",
+ "mark.nd_h": "Falta el nombre ({n})",
+ "mark.nd_who": "¿De quién es?"
 }

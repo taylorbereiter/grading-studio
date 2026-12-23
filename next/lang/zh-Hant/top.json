@@ -63,5 +63,6 @@
  "top.su_cls": "班級：{name}",
  "top.su_cls_none": "選擇班級…",
  "top.su_cls_say": "名單上的每個人都會列出來。如果這批檔案已連結到作業，那份作業也會移到該班級。",
- "top.st_which": "這批檔案是哪個班級的？"
+ "top.st_which": "這批檔案是哪個班級的？",
+ "top.st_new": "將 {name} 加入名單"
 }
