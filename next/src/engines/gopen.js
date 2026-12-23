@@ -1,6 +1,6 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
-import { batch, cur, setup, lib, pages, tr, keptMeta, saveSoon, pdfjsLib, PDFLib, fflate, workerReady, heicLoad, toast, groupJust, store, kdo, kget, idbDo, pickedUpNew, groupNoteRefresh, SCALE12, rowTop, rowsMax, rowScaleOf, setupOver, maxPoints, gradeOf, creditSay, fmtNum, noScore, ibSetup } from './gcore.js';
+import { batch, cur, setup, lib, pages, once, tr, keptMeta, saveSoon, pdfjsLib, PDFLib, fflate, workerReady, heicLoad, toast, groupJust, store, kdo, kget, idbDo, pickedUpNew, groupNoteRefresh, SCALE12, rowTop, rowsMax, rowScaleOf, setupOver, maxPoints, gradeOf, creditSay, fmtNum, noScore, ibSetup } from './gcore.js';
 import { nameFold, rosterMatch, batchClass, WORD_RX, one } from './ganon.js';
 import { rotOf, skewOf, draw, stampHidden } from './gpaint.js';
 import { viewable, fileByPath, lostPages, tnHasG } from './gdraw.js';
@@ -14,7 +14,11 @@ const junk = p => /(^|\/)(__MACOSX|\.)/.test(p);
 // src/app/open.js
 const houseFile = p => /(^|\/)(Thumbs\.db|ehthumbs\.db|desktop\.ini|~\$[^/]*)$/i.test(p);
 // src/app/open.js
-const DOS_LETTERS = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑ';
+const zipUtf = n => { try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(n, c => c.charCodeAt(0))); } catch { return n; } };
+// src/app/open.js
+const plainZip = n => !/[\u0080-\u00ff]/.test(n) || /[^\u0000-\u00ff]/.test(n);
+// src/app/open.js
+const DOS_LETTERS = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑ', CJK = '\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Hiragana}\\p{Script=Katakana}';
 // src/app/open.js
 function zipCodes() {
   let at = ''; try { at = navigator.language + ' ' + Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {}
@@ -23,12 +27,17 @@ function zipCodes() {
 }
 // src/app/open.js
 function zipName(n) {
-  if (!/[\u0080-\u00ff]/.test(n) || /[^\u0000-\u00ff]/.test(n)) return n;
-  const b = Uint8Array.from(n, c => c.charCodeAt(0));
-  for (const code of ['utf-8', ...zipCodes()]) {
-    try { const s = new TextDecoder(code, { fatal: true }).decode(b); if (code === 'utf-8' || /[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(s) && !/[\uE000-\uF8FF]/.test(s)) return s; } catch {}
-  }
+  if (plainZip(n)) return n;
+  const u = zipUtf(n); if (u !== n) return u;
+  const b = Uint8Array.from(n, c => c.charCodeAt(0)), some = new RegExp('[' + CJK + ']', 'u'), inWord = new RegExp('\\p{Script=Latin}[' + CJK + '](?![' + CJK + '])', 'u');
+  for (const code of zipCodes()) { try { const s = new TextDecoder(code, { fatal: true }).decode(b); if (some.test(s) && !inWord.test(s) && !/[\uE000-\uF8FF]/.test(s)) return s; } catch {} }
   return n.replace(/[\u0080-\u00a5]/g, c => DOS_LETTERS[c.charCodeAt(0) - 0x80] || c);
+}
+// src/app/open.js
+function zipMarks(d) {
+  const v = new DataView(d.buffer, d.byteOffset, d.byteLength), out = []; let e = d.length - 22; while (e > 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  for (let at = v.getUint32(e + 16, true); at + 46 <= d.length && v.getUint32(at, true) === 0x02014b50; at += 46 + v.getUint16(at + 28, true) + v.getUint16(at + 30, true) + v.getUint16(at + 32, true)) out.push(!!(v.getUint16(at + 8, true) & 2048));
+  return out;
 }
 // src/app/open.js
 let zipSkipped = 0;
@@ -36,19 +45,21 @@ let zipSkipped = 0;
 const zipLost = () => zipSkipped;   // read by the new app (next/src/app/mark/open.js)
 // src/app/open.js
 function unzipInto(data, prefix, raw, depth) {
-  const un0 = fflate.unzipSync(data, { filter: f => { if (junk(f.name.replace(/\\/g, '/')) || /[\\/]$/.test(f.name)) return false; if (f.compression !== 0 && f.compression !== 8) { zipSkipped++; return false; } return true; } });
+  const marks = zipMarks(data), sure = new Set(); let at = 0;
+  const un0 = fflate.unzipSync(data, { filter: f => { if (marks[at++] !== false) sure.add(f.name); if (junk(f.name.replace(/\\/g, '/')) || /[\\/]$/.test(f.name)) return false; if (f.compression !== 0 && f.compression !== 8) { zipSkipped++; return false; } return true; } });
   // Some Windows tools (and PowerShell) write the folders in a ZIP with \ between them, where every other one writes /.
-  const names = Object.keys(un0), back = names.length > 0 && names.every(k => !k.includes('/')), un = {};
-  for (const k of names) { const n = zipName(k); un[back ? n.replace(/\\/g, '/') : n] = un0[k]; }
+  const names = Object.keys(un0), back = names.length > 0 && names.every(k => !k.includes('/')), un = {}, once = {};
+  for (const k of names) { const before = plainZip(k) ? k : zipUtf(k), n = sure.has(k) ? before : zipName(k), q = back ? n.replace(/\\/g, '/') : n; un[q] = un0[k]; if (q !== before) once[q] = before; }
   const inner = Object.keys(un);
   // Drive and ManageBac often wrap everything in one top folder; drop that layer.
   const tops = new Set(inner.map(p => p.split('/')[0]));
   const strip = tops.size === 1 && inner.every(p => p.includes('/')) && (new Set(inner.map(p => p.split('/')[1])).size > 1 || inner.every(p => p.split('/').length > 2) || prefix);
+  const under = p => prefix + (strip && p.includes('/') ? p.split('/').slice(1).join('/') : p);
   for (const p of inner) {
-    const q = prefix + (strip ? p.split('/').slice(1).join('/') : p);
+    const q = under(p);
     // a ZIP inside the ZIP (for example one per student) opens as that student's folder
     if (/\.zip$/i.test(q) && depth < 2) { try { unzipInto(un[p], q.replace(/\.zip$/i, '') + '/', raw, depth + 1); continue; } catch {} }
-    raw.push({ path: q, data: un[p] });
+    raw.push({ path: q, data: un[p], ...(once[p] && { was: under(once[p]) }) });   // was: how this name was read before, for work saved under it
   }
 }
 // src/app/open.js
@@ -105,6 +116,11 @@ const studentOf = path => srcWho.get(path) || plainStudent(path);
 // src/app/open.js
 async function srcRead(raw) {
   srcWho = new Map();
+  // Names from an older ZIP that used to come out garbled: work saved under them then is found, and keeps them.
+  if (raw.some(r => r.was)) {
+    const id = batchIdOf(raw.map(r => ({ ...r, path: r.was || r.path })));
+    if (store.get(id, null) || keptMeta.has(id) || await kget('work', id)) for (const r of raw) if (r.was) { r.now = r.path; r.path = r.was; delete r.was; }   // now: for the new app, which sorts unmarked papers again
+  }
   const list = raw.filter(r => !houseFile(r.path) && !/^Grade sheet - [^/]*\.pdf$/i.test(r.path));
   const rx = list.length >= 2 && [SRC_CANVAS, SRC_MOODLE].find(x => list.every(r => x.test(r.path)));
   const gcl = rx ? null : srcClassroom(list);

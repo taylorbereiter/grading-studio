@@ -119,6 +119,7 @@ async function sortOut(got, { lib, assignment, cls, sort }) {
   if (got.raw.some(r => r.zip)) { const flat = unzipped(got.raw); if (!await marked(flat)) { got.raw = flat; return {}; } }
   const all = got.raw, id = await marked(all);
   if (!id) return {};
+  for (const r of all) if (r.now) r.path = r.now;   // kept under garbled names and not marked: read properly this time
   const old = state().keptMeta.has(id) ? id : null, papers = all.filter(r => !E.houseFile(r.path));
   // One student's own folder, opened to what is in it: their name is the folder's, and it goes back on
   const whose = k => (k.names && k.names.length ? whoIs(got.from, k.names.map(n => person(n, k.info && k.info[n]))).sure : false);

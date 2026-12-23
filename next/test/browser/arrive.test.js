@@ -145,6 +145,29 @@ test('a newer copy of papers marked under their file names keeps those names, an
   assert.equal(said, 'Test feedback');
   assert.deepEqual(errors, []); await ctx.close();
 });
+test('papers marked while an older ZIP’s Chinese names still came out garbled open again with their marks', async () => {
+  const { p, ctx, errors } = await open('class/c1/work', '[data-bring-for="i9"]', seedOf({ names: [] }));
+  // 王小明 and 林大生 in Big5, as Windows in Taiwan writes them, and as they used to be read
+  const old = [[0xA4, 0xFD, 0xA4, 0x70, 0xA9, 0xFA], [0xAA, 0x4C, 0xA4, 0x6A, 0xA5, 0xCD]].map(b => Buffer.from(b)), bad = old.map(b => b.toString('latin1'));
+  await bring(p, zip(Object.fromEntries(bad.map((n, i) => [n + '/essay.pdf', P[NAMES[i]]])))); await opened(p);
+  const first = await state(p); assert.deepEqual(Object.keys(first.s).sort(), [...bad].sort());
+  await p.waitForSelector('.mk-cmt:not([disabled])'); await p.type('.mk-cmt', 'Test feedback'); await p.evaluate(() => window.__mark.saved());
+  await p.goto(srv.url + 'blank'); await p.goto(srv.url + 'next/#/class/c1/work');
+  // the same ZIP as it really is: the names as Big5 bytes, not marked as anything
+  const f = zip({ 'AAAAAA/essay.pdf': P[NAMES[0]], 'BBBBBB/essay.pdf': P[NAMES[1]] }), z = fs.readFileSync(f);
+  ['AAAAAA/', 'BBBBBB/'].forEach((n, i) => { for (let k = z.indexOf(n); k >= 0; k = z.indexOf(n, k + 1)) old[i].copy(z, k); }); fs.writeFileSync(f, z);
+  await bring(p, f, { from: '[data-again-for="i9"]', item: 'A newer copy, as files' });
+  await opened(p);
+  const b = await p.evaluate(() => ({ id: window.__mark.state().batch.id, said: window.__mark.state().batch.students.map(s => s.grade.comment || '').filter(Boolean) }));
+  assert.equal(b.id, first.id, 'the same papers'); assert.deepEqual(b.said, ['Test feedback']);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+test('files named exactly as the students stay as they are, and nothing is asked', async () => {
+  const { p, ctx, errors } = await open('class/c1/work', '[data-bring-for="i9"]');
+  await bring(p, zip(each(n => n + '.pdf'))); await opened(p);
+  assert.deepEqual((await state(p)).s, Object.fromEntries(NAMES.map(n => [n, [n + '.pdf']])));
+  assert.deepEqual(errors, []); await ctx.close();
+});
 test('a newer copy whose folders need no sorting still goes under the names the first copy was filed under', async () => {
   const { p, ctx, errors } = await open('class/c1/work', '[data-bring-for="i9"]');
   // the first copy needed sorting (a folder around it), so its marks are under the roster names; the second is folders with a number before each name

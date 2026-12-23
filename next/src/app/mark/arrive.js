@@ -56,7 +56,8 @@ const VERSION = /^(version|attempt|submission|versión|versão|版本)\s*\d+$/i;
 // Returns { depth, groups, sets, asIs }:
 //   groups  one per student folder (or per loose file): { label, files: [index], i, sure, who } with i the place in names, -1 when unknown
 //   sets    the assignments found, when one folder holds several: [{ name, n, files: [index], handed }]; else []
-//   asIs    the folders are the students already, just as they stand: nothing needs to be put anywhere else
+//   asIs    the folders are the students already, just as they stand, or each loose file is named exactly as one student: nothing needs
+//           to be put anywhere else, and the papers are known again as the same ones on her other device
 export function plan(paths, names, info) {
   const people = names.map(n => person(n, info && info[n])), memo = new Map();
   const who = s => { if (!memo.has(s)) memo.set(s, whoIs(s, people)); return memo.get(s); };
@@ -103,7 +104,8 @@ export function plan(paths, names, info) {
     if (sets.length < 2 && !byFile) sets = setsAt(r => r.dirs[depth + 1]);
     if (sets.length < 2) sets = [];
   }
-  const asIs = !byFile && depth === 0 && !sets.length && rows.every(r => r.dirs.length) && list.every(g => g.sure) && new Set(rows.map(r => r.dirs[0])).size === list.length;
+  const asIs = (!byFile && depth === 0 && !sets.length && rows.every(r => r.dirs.length) && list.every(g => g.sure) && new Set(rows.map(r => r.dirs[0])).size === list.length)
+    || (byFile && !deep && list.every(g => g.sure && g.files.length === 1 && stem(rows[g.files[0]].file).normalize('NFC') === String(names[g.i]).normalize('NFC')));
   return { depth, groups: list, sets, asIs, found: new Set(list.filter(g => g.sure).map(g => g.i)).size };
 }
 

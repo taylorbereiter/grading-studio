@@ -160,6 +160,8 @@ test('Home: A folder from Google Drive… with the papers selected straight away
   await p.evaluate(two => { window.__picks.length = 0; window.__picks.push(two); }, TWO);
   await p.click('[data-hbring]'); await menu(p);
   await menuPick(p, 'A folder from Google Drive');
+  // her class knows both names, so she is asked which of its assignments these are for
+  await p.waitForSelector('[data-arrive] [data-arcard]', { timeout: 60000 }); await p.click('[data-argo]');
   await opened(p);
   assert.equal(await p.evaluate(() => window.__pickerSeen.length), 2, 'no second chooser when the papers were picked');
   assert.deepEqual(await keys(p), ['Aria Testwell', 'Bram Sample']);

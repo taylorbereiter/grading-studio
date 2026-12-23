@@ -7,7 +7,8 @@ const fs = require('fs'), path = require('path'), http = require('http');
 const { launch } = require('./helpers/chrome');
 const { ROOT, builtHtml, openApp, openZip, goTo, score, settle, setTool, drag, catchDownloads, closeBox, pick } = require('./helpers/app');
 const { standardFiles, zipOf } = require('./helpers/fixtures');
-const { gradingSeed } = require('./helpers/steady');
+// (the pages here run on today's clock, so the seed's term goes on past today)
+const gradingSeed = () => { const s = require('./helpers/steady').gradingSeed(), lib = JSON.parse(s.ls['gs.lib']); lib.book.terms[0].end = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10); s.ls['gs.lib'] = JSON.stringify(lib); return s; };
 const { ibSeed } = require('./helpers/ibseed');
 const { langFile } = require('./helpers/serve');
 const BASE = require('./helpers/base');   // the current app's pages: classic/ since the switch
