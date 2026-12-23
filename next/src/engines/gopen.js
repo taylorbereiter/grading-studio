@@ -1,6 +1,6 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
-import { batch, cur, setup, lib, pages, tr, keptMeta, saveSoon, pdfjsLib, PDFLib, fflate, workerReady, heicLoad, toast, groupJust, store, kdo, kget, idbDo, pickedUpNew, groupNoteRefresh, SCALE12, rowTop, rowsMax, rowScaleOf, setupOver, maxPoints, gradeOf, creditSay, fmtNum, noScore, ibSetup } from './gcore.js';
+import { batch, cur, setup, lib, pages, once, tr, keptMeta, saveSoon, pdfjsLib, PDFLib, fflate, workerReady, heicLoad, toast, groupJust, store, kdo, kget, idbDo, pickedUpNew, groupNoteRefresh, SCALE12, rowTop, rowsMax, rowScaleOf, setupOver, maxPoints, gradeOf, creditSay, fmtNum, noScore, ibSetup } from './gcore.js';
 import { nameFold, rosterMatch, batchClass, WORD_RX, one } from './ganon.js';
 import { rotOf, skewOf, draw, stampHidden } from './gpaint.js';
 import { viewable, fileByPath, lostPages, tnHasG } from './gdraw.js';
@@ -461,7 +461,12 @@ function goneNow(st, f) {
 }
 // src/app/word.js
 async function keepEdit(st, f) {
-  try { await kdo('edits', 'readwrite', o => o.put({ data: f.data, orig: f.orig || null, t: f.edited }, batch.id + '|' + f.path)); saveSoon(); return true; }
+  const key = batch.id + '|' + f.path;   // before any wait: the papers may close while the browser's storage opens
+  try {
+    // sent off at once (commit), so it lands even as the page closes
+    await kdo('edits', 'readwrite', o => { const r = o.put({ data: f.data, orig: f.orig || null, t: f.edited }, key); if (o.transaction.commit) o.transaction.commit(); return r; });
+    saveSoon(); return true;
+  }
   catch { toast('This browser couldn’t keep your edit. Download the file to keep it.'); }
 }
 // src/app/word.js

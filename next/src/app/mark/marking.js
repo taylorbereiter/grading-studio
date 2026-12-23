@@ -47,7 +47,7 @@ export const commit = () => K.commitEditors();
 let stepping = false;
 const entries = [];
 // a setting may not show where it is, so its step is named for what comes back (src/app/paper.js swapStep: "Undone: lighting")
-const WHAT = { lighting: 'mark.l_title', setup: 'mark.su_title', 'marked as returned': 'mark.r_marked', 'marked as not returned': 'mark.r_unmarked', 'typed notes': 'mark.tn_title', 'rescan flag': 'mark.rs_title', 'video turn': 'mark.v_turn', clips: 'mark.cl_menu' };
+const WHAT = { lighting: 'mark.l_title', setup: 'mark.su_title', 'marked as returned': 'mark.r_marked', 'marked as not returned': 'mark.r_unmarked', 'typed notes': 'mark.tn_title', 'rescan flag': 'mark.rs_title', 'video turn': 'mark.v_turn', clips: 'mark.cl_menu', comment: 'mark.comment' };
 const LABEL = u => (WHAT[u.what] ? t(WHAT[u.what]) : u.grade ? t('mark.step_score') : u.file || u.group ? t('mark.step_marks') : t('mark.step_change'));
 function steps() {
   const a = [];
@@ -64,10 +64,11 @@ function steps() {
   };
   return a;
 }
-export const undo = () => undoList.undo();
+// A box still being typed in is finished first, so its own step is the one taken back and the two lists stay in step.
+export const undo = () => { K.commitEditors(); return undoList.undo(); };
 // This screen's entries in the app's list, in the order they were made (mark/change.js impForget takes some out with their steps).
 export const ownSteps = () => entries;
-export const redo = () => undoList.redo();
+export const redo = () => { K.commitEditors(); return undoList.redo(); };
 export const deleteSelected = () => { K.deleteSelected(); tell(); };
 
 // The right-click menu (src/stamps.js openStampMenu): which page and spot it is for, while it is open. The menu is drawn by the
@@ -263,6 +264,7 @@ function reach(pg) {
 // The hooks: called by the lifted code when it would, in the current app, redraw a panel, open an editor or say something.
 // The page closing or reloading with a save still waiting (or a box still being typed in): saved at once, as the current app does.
 function onLeave() {
+  for (const f of [...flushers]) f();   // a Word paper's typing or shaded boxes, waiting out their pause
   if (!saveT && saveState !== 'saving' && !state().activeEditor) return;
   leaving = true;
   try { K.commitEditors(); clearTimeout(saveT); saveT = null; K.saveNow(true); }

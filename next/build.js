@@ -392,7 +392,7 @@ export const tnRngSet = r => { tnRng = r; };
     // ticked, comments named Teacher added and taken off, and the file written back; the screen around it is the new app's
     'openWord', 'wordBytes', 'renderWord', 'wApplyPara', 'wToggle', 'wShadeCell', 'CELL_COLORS', 'wordScore', 'wordCanPdf',
     'wCommentAdd', 'wCommentDrop', 'wCommentSet', 'wCommentEls', 'wCommentText', 'wCommentMap', 'wPickWords', 'wId',
-    'wComments', 'wCommentsKeep', 'wSplitSpan', 'wNotesPaint',
+    'wComments', 'wCommentsKeep', 'wSplitSpan', 'wNotesPaint', 'wCommentState', 'wCommentPut',
     // scoring on her own Word rubric (src/app/wordrubric.js): the boxes read as a rubric, the score they give, the Total line written in
     'rubricModel', 'rubricScore', 'isShaded', 'RUB_HL', 'fillTotalBlank', 'wordLineHers', 'rubricToGrade', 'wordScoreGone', 'scaleDiffers',
     'wordTabOn', 'tryOfFile', 'liftStatus', 'ownGrade', 'hasOwnScore', 'wordFound', 'wordTableRead', 'readKey', 'rubricKey',

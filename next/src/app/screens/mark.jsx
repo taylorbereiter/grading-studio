@@ -581,7 +581,8 @@ export default function MarkScreen({ route, classes }) {
         release = setOpenWork(r.batch, saveOpen, unlock); setW(r);
         const k = wantKey.current, at = k ? r.batch.students.findIndex(st => st.key === k) : -1; wantKey.current = null;
         const n = at >= 0 ? at : Math.min(r.cur || 0, r.batch.students.length - 1); setCur(n); if (at >= 0) use({ cur: at }); }, e => { unlock?.(); if (e.name !== 'NotKept') console.error(e); if (live) setErr(e); });   // papers not kept here: the page says so, nothing went wrong
-    return () => { live = false; seam.ready = false; if (!release) unlock?.(); else release().catch(e => { if (!(e instanceof UnsavedPaper)) console.error(e); }); };
+    // a comment or text box still being typed in is part of what is saved on the way out
+    return () => { if (MK) MK.M.commit(); live = false; seam.ready = false; if (!release) unlock?.(); else release().catch(e => { if (!(e instanceof UnsavedPaper)) console.error(e); }); };
   }, [id, again]);
   // other windows: their saves come in when she comes back here, a download forgotten there closes here (mark/windows.js)
   useEffect(() => watchWindows({

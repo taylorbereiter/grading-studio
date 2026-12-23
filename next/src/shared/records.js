@@ -17,6 +17,7 @@ export function idbStore(side, db, store) {
     entries: range => idb.entries(db, store, range),
     put: (v, k) => idb.put(db, store, v, k),
     del: k => idb.del(db, store, k),
+    ready: () => idb.readyPut(db, store),
   };
 }
 export function localKey(side, key) {
