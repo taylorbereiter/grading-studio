@@ -3,7 +3,7 @@
 import { batch, cur, setup, pages, once, saveSoon, toast, renderList, renderGrade, openStudent, groupJust, groupNoteRefresh, groupBandRefresh, rowTop, maxPoints, gradeOf, creditSay, fmtNum, noScore, ibSetup } from './gcore.js';
 import { shownName, one } from './ganon.js';
 import { draw, stampHidden } from './gpaint.js';
-import { viewable, tnHasG, tnMine } from './gdraw.js';
+import { viewable, tryOfFile, tnHasG, tnMine } from './gdraw.js';
 import { gradeSnap, changed, touchGrade, groupOf } from './gmark.js';
 
 // src/app/panels.js
@@ -58,12 +58,6 @@ function stampSoon(st) {
     if (st === batch.students[cur]) for (const pg of pages) draw(pg);
     saveSoon();
   }, 0);
-}
-// src/grades.js
-function tryOfFile(st, f) {
-  const ts = st && st.grade && st.grade.tries; if (!ts || !ts.length || !f) return 0;
-  const i = ts.findIndex(t => (t.files || []).includes(f.path));
-  return i < 0 ? 0 : i + 1;
 }
 // src/groups.js
 function groupMates(st) { const g = groupOf(st); return g ? g.k.filter(k => k !== st.key).map(k => batch.students.find(s => s.key === k)).filter(Boolean) : []; }

@@ -8,7 +8,7 @@ import { meGrade, useLib } from '../../engines/gways.js';
 import { useStore } from '../../engines/gstore.js';
 import { prefs } from '../../students/prefs.js';
 import { library, gradingSetup, meta } from '../../students/index.js';
-import { keepPapers, saveLibrary, saveWork, bringBack, markNewer } from '../../students/write.js';
+import { keepPapers, saveLibrary, saveWork, bringBack, markNewer, noPapers } from '../../students/write.js';
 import * as K from './carry.js';
 import { plan, place, likelySet, likelyClass, whoIs, person } from './arrive.js';
 import { PARTS } from '../router.js';
@@ -191,6 +191,7 @@ export async function openKept(id, { question, onStep } = {}) {
   if (!raw.length) throw new NotKept(id);
   const { students } = await studentsOf(raw);
   const r = await assemble({ raw, label, students, lib, assignment: E.cardOfKept(id), question });
+  if (r) noPapers(r.batch).catch(e => console.error(e));
   // work just carried over from an older copy says so once, as the download opens (carrySay)
   if (r && carriedNow === id) { r.carried = true; carriedNow = null; }
   return r;

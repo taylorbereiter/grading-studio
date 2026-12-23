@@ -2,7 +2,7 @@
 /* eslint-disable */
 export * from './ganon.js';
 export * from './gpaint.js';
-import { batch, setup, pages, pdfjsLib, PDFLib } from './gcore.js';
+import { batch, setup, pages, pdfjsLib, PDFLib, tryGrade, noScore } from './gcore.js';
 import { WORD_RX, one } from './ganon.js';
 import { measureCtx, rotOf, vpRot, LIGHT0, lightPgKey, pageLitDefault, impHas } from './gpaint.js';
 
@@ -32,7 +32,23 @@ function docIn(st, d) {
   if (docAdded(st, d)) return true;   // a file you added goes back unless you leave it out
   const read = d.pages.every(([path]) => { const f = fileByPath(st, path); return f && f.kami !== undefined; });
   if (!read) return true;
-  return docMarked(st, d) || tnOut(st) || !batchHasMarks();
+  return docMarked(st, d) || tnOut(st) || !batchHasMarks() || quietDoc(st, d);
+}
+// src/app/files.js
+function gradeSaid(st, tn) {
+  const g = tn ? (st.grade.tries || [])[tn - 1] : st.grade; if (!g) return false;
+  if (String(g.comment || '').trim() || (setup.mode === 'rubric' && setup.criteria.some((_, i) => (g.rubric || [])[i] != null))) return true;
+  if (tn) return g.total != null;
+  const r = noScore(st) ? null : tryGrade(st);
+  return tnOut(st) || (!!r && r.total != null && !r.partial);
+}
+// src/app/files.js
+const saidTry = st => { const n = (st.grade.tries || []).length; return gradeSaid(st, 0) ? 0 : n && gradeSaid(st, n) ? n : -1; };
+// src/app/files.js
+function quietDoc(st, d) {
+  const n = saidTry(st); if (n < 0) return false;
+  const first = x => x.pages[0] || [], own = layoutOf(st).filter(x => (docAuto(st, x) || docIn(st, x)) && x.pages.some(([path]) => { const f = fileByPath(st, path); return f && !f.virtual; }) && tryOfFile(st, fileByPath(st, first(x)[0])) === n);
+  return !!own.length && first(own[0])[0] === first(d)[0] && first(own[0])[1] === first(d)[1] && !own.some(x => docMarked(st, x) || docAdded(st, x) || tnOut(st));
 }
 // src/app/files.js
 const docAuto = (st, d) => d.out == null && !(d.file && st.inc && st.inc[d.file] != null);
@@ -133,6 +149,12 @@ function groupLines(items) {
   }
   return segs;
 }
+// src/grades.js
+function tryOfFile(st, f) {
+  const ts = st && st.grade && st.grade.tries; if (!ts || !ts.length || !f) return 0;
+  const i = ts.findIndex(t => (t.files || []).includes(f.path));
+  return i < 0 ? 0 : i + 1;
+}
 // src/carryover.js
 const lostPages = f => f && f.numPages ? Object.keys(f.marks).map(Number).filter(p => p >= f.numPages && f.marks[p].length) : [];
 // src/imported.js
@@ -179,4 +201,4 @@ const tnBackOn = () => setup.tnBack !== false;
 // src/typednotes.js
 function tnOut(st) { return tnBackOn() && tnHas(st); }
 export { loadLines, viewBytes, fileSeq, layoutOf, docIn, docAuto, fileByPath, viewable, defaultLayout, seqSig, setPageLit, lightAuto, lightKey, setPageOwnL };
-export { lostPages, tnHasG, docMarked, docAdded, tnMine, tnOut, madeFromWord, tnHas, tnHidden, tnBackOn, textItems, HL_WORD_RX };
+export { tryOfFile, lostPages, tnHasG, docMarked, gradeSaid, saidTry, quietDoc, fileMarked, docAdded, tnMine, tnOut, madeFromWord, tnHas, tnHidden, tnBackOn, textItems, HL_WORD_RX };

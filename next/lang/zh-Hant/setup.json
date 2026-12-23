@@ -330,9 +330,10 @@
   "other": "來自 {n} 位學生,各在自己的資料夾,可以發還。"
  },
  "setup.r_skipped": {
-  "one": "{n} 位學生沒有任何批註,所以不包含在內。",
-  "other": "{n} 位學生沒有任何批註,所以不包含在內。"
+  "one": "{n} 位學生沒有分數、評語或批註，所以不包含在內：{names}。",
+  "other": "{n} 位學生沒有分數、評語或批註，所以不包含在內：{names}。"
  },
+ "setup.r_names_more": "{names} 和另外 {n} 位",
  "setup.r_left": {
   "one": "你排除的 {n} 個檔案不在其中。",
   "other": "你排除的 {n} 個檔案不在其中。"
@@ -359,8 +360,8 @@
   "other": "完成。ZIP 中有 {n} 個檔案。"
  },
  "setup.r_done_dir": {
-  "one": "完成。已將 {n} 個檔案儲存到「{dir}」。",
-  "other": "完成。已將 {n} 個檔案儲存到「{dir}」。"
+  "one": "完成。已將 {n} 個檔案儲存到「{dir}」裡的資料夾「{folder}」。",
+  "other": "完成。已將 {n} 個檔案儲存到「{dir}」裡的資料夾「{folder}」。"
  },
  "setup.r_none": "沒有可以匯出的內容。",
  "setup.r_failed": {
@@ -405,6 +406,7 @@
  "setup.r_one_none": "請先在「批改」分頁開啟一位學生的作業。",
  "setup.r_one_nothing": "{name} 的作業還沒有批改。批改後再匯出。",
  "setup.r_one_saved": "已儲存「{name}」。",
+ "setup.r_one_anon": "已儲存 {name} 的檔案。",
  "setup.r_one_zip": {
   "one": "已將這位學生的 {n} 個檔案存成一個 ZIP。",
   "other": "已將這位學生的 {n} 個檔案存成一個 ZIP。"
@@ -420,7 +422,6 @@
  "setup.k_xc": "加分",
  "setup.s_typed": "只有成績",
  "setup.s_none": "還沒有學生檔案",
- "setup.s_returned": "已發還",
  "setup.s_ready": "可以發還",
  "setup.s_feedback": "回饋進行中",
  "setup.s_scoring": "評分進行中",
@@ -1166,6 +1167,10 @@
   "other": "{n} 位學生提早拿回"
  },
  "setup.w_back_on": "{d} 已發還",
+ "setup.w_not_scored": {
+  "one": "{n} 位尚未評分",
+  "other": "{n} 位尚未評分"
+ },
  "setup.w_brought": "{d} 匯入的作業",
  "setup.w_kept_not": "作業不在這個瀏覽器中",
  "setup.w_grades": "成績",

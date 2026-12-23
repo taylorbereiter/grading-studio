@@ -330,9 +330,10 @@
   "other": "来自 {n} 位学生,各在自己的文件夹,可以发回。"
  },
  "setup.r_skipped": {
-  "one": "{n} 位学生没有任何批注,所以不包含在内。",
-  "other": "{n} 位学生没有任何批注,所以不包含在内。"
+  "one": "{n} 位学生没有分数、评语或批注，所以不包含在内：{names}。",
+  "other": "{n} 位学生没有分数、评语或批注，所以不包含在内：{names}。"
  },
+ "setup.r_names_more": "{names} 和另外 {n} 名",
  "setup.r_left": {
   "one": "你排除的 {n} 个文件不在其中。",
   "other": "你排除的 {n} 个文件不在其中。"
@@ -359,8 +360,8 @@
   "other": "完成。ZIP 中有 {n} 个文件。"
  },
  "setup.r_done_dir": {
-  "one": "完成。已将 {n} 个文件保存到“{dir}”。",
-  "other": "完成。已将 {n} 个文件保存到“{dir}”。"
+  "one": "完成。已将 {n} 个文件保存到“{dir}”里的文件夹“{folder}”。",
+  "other": "完成。已将 {n} 个文件保存到“{dir}”里的文件夹“{folder}”。"
  },
  "setup.r_none": "没有可以导出的内容。",
  "setup.r_failed": {
@@ -405,6 +406,7 @@
  "setup.r_one_none": "请先在“批改”标签页打开一名学生的作业。",
  "setup.r_one_nothing": "{name} 的作业还没有批改。批改后再导出。",
  "setup.r_one_saved": "已保存“{name}”。",
+ "setup.r_one_anon": "已保存 {name} 的文件。",
  "setup.r_one_zip": {
   "one": "已将这名学生的 {n} 个文件保存为一个 ZIP。",
   "other": "已将这名学生的 {n} 个文件保存为一个 ZIP。"
@@ -420,7 +422,6 @@
  "setup.k_xc": "加分",
  "setup.s_typed": "只有成绩",
  "setup.s_none": "还没有学生文件",
- "setup.s_returned": "已发回",
  "setup.s_ready": "可以发回",
  "setup.s_feedback": "反馈进行中",
  "setup.s_scoring": "评分进行中",
@@ -1166,6 +1167,10 @@
   "other": "{n} 名学生提前拿回"
  },
  "setup.w_back_on": "{d} 已发回",
+ "setup.w_not_scored": {
+  "one": "{n} 名尚未评分",
+  "other": "{n} 名尚未评分"
+ },
  "setup.w_brought": "{d} 导入的作业",
  "setup.w_kept_not": "作业不在这个浏览器中",
  "setup.w_grades": "成绩",

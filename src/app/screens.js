@@ -130,17 +130,18 @@ function showScreen(r) {
 }
 // How far along a kept download is, in the same words everywhere: on Home, on a class page and in the sidebar's counts.
 // A formative activity (feedback only) counts the students whose feedback is complete, never scores.
+const keptOf = m => Math.max(0, (m.n || 0) - (m.off || 0) - (m.none || 0));   // none: roster names with no paper and nothing said about them
 function keptState(m) {
   const it = typeof cardOfKept === 'function' ? cardOfKept(m.id) : null, fm = !!it && it.type === 'fm';
-  const of = Math.max(0, (m.n || 0) - (m.off || 0)), done = Math.min(of, (fm ? m.fb : m.scored) || 0), left = of - done, began = done || (!fm && m.partial);
+  const of = keptOf(m), done = Math.min(of, (fm ? m.fb : m.scored) || 0), left = of - done, began = done || (!fm && m.partial);
   const back = !!keptBack(m), sent = back ? of : Math.min(of, m.sent || 0);
-  return { of, done, left, fm, sent, word: fm ? 'feedback complete' : 'scored', pct: of ? Math.round(done / of * 100) : 0, label: !of ? '' : !left ? (back ? 'Returned' : 'Ready to return') : began ? (fm ? 'Giving feedback' : 'Scoring') : 'Not started', cls: !of ? '' : !left ? (back ? 'ret' : 'ok') : began ? 'on' : '' };
+  return { of, done, left, fm, sent, word: fm ? 'feedback complete' : 'scored', pct: of ? Math.round(done / of * 100) : 0, label: !of ? '' : back ? 'Returned' : !left ? 'Ready to return' : began ? (fm ? 'Giving feedback' : 'Scoring') : 'Not started', cls: !of ? '' : back ? 'ret' : !left ? 'ok' : began ? 'on' : '' };
 }
 // When the work went back: the day she marked it returned, or the day the last student got theirs when everyone got theirs early. 0 if not.
 // A download alone is never returned (m.ret, from before, is never read).
 function keptBack(m) {
   if (m.back) return m.back;
-  const of = Math.max(0, (m.n || 0) - (m.off || 0));
+  const of = keptOf(m);
   return of && (m.sent || 0) >= of ? m.sentT || m.t : 0;
 }
 // "12 of 20 scored", or "12 of 20 feedback complete" on a formative activity.

@@ -67,9 +67,10 @@ function labelCovers(items, cover) {
 // opts, for the check and the ZIP: { common, own, parts } from shareOpts. With it, what comes right after a Name label is always covered, and a lone word that's
 // only a classmate's name by its letters (typed small, or on many papers of the class, like a word from the task) isn't.
 // Off unless she turns on finding names in Settings (11/11: it covered too many words that weren't names), so only her own boxes cover.
+// opts.find looks anyway: a file that promises no names (No names, anchor papers).
 async function autoCovers(page, vp, rx, xf, opts) {
   const out = [];
-  if (!rx || !nameFindOn()) return out;
+  if (!rx || !(nameFindOn() || (opts && opts.find))) return out;
   const tc = await page.getTextContent();
   const cover = (it, from, n, tall) => {
     const tx = pdfjsLib.Util.transform(vp.transform, it.transform), fh = Math.hypot(tx[2], tx[3]) || 10, run = Math.hypot(tx[0], tx[1]) || 1;

@@ -1,9 +1,9 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
-import { batch, cur, setup, lib, pages, once, tr, keptMeta, saveSoon, pdfjsLib, PDFLib, fflate, workerReady, heicLoad, toast, groupJust, store, kdo, kget, idbDo, pickedUpNew, groupNoteRefresh, SCALE12, rowTop, rowsMax, rowScaleOf, setupOver, maxPoints, gradeOf, creditSay, fmtNum, noScore, ibSetup } from './gcore.js';
+import { batch, cur, setup, lib, pages, tr, keptMeta, saveSoon, pdfjsLib, PDFLib, fflate, workerReady, heicLoad, toast, groupJust, store, kdo, kget, idbDo, pickedUpNew, groupNoteRefresh, SCALE12, rowTop, rowsMax, rowScaleOf, setupOver, maxPoints, gradeOf, creditSay, fmtNum, noScore, ibSetup } from './gcore.js';
 import { nameFold, rosterMatch, batchClass, WORD_RX, one } from './ganon.js';
 import { rotOf, skewOf, draw, stampHidden } from './gpaint.js';
-import { viewable, fileByPath, lostPages, tnHasG } from './gdraw.js';
+import { viewable, fileByPath, tryOfFile, lostPages, tnHasG } from './gdraw.js';
 
 // src/app/start.js
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
@@ -14,11 +14,7 @@ const junk = p => /(^|\/)(__MACOSX|\.)/.test(p);
 // src/app/open.js
 const houseFile = p => /(^|\/)(Thumbs\.db|ehthumbs\.db|desktop\.ini|~\$[^/]*)$/i.test(p);
 // src/app/open.js
-const zipUtf = n => { try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(n, c => c.charCodeAt(0))); } catch { return n; } };
-// src/app/open.js
-const plainZip = n => !/[\u0080-\u00ff]/.test(n) || /[^\u0000-\u00ff]/.test(n);
-// src/app/open.js
-const DOS_LETTERS = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑ', CJK = '\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Hiragana}\\p{Script=Katakana}';
+const DOS_LETTERS = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑ';
 // src/app/open.js
 function zipCodes() {
   let at = ''; try { at = navigator.language + ' ' + Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {}
@@ -27,17 +23,12 @@ function zipCodes() {
 }
 // src/app/open.js
 function zipName(n) {
-  if (plainZip(n)) return n;
-  const u = zipUtf(n); if (u !== n) return u;
-  const b = Uint8Array.from(n, c => c.charCodeAt(0)), some = new RegExp('[' + CJK + ']', 'u'), inWord = new RegExp('\\p{Script=Latin}[' + CJK + '](?![' + CJK + '])', 'u');
-  for (const code of zipCodes()) { try { const s = new TextDecoder(code, { fatal: true }).decode(b); if (some.test(s) && !inWord.test(s) && !/[\uE000-\uF8FF]/.test(s)) return s; } catch {} }
+  if (!/[\u0080-\u00ff]/.test(n) || /[^\u0000-\u00ff]/.test(n)) return n;
+  const b = Uint8Array.from(n, c => c.charCodeAt(0));
+  for (const code of ['utf-8', ...zipCodes()]) {
+    try { const s = new TextDecoder(code, { fatal: true }).decode(b); if (code === 'utf-8' || /[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(s) && !/[\uE000-\uF8FF]/.test(s)) return s; } catch {}
+  }
   return n.replace(/[\u0080-\u00a5]/g, c => DOS_LETTERS[c.charCodeAt(0) - 0x80] || c);
-}
-// src/app/open.js
-function zipMarks(d) {
-  const v = new DataView(d.buffer, d.byteOffset, d.byteLength), out = []; let e = d.length - 22; while (e > 0 && v.getUint32(e, true) !== 0x06054b50) e--;
-  for (let at = v.getUint32(e + 16, true); at + 46 <= d.length && v.getUint32(at, true) === 0x02014b50; at += 46 + v.getUint16(at + 28, true) + v.getUint16(at + 30, true) + v.getUint16(at + 32, true)) out.push(!!(v.getUint16(at + 8, true) & 2048));
-  return out;
 }
 // src/app/open.js
 let zipSkipped = 0;
@@ -45,21 +36,19 @@ let zipSkipped = 0;
 const zipLost = () => zipSkipped;   // read by the new app (next/src/app/mark/open.js)
 // src/app/open.js
 function unzipInto(data, prefix, raw, depth) {
-  const marks = zipMarks(data), sure = new Set(); let at = 0;
-  const un0 = fflate.unzipSync(data, { filter: f => { if (marks[at++] !== false) sure.add(f.name); if (junk(f.name.replace(/\\/g, '/')) || /[\\/]$/.test(f.name)) return false; if (f.compression !== 0 && f.compression !== 8) { zipSkipped++; return false; } return true; } });
+  const un0 = fflate.unzipSync(data, { filter: f => { if (junk(f.name.replace(/\\/g, '/')) || /[\\/]$/.test(f.name)) return false; if (f.compression !== 0 && f.compression !== 8) { zipSkipped++; return false; } return true; } });
   // Some Windows tools (and PowerShell) write the folders in a ZIP with \ between them, where every other one writes /.
-  const names = Object.keys(un0), back = names.length > 0 && names.every(k => !k.includes('/')), un = {}, once = {};
-  for (const k of names) { const before = plainZip(k) ? k : zipUtf(k), n = sure.has(k) ? before : zipName(k), q = back ? n.replace(/\\/g, '/') : n; un[q] = un0[k]; if (q !== before) once[q] = before; }
+  const names = Object.keys(un0), back = names.length > 0 && names.every(k => !k.includes('/')), un = {};
+  for (const k of names) { const n = zipName(k); un[back ? n.replace(/\\/g, '/') : n] = un0[k]; }
   const inner = Object.keys(un);
   // Drive and ManageBac often wrap everything in one top folder; drop that layer.
   const tops = new Set(inner.map(p => p.split('/')[0]));
   const strip = tops.size === 1 && inner.every(p => p.includes('/')) && (new Set(inner.map(p => p.split('/')[1])).size > 1 || inner.every(p => p.split('/').length > 2) || prefix);
-  const under = p => prefix + (strip && p.includes('/') ? p.split('/').slice(1).join('/') : p);
   for (const p of inner) {
-    const q = under(p);
+    const q = prefix + (strip ? p.split('/').slice(1).join('/') : p);
     // a ZIP inside the ZIP (for example one per student) opens as that student's folder
     if (/\.zip$/i.test(q) && depth < 2) { try { unzipInto(un[p], q.replace(/\.zip$/i, '') + '/', raw, depth + 1); continue; } catch {} }
-    raw.push({ path: q, data: un[p], ...(once[p] && { was: under(once[p]) }) });   // was: how this name was read before, for work saved under it
+    raw.push({ path: q, data: un[p] });
   }
 }
 // src/app/open.js
@@ -116,44 +105,19 @@ const studentOf = path => srcWho.get(path) || plainStudent(path);
 // src/app/open.js
 async function srcRead(raw) {
   srcWho = new Map();
-  // Names from an older ZIP that used to come out garbled: work saved under them then is found, and keeps them.
-  if (raw.some(r => r.was)) {
-    const id = batchIdOf(raw.map(r => ({ ...r, path: r.was || r.path })));
-    if (store.get(id, null) || keptMeta.has(id) || await kget('work', id)) for (const r of raw) if (r.was) { r.now = r.path; r.path = r.was; delete r.was; }   // now: for the new app, which sorts unmarked papers again
-  }
   const list = raw.filter(r => !houseFile(r.path) && !/^Grade sheet - [^/]*\.pdf$/i.test(r.path));
   const rx = list.length >= 2 && [SRC_CANVAS, SRC_MOODLE].find(x => list.every(r => x.test(r.path)));
   const gcl = rx ? null : srcClassroom(list);
   if (!rx && !gcl) return;
-  const id = batchIdOf(raw), work = newestWork(store.get(id, null), await kget('work', id));   // as it would have opened before
-  let who = gcl;
-  if (rx) {
-    const ids = new Map();   // two students whose names read the same are told apart by their number
-    for (const r of list) { const m = rx.exec(r.path), n = m[1].trim(); if (!ids.has(n)) ids.set(n, new Set()); ids.get(n).add(m[2]); }
-    if (ids.size < 2) return;   // one name for every file is a naming habit (IMG_2026_1110_…), not a class
-    who = new Map();
-    for (const r of raw) { const m = rx.exec(r.path); if (m) who.set(r.path, ids.get(m[1].trim()).size > 1 ? m[1].trim() + ' ' + m[2] : m[1].trim()); }
-  }
-  if (work || keptMeta.has(id)) {
-    // Already here. Under the plain file names only: it stays that way. With one file each the two ways of naming give the same
-    // download, so its work can be under the site's names, or, from before that was so, some under each: srcJoin puts those together.
-    const under = f => list.some(r => srcWorked(work && work.s && work.s[f(r.path)]));
-    if (under(plainStudent) && !under(p => who.get(p))) return;
-    srcWho = who; if (batchIdOf(raw) !== id) srcWho = new Map();
-    return;
-  }
+  const id = batchIdOf(raw);   // as it would have opened before: with work saved that way, it stays that way
+  if (store.get(id, null) || keptMeta.has(id) || await kget('work', id)) return;
+  if (gcl) { srcWho = gcl; return; }
+  const ids = new Map();   // two students whose names read the same are told apart by their number
+  for (const r of list) { const m = rx.exec(r.path), n = m[1].trim(); if (!ids.has(n)) ids.set(n, new Set()); ids.get(n).add(m[2]); }
+  if (ids.size < 2) return;   // one name for every file is a naming habit (IMG_2026_1110_…), not a class
+  const who = new Map();
+  for (const r of raw) { const m = rx.exec(r.path); if (m) who.set(r.path, ids.get(m[1].trim()).size > 1 ? m[1].trim() + ' ' + m[2] : m[1].trim()); }
   srcWho = who;
-}
-// src/app/open.js
-const srcWorked = r => !!r && (gradeHasWork(r.g || {}) || ['f', 'h', 'tr', 'r', 'sk', 'e'].some(k => Object.values(r[k] || {}).some(v => v && (typeof v !== 'object' || (Array.isArray(v) ? v : Object.values(v)).some(x => !Array.isArray(x) || x.length)))));
-// src/app/open.js
-function srcJoin(data) {
-  if (!data || !data.s || !srcWho.size) return data;
-  const to = new Map(); for (const [path, k] of srcWho) { const p = plainStudent(path); if (p !== k && data.s[p] && !srcWorked(data.s[k])) to.set(p, k); }
-  if (!to.size) return data;
-  const s = {}; for (const [k, r] of Object.entries(data.s)) if (!to.has(k)) s[k] = r; for (const [p, k] of to) if (!s[k] || srcWorked(data.s[p])) s[k] = data.s[p];
-  const g = l => l && l.map(x => (x && Array.isArray(x.k) ? { ...x, k: x.k.map(k => to.get(k) || k), ...(x.p && { p: Object.fromEntries(Object.entries(x.p).map(([k, v]) => [to.get(k) || k, v])) }) } : x));
-  return { ...data, s, groups: g(data.groups), groupsOwn: g(data.groupsOwn), ...(data.moved && { moved: Object.fromEntries(Object.entries(data.moved).map(([f, k]) => [f, to.get(k) || k])) }) };
 }
 // src/app/open.js
 function batchIdOf(raw) {
@@ -245,7 +209,7 @@ function hash(s) {
 }
 // src/app/keep.js
 function restore() {
-  const data = srcJoin(newestWork(store.get(batch.id, null), batch.keptWork));
+  const data = newestWork(store.get(batch.id, null), batch.keptWork);
   if (!data) return;
   if (data.carry) batch.carry = data.carry;
   if (data.setup && data.setup.spot) setup.spot = data.setup.spot;
@@ -497,12 +461,7 @@ function goneNow(st, f) {
 }
 // src/app/word.js
 async function keepEdit(st, f) {
-  const key = batch.id + '|' + f.path;   // before any wait: the papers may close while the browser's storage opens
-  try {
-    // sent off at once (commit), so it lands even as the page closes
-    await kdo('edits', 'readwrite', o => { const r = o.put({ data: f.data, orig: f.orig || null, t: f.edited }, key); if (o.transaction.commit) o.transaction.commit(); return r; });
-    saveSoon(); return true;
-  }
+  try { await kdo('edits', 'readwrite', o => o.put({ data: f.data, orig: f.orig || null, t: f.edited }, batch.id + '|' + f.path)); saveSoon(); return true; }
   catch { toast('This browser couldn’t keep your edit. Download the file to keep it.'); }
 }
 // src/app/word.js
@@ -545,12 +504,6 @@ function stampSoon(st) {
     if (st === batch.students[cur]) for (const pg of pages) draw(pg);
     saveSoon();
   }, 0);
-}
-// src/grades.js
-function tryOfFile(st, f) {
-  const ts = st && st.grade && st.grade.tries; if (!ts || !ts.length || !f) return 0;
-  const i = ts.findIndex(t => (t.files || []).includes(f.path));
-  return i < 0 ? 0 : i + 1;
 }
 // src/saving.js
 const newestWork = (a, b) => !a ? b || null : !b ? a : (b.t || 0) > (a.t || 0) ? b : a;
@@ -911,4 +864,4 @@ function ibStampText(st) { return ibTaskLevels(st).filter(x => x[1] != null).map
 // src/phone.js
 const ph = { cols: null, ver: -1, busy: null, lib: null, later: false };
 export { paperGet, srcRead, spellLikeSaved, groupRaw, houseFile, makeFile, batchIdOf, revsBase, restore, rosterSort, loadAdded, loadEdits, applyRubricPage, rubricMissing, loadRefs, photoTurns, natural, newestWork, cardOfKept, findItem, holders, rubricsDiffer, workScored, rubricFitting, junk, unzipInto, zipLost, qmkFor, revsOf, partHashes, batchClass, compareFiles, compareNames, matchLevel, mapBoxes, mapLit, mapPaths, rubricNamed, sameBytes, nfc, carryRoster, lostPages, studentOf, hasGsTail, underId, REF_KEY, isNotes };
-export { SRC_CANVAS, GS_TAIL, syncScoreStamps, boxKey, hasSheet, stampSoon, tryOfFile, canvasJpg, groupFileOf, groupOwn, SRC_MOODLE, hash, realType, moveFileNow, setRot, setSkew, goneNow, gradeHasWork, pv, ibStampText };
+export { GS_TAIL, syncScoreStamps, boxKey, hasSheet, stampSoon, canvasJpg, groupFileOf, groupOwn, hash, realType, moveFileNow, setRot, setSkew, goneNow, gradeHasWork, pv, ibStampText };

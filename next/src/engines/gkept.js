@@ -9,16 +9,18 @@ const holders = () => lib.classes.concat([lib.loose]);
 // src/app/library.js
 const findItem = id => { for (const c of holders()) for (const u of c.units) { const it = u.items.find(x => x.id === id); if (it) return { c, u, it }; } return null; };
 // src/app/screens.js
+const keptOf = m => Math.max(0, (m.n || 0) - (m.off || 0) - (m.none || 0));   // none: roster names with no paper and nothing said about them
+// src/app/screens.js
 function keptState(m) {
   const it = typeof cardOfKept === 'function' ? cardOfKept(m.id) : null, fm = !!it && it.type === 'fm';
-  const of = Math.max(0, (m.n || 0) - (m.off || 0)), done = Math.min(of, (fm ? m.fb : m.scored) || 0), left = of - done, began = done || (!fm && m.partial);
+  const of = keptOf(m), done = Math.min(of, (fm ? m.fb : m.scored) || 0), left = of - done, began = done || (!fm && m.partial);
   const back = !!keptBack(m), sent = back ? of : Math.min(of, m.sent || 0);
-  return { of, done, left, fm, sent, word: fm ? 'feedback complete' : 'scored', pct: of ? Math.round(done / of * 100) : 0, label: !of ? '' : !left ? (back ? 'Returned' : 'Ready to return') : began ? (fm ? 'Giving feedback' : 'Scoring') : 'Not started', cls: !of ? '' : !left ? (back ? 'ret' : 'ok') : began ? 'on' : '' };
+  return { of, done, left, fm, sent, word: fm ? 'feedback complete' : 'scored', pct: of ? Math.round(done / of * 100) : 0, label: !of ? '' : back ? 'Returned' : !left ? 'Ready to return' : began ? (fm ? 'Giving feedback' : 'Scoring') : 'Not started', cls: !of ? '' : back ? 'ret' : !left ? 'ok' : began ? 'on' : '' };
 }
 // src/app/screens.js
 function keptBack(m) {
   if (m.back) return m.back;
-  const of = Math.max(0, (m.n || 0) - (m.off || 0));
+  const of = keptOf(m);
   return of && (m.sent || 0) >= of ? m.sentT || m.t : 0;
 }
 // src/app/kept.js
@@ -45,7 +47,7 @@ function homeGroups() {
 // src/shell.js
 function classLeft(c) {
   let n = 0;
-  for (const u of c.units) for (const it of u.items) { const m = it.batchId && it.type !== 'fm' ? keptMeta.get(it.batchId) : null; if (m) n += keptState(m).left; }
+  for (const u of c.units) for (const it of u.items) { const m = it.batchId && it.type !== 'fm' ? keptMeta.get(it.batchId) : null; if (m && !keptBack(m)) n += keptState(m).left; }   // handed back: nothing waits there
   return n;
 }
 export { keptState, keptBack, cardOfKept, homeGroups, classLeft };

@@ -330,9 +330,10 @@
   "other": "학생 {n}명의 파일이 각자의 폴더에 있어 돌려줄 수 있습니다."
  },
  "setup.r_skipped": {
-  "one": "학생 {n}명은 표시한 것이 없어 빠집니다.",
-  "other": "학생 {n}명은 표시한 것이 없어 빠집니다."
+  "one": "학생 {n}명은 점수, 의견, 표시가 없어 빠집니다: {names}.",
+  "other": "학생 {n}명은 점수, 의견, 표시가 없어 빠집니다: {names}."
  },
+ "setup.r_names_more": "{names} 외 {n}명",
  "setup.r_left": {
   "one": "제외한 파일 {n}개는 들어 있지 않아요.",
   "other": "제외한 파일 {n}개는 들어 있지 않아요."
@@ -359,8 +360,8 @@
   "other": "완료. ZIP에 파일 {n}개가 있어요."
  },
  "setup.r_done_dir": {
-  "one": "완료. 파일 {n}개를 “{dir}”에 저장했어요.",
-  "other": "완료. 파일 {n}개를 “{dir}”에 저장했어요."
+  "one": "완료. 파일 {n}개를 “{dir}” 안의 “{folder}” 폴더에 저장했어요.",
+  "other": "완료. 파일 {n}개를 “{dir}” 안의 “{folder}” 폴더에 저장했어요."
  },
  "setup.r_none": "내보낼 수 있는 것이 없었어요.",
  "setup.r_failed": {
@@ -405,6 +406,7 @@
  "setup.r_one_none": "먼저 채점 탭에서 학생의 제출물을 여세요.",
  "setup.r_one_nothing": "{name} 학생의 제출물은 아직 채점하지 않았어요. 채점한 뒤 내보내세요.",
  "setup.r_one_saved": "“{name}” 저장함.",
+ "setup.r_one_anon": "{name} 파일을 저장했어요.",
  "setup.r_one_zip": {
   "one": "이 학생의 파일 {n}개를 ZIP 하나로 저장했어요.",
   "other": "이 학생의 파일 {n}개를 ZIP 하나로 저장했어요."
@@ -420,7 +422,6 @@
  "setup.k_xc": "추가 점수",
  "setup.s_typed": "성적만",
  "setup.s_none": "아직 제출물 없음",
- "setup.s_returned": "돌려줌",
  "setup.s_ready": "돌려줄 수 있음",
  "setup.s_feedback": "피드백 중",
  "setup.s_scoring": "채점 중",
@@ -1166,6 +1167,10 @@
   "other": "학생 {n}명이 먼저 받았어요"
  },
  "setup.w_back_on": "{d}에 돌려줌",
+ "setup.w_not_scored": {
+  "one": "{n}명 채점 안 됨",
+  "other": "{n}명 채점 안 됨"
+ },
  "setup.w_brought": "{d}에 가져온 제출물",
  "setup.w_kept_not": "제출물이 이 브라우저에 없어요",
  "setup.w_grades": "성적",

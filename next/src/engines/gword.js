@@ -3,6 +3,7 @@
 import { batch, cur, setup, pages, tr, saveSoon, fflate, toast, renderList, gradeMarksChanged, groupJust, store, SCALE12, rowTop, rowsMax, rowScaleOf, maxPoints, percentWith, gradeOf, creditSay, ownGrade, fmtNum, noScore, ibSetup } from './gcore.js';
 import { one } from './ganon.js';
 import { rgb, draw, stampHidden } from './gpaint.js';
+import { tryOfFile } from './gdraw.js';
 
 // src/app/start.js
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -499,12 +500,6 @@ function liftStatus(st) {
   const was = st.grade.status;
   st.grade.status = ''; touchGrade(st);
   toast('No longer marked ' + was);
-}
-// src/grades.js
-function tryOfFile(st, f) {
-  const ts = st && st.grade && st.grade.tries; if (!ts || !ts.length || !f) return 0;
-  const i = ts.findIndex(t => (t.files || []).includes(f.path));
-  return i < 0 ? 0 : i + 1;
 }
 // src/grades.js
 function setWordPoints(st, s) {

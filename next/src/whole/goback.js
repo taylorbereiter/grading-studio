@@ -33,7 +33,7 @@ export async function look(m) {
     const k = await meta.get(id); if (!k || !then) continue;   // forgotten since, or never here: nothing to put it back onto
     const now = await newestWork(id), a = M.revsOf(then), b = M.revsOf(now || { s: {} });
     let n = 0; for (const s of new Set([...Object.keys(a.s), ...Object.keys(b.s)])) if (((a.s[s] || {}).h || '') !== ((b.s[s] || {}).h || '')) n++;
-    rows.push({ id, name: nameOf(id, k), students: n, set: a.set !== b.set, then: M.workCounts(then).scored, now: now ? M.workCounts(now).scored : 0, of: Math.max(0, (k.n || 0) - (k.off || 0)), t: k.t || 0 });
+    rows.push({ id, name: nameOf(id, k), students: n, set: a.set !== b.set, then: M.workCounts(then).scored, now: now ? M.workCounts(now).scored : 0, of: Math.max(0, (k.n || 0) - (k.off || 0) - (k.none || 0)), t: k.t || 0 });
   }
   got = { key: m.src + ':' + (m.name || m.id), ...copy };
   return rows.sort((x, y) => (y.students || y.set ? 1 : 0) - (x.students || x.set ? 1 : 0) || y.t - x.t);

@@ -78,7 +78,7 @@ const LF_LINE = { all: () => t('mark.lf_all'), todo: fm => t(fm ? 'mark.lf_finis
 // The students the list shows, in order: Previous, Next and the arrow keys walk these. The open one always stays.
 // With names hidden, the papers go in the shuffled order (src/app/anon.js anonOrder).
 const shownOrder = (b, lf, cur, fm) => (anonOn() ? anonOrder() : b.students.map((st, i) => i)).filter(i => lf === 'all' || i === cur || LF_MATCH[lf](b.students[i], b, fm));
-const isMarked = st => { const g = gradeOf(st); return !!g.done && !st.gap; };
+const isMarked = st => { const g = gradeOf(st); return !!g.done && (!st.gap || !!st.files.length); };
 
 const useAway = (on, ref, off) => useEffect(() => { if (!on) return; const h = e => { if (ref.current && !ref.current.contains(e.target)) off(); }; document.addEventListener('pointerdown', h, true); return () => document.removeEventListener('pointerdown', h, true); }, [on]);
 function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, fm, onHide, onShuffle }) {

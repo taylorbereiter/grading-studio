@@ -136,6 +136,13 @@ async function paperGet(id) {
 }
 // the papers still going into the browser
 let keepWait = null;
+// The roster names with no paper in this download, kept on its row: like the marking screen, the counts don't wait for them.
+function keptNoPaper(b, m, work) {
+  const np = b.students.filter(st => st.gap && !st.files.length); delete m.np; delete m.none; if (!np.length) return m;
+  m.np = np.map(st => st.key);
+  const none = workCounts(work || { setup, s: Object.fromEntries(np.map(st => [st.key, { g: st.grade }])) }, m.np).none; if (none) m.none = none;
+  return m;
+}
 async function keepPapers(b, label, list, again) {
   try {
     const more = {};
@@ -144,7 +151,7 @@ async function keepPapers(b, label, list, again) {
       more.papers = true; more.size = list.reduce((a, e) => a + (e.data ? e.data.length : 0), 0);
     }
     // only now: a big download takes a while, and she may have saved since
-    const m = { ...(keptMeta.get(b.id) || {}), id: b.id, name: b.name, n: b.students.length, t: Date.now(), asg: b.assignment ? b.assignment.id : (keptMeta.get(b.id) || {}).asg, ...more };
+    const m = { ...(keptMeta.get(b.id) || {}), id: b.id, name: b.name, n: b.students.length, t: Date.now(), asg: b.assignment ? b.assignment.id : (keptMeta.get(b.id) || {}).asg, ...more }; keptNoPaper(b, m);
     await kdo('meta', 'readwrite', o => o.put(m, b.id)); keepOk = true; keptMeta.set(b.id, m);
     folderPapers(b);
     // signed in with Google: new papers go up to her Drive straight away (drive.js, dvUp after the sync), so her phone has them on the way home
@@ -160,7 +167,7 @@ function keepWork(b, data) {
   // the day's count of finished papers starts from where this download stood (src/focus.js)
   if (typeof fcSeen === 'function') fcSeen(b.id);
   // fb is there only while some feedback is complete
-  delete m.fb; delete m.sent; delete m.sentT; delete m.joined; Object.assign(m, workCounts(data));
+  delete m.fb; delete m.sent; delete m.sentT; delete m.joined; Object.assign(m, workCounts(data)); keptNoPaper(b, m, data);
   if (m.joined) m.n = b.students.length - m.joined;   // partners count once
   // ret was set by any export alone: never read again
   delete m.ret; if (!(data.returned && data.returned.ok)) delete m.back;

@@ -324,9 +324,10 @@
   "other": "De {n} élèves, chacun dans son dossier, prêts à être rendus."
  },
  "setup.r_skipped": {
-  "one": "{n} élève n’a aucune annotation, il est donc laissé de côté.",
-  "other": "{n} élèves n’ont aucune annotation, ils sont donc laissés de côté."
+  "one": "{n} élève n’a ni note, ni appréciation, ni annotation, il est donc laissé de côté : {names}.",
+  "other": "{n} élèves n’ont ni note, ni appréciation, ni annotation, ils sont donc laissés de côté : {names}."
  },
+ "setup.r_names_more": "{names} et {n} autres",
  "setup.r_left": {
   "one": "{n} fichier laissé de côté n’y est pas.",
   "other": "{n} fichiers laissés de côté n’y sont pas."
@@ -353,8 +354,8 @@
   "other": "Fait. {n} fichiers dans le ZIP."
  },
  "setup.r_done_dir": {
-  "one": "Fait. {n} fichier enregistré dans « {dir} ».",
-  "other": "Fait. {n} fichiers enregistrés dans « {dir} »."
+  "one": "Fait. {n} fichier enregistré dans « {dir} », dans le dossier « {folder} ».",
+  "other": "Fait. {n} fichiers enregistrés dans « {dir} », dans le dossier « {folder} »."
  },
  "setup.r_none": "Rien n’a pu être exporté.",
  "setup.r_failed": {
@@ -398,6 +399,7 @@
  "setup.r_one_none": "Ouvrez d’abord la copie d’un élève dans l’onglet Corriger.",
  "setup.r_one_nothing": "Rien n’est encore corrigé sur la copie de {name}. Corrigez-la, puis exportez.",
  "setup.r_one_saved": "« {name} » enregistré.",
+ "setup.r_one_anon": "Fichier enregistré pour {name}.",
  "setup.r_one_zip": {
   "one": "{n} fichier de cet élève enregistré dans un ZIP.",
   "other": "{n} fichiers de cet élève enregistrés dans un ZIP."
@@ -413,7 +415,6 @@
  "setup.k_xc": "Points bonus",
  "setup.s_typed": "Notes seulement",
  "setup.s_none": "Pas encore de copies",
- "setup.s_returned": "Rendu",
  "setup.s_ready": "Prêt à rendre",
  "setup.s_feedback": "Commentaires en cours",
  "setup.s_scoring": "Notation en cours",
@@ -1147,6 +1148,10 @@
   "other": "{n} élèves ont reçu la leur en avance"
  },
  "setup.w_back_on": "Rendu le {d}",
+ "setup.w_not_scored": {
+  "one": "{n} non noté",
+  "other": "{n} non notés"
+ },
  "setup.w_brought": "Copies importées le {d}",
  "setup.w_kept_not": "copies absentes de ce navigateur",
  "setup.w_grades": "Notes",
