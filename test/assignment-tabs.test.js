@@ -222,10 +222,10 @@ test('Return: students who got theirs early can be left out of the class return,
   assert.match(await page.$eval('label.xearly', e => e.textContent), /^ Leave out the student who got theirs early$/);
   assert.equal(await page.$eval('#xEarly', e => e.checked), false);   // everyone goes unless she says so
   const who = () => page.evaluate(() => [...new Set(window.__gs.exportPlan(true).map(o => o.st.key))].sort());
-  assert.deepEqual(await who(), ['Aria Testwell', 'Bram Sample']);
+  assert.deepEqual(await who(), ['Aria Testwell', 'Bram Sample', 'Cleo Fixture']);   // Cleo is scored with nothing drawn on her paper: it goes back too
   await page.click('#xEarly'); await page.waitForSelector('#xEarly:checked');
-  assert.deepEqual(await who(), ['Bram Sample']);
-  assert.match(await page.$eval('.xsub', e => e.textContent), /^From 1 student,/);
+  assert.deepEqual(await who(), ['Bram Sample', 'Cleo Fixture']);
+  assert.match(await page.$eval('.xsub', e => e.textContent), /^From 2 students,/);
   await page.click('#xEarly'); await page.waitForSelector('#xEarly:not(:checked)');
   await page.keyboard.press('Escape');
   await classPage(page, 'i1'); await page.waitForSelector('[data-card="i1"] .schip.ret');

@@ -14,3 +14,7 @@ localStorage:gsp.timeCount
 # An assignment's setup (gs.setup, and the setup kept on its gs.lib item) and a saved rubric may gain lowFirst: true
 # when the teacher sets the side pane's Rubric to list the lowest score first. Without it, the highest score is first.
 # Nothing is migrated; older pages ignore the key.
+# A download's row in the list of kept work (grading-studio-keep, meta) may gain np, the roster names with no paper in it, and none, how
+# many of those have nothing said about them, so Home and the class page do not wait for them. Both are worked out again from the papers
+# and the saved work each time the download is opened or saved. Rows without them count as before; older pages ignore them.
+# gs.xkeep, gs.xsheet and gs.xdpi keep the Return tab's student folders, grade sheet and sharpness. Without them: on, on and 150.
