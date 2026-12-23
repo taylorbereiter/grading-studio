@@ -7,7 +7,7 @@ const http = require('http'), fs = require('fs'), os = require('os'), path = req
 const { launch } = require('../../../test/helpers/chrome.js');
 const { plant, appReady, classPage, pick } = require('../../../test/helpers/app.js');
 const { STEADY } = require('../../../test/helpers/steady.js');
-const { bookSeed, holdWorkIndex } = require('./classseed.js');
+const { bookSeed } = require('./classseed.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const onDisk = require('./site-path');
@@ -141,7 +141,8 @@ test('B-005 B-006 B-007 B-010 B-002 B-003: a card\'s name opens it; typed-in pil
   await p.waitForFunction(() => /Also due that week: 1 set, 6 papers/.test((document.querySelector('dialog[open] [data-asg-week]') || {}).textContent || ''), { timeout: 15000 });
   await p.$eval('dialog[open] input[data-asg-due], dialog[open] [data-asg-due] input', e => { e.value = '2027-02-10'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await p.waitForFunction(() => /Nothing else to grade/.test((document.querySelector('dialog[open] [data-asg-week]') || {}).textContent || ''));
-  await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+  await p.keyboard.press('Escape'); await p.waitForSelector('[data-leave]'); await p.click('[data-leave]');   // a date was put in, so it asks
+  await p.waitForFunction(() => !document.querySelector('dialog[open]'));
   // B-010: a unit with assignments asks first; Cancel keeps it, Delete takes it, Undo brings it back
   const u = (await libOf(p)).classes[0].units[0];
   await menu(p, `[data-umenu="${u.id}"]`, '^Delete unit');
@@ -593,16 +594,22 @@ test('B-065: tabbing to Class setup while Missing work is loading keeps focus an
     lib.me = { ...lib.me, tabs: ['missing'] };
     seed.ls['gs.lib'] = JSON.stringify(lib);
     await p.goto(srv.url + 'blank'); await plant(p, seed);
+    // The class's tabs share one book, which this page has already, so what is left to wait for is the tab's own code (class/todo.jsx),
+    // held back from the start, whenever the page asks for it.
+    const outs = Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'dist/meta.json'), 'utf8')).outputs), code = path.basename(outs.find(([, o]) => o.entryPoint === 'next/src/app/class/todo.jsx')[0]);
+    const held = []; let holding = true;
+    p.on('request', r => { if (holding && r.url().includes(code)) held.push(r); else r.continue(); });
+    await p.setRequestInterception(true);
     await p.goto(srv.url + 'next/#/class/c1/work');
     await p.waitForSelector('[id="tab-pin:missing"]');
     await p.waitForSelector('[data-class-setup]');
-    await holdWorkIndex(p);
     await p.click('[id="tab-pin:missing"]');
     await p.waitForSelector('main[data-route="class/c1/todo/missing"] [aria-busy="true"]');
     await p.keyboard.press('Tab');
     const setup = await p.waitForSelector('[data-class-setup]:focus', { timeout: 2000 });
     const top = await p.$eval('main', el => el.scrollTop);
-    await p.evaluate(() => window.releaseWorkIndex());
+    for (let i = 0; i < 100 && !held.length; i++) await new Promise(r => setTimeout(r, 50));
+    assert.ok(held.length, 'the tab is still loading'); holding = false; await Promise.all(held.map(r => r.continue()));
     await p.waitForSelector('main[data-route="class/c1/todo"] [data-mis]');
     const state = await setup.evaluate(el => ({
       setupFocused: document.activeElement === el,
@@ -790,7 +797,7 @@ test('B-903: the Assignments tab she lands on shows the counts filled in at load
   await p.goto(srv.url + 'blank'); await p.goto(srv.url + 'next/#/class/c1/work');
   await p.waitForSelector(`[data-item="${it.id}"]`, { timeout: 60000 });
   await p.waitForFunction((id, now) => document.querySelector(`[data-item="${id}"]`).textContent === now, { timeout: 10000 }, it.id, now);
-  assert.match(now, /4 of 6 left/);
+  assert.match(now, /2 of 6 feedback complete · papers not in this browser/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

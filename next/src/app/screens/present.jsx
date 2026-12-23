@@ -12,7 +12,7 @@
 // drawn underneath both, so its pictures are ready when she gets there.
 import { h, Fragment } from 'preact';
 import { useState, useLayoutEffect, useEffect, useRef } from 'preact/hooks';
-import { IconButton, Button, Icon, Switch, Sheet, Select, TextInput, toast } from '../../ui/index.js';
+import { IconButton, Button, Icon, Switch, Sheet, Select, TextInput, toast, useBack } from '../../ui/index.js';
 import { changeLesson } from '../../planning/lesson-change.js';
 import { latestTaught, saveTaughtNote, waitsForComputer } from '../../planning/taught-in.js';
 import { fullCan } from '../../services/size.js';
@@ -99,7 +99,7 @@ function GotTo({ p, lesson, slot, slide, agenda, onClose }) {
     const old = find(slots[+v]), previous = find(slots[+at]);
     setAt(v);
     if (old) {
-      setSl(String(Math.min(of, old.slide))); setNote(old.note || '');
+      if (old.slide) setSl(String(Math.min(of, old.slide))); setNote(old.note || '');
     } else if (previous && note === previous.note) {
       setNote('');
     }
@@ -156,11 +156,11 @@ function GotTo({ p, lesson, slot, slide, agenda, onClose }) {
 // Where Present begins from the lesson: the slide this class stopped on last time, if it stopped partway (src/planner/present.js
 // prResume).
 function resumeAt(l, slot) {
-  const ts = (l.taught || []).filter(x => !slot || x.classId === slot.classId), x = ts[ts.length - 1];
+  const ts = (l.taught || []).filter(x => x.slide > 0 && (!slot || x.classId === slot.classId)), x = ts[ts.length - 1];
   return x && x.slide < l.slides.length && x.slide < x.of ? x.slide - 1 : 0;
 }
 const TPL_WAIT_MS = 1200;
-export function Session({ p, l, slot, explicitClass, explicitDay, start, onSlide, onClose }) {
+export function Session({ p, l, slot, explicitClass, explicitDay, start, onSlide, onReached, onClose }) {
   engine(p);
   const [tplOk, setTplOk] = useState(() => !tplPending());
   useEffect(() => {
@@ -193,7 +193,7 @@ export function Session({ p, l, slot, explicitClass, explicitDay, start, onSlide
   </div>;
   if (progress) return <GotTo p={p} {...progress} onClose={onClose} />;
   return <Present p={p} l={lesson} slot={selected} start={start ?? resumeAt(lesson, selected)} className={classOf(p, selected?.classId)?.name || ''}
-    onClose={(i, result) => { onSlide(i); if (result) setProgress(result); else onClose(); }} />;
+    onClose={(i, result) => { onSlide(i); if (result) { onReached?.(result); setProgress(result); } else onClose(); }} />;
 }
 
 function Present({ p, l, start = 0, className, slot, onClose }) {
@@ -332,6 +332,7 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
     const ask = slot && slot.date === today() && l.slots?.some(s => sameSlot(s, slot)) && Date.now() - began.current >= 120000;
     onClose(st.current.i, ask ? { lesson: l, slot, slide: far.current + 1, agenda: st.current.agenda } : null);
   }
+  useBack(true, end);
   const s = l.slides[i], cur = items.findIndex((x, j) => !x.lvl && !ticks.has(j)), big = PT.bigOn();
   const chip = tm ? (tm.done ? t('present.up') : mmss(tm.left)) : '', clock = date(now, { hour: 'numeric', minute: '2-digit' });
   const chipLabel = tm ? (tm.done ? t('present.up_clear') : t(tm.paused ? 'present.chip_go' : 'present.chip_pause', { time: mmss(tm.left) })) : '';

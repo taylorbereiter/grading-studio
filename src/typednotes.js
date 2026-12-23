@@ -538,10 +538,17 @@ function tnWrapRuns(ctx, x, face, w) {
   }
   return lines.filter((l, i) => l.length || !i);
 }
+// No names: a name in her notes reads [name], in the formatting its first letter had.
+function tnNoName(x, rx) {
+  if (!rx || scrub(x.s, rx) === x.s) return x;
+  const a = tnBits(x), b = []; let s = '', at = 0;
+  for (const m of x.s.matchAll(rx)) { if (!m[0]) continue; s += x.s.slice(at, m.index) + '[name]'; b.push(...a.slice(at, m.index), ...Array(6).fill(a[m.index])); at = m.index + m[0].length; }
+  return { ...x, s: s + x.s.slice(at), f: tnRuns(b.concat(a.slice(at))) };
+}
 function tnBlocks(ctx, st, W, M) {
   // everything on the page is drawn to the body size: Standard 12 pt, and the headings, indents, spacing and marks with it
   const z = TN_SIZE[tnSizeOf()][0] / 12, zz = n => Math.round(n * z * 10) / 10;
-  const UI = 'Inter, ' + FONT, cw = W - 2 * M, L = tnMine(st, st.grade.tn.l || []).map(tnClean), out = [];
+  const UI = 'Inter, ' + FONT, cw = W - 2 * M, rx = xNoNames() ? coverRx(st) : null, L = tnMine(st, st.grade.tn.l || []).map(tnClean).map(x => tnNoName(x, rx)), out = [];
   const words = { p: tr('Strength'), n: tr('Next step'), q: tr('Question') };
   ctx.font = '600 ' + zz(11) + 'px ' + UI;
   const kinds = L.filter(x => words[x.k] && x.s.trim()), labW = kinds.length ? Math.min(Math.round(cw * 0.3), Math.max(...kinds.map(x => ctx.measureText(TN_K[x.k][1] + ' ' + words[x.k]).width)) + 14) : 0;

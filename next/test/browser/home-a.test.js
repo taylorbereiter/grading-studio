@@ -107,7 +107,7 @@ test('A-071 A-072: each of today’s classes presents its lesson, opens it, or p
   await p.goto(srv.url + 'blank'); await plant(p, s);
   await p.goto(srv.url + 'next/#/home'); await p.waitForSelector('[data-teach]', { timeout: 30000 });
   const day = await p.$$eval('[data-home="teach"] .day li', l => l.map(e => ({ cls: e.querySelector('[data-teach]').dataset.teach, href: e.querySelector('a').hash, label: e.querySelector('a').getAttribute('aria-label'), note: e.querySelector('.tm').textContent })));
-  assert.deepEqual(day.map(d => [d.cls, d.href]), [['B1', '#/lesson/LB/present/B1'], ['A1', '#/class/A1']]);
+  assert.deepEqual(day.map(d => [d.cls, d.href]), [['B1', '#/lesson/LB/present/B1'], ['A1', '#/class/A1/course']]);
   assert.equal(day[0].label, 'Grade 10 Literature: Present'); assert.equal(day[1].label, 'Grade 9 English: Plan it');
   assert.match(day[0].note, /taught to slide 2 of 3/);
   // the class on next presents from its own button too

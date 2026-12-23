@@ -30,7 +30,25 @@ function docIn(st, d) {
   if (docAdded(st, d)) return true;   // a file you added goes back unless you leave it out
   const read = d.pages.every(([path]) => { const f = fileByPath(st, path); return f && f.kami !== undefined; });
   if (!read) return true;
-  return docMarked(st, d) || tnOut(st) || !batchHasMarks();
+  return docMarked(st, d) || tnOut(st) || !batchHasMarks() || quietDoc(st, d);
+}
+// Something to give back that isn't drawn on a page: a finished score, a rubric row, a comment, or typed notes that go back. tn: an
+// earlier try (1 is the first), or 0 for the one in hand.
+function gradeSaid(st, tn) {
+  const g = tn ? (st.grade.tries || [])[tn - 1] : st.grade; if (!g) return false;
+  if (String(g.comment || '').trim() || (setup.mode === 'rubric' && setup.criteria.some((_, i) => (g.rubric || [])[i] != null))) return true;
+  if (tn) return g.total != null;
+  const r = noScore(st) ? null : tryGrade(st);
+  return tnOut(st) || (!!r && r.total != null && !r.partial);
+}
+// The try a graded student's paper goes back for: the one in hand, or the last one graded while a retake waits for its score. -1: nothing to give back.
+const saidTry = st => { const n = (st.grade.tries || []).length; return gradeSaid(st, 0) ? 0 : n && gradeSaid(st, n) ? n : -1; };
+// A student she scored or wrote to without drawing on their paper: their first paper still goes back, with the feedback page in
+// front, so nobody she has graded is left out. True for that one paper; never for one she left out herself.
+function quietDoc(st, d) {
+  const n = saidTry(st); if (n < 0) return false;
+  const first = x => x.pages[0] || [], own = layoutOf(st).filter(x => (docAuto(st, x) || docIn(st, x)) && x.pages.some(([path]) => { const f = fileByPath(st, path); return f && !f.virtual; }) && tryOfFile(st, fileByPath(st, first(x)[0])) === n);
+  return !!own.length && first(own[0])[0] === first(d)[0] && first(own[0])[1] === first(d)[1] && !own.some(x => docMarked(st, x) || docAdded(st, x) || tnOut(st));
 }
 const docAuto = (st, d) => d.out == null && !(d.file && st.inc && st.inc[d.file] != null);
 function setDocIn(st, d, on) {

@@ -15,7 +15,7 @@ import './lines.js';
 import './setup-lines.js';
 import './paper-lines.js';
 import './inout-lines.js';
-import { tryOfFile } from '../../engines/gopen.js';
+import { tryOfFile } from '../../engines/gdraw.js';
 import { shownName, anonOn } from '../../engines/gdraw.js';
 import { fileLabel } from './anonfile.js';
 

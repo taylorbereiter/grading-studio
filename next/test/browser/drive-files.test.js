@@ -295,7 +295,7 @@ test('D-021: Drive\'s mark beside a unit\'s Add files adds the file picked in Dr
   await p.goto(srv.url + 'blank'); await plant(p, seed()); await plantPlan(p);
   const kv = key => p.evaluate(key => new Promise(res => { const r = indexedDB.open('gs-lessons'); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get(key); q.onsuccess = () => { r.result.close(); res(q.result === undefined ? null : JSON.parse(JSON.stringify(q.result))); }; }; }), key);
   const nFiles = async () => ((await kv('units')) || []).reduce((n, u) => n + (u.files || []).length, 0);
-  await p.goto(srv.url + 'next/#/class/c1');
+  await p.goto(srv.url + 'next/#/class/c1/course');
   await p.waitForSelector('[data-focus="unit-add-file"]', { timeout: 60000 });
   const before = await nFiles();
   await p.click('[data-focus="unit-add-shot"]');

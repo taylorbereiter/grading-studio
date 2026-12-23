@@ -307,10 +307,10 @@ test('Back after an arrow-key tab change returns focus to the selected class tab
   try {
     await p.goto(srv.url + 'next/#/class/c1/work'); await p.waitForSelector('[data-newasg]');
     await p.focus('#tab-work'); await p.keyboard.press('ArrowRight');
-    await p.waitForSelector('#tab-people[aria-selected="true"]:focus');
+    await p.waitForSelector('#tab-grades[aria-selected="true"]:focus');
     await p.goBack(); await p.waitForSelector('#tab-work[aria-selected="true"]');
     assert.equal(await p.evaluate(() => document.activeElement.id), 'tab-work');
-    await p.goForward(); await p.waitForSelector('#tab-people[aria-selected="true"]:focus');
+    await p.goForward(); await p.waitForSelector('#tab-grades[aria-selected="true"]:focus');
     assert.deepEqual(p.errors, []);
   } finally { await p.ctx.close(); }
 });

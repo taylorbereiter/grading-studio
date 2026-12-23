@@ -118,7 +118,7 @@ test('an assignment row: early returns shown on the row, and its details say how
   assert.equal(await p.$eval('[data-wdet="i5"] [data-wsay]', e => e.textContent), '3 of 5 scored · 1 partial · 1 missing or excused');
   const more = await p.$eval('[data-wdet="i5"]', e => e.textContent);
   assert.match(more, /2 students got theirs early/);
-  assert.match(more, /aren’t kept in this browser/, 'no papers here, so no ways to the marking steps');
+  assert.match(more, /papers not in this browser/, 'no papers here, so no ways to the marking steps');
   assert.equal(await p.$('[data-wdet="i5"] [data-wgo]'), null);
   // an assignment with no papers yet says so; the details close again
   await p.click('[data-wmore="i9"]');

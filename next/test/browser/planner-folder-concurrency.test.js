@@ -133,7 +133,7 @@ for (const kind of ['lesson', 'unit']) {
     const read = async () => isUnit ? (await h.kvInDb(other, 'units')).find(u => u.id === id) : h.lessonInDb(other, id);
     const value = doc => isUnit ? doc.weeks[0].focus : doc.slides[2].title;
     const revise = doc => { if (isUnit) doc.weeks[0].focus = later; else doc.slides[2].title = later; };
-    await h.open(app, isUnit ? 'class/c1' : 'lesson/' + id + '/edit');
+    await h.open(app, isUnit ? 'class/c1/course' : 'lesson/' + id + '/edit');
     await pauseWrites(app, [file.name]);
     if (isUnit) {
       await app.click('[data-focus="edit-unit"]');

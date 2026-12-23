@@ -11,7 +11,7 @@ function classColor(c) {
 // Papers left to score in a class: its kept downloads, counted the way Home counts them. Formative work has no score to wait for.
 function classLeft(c) {
   let n = 0;
-  for (const u of c.units) for (const it of u.items) { const m = it.batchId && it.type !== 'fm' ? keptMeta.get(it.batchId) : null; if (m) n += keptState(m).left; }
+  for (const u of c.units) for (const it of u.items) { const m = it.batchId && it.type !== 'fm' ? keptMeta.get(it.batchId) : null; if (m && !keptBack(m)) n += keptState(m).left; }   // handed back: nothing waits there
   return n;
 }
 function railRender() {

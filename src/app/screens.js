@@ -130,17 +130,18 @@ function showScreen(r) {
 }
 // How far along a kept download is, in the same words everywhere: on Home, on a class page and in the sidebar's counts.
 // A formative activity (feedback only) counts the students whose feedback is complete, never scores.
+const keptOf = m => Math.max(0, (m.n || 0) - (m.off || 0) - (m.none || 0));   // none: roster names with no paper and nothing said about them
 function keptState(m) {
   const it = typeof cardOfKept === 'function' ? cardOfKept(m.id) : null, fm = !!it && it.type === 'fm';
-  const of = Math.max(0, (m.n || 0) - (m.off || 0)), done = Math.min(of, (fm ? m.fb : m.scored) || 0), left = of - done, began = done || (!fm && m.partial);
+  const of = keptOf(m), done = Math.min(of, (fm ? m.fb : m.scored) || 0), left = of - done, began = done || (!fm && m.partial);
   const back = !!keptBack(m), sent = back ? of : Math.min(of, m.sent || 0);
-  return { of, done, left, fm, sent, word: fm ? 'feedback complete' : 'scored', pct: of ? Math.round(done / of * 100) : 0, label: !of ? '' : !left ? (back ? 'Returned' : 'Ready to return') : began ? (fm ? 'Giving feedback' : 'Scoring') : 'Not started', cls: !of ? '' : !left ? (back ? 'ret' : 'ok') : began ? 'on' : '' };
+  return { of, done, left, fm, sent, word: fm ? 'feedback complete' : 'scored', pct: of ? Math.round(done / of * 100) : 0, label: !of ? '' : back ? 'Returned' : !left ? 'Ready to return' : began ? (fm ? 'Giving feedback' : 'Scoring') : 'Not started', cls: !of ? '' : back ? 'ret' : !left ? 'ok' : began ? 'on' : '' };
 }
 // When the work went back: the day she marked it returned, or the day the last student got theirs when everyone got theirs early. 0 if not.
 // A download alone is never returned (m.ret, from before, is never read).
 function keptBack(m) {
   if (m.back) return m.back;
-  const of = Math.max(0, (m.n || 0) - (m.off || 0));
+  const of = keptOf(m);
   return of && (m.sent || 0) >= of ? m.sentT || m.t : 0;
 }
 // "12 of 20 scored", or "12 of 20 feedback complete" on a formative activity.
@@ -454,16 +455,30 @@ function shareRubric(a) {
 // Class lists: pasted from a spreadsheet, or a .csv / .txt file. A student ID column (numbers) and an email column are kept
 // beside the name as the student's details (see people.js), and never become part of the name.
 const EMAIL_RX = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
-function parseRosterRows(text) {
-  const out = [];
+// was: the names already on this roster (scores and details are kept under them). A line that is one of them stays exactly as it is,
+// and the same student written "Testwell, Aria" keeps the spelling the roster has. Anyone new is written "Aria Testwell", unless this
+// roster is kept family name first.
+function parseRosterRows(text, was) {
+  const out = [], have = new Set(was || []), commas = [...have].some(n => /,/.test(n)), pick = (list, d) => list.find(n => have.has(n)) || d;
+  const turn = n => { const m = n.match(/^([^,]+),\s*([^,]+)$/); if (!m || /^(jr|sr|i{2,3}|iv)\.?$/i.test(m[2])) return n; const a = m[1].trim(), b = m[2].trim(), c = a + ', ' + b, f = b + ' ' + a; return pick([n, c, a + ' ' + b, f], commas ? c : f); };
+  let head = null, idAt = -1, wide = 0, notId = [];
   for (const line of text.split(/\r?\n/)) {
-    const all = line.split(/\t|,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c => c.replace(/^"|"$/g, '').trim()).filter(Boolean);
-    // a header row
-    if (all.some(c => /^(e-?mail( address)?|student id|student number|id)$/i.test(c))) continue;
-    const cells = all.filter(c => !/^\d[\d\s-]*$/.test(c) && !EMAIL_RX.test(c));
-    if (!cells.length || /^(name|student|students|first|last|first name|last name|student name)$/i.test(cells[0])) continue;
-    const id = all.find(c => /^\d[\d\s-]*$/.test(c)), email = all.find(c => EMAIL_RX.test(c));
-    out.push({ name: cells.slice(0, 2).join(cells.length > 1 && !/,/.test(cells[0]) ? ' ' : ', '), id: id ? id.replace(/\s+/g, '') : '', email: email || '' });
+    if (have.has(line.trim())) { out.push({ name: line.trim(), id: '', email: '' }); continue; }
+    const tab = /\t/.test(line), parts = line.split(tab ? /\t/ : /,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c => c.trim().replace(/^"|"$/g, '').trim()), all = parts.filter(Boolean);
+    const num = c => /^\d[\d\s-]*$/.test(c), cells = all.filter(c => !num(c) && !EMAIL_RX.test(c)), at = rx => parts.findIndex(c => rx.test(c));
+    // a header row; names are read by their headings (first and last in columns of their own, whichever comes first), and so is the ID
+    if (all.some(c => /^(e-?mail( address)?|student id|student number|id|(full |student )?name)$/i.test(c)) || (cells.length && /^((first|last|given|family)( name)?|surname|name|students?|student name)(\s*,\s*(first|last|given|family)( name)?)?$/i.test(cells[0]))) {
+      const f = at(/^(first|given)( name)?$/i), l = at(/^((last|family)( name)?|surname)$/i), n = at(/^((full |student )?name|students?)$/i);
+      head = f >= 0 && l >= 0 ? [f, l] : n >= 0 ? [n] : []; idAt = at(/^(student )?(id|number)$/i); wide = parts.length;
+      notId = parts.map(c => /^(no\.?|nr\.?|#|row|order|grade|year|class|section|homeroom)$/i.test(c)); continue;
+    }
+    if (!cells.length) continue;
+    // under headings, a number in another column ("No.", 1 to 30) isn't an ID
+    const own = head && parts.length === wide, got = own && head.map(i => parts[i]).filter(Boolean), [a, b] = cells;
+    const id = own && idAt >= 0 ? (num(parts[idAt]) ? parts[idAt] : '') : parts.find((c, i) => num(c) && !(own && notId[i])), email = all.find(c => EMAIL_RX.test(c));
+    const name = got && got.length > 1 ? pick([got.join(' '), got[1] + ' ' + got[0]], got.join(' ')) : got && got.length ? turn(got[0])
+      : have.has(a) || !b ? turn(a) : /,/.test(a) ? turn(a) : !tab && /^[^,"]+,\s+\S/.test(line.trim()) && !/\d/.test(b) ? turn(a + ', ' + b) : pick([a + ' ' + b, b + ' ' + a, a + ', ' + b, b + ', ' + a], a + ' ' + b);
+    out.push({ name, id: id ? id.replace(/\s+/g, '') : '', email: email || '' });
   }
   return out;
 }
@@ -495,7 +510,7 @@ function editClass(ci) {
     '<button class="btn sm" data-up>Upload a list (.csv or .txt)…</button><input type="file" id="cFile" accept=".csv,.txt,text/csv,text/plain" hidden>' +
     '<p class="muted" style="font-size:13px">Kept in this browser.' + (ci < 0 ? ' <button class="link" data-gcopen>Coming from Google Classroom? Bring the class over…</button>' : '') + '</p></div>' +
     '<div class="bf">' + (ci >= 0 ? '<button class="btn" data-del style="margin-right:auto">Delete</button>' : '') + '<button class="btn" data-cancel>Cancel</button><button class="btn primary" data-ok>Save</button></div>', true, 'lg');
-  $('#cFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; const rows = parseRosterRows(await f.text()); $('#cNames').value = rows.map(r => r.name).join('\n'); upRows = rows; e.target.value = ''; };
+  $('#cFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; const rows = parseRosterRows(await f.text(), c.names); $('#cNames').value = rows.map(r => r.name).join('\n'); upRows = rows; e.target.value = ''; };
   $('#dlgBox').onclick = async e => {
     if (e.target.closest('[data-up]')) return $('#cFile').click();
     if (e.target.closest('[data-cancel]')) return closeDlg();
@@ -507,7 +522,7 @@ function editClass(ci) {
     if (e.target.closest('[data-ok]')) {
       const name = $('#cName').value.trim(); if (!name) { $('#cName').focus(); return; }
       const mb = mbUrl($('#cMb').value); if ($('#cMb').value.trim() && !mb) { toast('That ' + sysLink() + ' link isn’t a web address'); $('#cMb').focus(); return; }
-      c.name = name; const rows = parseRosterRows($('#cNames').value).map(r => ({ ...(upRows.find(u => u.name === r.name) || {}), ...r, id: r.id || (upRows.find(u => u.name === r.name) || {}).id || '', email: r.email || (upRows.find(u => u.name === r.name) || {}).email || '' })), was = c.names, wasInfo = c.info; c.names = rows.map(r => r.name); keepInfo(c, was, rows); keepAtt(c, was, wasInfo);
+      c.name = name; const rows = parseRosterRows($('#cNames').value, c.names.concat(upRows.map(u => u.name))).map(r => ({ ...(upRows.find(u => u.name === r.name) || {}), ...r, id: r.id || (upRows.find(u => u.name === r.name) || {}).id || '', email: r.email || (upRows.find(u => u.name === r.name) || {}).email || '' })), was = c.names, wasInfo = c.info; c.names = rows.map(r => r.name); keepInfo(c, was, rows); keepAtt(c, was, wasInfo);
       if (mb) c.mb = mb; else delete c.mb; mbRemember(name, mb);
       if (ci < 0) { Object.assign(c, classNewWay()); lib.classes.push(c); }
       saveLib(); closeDlg(); renderLib();

@@ -249,14 +249,15 @@ dialog.sheet.wide{width:min(840px,calc(100vw - 16px))}
 .sheet>header h2,.dlg>header h2{font-size:var(--t4);font-weight:600;letter-spacing:-.01em;flex:1;min-width:0}
 .sheet>.body{padding:18px 22px;overflow:auto;flex:1}
 .sheet>footer,.dlg>footer{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line);background:var(--s2)}
-dialog.dlg{width:min(440px,calc(100vw - 32px));border-radius:var(--r4);margin:13vh auto auto;animation:popin var(--d2) var(--spring) both}
+/* backwards, not both: a transform held after the animation makes the box the frame its toasts are placed in, over its own words and buttons */
+dialog.dlg{width:min(440px,calc(100vw - 32px));border-radius:var(--r4);margin:13vh auto auto;animation:popin var(--d2) var(--spring) backwards}
 .dlg>header{border-bottom:0;padding-bottom:4px}
 .dlg>.body{padding:6px 22px 18px;color:var(--ink2);font-size:var(--t3);max-height:calc(84vh - 120px);overflow:auto}
 .dlg>footer{border-top:0;background:transparent;padding:0 16px 16px}
 dialog.dlg[open]{display:flex;flex-direction:column;max-height:calc(87vh - 16px)}.dlg>.body{overflow:auto;min-height:0}
 
 /* command bar */
-dialog.cmd{width:min(600px,calc(100vw - 24px));border-radius:var(--r4);margin:13vh auto auto;animation:popin var(--d2) var(--spring) both}
+dialog.cmd{width:min(600px,calc(100vw - 24px));border-radius:var(--r4);margin:13vh auto auto;animation:popin var(--d2) var(--spring) backwards}
 .cmd .q{display:flex;align-items:center;gap:12px;padding:0 16px;height:54px;border-bottom:1px solid var(--line)}
 .cmd .q .i{color:var(--g600)}
 .cmd .q input{flex:1;border:0;font-size:var(--t4);background:transparent;outline:none;min-width:0}
@@ -366,6 +367,12 @@ dialog.cmd{width:min(600px,calc(100vw - 24px));border-radius:var(--r4);margin:13
   /* Small text fields cause Safari to zoom the page as they receive focus. */
   input:not([type=range],[type=checkbox],[type=radio],[type=file],[type=color]),textarea,select,[contenteditable=true]{
     font-size:max(16px,var(--t3))!important}
+  /* Room for a finger on the small controls. The computer keeps its own sizes. */
+  .btn,.seg button,dialog .seg button,.chip,.sw[role=switch]{min-height:40px}
+  .btn.icon{min-width:40px}
+  :is(a,button).link{padding-block:10px}
+  /* A link inside a sentence keeps the lines together. The extra room is only where a press counts. */
+  p :is(a,button).link{margin-block:-7px}
 }
 @media (max-width:1023px) and (max-height:430px){
   :is(.dlg,.sheet)>header,:is(.dlg,.sheet)>footer{padding-block:6px}

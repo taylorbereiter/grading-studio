@@ -136,7 +136,7 @@
  "class.new_term": "Zeitraum {n}",
  "class.new_unit_1": "Einheit 1 (neu)",
  "class.new_unit_typed": "Eine neue Einheit: Eingetragen",
- "class.not_a_score": "Das ist kein Ergebnis, daher blieb die Zelle unverändert.",
+ "class.not_a_score": "Das ist kein Ergebnis, daher blieb alles unverändert. Geben Sie 18, 18+2, m (fehlt), e (entschuldigt) oder l (verspätet) ein.",
  "class.out_of_l": "Von",
  "class.over": "Noten über 100 % zulassen",
  "class.paste_bad": {
@@ -150,7 +150,6 @@
   "one": "Ein Ergebnis eingefügt.",
   "other": "{n} Ergebnisse eingefügt."
  },
- "class.pasted_check": "Eingefügt. Prüfen Sie sie unten.",
  "class.pct_grade": "Anteil an der Note in Prozent",
  "class.percent": "Prozent",
  "class.points": "Punkte",
@@ -543,7 +542,6 @@
  "class.ph_no_scores": "noch keine Ergebnisse",
  "class.ph_out_of": "Von wie vielen Punkten? Leer lassen, um Prozente einzutragen.",
  "class.ph_go": "Starten",
- "class.ph_max": "Von {n}",
  "class.ph_done": "{n} von {of} erledigt",
  "class.ph_tap_fb": "Tippen Sie auf eine Person, wenn ihre Rückmeldung vollständig ist",
  "class.ph_saved": "Wird beim Tippen gespeichert",
@@ -552,10 +550,13 @@
  "class.ph_on_paper": "Auf der Arbeit bewertet",
  "class.ph_more_for": "Mehr für {name}",
  "class.ph_clear": "Löschen",
- "class.att_p": "Präsentieren",
+ "class.att_p": "Anwesend",
  "class.att_l": "Verspätet",
  "class.att_a": "Abwesend, Grund unbekannt",
  "class.att_e": "Abwesend, entschuldigt",
+ "class.att_sp": "Da",
+ "class.att_sl": "V",
+ "class.att_sa": "Ab",
  "class.att_n_p": "{n} anwesend",
  "class.att_n_l": "{n} verspätet",
  "class.att_n_a": "{n} abwesend, Grund unbekannt",
@@ -1481,5 +1482,35 @@
  "class.ph_notkept": "Die Arbeiten dazu sind nicht in diesem Browser gespeichert. Öffnen Sie sie am Computer.",
  "class.ph_elsewhere": "{name} lässt sich am Computer öffnen.",
  "class.ph_page": "Seite {n}",
- "class.ph_cant": "Diese Arbeit konnte nicht angezeigt werden."
+ "class.ph_cant": "Diese Arbeit konnte nicht angezeigt werden.",
+ "class.rn_q": "Ist {now} dieselbe Person wie {was}?",
+ "class.rn_say": "Wenn ja, geht alles, was für {was} gespeichert ist (Ergebnisse, Notizen, Anwesenheit, Sitzplatz), auf den neuen Namen über.",
+ "class.rn_same": "Dieselbe Person",
+ "class.rn_diff": "Eine andere Person",
+ "class.roster_saved": "Klassenliste gespeichert.",
+ "class.roster_read": {
+  "one": "{n} Name gelesen. IDs: {ids}. E-Mails: {mails}.",
+  "other": "{n} Namen gelesen. IDs: {ids}. E-Mails: {mails}."
+ },
+ "class.no_names": "In dieser Datei wurden keine Namen gefunden, daher blieb die Liste unverändert.",
+ "class.paste_read": "{n} von {total} gelesen.",
+ "class.paste_none": "Kein Ergebnis gelesen für {names}, daher blieb dort alles unverändert.",
+ "class.paste_count": "{n} Ergebnisse für {total} Lernende. Prüfen Sie die letzten.",
+ "class.over_max": "{name} hat {n} von {max}.",
+ "class.make_pct": "In {n} % ändern",
+ "class.rounded": "Auf {n} gerundet. Ergebnisse gehen in halben Punkten.",
+ "class.rounded_n": {
+  "one": "{n} Ergebnis wurde auf den nächsten halben Punkt gerundet.",
+  "other": "{n} Ergebnisse wurden auf den nächsten halben Punkt gerundet."
+ },
+ "class.fm_kept": "Formative Arbeiten dienen nur der Rückmeldung. Die Ergebnisse bleiben erhalten, zählen aber nicht.",
+ "class.outside_n": {
+  "one": "„{name}“ liegt in keinem Zeitraum und zählt daher noch nicht.",
+  "other": "{n} Aufgaben liegen in keinem Zeitraum und zählen daher noch nicht."
+ },
+ "class.count_in_term": "In {term} zählen",
+ "class.from_paper": "Dieses Ergebnis stammt aus der bewerteten Arbeit.",
+ "class.open_papers": "Arbeiten öffnen",
+ "class.move_say": "Die Ergebnisse bleiben in {name} und sind beim Zurückverschieben wieder da.",
+ "class.move_bring": "Eingetippte Ergebnisse für Aufgaben mitnehmen, die beide Klassen haben"
 }

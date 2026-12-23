@@ -60,7 +60,7 @@ test('a concurrent disk-only unit edit retains both versions and dated teacher n
     incoming.weeks[0].focus = 'Independent disk focus'; incoming.weeks[0].notes = 'Distinct note from the file';
     incoming.notebook = ''; incoming.files = [];
     const externalText = JSON.stringify(incoming, null, 2);
-    await h.open(app, 'class/c1');
+    await h.open(app, 'class/c1/course');
     await app.evaluate(name => {
       const open = FileSystemFileHandle.prototype.createWritable;
       FileSystemFileHandle.prototype.createWritable = async function (...args) {

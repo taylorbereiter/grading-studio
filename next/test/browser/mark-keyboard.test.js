@@ -94,6 +94,8 @@ test('a keyboard run: from opening the papers to the next student with the keybo
   await ctx.close();
 });
 
+// The notes above the paper that she closes once: what opened, and papers not linked to an assignment yet.
+const shutNotes = async p => { for (const x of ['[data-repx]', '[data-lnx]']) if (await p.$(x)) { await p.click(x); await p.waitForFunction(s => !document.querySelector(s), {}, x); } };
 // The papers of two made-up students, opened on the new marking screen at a width; the page, once the paper and the tools are drawn.
 async function openMark(ctx, errors, width = 1440, keepNote = false, papers = null) {
   const m = await page(ctx, errors);
@@ -107,13 +109,13 @@ async function openMark(ctx, errors, width = 1440, keepNote = false, papers = nu
   await p.waitForFunction(() => window.__mark && window.__mark.ready && window.__mark.read && window.__mark.state().cur === 0, { timeout: 60000 });
   await p.waitForSelector('[data-light]', { timeout: 30000 });
   // the one-time note on what opened: closed first, as she would (keepNote: left, to see where it sits)
-  if (!keepNote && await p.$('[data-repx]')) { await p.click('[data-repx]'); await p.waitForFunction(() => !document.querySelector('[data-repx]')); }
+  if (!keepNote) await shutNotes(p);
   return p;
 }
 // Things to press on the screen at rest, counted the stage 4 way (next/tools/mark-shots.js pressable): each Tab stop shown in the
 // window (a set of choices that the arrow keys move inside is one stop, menus and notes left out), with the student rows as one, and
 // the one-time note on what opened closed first.
-const presses = async p => { if (await p.$('[data-repx]')) { await p.click('[data-repx]'); await p.waitForFunction(() => !document.querySelector('[data-repx]')); }
+const presses = async p => { await shutNotes(p);
   await p.mouse.move(1, 1); await new Promise(r => setTimeout(r, 300));   // the mouse off the paper, as mark-shots leaves it
   return p.evaluate(() => {
     const W = innerWidth, H = innerHeight;

@@ -12,14 +12,6 @@
  "update.getting_n": "Préparation de la version {v}… {n} fichiers sur {of}",
  "update.newest": "Vous avez la version la plus récente, {v}.",
  "update.failed": "Impossible de vérifier pour l’instant : la nouvelle version n’est pas arrivée en entier. Réessayez dans quelques minutes.",
- "settings.classes": "Classes et périodes",
- "settings.grading": "Notation et barèmes",
- "settings.marking": "Correction",
- "settings.focus": "Concentration et objectifs",
- "settings.ai": "Travailler avec l’IA",
- "settings.saving": "Enregistrement et synchronisation",
- "settings.display": "Affichage",
- "settings.about": "À propos et mises à jour",
  "settings.about_page": "Tout peut être modifié plus tard.",
  "settings.theme_about": "Les couleurs seulement. La mise en page et les commandes restent les mêmes. Minuit est le thème sombre.",
  "settings.install_h": "Installer comme application",
@@ -29,6 +21,5 @@
  "settings.lang_miss": "{name} n’a pas pu être chargé pour l’instant : cette visite est en anglais. La langue revient d’elle-même la prochaine fois que vous ouvrez l’application avec internet.",
  "update.opens_in": "Sur cet appareil, Grading Studio ouvre",
  "update.opens_new": "Nouvelle version",
- "update.opens_previous": "Version précédente",
  "update.opens_text": "Les deux utilisent le même travail enregistré. Vous pouvez revenir en arrière à tout moment."
 }

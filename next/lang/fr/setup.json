@@ -203,7 +203,7 @@
  "setup.sg_pts_pen": "Comme les ✗",
  "setup.sg_pts_credit": "Selon la réussite",
  "setup.sg_pts_credit_say": "Complet : 2/2 · partiel : 1/2 · aucun : 0/2. Les totaux et les tampons de note restent rouges.",
- "setup.sg_unit_h": "Ma configuration",
+ "setup.sg_unit_h": "Outil de plan de séquence",
  "setup.sg_unit_label": "Nom de votre outil de plan de séquence",
  "setup.sg_unit_about": "Le mot du lien vers le plan de chaque séquence, par exemple le nom de l’outil de planification de votre établissement. Juste du texte à l’écran : rien n’y est connecté.",
  "setup.sg_unit_done": "Les liens de plan de séquence affichent maintenant {name}.",
@@ -324,9 +324,10 @@
   "other": "De {n} élèves, chacun dans son dossier, prêts à être rendus."
  },
  "setup.r_skipped": {
-  "one": "{n} élève n’a aucune annotation, il est donc laissé de côté.",
-  "other": "{n} élèves n’ont aucune annotation, ils sont donc laissés de côté."
+  "one": "{n} élève n’a ni note, ni appréciation, ni annotation, il est donc laissé de côté : {names}.",
+  "other": "{n} élèves n’ont ni note, ni appréciation, ni annotation, ils sont donc laissés de côté : {names}."
  },
+ "setup.r_names_more": "{names} et {n} autres",
  "setup.r_left": {
   "one": "{n} fichier laissé de côté n’y est pas.",
   "other": "{n} fichiers laissés de côté n’y sont pas."
@@ -353,8 +354,8 @@
   "other": "Fait. {n} fichiers dans le ZIP."
  },
  "setup.r_done_dir": {
-  "one": "Fait. {n} fichier enregistré dans « {dir} ».",
-  "other": "Fait. {n} fichiers enregistrés dans « {dir} »."
+  "one": "Fait. {n} fichier enregistré dans « {dir} », dans le dossier « {folder} ».",
+  "other": "Fait. {n} fichiers enregistrés dans « {dir} », dans le dossier « {folder} »."
  },
  "setup.r_none": "Rien n’a pu être exporté.",
  "setup.r_failed": {
@@ -398,6 +399,7 @@
  "setup.r_one_none": "Ouvrez d’abord la copie d’un élève dans l’onglet Corriger.",
  "setup.r_one_nothing": "Rien n’est encore corrigé sur la copie de {name}. Corrigez-la, puis exportez.",
  "setup.r_one_saved": "« {name} » enregistré.",
+ "setup.r_one_anon": "Fichier enregistré pour {name}.",
  "setup.r_one_zip": {
   "one": "{n} fichier de cet élève enregistré dans un ZIP.",
   "other": "{n} fichiers de cet élève enregistrés dans un ZIP."
@@ -413,7 +415,6 @@
  "setup.k_xc": "Points bonus",
  "setup.s_typed": "Notes seulement",
  "setup.s_none": "Pas encore de copies",
- "setup.s_returned": "Rendu",
  "setup.s_ready": "Prêt à rendre",
  "setup.s_feedback": "Commentaires en cours",
  "setup.s_scoring": "Notation en cours",
@@ -472,6 +473,7 @@
  "setup.op_click": "Cliquez sur un nom pour y aller.",
  "setup.op_cant": "Impossible d’ouvrir ({n})",
  "setup.op_nothing": "Rien rendu ({n})",
+ "setup.op_zip_who": "Aucune copie de ces élèves ici, mais elles sont peut-être dans ce ZIP :",
  "setup.op_odd": "Semble anormal ({n})",
  "setup.op_files": {
   "one": "{n} fichier",
@@ -1147,8 +1149,12 @@
   "other": "{n} élèves ont reçu la leur en avance"
  },
  "setup.w_back_on": "Rendu le {d}",
+ "setup.w_not_scored": {
+  "one": "{n} non noté",
+  "other": "{n} non notés"
+ },
  "setup.w_brought": "Copies importées le {d}",
- "setup.w_kept_not": "Les copies ne sont pas gardées dans ce navigateur",
+ "setup.w_kept_not": "copies absentes de ce navigateur",
  "setup.w_grades": "Notes",
  "setup.w_insights": "Analyse",
  "setup.w_return": "Rendre",
@@ -1299,5 +1305,6 @@
   "one": "1 fichier n’a pas été ajouté : {names}",
   "other": "{n} fichiers n’ont pas été ajoutés : {names}"
  },
- "setup.w_late_add": "Ajouter des copies en retard…"
+ "setup.w_late_add": "Ajouter des copies en retard…",
+ "setup.w_bring_back": "Réimporter les copies"
 }

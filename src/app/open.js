@@ -291,7 +291,13 @@ const GS_TAIL = '%GradingStudio-editable';
 const hasGsTail = d => !!d && d.length > 64 && new TextDecoder().decode(d.subarray(d.length - 64)).includes(GS_TAIL);
 // A file can lose that last line when it's opened and saved again in another app, or passed through some uploads. Its attached
 // files usually stay, and a file attached to a PDF always has "/EmbeddedFile" in plain text, so that's looked for too.
-const hasAttached = d => !!d && d.length > 64 && new TextDecoder('latin1').decode(d).includes('/EmbeddedFile');
+// The bytes themselves are searched: making a whole class of scans into text first took longer than opening them.
+const ATTACHED = [...'/EmbeddedFile'].map(c => c.charCodeAt(0));
+function hasAttached(d) {
+  if (!d || d.length <= 64) return false;
+  for (let i = d.indexOf(ATTACHED[0]); i >= 0; i = d.indexOf(ATTACHED[0], i + 1)) if (ATTACHED.every((c, k) => d[i + k] === c)) return true;
+  return false;
+}
 const gsExportLike = d => hasGsTail(d) || hasAttached(d);
 // Marks read from a file could say anything, so only ones that can be drawn come in. One bad mark would stop that student's page drawing.
 const markFits = m => !!m && typeof m === 'object' && ['pen', 'hl', 'text', 'check', 'oval', 'note', 'stamp'].includes(m.t) && (m.t !== 'stamp' || (typeof m.k === 'string' && isFinite(m.x) && isFinite(m.y))) && (m.t !== 'pen' || Array.isArray(m.pts)) && (m.t !== 'text' || typeof m.text === 'string') && (m.t !== 'note' || (typeof m.text === 'string' && /^#[0-9a-f]{6}$/i.test(m.color))) && (m.t !== 'hl' || Array.isArray(m.pts) || Array.isArray(m.rects) || m.x != null);

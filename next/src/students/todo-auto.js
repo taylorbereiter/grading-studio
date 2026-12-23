@@ -20,7 +20,7 @@ export async function autoLines(now = Date.now(), had = {}) {
   if (!ch.off.mark) for (const m of g.mark) {
     if (!C.canOpen(m)) continue;
     const st = C.stateOf(lib, kept, m), w = C.whereOf(lib, kept, m.id);
-    add('mark', 'mark:' + m.id, today, 'x', { open: m.id, name: String(m.name || ''), classId: w.cls ? String(w.cls.id) : '', fm: !!(w.it && w.it.type === 'fm'), began: !!(st.done || m.partial), left: st.left, of: st.of, done: st.done });
+    add('mark', 'mark:' + m.id, today, 'x', { open: m.id, name: String(m.name || ''), classId: w.cls ? String(w.cls.id) : '', fm: !!(w.it && w.it.type === 'fm'), began: !!(st.done || m.partial), left: st.left, of: st.of, scored: st.done });   // scored, never done: a line's done is the time it was ticked (engines/gtodo.js tdGroups)
   }
   if (!ch.off.back) for (const m of g.back) {
     if (!C.canOpen(m)) continue;
@@ -32,7 +32,8 @@ export async function autoLines(now = Date.now(), had = {}) {
     add('plan', p.key, p.day, p.lesson ? 'w' : 'x', { in: p.in, pid: p.classId, pname: p.className, color: p.color, classId: gc ? String(gc.id) : '', start: p.start, lesson: p.lesson, day: p.day });
   }
   if (!ch.off.miss && lib.classes.some(c => c.names.length)) {
-    const by = await (await import('./book.js')).missingByClass();
+    // saved work that can't be read leaves these lines out, and the rest of the day still shows
+    const by = await (await import('./book.js')).missingByClass().catch(e => { console.error(e); return {}; });
     for (const c of lib.classes) if (by[c.id]) add('miss', 'miss:' + c.id, today, by[c.id], { classId: String(c.id), n: by[c.id] });
   }
   return out;

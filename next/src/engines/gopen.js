@@ -3,7 +3,7 @@
 import { batch, cur, setup, lib, pages, once, tr, keptMeta, saveSoon, pdfjsLib, PDFLib, fflate, workerReady, heicLoad, toast, groupJust, store, kdo, kget, idbDo, pickedUpNew, groupNoteRefresh, SCALE12, rowTop, rowsMax, rowScaleOf, setupOver, maxPoints, gradeOf, creditSay, fmtNum, noScore, ibSetup } from './gcore.js';
 import { nameFold, rosterMatch, batchClass, WORD_RX, one } from './ganon.js';
 import { rotOf, skewOf, draw, stampHidden } from './gpaint.js';
-import { viewable, fileByPath, lostPages, tnHasG } from './gdraw.js';
+import { viewable, fileByPath, tryOfFile, lostPages, tnHasG } from './gdraw.js';
 
 // src/app/start.js
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
@@ -190,7 +190,13 @@ const GS_TAIL = '%GradingStudio-editable';
 // src/app/open.js
 const hasGsTail = d => !!d && d.length > 64 && new TextDecoder().decode(d.subarray(d.length - 64)).includes(GS_TAIL);
 // src/app/open.js
-const hasAttached = d => !!d && d.length > 64 && new TextDecoder('latin1').decode(d).includes('/EmbeddedFile');
+const ATTACHED = [...'/EmbeddedFile'].map(c => c.charCodeAt(0));
+// src/app/open.js
+function hasAttached(d) {
+  if (!d || d.length <= 64) return false;
+  for (let i = d.indexOf(ATTACHED[0]); i >= 0; i = d.indexOf(ATTACHED[0], i + 1)) if (ATTACHED.every((c, k) => d[i + k] === c)) return true;
+  return false;
+}
 // src/app/open.js
 const gsExportLike = d => hasGsTail(d) || hasAttached(d);
 // src/app/open.js
@@ -546,12 +552,6 @@ function stampSoon(st) {
     saveSoon();
   }, 0);
 }
-// src/grades.js
-function tryOfFile(st, f) {
-  const ts = st && st.grade && st.grade.tries; if (!ts || !ts.length || !f) return 0;
-  const i = ts.findIndex(t => (t.files || []).includes(f.path));
-  return i < 0 ? 0 : i + 1;
-}
 // src/saving.js
 const newestWork = (a, b) => !a ? b || null : !b ? a : (b.t || 0) > (a.t || 0) ? b : a;
 // src/carryover.js
@@ -650,7 +650,15 @@ function trueKind(kind, name, data) {
   return kind;
 }
 // src/intake.js
-const picReads = d => createImageBitmap(new Blob([d])).then(b => { b.close(); return true; }, () => false);
+const picsWhole = new Set();
+// src/intake.js
+async function picReads(d) {
+  const key = window.crypto && crypto.subtle ? await crypto.subtle.digest('SHA-256', d).then(h => new Uint32Array(h).join(), () => '') : '';
+  if (key && picsWhole.has(key)) return true;
+  const ok = await createImageBitmap(new Blob([d])).then(b => { b.close(); return true; }, () => false);
+  if (ok && key) picsWhole.add(key);
+  return ok;
+}
 // src/intake.js
 async function pictureToPdf(data, name) {
   const real = realType(data), named = isImg(name), more = IMG_MORE.test(name);
@@ -911,4 +919,4 @@ function ibStampText(st) { return ibTaskLevels(st).filter(x => x[1] != null).map
 // src/phone.js
 const ph = { cols: null, ver: -1, busy: null, lib: null, later: false };
 export { paperGet, srcRead, spellLikeSaved, groupRaw, houseFile, makeFile, batchIdOf, revsBase, restore, rosterSort, loadAdded, loadEdits, applyRubricPage, rubricMissing, loadRefs, photoTurns, natural, newestWork, cardOfKept, findItem, holders, rubricsDiffer, workScored, rubricFitting, junk, unzipInto, zipLost, qmkFor, revsOf, partHashes, batchClass, compareFiles, compareNames, matchLevel, mapBoxes, mapLit, mapPaths, rubricNamed, sameBytes, nfc, carryRoster, lostPages, studentOf, hasGsTail, underId, REF_KEY, isNotes };
-export { SRC_CANVAS, GS_TAIL, syncScoreStamps, boxKey, hasSheet, stampSoon, tryOfFile, canvasJpg, groupFileOf, groupOwn, SRC_MOODLE, hash, realType, moveFileNow, setRot, setSkew, goneNow, gradeHasWork, pv, ibStampText };
+export { SRC_CANVAS, GS_TAIL, syncScoreStamps, boxKey, hasSheet, stampSoon, canvasJpg, groupFileOf, groupOwn, SRC_MOODLE, hash, realType, moveFileNow, setRot, setSkew, goneNow, gradeHasWork, pv, ibStampText };

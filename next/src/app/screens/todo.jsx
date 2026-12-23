@@ -3,8 +3,8 @@
 // Every change is one step Undo takes back, saved in the library as the current app saves it (students/todo.js todoChange), so
 // the current app opens the same list. Which view is shown is this browser's choice (gs.tdBy, as the current app keeps it).
 import { h, Fragment } from 'preact';
-import { useState, useEffect, useRef } from 'preact/hooks';
-import { Button, IconButton, Icon, Switch, Mic, Dialog, TextInput, HeldInput, toast } from '../../ui/index.js';
+import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { Button, IconButton, Icon, Switch, Mic, Dialog, TextInput, HeldInput, toast, useBack } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { href, go, PARTS } from '../router.js';
 import * as undoList from '../../services/undo.js';
@@ -118,13 +118,13 @@ function autoTitle(r, cls) {
 }
 function autoSub(r, cls) {
   const c = cls(r.classId), cn = c ? c.name : '';
-  if (r.kind === 'mark') return [cn, r.fm ? t('todo.s_feedback') + (r.done ? ' · ' + t('todo.s_left', { left: r.left, of: r.of }) : '') : r.began ? t('todo.s_left', { left: r.left, of: r.of }) : t('todo.s_not_started', { n: r.of })].filter(Boolean).join(' · ');
+  if (r.kind === 'mark') return [cn, r.fm ? t('todo.s_feedback') + (r.scored ? ' · ' + t('todo.s_left', { left: r.left, of: r.of }) : '') : r.began ? t('todo.s_left', { left: r.left, of: r.of }) : t('todo.s_not_started', { n: r.of })].filter(Boolean).join(' · ');
   if (r.kind === 'back') return [cn, t('todo.s_ready', { n: r.of })].filter(Boolean).join(' · ');
   if (r.kind === 'plan') return [r.start, r.lesson || t('todo.s_nothing_planned')].filter(Boolean).join(' · ');
   return cn;
 }
 const autoBtn = r => r.kind === 'mark' ? [r.began || r.fm ? 'todo.b_continue' : 'todo.b_start', href('mark', r.open)] : r.kind === 'back' ? ['todo.b_return', href('mark', r.open, 'return')]
-  : r.kind === 'plan' ? ['todo.b_plan', href('class', r.pid)] : ['todo.b_see_who', href('class', r.classId, 'todo')];
+  : r.kind === 'plan' ? ['todo.b_plan', href('class', r.pid, 'course')] : ['todo.b_see_who', href('class', r.classId, 'todo')];
 
 // Ticking: her line is done (or not after all); the app's line is hidden until the work changes.
 async function tick(r) {
@@ -206,6 +206,10 @@ function Adder({ ctx }) {
 
 // One line, opened at the side: everything about it, each change saved as she makes it.
 function Pane({ ctx, r, close }) {
+  // on a phone it covers the list from the bottom, so Back closes it like any sheet; beside the list it is part of the page
+  const pane = useRef(null), [over, setOver] = useState(false);
+  useLayoutEffect(() => setOver(getComputedStyle(pane.current).position === 'fixed'), []);
+  useBack(over, close);
   const [np, setNp] = useState(null);   // Someone new…: the School page's form, while it is open
   const { today, lib, cls } = ctx, it = r.it, c = r.own ? cls(it.c) : null;
   const setDay = d => (r.auto ? (d && d >= today ? autoPut(r.key, { d }) : toast(t('todo.needs_day'))) : put(r.id, { d, ...(d ? {} : { rep: '' }) }));
@@ -229,7 +233,7 @@ function Pane({ ctx, r, close }) {
   const ask = asking && <NewCat onClose={() => setAsking(null)} then={asking} />;
   if (r.auto) {
     const [bl, bh] = autoBtn(r);
-    return <section class="tdpane" data-td-pane={r.id}><IconButton icon="x" label={t('todo.close')} onClick={close} class="tdclose" />
+    return <section class="tdpane" ref={pane} data-td-pane={r.id}><IconButton icon="x" label={t('todo.close')} onClick={close} class="tdclose" />
       <h2 class="tdtitle" data-raw>{r.x}</h2><p class="tdm"><span class="tdtag">{t('todo.from_work')}</span>{raw(r.sub)}</p>{when}{catF}
       <p class="mute small">{t('todo.auto_say')}</p>
       <div class="tdacts"><a class="btn pri" href={bh}>{t(bl)}</a>{focusKey(r) && <Button icon="timer" onClick={() => startFocus(focusKey(r))} data-td-focus>{t('todo.focus_on')}</Button>}<span class="grow" /><Button onClick={() => tick(r)} data-td-hide>{t('todo.hide')}</Button></div>{ask}</section>;
@@ -240,7 +244,7 @@ function Pane({ ctx, r, close }) {
   const add = pid => put(r.id, { ppl: [...(it.ppl || []), pid] }), newOne = () => PARTS.schoolform().then(setNp, e => console.error(e));
   const pc = c && ctx.plan && ctx.plan.classes.find(p => E.tdKey(p.name) === E.tdKey(c.name));
   // the words and the note are held as typed and saved once, when she leaves the box or it is taken away (ui HeldInput)
-  return <section class="tdpane" data-td-pane={r.id}><IconButton icon="x" label={t('todo.close')} onClick={close} class="tdclose" />
+  return <section class="tdpane" ref={pane} data-td-pane={r.id}><IconButton icon="x" label={t('todo.close')} onClick={close} class="tdclose" />
     <HeldInput tag="textarea" class="tdtitle input" rows="2" maxLength={300} aria-label={t('todo.what')} value={it.x} data-td-x
       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
       onChange={e => { const x = e.currentTarget.value.replace(/\s+/g, ' ').trim(); if (x && x !== it.x) put(r.id, { x }); }} />
@@ -253,7 +257,7 @@ function Pane({ ctx, r, close }) {
       <option value="">{t('todo.nothing')}</option>
       {items.length > 0 && <optgroup label={t('todo.assignments')}>{items.map(i => <option value={'a:' + i.id}>{i.name}</option>)}</optgroup>}
       {c.names.length > 0 && <optgroup label={t('todo.students')}>{c.names.map((n, i) => <option value={'s:' + i}>{n}</option>)}</optgroup>}</select>
-      {si >= 0 ? <a class="link" href={href('class', c.id, 'people', si + 1)}>{t('todo.open_their')}</a> : a ? <a class="link" href={href('class', c.id)}>{t('todo.open_class')}</a> : null}</div></div>}
+      {si >= 0 ? <a class="link" href={href('class', c.id, 'people', si + 1)}>{t('todo.open_their')}</a> : a ? <a class="link" href={href('class', c.id, 'work')}>{t('todo.open_class')}</a> : null}</div></div>}
     {<div class="tdf"><label class="tdlab" for="td-ppl">{t('todo.people')}</label><div class="tdv">
       {mine.map(p => <span class="chip" data-td-person={p.id}><Icon name="user" size="xs" />{raw(p.name)}
         {p.email && <a class="link" href={'mailto:' + encodeURIComponent(p.email).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(it.x)} title={t('todo.write_to', { email: p.email })}>{t('todo.email')}</a>}

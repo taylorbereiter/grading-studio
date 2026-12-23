@@ -7,6 +7,7 @@ import { setupOver } from '../engines/gcore.js';
 import { useStore } from '../engines/gstore.js';
 import { prefs } from './prefs.js';
 import { library, meta, gradingSetup } from './index.js';
+import { workRows } from './workrows.js';
 import { libraryChange } from './undo.js';
 import { setupRecord, mailApp, googleEmail, manageBacLinks } from '../planning/index.js';
 import { savePref } from '../planning/write.js';
@@ -21,19 +22,27 @@ export function fullLibrary() {
   return l;
 }
 async function keptRows() { const m = new Map(); for (const [k, v] of await meta.entries()) m.set(k, v); return m; }
+const homeOf = new WeakMap();   // a roster (c.names itself) -> the library it was read in
 // Hands the book's engine this library (and the kept rows and setup it reads beside it). The engine keeps its own copies
 // (bookUse), so the marking screen's library and setup are never touched.
-export function hand(lib, keptMeta) { useStore(prefs); const o = { lib, setup: setupOver(gradingSetup.json(null)) }; if (keptMeta) o.keptMeta = keptMeta; B.bookUse(o); return lib; }
+export function hand(lib, keptMeta) { useStore(prefs); for (const c of lib.classes || []) if (Array.isArray(c.names)) homeOf.set(c.names, lib); const o = { lib, setup: setupOver(gradingSetup.json(null)) }; if (keptMeta) o.keptMeta = keptMeta; B.bookUse(o); return lib; }
 
-// Every column of every class: { lib, cols }. Reading the saved work takes a moment, so a screen reads it once and keeps it until a save.
+// Which name in a list each student goes by (rosterPairs), by the IDs and linked spellings on the class too. The engine finds those by
+// the roster's own library, which something else on the page (Home's counts, the sidebar) may have replaced with a newer reading since.
+export function rosterPairs(names, keys) { const l = homeOf.get(names); if (l) hand(l); return B.rosterPairs(names, keys); }
+
+// Every column of every class: { lib, cols }. A screen reads it once and keeps it until a save. Saved work that can't be read is an
+// error, never a book without it: the scores on papers would be missing from every grade.
 export async function readBook() {
-  const lib = hand(fullLibrary(), await keptRows());
-  return { lib, cols: await B.bkLoad() };
+  const kept = await keptRows();
+  const rows = await workRows(kept).catch(e => { console.error(e); return new Promise(r => setTimeout(r, 400)).then(() => workRows(kept)); });   // once more, as opening papers does (mark/open.js workAt)
+  const lib = hand(fullLibrary(), kept);   // nothing waits between here and bkLoad reading it, so another caller's library can't get in
+  return { lib, cols: await B.bkLoad(rows) };
 }
 // One class's columns, each with its cells (a Map from roster name to cell) and its term, oldest first.
 export function classCols(lib, c, cols) { hand(lib); B.bkUse({ cls: c.id }); return B.bkClassCols(c, cols); }
 export const conf = lib => { hand(lib); return B.bkConf(); };
-// The term an assignment counts in now: the one today falls in, or the last one; '' with no terms (the whole year).
+// The term a class opens on now (bkTermNow): the one today falls in, or the one that ended most recently; '' with no terms (the whole year).
 export function termNow(lib) { const c = conf(lib); return c.terms.length ? B.bkTermNow(c.terms) : ''; }
 export function grade(lib, name, cols, cf) { hand(lib); return B.bkGrade(name, cols, cf || B.bkConf()); }
 

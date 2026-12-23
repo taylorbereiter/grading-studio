@@ -99,7 +99,7 @@
 }
 @media (max-width:1023px) and (pointer:coarse){
   .tdl .btn.sm,.tdaside .btn.icon{min-height:40px;min-width:40px}
-  .tdchips .chip,.tdbar .seg button{min-height:38px}
+  .tdv .chip{min-height:40px}
   .tdck{position:relative;width:22px;height:22px}
   .tdck::after{content:'';position:absolute;inset:-9px}
 }

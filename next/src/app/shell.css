@@ -89,7 +89,8 @@ section.now{padding:22px 24px 0;border-radius:16px;box-shadow:var(--sh-r2);backg
 .now .day .p{height:30px;border-radius:6px;background:var(--s);box-shadow:0 0 0 1px var(--line-2);display:flex;align-items:center;gap:6px;padding:0 9px;font-size:var(--t1);color:var(--ink2);font-weight:500;white-space:nowrap;overflow:hidden}
 .now .day a.p{text-decoration:none}.now .day a.p:hover{background:var(--g100)}
 .now .day li.on .p{box-shadow:0 0 0 2px var(--acc)}
-.now .day li.past{opacity:.55}
+/* a class that is over: its name and time are quiet, and what can still be done for it (Take attendance, Edit) stays as clear as before */
+.now .day li.past .p{color:var(--mute);background:transparent;font-weight:400}.now .day li.past .p .dot{opacity:.55}
 .now .day .tm{font-size:var(--t1);color:var(--mute)}
 section.now .empty{padding-bottom:22px}
 .homegrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:36px;margin-top:36px}
@@ -128,7 +129,11 @@ section.now .empty{padding-bottom:22px}
 /* Settings */
 .setg{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;align-items:start}
 .setnav{display:flex;flex-direction:column;gap:1px;position:sticky;top:0}
+.setnav .nav{height:auto;min-height:32px;padding-block:5px;line-height:1.3}   /* a name on two lines (German, French) makes its row taller */
 .setbody .looks{margin-top:8px}
+/* choices under one another, one on a line */
+.st-col{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin:10px 0}
+.st-col>.field,.st-col>span:has(>.field){align-self:stretch}
 .setbody .opensin{margin-top:16px;align-items:flex-start}
 
 /* phone tabs */
@@ -184,10 +189,11 @@ section.now .empty{padding-bottom:22px}
 .hnext .bv{color:var(--mute)}
 .hnext p.mute{margin:0 0 10px}
 .hnext .link{display:inline-flex;align-items:center;gap:4px;color:var(--acc-ink);text-decoration:none;font-size:var(--t2)}
-.now .day .tatt{font-size:var(--t1);color:var(--acc-ink);text-decoration:none}
-.now .day .tatt.done{color:var(--mute)}
+.now .day .tatt{align-self:flex-start;max-width:100%;font-size:var(--t1)}
+.now .day .tatt.btn{height:auto;min-height:26px;white-space:normal;text-align:left}
+.now .day .tatt.done{color:var(--mute);text-decoration:none}.now .day .tatt.done:hover{text-decoration:underline}
 .now .day .tm a{color:var(--acc-ink);text-decoration:none}.now .day .tm a:hover{text-decoration:underline}
-.sampletry a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}.strip.sample>span{flex:1;min-width:0}
+.sampletry a{color:var(--acc-ink);text-decoration:underline;text-underline-offset:2px}.strip.sample>span{flex:1;min-width:0}
 .hfoot{margin-top:24px;font-size:var(--t1)}
 
 /* ── v2 polish: hover, press and focus feel for the shell and Home. Only transform, opacity, colours and shadows move. ── */
@@ -271,6 +277,7 @@ section.now .empty{padding-bottom:22px}
 @media (max-width:1023px) and (pointer:coarse){
   .hl .go,.hl .btn.icon{width:40px;height:40px}
   .setnav .nav{min-height:40px;flex-shrink:0}
+  .setbody .seg button,.setbody .row.gap .btn{min-height:40px}
   .tb{overflow-wrap:anywhere}
   .ph.hello [data-hg-in],.ph.hello [data-gphone]{display:none}
 }

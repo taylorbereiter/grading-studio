@@ -11,9 +11,10 @@ import { saveWatchCodes } from '../../students/write.js';
 import { copyText } from '../../services/clipboard.js';
 import { assistant } from '../../services/assistant.js';
 import { useExamples, exLabel, exTags, picUrl, Show, CoverDialog } from './examples.jsx';
+import { nowNamed } from '../../students/now-named.js';
 import './lines.js';
 
-const wlKey = (c, n) => c + '\n' + n;
+const wlKey = (c, n) => c + '\n' + nowNamed(classOf(c), n);
 const ABC = 'ACDEFGHJKMNPQRTUVWXY34679';
 const classOf = id => ((library.json(null) || {}).classes || []).find(c => String(c.id) === String(id));
 const day = v => date(new Date(v), { day: 'numeric', month: 'short', year: 'numeric' });
@@ -26,6 +27,8 @@ export function wlOf(all, cid, name) {
 function codesFor(list) {
   const key = { ...(watchCodes.json({}) || {}) }, used = new Set(Object.values(key)), out = new Map(); let added = false;
   for (const r of list) { if (!r.who) continue; const k = wlKey(r.who.c, r.who.n);
+    // a student whose name was corrected keeps the code they had, so a second file sent never shows them as someone new
+    if (!key[k]) { const had = ((((classOf(r.who.c) || {}).info || {})[k.split('\n')[1]] || {}).other || []).map(o => key[r.who.c + '\n' + o]).find(Boolean); if (had) { key[k] = had; added = true; } }
     if (!key[k]) { let c; do { c = 'S-' + Array.from(crypto.getRandomValues(new Uint8Array(4)), b => ABC[b % ABC.length]).join(''); } while (used.has(c)); used.add(c); key[k] = c; added = true; }
     out.set(k, key[k]); }
   if (added) saveWatchCodes(key);
@@ -75,6 +78,7 @@ export function WatchSend({ list, one, onClose }) {
   const titles = [...new Set(list.map(r => r.title))], title = !one && titles.length === 1 ? scrub(titles[0] || '') : '';
   const n1 = list.filter(r => r.watch).length, n2 = list.length - n1;
   const [bad, setBad] = useState(true), [good, setGood] = useState(!!one || list.every(r => !r.watch)), [busy, setBusy] = useState(false);
+  const [used, setUsed] = useState(null);   // the words as last copied or downloaded: nothing is lost then
   const [ask, setAsk] = useState(() => (one ? t('class.wl_ask_one', { code: code(list[0]) }) : t(title ? 'class.wl_ask_all_on' : 'class.wl_ask_all', { title })));
   const picked = list.filter(r => (r.watch ? bad : good));
   const pdf = async () => {
@@ -103,15 +107,15 @@ export function WatchSend({ list, one, onClose }) {
       }
       const nm = one ? code(picked[0]) : new Set(picked.map(r => r.title)).size === 1 ? scrub(picked[0].title || t('class.ex_watchlist')) : t('class.ex_watchlist');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([await doc.save()], { type: 'application/pdf' })); a.download = t('class.wl_pdf_file', { name: nm }).replace(/[\\/:*?"<>|]+/g, '-') + '.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      toast(t('class.wl_pdf_done', { ai: name }), { ms: 6000 });
+      setUsed(ask); toast(t('class.wl_pdf_done', { ai: name }), { ms: 6000 });
     } catch (e) { console.error(e); toast(t('class.ex_failed')); }
     setBusy(false);
   };
   // Black out more (wlStrip data-wlmore): the cover box for one picture, then back here with the ask and ticks as they were
   const [cover, setCover] = useState(null), [v, setV] = useState(0);
   if (cover) return <CoverDialog r={cover} onClose={() => { setCover(null); setV(x => x + 1); }} />;
-  return <Dialog open wide title={t('class.wl_send_t', { ai: name })} onClose={onClose}
-    actions={<><span class="grow" /><Button icon="copy" onClick={() => copyText(ask).then(ok => toast(ok ? t('class.wl_ask_copied', { ai: name }) : t('class.copy_failed')))} data-wl-copyask>{t('class.wl_copy_ask')}</Button>
+  return <Dialog open wide title={t('class.wl_send_t', { ai: name })} onClose={onClose} typed={used === ask ? null : ask}
+    actions={<><span class="grow" /><Button icon="copy" onClick={() => copyText(ask).then(ok => { if (ok) setUsed(ask); toast(ok ? t('class.wl_ask_copied', { ai: name }) : t('class.copy_failed')); })} data-wl-copyask>{t('class.wl_copy_ask')}</Button>
       {ai.link && <a class="btn" href={ai.link} target="_blank" rel="noopener">{t('class.wl_open_ai', { ai: name })}</a>}
       <Button variant="primary" icon="download" disabled={!picked.length || busy} onClick={pdf} data-wl-pdf>{t('class.wl_pdf')}</Button></>}>
     <p class="mute small">{t('class.wl_send_say')}</p>

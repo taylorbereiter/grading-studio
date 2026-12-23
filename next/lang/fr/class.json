@@ -132,7 +132,7 @@
  "class.new_term": "Période {n}",
  "class.new_unit_1": "Séquence 1 (nouvelle)",
  "class.new_unit_typed": "Une nouvelle séquence : Notes saisies",
- "class.not_a_score": "Ce n’est pas une note, la cellule est donc restée telle quelle.",
+ "class.not_a_score": "Ce n’est pas une note, rien n’a donc changé. Tapez 18, 18+2, m (non rendu), e (dispensé) ou l (en retard).",
  "class.out_of_l": "Sur",
  "class.over": "Autoriser une note au-dessus de 100 %",
  "class.paste_bad": {
@@ -146,7 +146,6 @@
   "one": "{n} note collée.",
   "other": "{n} notes collées."
  },
- "class.pasted_check": "Collé. Vérifiez-les ci-dessous.",
  "class.pct_grade": "Part de la note en pourcentage",
  "class.percent": "Pourcentage",
  "class.points_to": "points à",
@@ -536,7 +535,6 @@
  "class.ph_no_scores": "pas encore de notes",
  "class.ph_out_of": "Sur combien de points ? Laissez vide pour saisir des pourcentages.",
  "class.ph_go": "Commencer",
- "class.ph_max": "Sur {n}",
  "class.ph_done": "{n} sur {of} faits",
  "class.ph_tap_fb": "Touchez un élève quand ses commentaires sont complets",
  "class.ph_saved": "Enregistré pendant la saisie",
@@ -545,10 +543,13 @@
  "class.ph_on_paper": "Notée sur la copie",
  "class.ph_more_for": "Plus pour {name}",
  "class.ph_clear": "Effacer",
- "class.att_p": "Présenter",
+ "class.att_p": "Présent",
  "class.att_l": "En retard",
  "class.att_a": "Absent, motif inconnu",
  "class.att_e": "Absent, excusé",
+ "class.att_sp": "P",
+ "class.att_sl": "R",
+ "class.att_sa": "A",
  "class.att_n_p": "Présents : {n}",
  "class.att_n_l": "{n} en retard",
  "class.att_n_a": "Absents (motif inconnu) : {n}",
@@ -588,7 +589,7 @@
  "class.att_none_in": "Aucune présence enregistrée dans {name}.",
  "class.att_take_today": "Faire l’appel d’aujourd’hui",
  "class.att_unknown": "motif inconnu",
- "class.att_excused": "dispensé",
+ "class.att_excused": "excusé",
  "class.att_here": "Présents",
  "class.att_has_note": "A une note",
  "class.att_days": {
@@ -1461,5 +1462,35 @@
  "class.ph_notkept": "Les copies de ce devoir ne sont pas gardées dans ce navigateur. Ouvrez-les sur votre ordinateur.",
  "class.ph_elsewhere": "{name} s’ouvre sur votre ordinateur.",
  "class.ph_page": "Page {n}",
- "class.ph_cant": "Cette copie n’a pas pu être affichée."
+ "class.ph_cant": "Cette copie n’a pas pu être affichée.",
+ "class.rn_q": "{now} et {was} sont-ils le même élève ?",
+ "class.rn_say": "Si oui, tout ce qui est gardé pour {was} (notes, remarques, présences, place) passe au nouveau nom.",
+ "class.rn_same": "Même élève",
+ "class.rn_diff": "Un autre élève",
+ "class.roster_saved": "Liste enregistrée.",
+ "class.roster_read": {
+  "one": "{n} élève lu. Identifiants : {ids}. E-mails : {mails}.",
+  "other": "{n} élèves lus. Identifiants : {ids}. E-mails : {mails}."
+ },
+ "class.no_names": "Aucun nom trouvé dans ce fichier, la liste est donc restée telle quelle.",
+ "class.paste_read": "{n} lus sur {total}.",
+ "class.paste_none": "Aucune note lue pour {names}, donc rien n’a changé pour eux.",
+ "class.paste_count": "{n} notes pour {total} élèves. Vérifiez les dernières.",
+ "class.over_max": "{name} a {n} sur {max}.",
+ "class.make_pct": "Mettre {n} %",
+ "class.rounded": "Arrondi à {n}. Les notes vont par demi-point.",
+ "class.rounded_n": {
+  "one": "{n} note arrondie au demi-point le plus proche.",
+  "other": "{n} notes arrondies au demi-point le plus proche."
+ },
+ "class.fm_kept": "Le travail formatif sert seulement au retour. Les notes sont gardées, mais ne comptent pas.",
+ "class.outside_n": {
+  "one": "« {name} » n’est dans aucune période et ne compte donc pas encore.",
+  "other": "{n} devoirs ne sont dans aucune période et ne comptent donc pas encore."
+ },
+ "class.count_in_term": "Compter dans {term}",
+ "class.from_paper": "Cette note vient de la copie corrigée.",
+ "class.open_papers": "Ouvrir les copies",
+ "class.move_say": "Ses notes restent dans {name} et reviennent si vous l’y remettez.",
+ "class.move_bring": "Emporter ses notes saisies pour les devoirs communs aux deux classes"
 }

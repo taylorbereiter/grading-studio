@@ -59,6 +59,9 @@
  "top.st_link": "Verknüpfen",
  "top.st_saves": "„{folder}“ wird als weitere Schreibweise gespeichert, damit spätere Downloads mit diesem Namen von selbst zugeordnet werden.",
  "top.st_add": "Fügen Sie der Liste von {cls} Schüler hinzu, um diesen Ordner zuzuordnen.",
- "top.st_none": "Dieser Download hat keine Liste, daher kann der Ordner keinem Schüler zugeordnet werden.",
- "top.st_linked": "„{folder}“ ist jetzt mit {name} verknüpft"
+ "top.st_linked": "„{folder}“ ist jetzt mit {name} verknüpft",
+ "top.su_cls": "Klasse: {name}",
+ "top.su_cls_none": "Klasse wählen…",
+ "top.su_cls_say": "Alle auf ihrer Liste erscheinen hier. Gehören die Arbeiten zu einer Aufgabe, kommt auch sie in diese Klasse.",
+ "top.st_which": "Aus welcher Klasse sind diese Arbeiten?"
 }

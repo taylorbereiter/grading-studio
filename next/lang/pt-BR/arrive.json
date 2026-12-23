@@ -62,5 +62,9 @@
  "arrive.more_what": "Adicione-os, e os trabalhos, as marcas e as notas de todos ficam onde estão.",
  "arrive.more_else": "Ou use só estes. Os trabalhos que estão lá agora ficam no Início, com suas marcas.",
  "arrive.more_add": "Adicionar",
- "arrive.more_over": "Usar só estes"
+ "arrive.more_over": "Usar só estes",
+ "arrive.ln_say": "Estes trabalhos não estão vinculados a uma atividade, então as notas não contam no diário de notas.",
+ "arrive.ln_go": "Vincular a uma atividade…",
+ "arrive.ln_none": "Nenhuma atividade desta turma está esperando trabalhos.",
+ "arrive.ln_done": "Vinculado a {name}"
 }

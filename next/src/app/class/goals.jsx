@@ -4,7 +4,7 @@
 // The list is edited here as the current app edits it (a removed goal is remembered in lib.goalsGone so a merge keeps it gone).
 import { h, Fragment } from 'preact';
 import { useState } from 'preact/hooks';
-import { Sheet, Dialog, Button, IconButton } from '../../ui/index.js';
+import { Sheet, Dialog, Button, IconButton, closeTop } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { href } from '../router.js';
 import { engine as B, change } from '../../students/book.js';
@@ -74,7 +74,7 @@ export function GoalsDialog({ lib, add, onClose }) {
     const made = next.find(g => !was.some(w => w.id === g.id));
     onClose(made ? made.id : undefined);
   };
-  return <Dialog open title={t('class.gl_list')} onClose={onClose} actions={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={done} data-goals-done>{t('class.done')}</Button></>}>
+  return <Dialog open title={t('class.gl_list')} onClose={onClose} typed={rows.map(r => r.name)} actions={<><Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={done} data-goals-done>{t('class.done')}</Button></>}>
     <p class="mute small">{t('class.gl_list_say')}</p>
     <div class="goalrows">{rows.map((r, i) => <div class="goalrow"><input class="input" maxLength={80} value={r.name} placeholder={t('class.gl_ph')} aria-label={t('class.gl_n', { n: i + 1 })} onInput={e => set(i, e.currentTarget.value)}
       onKeyDown={e => { if (e.key !== 'Enter') return; e.preventDefault(); if (i === rows.length - 1 && r.name.trim()) { setRows(rows.concat({ id: '', name: '' })); focusLast(); } else done(); }} data-goal-row={i} />

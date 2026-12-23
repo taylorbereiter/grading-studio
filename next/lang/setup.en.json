@@ -208,7 +208,7 @@
  "setup.sg_pts_pen": "Same as ✗",
  "setup.sg_pts_credit": "By credit",
  "setup.sg_pts_credit_say": "Full: 2/2 · part: 1/2 · none: 0/2. Totals and score stamps stay red.",
- "setup.sg_unit_h": "My setup",
+ "setup.sg_unit_h": "Unit plan tool",
  "setup.sg_unit_label": "Name of your unit plan tool",
  "setup.sg_unit_about": "The word on each unit’s plan link, for example the name of your school’s unit planner. Only words on screen: nothing is connected to it.",
  "setup.sg_unit_done": "Unit plan links now say {name}.",
@@ -330,9 +330,10 @@
   "other": "From {n} students, in their own folders, ready to hand back."
  },
  "setup.r_skipped": {
-  "one": "{n} student has nothing marked, so they’re left out.",
-  "other": "{n} students have nothing marked, so they’re left out."
+  "one": "{n} student has no score, comment or marks, so they’re left out: {names}.",
+  "other": "{n} students have no score, comment or marks, so they’re left out: {names}."
  },
+ "setup.r_names_more": "{names} and {n} more",
  "setup.r_left": {
   "one": "{n} file you left out isn’t in it.",
   "other": "{n} files you left out aren’t in it."
@@ -359,8 +360,8 @@
   "other": "Done. {n} files in the ZIP."
  },
  "setup.r_done_dir": {
-  "one": "Done. {n} file saved into “{dir}”.",
-  "other": "Done. {n} files saved into “{dir}”."
+  "one": "Done. {n} file saved into “{dir}”, in the folder “{folder}”.",
+  "other": "Done. {n} files saved into “{dir}”, in the folder “{folder}”."
  },
  "setup.r_none": "Nothing could be exported.",
  "setup.r_failed": {
@@ -405,6 +406,7 @@
  "setup.r_one_none": "Open a student’s paper on the Mark tab first.",
  "setup.r_one_nothing": "Nothing on {name}’s paper is marked yet. Mark it, then export.",
  "setup.r_one_saved": "Saved “{name}”.",
+ "setup.r_one_anon": "Saved the file for {name}.",
  "setup.r_one_zip": {
   "one": "Saved {n} file for this student in one ZIP.",
   "other": "Saved {n} files for this student in one ZIP."
@@ -420,7 +422,6 @@
  "setup.k_xc": "Extra credit",
  "setup.s_typed": "Grades only",
  "setup.s_none": "No papers yet",
- "setup.s_returned": "Returned",
  "setup.s_ready": "Ready to return",
  "setup.s_feedback": "Giving feedback",
  "setup.s_scoring": "Scoring",
@@ -479,6 +480,7 @@
  "setup.op_click": "Click a name to go there.",
  "setup.op_cant": "Couldn’t open ({n})",
  "setup.op_nothing": "Nothing turned in ({n})",
+ "setup.op_zip_who": "No papers here from these students, but theirs may be in that ZIP:",
  "setup.op_odd": "Looks odd ({n})",
  "setup.op_files": {
   "one": "{n} file",
@@ -1166,8 +1168,12 @@
   "other": "{n} students got theirs early"
  },
  "setup.w_back_on": "Returned {d}",
+ "setup.w_not_scored": {
+  "one": "{n} not scored",
+  "other": "{n} not scored"
+ },
  "setup.w_brought": "Papers brought in {d}",
- "setup.w_kept_not": "The papers aren’t kept in this browser",
+ "setup.w_kept_not": "papers not in this browser",
  "setup.w_grades": "Grades",
  "setup.w_insights": "Insights",
  "setup.w_return": "Return",
@@ -1318,5 +1324,6 @@
   "one": "1 file wasn’t added: {names}",
   "other": "{n} files weren’t added: {names}"
  },
- "setup.w_late_add": "Add late papers…"
+ "setup.w_late_add": "Add late papers…",
+ "setup.w_bring_back": "Bring the papers back"
 }

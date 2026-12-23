@@ -6,6 +6,7 @@ import { Icon, ICONS } from './icons.js';
 import { Button, IconButton, Field, Avatar } from './controls.jsx';
 import { Menu } from './popups.jsx';
 import { useModal, toast } from './overlay.jsx';
+import { carefully } from './back.js';
 import { t, num, date } from '../i18n/t.js';
 import { findCommands, onCommandsChange, setCommandOpener, commandsOpened } from '../services/commands.js';
 import { register, list as shortcutList, onShortcutsChange, pieces } from '../services/shortcuts.js';
@@ -27,7 +28,7 @@ export function CommandBar() {
   }, []);
   useEffect(() => { if (open) commandsOpened(); }, [open]);
   const found = open ? findCommands(q) : [];
-  const run = c => { setOpen(false); setTimeout(() => c.run(), 0); };
+  const run = c => { setOpen(false); setTimeout(() => carefully(c.run), 0); };
   const key = e => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setAt(i => (i + 1) % Math.max(1, found.length)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setAt(i => (i - 1 + found.length) % Math.max(1, found.length)); }
@@ -40,7 +41,7 @@ export function CommandBar() {
       <div class="q"><Icon name="search" size="lg" />
         <input data-autofocus value={q} onInput={e => { setQ(e.currentTarget.value); setAt(0); }} onKeyDown={key} placeholder={t('cmd.placeholder')} role="combobox" aria-expanded="true" aria-controls={id + '-l'} aria-activedescendant={found[at] ? id + '-' + at : undefined} aria-autocomplete="list" aria-label={t('cmd.title')} /></div>
       {found.length ? <ul class="res" role="listbox" id={id + '-l'}>
-        {found.map((c, i) => { const head = c.group !== last ? (last = c.group) : null; return <>
+        {found.map((c, i) => { const g = c.near ? t('cmd.near') : c.group, head = g !== last ? (last = g) : null; return <>
           {head && <li class="gh" role="presentation">{head}</li>}
           <li id={id + '-' + i} class="row" role="option" aria-selected={String(i === at)} onClick={() => run(c)} onMouseMove={() => at !== i && setAt(i)}>
             <span class="ri">{c.icon && <Icon name={c.icon} />}</span><span>{c.label}</span>{c.keys && pieces(c.keys).map(k => <kbd>{k}</kbd>)}</li></>; })}

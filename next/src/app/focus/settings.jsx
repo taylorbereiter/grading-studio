@@ -30,10 +30,11 @@ export function FocusSettings() {
         <Select label={t('focus.s_brk')} value={String(c.brk)} options={mins(E.FC_BRKS)} onChange={x => set({ brk: +x })} data-fc-brk />
         <Select label={t('focus.s_llen')} value={String(c.llen)} options={mins(E.FC_LENS)} onChange={x => set({ llen: +x })} data-fc-llen />
       </div>
+      <div class="st-col">
       <Checkbox label={t('focus.s_sound')} checked={c.sound} onChange={x => set({ sound: x })} />
       <Checkbox label={t('focus.s_title')} checked={c.title} onChange={x => set({ title: x })} />
       <Checkbox label={t('focus.s_sg')} checked={c.sg} onChange={x => set({ sg: x })} />
-      <Checkbox label={t('focus.s_music')} checked={c.music} onChange={x => set({ music: x })} />
+      <Checkbox label={t('focus.s_music')} checked={c.music} onChange={x => set({ music: x })} /></div>
       {c.music && <><div class="setrow"><Select label={t('focus.mood')} value={c.mood} options={MOODS.map(([v2, l]) => ({ value: v2, label: t(l) }))} onChange={x => set({ mood: x })} />
         <label class="field"><span class="lab">{t('focus.volume')}</span><input type="range" min="0.05" max="1" step="0.05" value={c.mvol} onChange={e => set({ mvol: +e.currentTarget.value })} /></label></div>
         <Checkbox label={t('focus.s_amb')} checked={c.mamb} onChange={x => set({ mamb: x })} /></>}
@@ -55,11 +56,11 @@ export function FocusSettings() {
         <Select label={t('focus.s_pe')} value={String(c.pe)} options={E.TK_PES.map(n => ({ value: String(n), label: n ? t('focus.minutes', { n }) : t('focus.s_pe_never') }))} onChange={x => set({ pe: +x })} />
       </div>
     </Card>
-    <Card title={t('focus.s_plan')}>
+    <Card title={t('focus.s_plan')}><div class="st-col">
       <Checkbox label={t('focus.s_free')} checked={c.free} onChange={x => set({ free: x })} />
       <Select label={t('focus.s_wk')} value={c.wk === false ? 'no' : String(c.wk)} options={[...DOWS.map(d => ({ value: String(d), label: dayName(d) })), { value: 'no', label: t('focus.s_wk_never') }]} onChange={x => set({ wk: x === 'no' ? false : +x })} data-raw />
       <Checkbox label={t('focus.s_quiet')} checked={c.quiet} onChange={x => set({ quiet: x })} />
-      <Checkbox label={t('focus.s_short')} checked={c.short} onChange={x => set({ short: x })} />
+      <Checkbox label={t('focus.s_short')} checked={c.short} onChange={x => set({ short: x })} /></div>
     </Card>
   </div>;
 }

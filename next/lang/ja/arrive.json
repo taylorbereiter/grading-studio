@@ -62,5 +62,9 @@
  "arrive.more_what": "追加すれば、全員の提出物、書き込み、点数はそのまま残ります。",
  "arrive.more_else": "これだけを使うこともできます。今ある提出物は、書き込みと一緒にホームに残ります。",
  "arrive.more_add": "追加する",
- "arrive.more_over": "これだけを使う"
+ "arrive.more_over": "これだけを使う",
+ "arrive.ln_say": "この提出物は課題に結び付いていないため、点数は成績表に入りません。",
+ "arrive.ln_go": "課題に結び付ける…",
+ "arrive.ln_none": "このクラスに、提出物を待っている課題はありません。",
+ "arrive.ln_done": "{name}に結び付けました"
 }

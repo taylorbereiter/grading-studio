@@ -643,6 +643,9 @@ test('Phone Scores: an assignment opened at phone width, a score typed and one m
   await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
   await p.goto(srv.url + 'blank'); await plant(p, bookSeed());
   await p.goto(srv.url + 'next/#/class/c1/grades');
+  // the list is the term's own, so its assignment is under Term 2
+  await p.waitForSelector('[data-phone-scores] [data-ph-col="i4"]', { timeout: 60000 }); assert.equal(await p.$('[data-ph-col="i9"]'), null);
+  await p.evaluate(() => [...document.querySelectorAll('.bookbar button')].find(b => b.textContent.trim() === 'Term 2').click());
   await p.waitForSelector('[data-phone-scores] [data-ph-col="i9"]', { timeout: 60000 });
   const N = (await libOf(p)).classes[0].names;
   await p.click('[data-ph-col="i9"]');
@@ -682,6 +685,9 @@ test('Phone Scores: a score typed and the screen left by the keyboard while stil
   await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
   await p.goto(srv.url + 'blank'); await plant(p, bookSeed());
   await p.goto(srv.url + 'next/#/class/c1/grades');
+  // the list is the term's own, so its assignment is under Term 2
+  await p.waitForSelector('[data-phone-scores] [data-ph-col="i4"]', { timeout: 60000 }); assert.equal(await p.$('[data-ph-col="i9"]'), null);
+  await p.evaluate(() => [...document.querySelectorAll('.bookbar button')].find(b => b.textContent.trim() === 'Term 2').click());
   await p.waitForSelector('[data-phone-scores] [data-ph-col="i9"]', { timeout: 60000 });
   const N = (await libOf(p)).classes[0].names;
   await p.click('[data-ph-col="i9"]');
@@ -807,7 +813,7 @@ test('Pick a name from the class header: nobody twice, groups of 3, groups by ha
   const ctx = await browser.createBrowserContext(), errors = [];
   const p = await page(ctx, errors);
   await p.goto(srv.url + 'blank'); await plant(p, bookSeed());
-  await p.goto(srv.url + 'next/#/class/c1');
+  await p.goto(srv.url + 'next/#/class/c1/course');
   await p.waitForSelector('[data-pick-name]', { timeout: 60000 });
   const lib0 = JSON.stringify(await libOf(p)), N = JSON.parse(lib0).classes[0].names;
   await p.evaluate(() => { window.__pkFast = true; });

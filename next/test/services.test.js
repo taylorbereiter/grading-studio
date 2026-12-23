@@ -81,6 +81,22 @@ test('commands: every typed word must start a word of the label', async () => {
   assert.deepEqual(c.findCommands('open cal').map(x => x.id), ['a']);
   assert.ok(!c.findCommands('').some(x => x.id === 'h'));
 });
+test('commands: extra words, words inside a word, and the closest rows when nothing has every word', async () => {
+  const c = await import('../src/services/commands.js');
+  const offs = [
+    { id: 'n1', label: 'How you grade', also: 'grading scale letters', group: 'Settings' }, { id: 'n2', label: 'Assignment types', also: 'columns in-class', group: 'Help' }, { id: 'n3', label: 'Sign in to Drive', group: 'Settings' },
+    { id: 'n4', label: 'Story map', tags: 'unmarked papers', group: 'Assignments' }, { id: 'n5', label: 'Return the papers', group: 'Zed' }, { id: 'n6', label: 'Mia Madeup', group: 'Students', ask: true },
+    { id: 'n7', label: 'フォント', also: '文字の大きさ 名前を隠す', group: 'Settings' }, { id: 'n8', label: 'Conexión', also: 'sesión', group: 'Settings' },
+  ].map(x => c.addCommand({ run() {}, ...x })), ids = q => c.findCommands(q).map(x => x.id);
+  assert.deepEqual(ids('sign in'), ['n3', 'n2'], 'inside "assignment" comes last');
+  assert.deepEqual(ids('papers'), ['n5', 'n4'], 'a row found only by its tags comes last');
+  assert.deepEqual(ids('mia'), ['n6']); assert.ok(!ids('').includes('n6'), 'students only once something is typed');
+  assert.deepEqual(ids('sesion'), ['n8']); assert.deepEqual(ids('sesión'), ['n8']);
+  const near = c.findCommands('change grading scale'); assert.equal(near[0].id, 'n1'); assert.ok(near.every(x => x.near));
+  assert.ok(ids('returned').includes('n5')); assert.equal(ids('名前を全部隠す')[0], 'n7');
+  assert.deepEqual(ids('qqqq'), []); assert.ok(!c.findCommands('grading scale').some(x => x.near));
+  offs.forEach(f => f());
+});
 test('add-a-file values: a student-side item is a reference, never a copy', async () => {
   const f = await import('../src/services/files.js');
   const r = f.refValue({ store: 'examples', id: 7, label: '' });

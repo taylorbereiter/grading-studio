@@ -17,7 +17,7 @@ test('lazy route stylesheets are content-hashed, in version.json, and ordered pr
   const shellAt = head.indexOf('dist/shell-css.css'), utilAt = head.indexOf('<style id="gs-util">'), focusAt = head.indexOf('dist/focus-css.css');
   assert.ok(shellAt > 0 && utilAt > shellAt && focusAt > utilAt, 'gs-util sits at exact cascade position between shell-css and focus-css');
   const utilCss = /<style id="gs-util">([\s\S]*?)<\/style>/.exec(head)[1];
-  for (const tok of ['.dot{', '.grow{', '.saved{', '.saved .sv-w{', '.slidebox{', '.st{', '.link{', '.strip{', '.home .first{', '.vh{', '.nb-vid{']) {
+  for (const tok of ['.dot{', '.grow{', '.saved{', '.saved .sv-w{', '.slidebox{', '.st{', '.link{', '.home .first{', '.vh{', '.nb-vid{']) {
     assert.ok(utilCss.includes(tok), 'gs-util includes ' + tok);
   }
   const ver = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8'));

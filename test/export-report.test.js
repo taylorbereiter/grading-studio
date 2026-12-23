@@ -65,18 +65,19 @@ test('Save into a folder: a file the folder refuses is named, and the rest are w
   await scribble(page, 0); await scribble(page, 1); await settle(page);
   await page.evaluate(() => {
     window.__wrote = [];
-    const dir = pre => ({ name: 'Marked', getDirectoryHandle: async n => dir(pre + n + '/'), getFileHandle: async n => {
-      if (pre === 'Bram Sample/') throw new DOMException('refused', 'NotAllowedError');
+    // like a real folder, one that isn't there is only made when asked: the files go in a new folder inside the one picked
+    const made = new Set(), dir = (pre, name) => ({ name, getDirectoryHandle: async (n, o) => { const at = pre + n + '/'; if (!made.has(at)) { if (!(o && o.create)) throw new DOMException('not there', 'NotFoundError'); made.add(at); } return dir(at, n); }, getFileHandle: async n => {
+      if (pre === 'Marked - River essay/Bram Sample/') throw new DOMException('refused', 'NotAllowedError');
       return { createWritable: async () => ({ write: async () => {}, close: async () => { window.__wrote.push(pre + n); } }) };
     } });
-    window.showDirectoryPicker = async () => dir('');
+    window.showDirectoryPicker = async () => dir('', 'Papers');
   });
   await runExport(page, 'dir');
   await page.click('#dlgBox [data-go="dir"]');
   await finished(page);
   const wrote = await page.evaluate(() => window.__wrote);
-  assert.ok(wrote.includes('Aria Testwell/Essay.pdf'), wrote.join());
-  assert.ok(wrote.includes('Cleo Fixture/Essay.pdf'), 'a file after the refused one: ' + wrote.join());
+  assert.ok(wrote.includes('Marked - River essay/Aria Testwell/Essay.pdf'), wrote.join());
+  assert.ok(wrote.includes('Marked - River essay/Cleo Fixture/Essay.pdf'), 'a file after the refused one: ' + wrote.join());
   assert.match(await report(page), /Bram Sample\/Essay\.pdf: the folder didn’t allow saving it/);
   await close();
 });

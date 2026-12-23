@@ -10,7 +10,7 @@
 // where the current Planner asks with a second click. The bank's files in a linked Planner folder (Rubrics/) come with stage 6.
 import { h, Fragment } from 'preact';
 import { useState } from 'preact/hooks';
-import { Dialog, Sheet, Button, IconButton, Icon, Menu, Select, Switch, TextInput, EmptyState, toast } from '../../ui/index.js';
+import { Dialog, Sheet, Button, IconButton, Icon, Menu, Select, Switch, TextInput, EmptyState, toast, closeTop } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { bank as bankRec, words } from '../../planning/index.js';
 import { saveKv } from '../../planning/write.js';
@@ -184,9 +184,9 @@ export function BankEditor({ p, kind, item, isNew, onClose }) {
   };
   const del = () => bankRemove(kind, x.id, t('more.bk_step_del')).then(() => { onClose(); toast(t('more.bk_deleted', { name: x.name }), { undo: undoList.undo }); }, saveFailed);
   const one = rub ? bOneTop(x) : 0, top = rub ? bMax(x) : scaleTop(x.scale);
-  return <Sheet open wide title={isNew ? t(rub ? 'more.bk_new_rubric' : 'more.bk_new_scale') : x.name} onClose={onClose}
+  return <Sheet open wide title={isNew ? t(rub ? 'more.bk_new_rubric' : 'more.bk_new_scale') : x.name} onClose={onClose} typed={[x, key]}
     footer={<>{!isNew && <Button variant="quiet" onClick={del} data-bkdel>{t('more.bk_del')}</Button>}<span class="grow" />
-      <Button onClick={onClose} data-bkcancel>{t('more.bk_cancel')}</Button><Button variant="primary" onClick={save} disabled={busy} data-bksave>{t('more.bk_save')}</Button></>}>
+      <Button onClick={closeTop} data-bkcancel>{t('more.bk_cancel')}</Button><Button variant="primary" onClick={save} disabled={busy} data-bksave>{t('more.bk_save')}</Button></>}>
     <div class="bk-ed">
       <TextInput label={t('more.bk_name')} value={x.name} placeholder={t(rub ? 'more.bk_name_rubric_eg' : 'more.bk_name_scale_eg')} onInput={v => put({ name: v })} data-raw data-bkname />
       <Select label={t('more.bk_unit')} value={key} options={unitOptions(p, key)} onChange={setKey} data-bkunit />

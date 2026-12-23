@@ -284,7 +284,7 @@ function sheetRows(box) {
     const inc = fs.filter(f => fileIn(st, f)), out = fs.filter(f => !fileIn(st, f));
     const cand = words.map(f => ({ st, i, f, word: true })).concat(inc.map(f => ({ st, i, f })));
     const shown = box || sheetAll ? cand : cand.filter(rowGraded);
-    if (!shown.length && cand.length && appScored(st)) shown.push(cand[0]);   // her score shows beside the paper it's for
+    if (!shown.length && cand.length && appScored(st)) shown.push(cand.find(r => !r.word && fileMarked(r.f)) || cand.find(r => !r.word) || cand[0]);   // her score shows beside the paper it's for: the marked one, then a PDF before a Word file
     if (!shown.length && (!out.length || !sheetShowOut)) rows.push({ st, i, f: null, none: !fs.length && !st.files.length, nograde: cand.length > 0, first: cand[0] && cand[0].f });
     rows.push(...shown);
     if (sheetShowOut) for (const f of out) rows.push({ st, i, f, out: true });
@@ -569,7 +569,7 @@ async function buildSheetPdf() {
       let iy = y;
       for (const { im, h } of imgs) { const w = h * im.width / im.height; ctx.drawImage(im, X, iy, w, h); ctx.strokeStyle = manyReads(st) ? '#E8B451' : '#DADDE6'; ctx.strokeRect(X, iy, w, h); iy += h + 6; }
       if (word) { ctx.fillStyle = '#151922'; ctx.font = '11px ' + FONT; let wy = (imgs.length ? iy : y) + 13; for (const ln of wrapText(ctx, !f.wscore || wty.length ? (wty.length ? 'Word file, typed: ' + wty.map(g => '“' + g.text + '”').join(' · ') : imgs.length ? '' : 'Word file') : 'Word rubric: ' + f.wscore.crits.map((c, k) => c + ' ' + (f.wscore.per[k] == null ? '–' : fmtNum(f.wscore.per[k]))).join(' · '), maxW).slice(0, 4)) { ctx.fillText(ln, X, wy); wy += 14; } }
-      else if (!imgs.length) { ctx.fillStyle = '#8A90A0'; ctx.font = 'italic 11px ' + FONT; ctx.fillText(f ? (app ? 'No score stamp on this paper' : 'No typed grade found') : rows[ri].nograde ? 'No grade yet' : 'Nothing turned in', X, y + 13); }
+      else if (!imgs.length) { ctx.fillStyle = '#8A90A0'; ctx.font = 'italic 11px ' + FONT; ctx.fillText(f ? (app ? 'No score stamp on this paper' : 'No typed grade found') : rows[ri].nograde ? 'No grade yet' : rows[ri].none ? 'Nothing turned in' : 'No marks on this paper', X, y + 13); }
       y += rh; ctx.strokeStyle = '#ECEEF3'; ctx.beginPath(); ctx.moveTo(M, y - 5); ctx.lineTo(PW - M, y - 5); ctx.stroke();
       ri++;
     }

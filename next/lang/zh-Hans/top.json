@@ -59,6 +59,9 @@
  "top.st_link": "关联",
  "top.st_saves": "关联后,“{folder}”会存为这位学生的另一种写法,之后有这个名称的下载会自动归给他。",
  "top.st_add": "先在 {cls} 的名单加入学生,才能把这个文件夹关联到其中一位。",
- "top.st_none": "这份下载没有名单,所以无法把这个文件夹关联到学生。",
- "top.st_linked": "“{folder}”已关联到 {name}"
+ "top.st_linked": "“{folder}”已关联到 {name}",
+ "top.su_cls": "班级：{name}",
+ "top.su_cls_none": "选择班级…",
+ "top.su_cls_say": "名单上的每个人都会列出来。如果这批文件已关联到作业，那份作业也会移到该班级。",
+ "top.st_which": "这批文件是哪个班级的？"
 }

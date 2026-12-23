@@ -21,6 +21,7 @@
  "mark.next": "Next student",
  "mark.prev": "Previous student",
  "mark.opening": "Opening the papers…",
+ "mark.opening_n": "Opening the papers: {n} of {of}",
  "mark.not_kept": "The papers for this one aren’t kept in this browser.",
  "mark.not_kept_text": "Open it once in the current app, or drop the download in there again, and it opens here too.",
  "mark.nothing_in": "Nothing turned in yet.",

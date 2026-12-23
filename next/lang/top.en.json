@@ -59,6 +59,9 @@
  "top.st_link": "Link",
  "top.st_saves": "Linking saves “{folder}” as another spelling of that student, so later downloads with this name go to them by themselves.",
  "top.st_add": "Add students to the {cls} roster to link this folder to one of them.",
- "top.st_none": "This download has no roster, so this folder can’t be linked to a student.",
- "top.st_linked": "“{folder}” is now linked to {name}"
+ "top.st_linked": "“{folder}” is now linked to {name}",
+ "top.su_cls": "Class: {name}",
+ "top.su_cls_none": "Choose the class…",
+ "top.su_cls_say": "Everyone on its roster goes in the list. If the papers are on an assignment, it moves to that class too.",
+ "top.st_which": "Which class are these papers from?"
 }

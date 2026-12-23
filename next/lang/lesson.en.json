@@ -13,7 +13,6 @@
  "les.classes": "Classes",
  "les.take_off": "Take it off {name}",
  "les.add_class": "Class",
- "les.not_meet": "That class doesn’t meet that day on your timetable. You can still add it.",
  "les.add": "Add",
  "les.plan_time_tip": "Time spent planning this lesson",
  "les.plan_min": "{n} min planning",

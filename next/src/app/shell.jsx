@@ -166,7 +166,7 @@ function SaveBar() {
 // The sample strip (app/help/sample-strip.jsx: what it is, what to try, and the way out), loaded only while the sample is open.
 function SampleStrip() {
   const [S, setS] = useState(null);   // the sample opens and closes with a reload (sample.js), so once is enough
-  useEffect(() => { if (sampleOn()) import('./help/sample-strip.jsx').then(setS, e => console.error(e)); }, []);
+  useEffect(() => { if (sampleOn()) import('./help/sample-strip.jsx').then(m => addLines.ready().then(() => setS(m)), e => console.error(e)); }, []);
   return S && <S.SampleStrip />;
 }
 

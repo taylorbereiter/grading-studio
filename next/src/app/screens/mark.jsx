@@ -8,7 +8,7 @@ import { useRove } from '../mark/rove.js';
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'preact/hooks';
 import { Tabs, Button, IconButton, Icon, EmptyState, Dialog, Progress, Avatar, TextInput, Menu, Mic, Segmented, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
-import { go, href, PARTS } from '../router.js';
+import { go, goBack, href, PARTS } from '../router.js';
 import { register, pieces } from '../../services/shortcuts.js';
 import { addCommand } from '../../services/commands.js';
 import { forget } from '../../services/undo.js';
@@ -23,6 +23,7 @@ import { onSaved } from '../../shared/saved.js';
 import { shownName, anonOn, anonOrder, quizLabel, batchClass } from '../../engines/gdraw.js';
 import { fileLabel, fileTag } from '../mark/anonfile.js';
 import '../mark/lines.js';
+import { Waiting } from '../mark/waiting.jsx';
 import { LiveStatus } from '../mark/live-status.jsx';
 import { flushOpen, setOpenWork, UnsavedPaper } from '../openwork.js';
 import { protectWork } from '../../shared/paper-lock.js';
@@ -78,7 +79,7 @@ const LF_LINE = { all: () => t('mark.lf_all'), todo: fm => t(fm ? 'mark.lf_finis
 // The students the list shows, in order: Previous, Next and the arrow keys walk these. The open one always stays.
 // With names hidden, the papers go in the shuffled order (src/app/anon.js anonOrder).
 const shownOrder = (b, lf, cur, fm) => (anonOn() ? anonOrder() : b.students.map((st, i) => i)).filter(i => lf === 'all' || i === cur || LF_MATCH[lf](b.students[i], b, fm));
-const isMarked = st => { const g = gradeOf(st); return !!g.done && !st.gap; };
+const isMarked = st => { const g = gradeOf(st); return !!g.done && (!st.gap || !!st.files.length); };
 
 const useAway = (on, ref, off) => useEffect(() => { if (!on) return; const h = e => { if (ref.current && !ref.current.contains(e.target)) off(); }; document.addEventListener('pointerdown', h, true); return () => document.removeEventListener('pointerdown', h, true); }, [on]);
 function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, fm, onHide, onShuffle }) {
@@ -571,6 +572,12 @@ function RubricAsk({ ask }) {
     <p>{t('mark.which_rubric_text')}</p></Dialog>;
 }
 
+// What a download is called before it is open: its card in the library, or its own line (m) when no card points at it.
+function cardOf(id, m) {
+  const l = prefs.get('gs.lib', null) || {}, mine = m && m.id === id ? m : {};
+  for (const c of [...(l.classes || []), l.loose]) for (const u of (c && c.units) || []) for (const it of u.items || []) if (it.batchId === id || (mine.asg && it.id === mine.asg)) return { cls: c === l.loose ? null : c, name: it.name };
+  return { cls: null, name: mine.name || '' };
+}
 export default function MarkScreen({ route, classes }) {
   useEffect(listenForInput, []);
   useEffect(giveBackKeys, []);
@@ -609,13 +616,14 @@ export default function MarkScreen({ route, classes }) {
   // again: the download opened once more from storage (another window saved it), on the student she was on (wantKey)
   const [again, setAgain] = useState(0), wantKey = useRef(null), [dl, setDl] = useState(null);
   useEffect(() => {
-    let live = true, release, unlock; setW(null); setErr(null); seam.read = false; seam.ready = false;
+    let live = true, release, unlock; setW(null); setErr(null); setDl(null); seam.read = false; seam.ready = false;
     // the opener (mark/open.js, with the lifted opening code) loads as a part of its own, so it isn't in this screen's own load
     protectWork(id).then(done => { unlock = done; if (!live) return done(); return PARTS.bring(); })
-      .then(O => live && O.openKept(id, { question: q => new Promise(done => setAsk({ q, done: v => { setAsk(null); done(v); } })), onStep: (n, of) => live && setDl({ n, of }) }))
-      .then(r => { if (!live) return; setDl(null); if (!r) return history.length > 1 ? history.back() : go('home');
+      .then(O => live && O.openKept(id, { question: q => new Promise(done => setAsk({ q, done: v => { setAsk(null); done(v); } })), onStep: (n, of) => live && setDl({ n, of, say: 'mark.from_drive' }), onPaper: (n, of) => live && setDl({ n, of, say: 'mark.opening_n' }) }))
+      .then(r => { if (!live) return; setDl(null); if (!r) return goBack(() => go('home'));
         release = setOpenWork(r.batch, saveOpen, unlock); setW(r);
-        const k = wantKey.current, at = k ? r.batch.students.findIndex(st => st.key === k) : -1; wantKey.current = null;
+        const want = keep('want'); if (want) keep('want', null);   // from a score in the gradebook (class/topaper.js)
+        const k = wantKey.current || (want && want.id === id ? want.key : null), at = k ? r.batch.students.findIndex(st => st.key === k) : -1; wantKey.current = null;
         const n = at >= 0 ? at : Math.min(r.cur || 0, r.batch.students.length - 1); setCur(n); if (at >= 0) use({ cur: at }); }, e => { unlock?.(); if (e.name !== 'NotKept') console.error(e); if (live) setErr(e); });   // papers not kept here: the page says so, nothing went wrong
     // a comment or text box still open on the paper is finished first, so its words are in the last save however she leaves
     return () => { if (release && MK) MK.M.commit(); live = false; seam.ready = false; if (!release) unlock?.(); else release().catch(e => { if (!(e instanceof UnsavedPaper)) console.error(e); }); };
@@ -625,7 +633,7 @@ export default function MarkScreen({ route, classes }) {
     batch: () => (w && state().batch === w.batch ? w.batch : null), cur: () => state().cur,
     save: flushOpen,
     reopen: key => { wantKey.current = key; setAgain(n => n + 1); toast(t('mark.win_reopened')); },
-    forgotten: () => { toast(t('mark.win_forgot')); history.length > 1 ? history.back() : go('home'); },
+    forgotten: () => { toast(t('mark.win_forgot')); goBack(() => go('home')); },
   }), [w]);
   const solo = w ? soloOf(w.batch) : null, soloI = solo ? w.batch.students.findIndex(st => st.key === solo.key) : -1;
   const pick = useCallback(i => { if (!w || state().batch !== w.batch) return; if (soloOf(w.batch)) return; const n = Math.max(0, Math.min(w.batch.students.length - 1, i)); if (MK) MK.M.commit(); if (n !== state().cur) seam.ready = false; setCur(n); use({ cur: n }); }, [w]);
@@ -699,6 +707,8 @@ export default function MarkScreen({ route, classes }) {
   // leaving the Mark tab lets go of a picked mark (and closes a box being typed in), so nothing out of sight stays in hand
   useEffect(() => { if (tab !== 'mark' && !solo && MK) { MK.M.commit(); MK.M.letGo(); } }, [tab, !!MK]);
   const cls = w ? batchClass() : null;   // the class she put the papers in, or its assignment card's
+  const [line, setLine] = useState(null), soon = useMemo(() => cardOf(id, line), [id, line]), title = w ? { cls, name: w.batch.name } : soon;
+  useEffect(() => { if (!soon.name) import('../../students/index.js').then(S => S.meta.get(id)).then(m => m && setLine(m)).catch(e => console.error(e)); }, [id]);
   const marked = w ? w.batch.students.filter(isMarked).length : 0, n = w ? w.batch.students.filter(st => !st.gap || st.files.length).length : 0;
   const close = () => (cls ? go('class', cls.id, 'work') : go('home'));
   const openSetup = () => PARTS.setup().then(m => setSu(m), e => console.error(e));
@@ -745,7 +755,7 @@ export default function MarkScreen({ route, classes }) {
     {solo && w && w.batch.students[cur] && <SoloBar st={w.batch.students[cur]} name={shownName(w.batch.students[cur], cur)} asg={w.batch.name} onEnd={soloEnd} />}
     <header class="mk-top">
       {!solo && <IconButton icon="x" label={t('mark.close')} onClick={close} />}
-      <h1 class="mk-title">{cls && <span class="dot" />}{cls && (solo ? <b data-raw>{cls.name}</b> : <a href={href('class', cls.id, 'work')} tabindex="-1" data-raw>{cls.name}</a>)}<span data-raw class="asg">{w ? w.batch.name : ''}</span></h1>
+      <h1 class="mk-title">{title.cls && <span class="dot" />}{title.cls && (solo || !w ? <b data-raw>{title.cls.name}</b> : <a href={href('class', title.cls.id, 'work')} tabindex="-1" data-raw>{title.cls.name}</a>)}<span data-raw class="asg">{title.name}</span></h1>
       {!solo && <Tabs label={t('mark.tabs')} value={tab} onChange={v => go('mark', id, v === 'mark' ? '' : v)}
         tabs={TABS.filter(k => k !== 'examples' || exN || tab === k).map(k => ({ id: k, label: TAB_LINE[k](), count: k === 'examples' && exN ? exN : null }))} />}
       <LiveStatus />
@@ -773,9 +783,9 @@ export default function MarkScreen({ route, classes }) {
     <RubricAsk ask={ask} />
     {FU && rescans && <FU.Rescans onClose={() => setRescans(false)} onGo={tab === 'mark' ? pick : openOn} />}
     {err ? <EmptyState icon="inbox" title={t(err.name === 'NotKept' ? 'mark.not_kept' : 'mark.page_bad')} text={err.name === 'NotKept' ? t('mark.not_kept_text') : ''} />
-      : !w ? (dl ? <p class="mk-dl mute" role="status" data-mkdl>{t('mark.from_drive', { n: dl.n, of: dl.of })}</p> : <div class="loading" aria-busy="true" aria-label={t('mark.opening')} />)
+      : !w ? <Waiting text={dl ? t(dl.say, { n: dl.n, of: dl.of }) : t('mark.opening')} {...dl} />
       : tab === 'examples' && !solo ? (EX ? <div class="mk-outwrap"><EX.AsgExamples batch={w.batch} twins={twinsOf(state().lib, w.batch.assignment)} label={quizLabel} /></div> : <div class="loading" aria-busy="true" />)
-      : tab !== 'mark' && !solo ? (out && MK ? <div class="mk-outwrap"><out.Out tab={tab} cls={cls} sub={route.params.sub} ai={assistant().name} E={out.E} cur={cur} onOpen={openOn} onShare={openShare} onSheet={() => go('mark', id, 'grades')} rescans={FU ? FU.rescanList() : []} onRescans={() => setRescans(true)} onCovers={checkCovers} view={askV} /></div> : <div class="loading" aria-busy="true" aria-label={t('mark.reading')} />)
+      : tab !== 'mark' && !solo ? (out && MK ? <div class="mk-outwrap"><out.Out tab={tab} cls={cls} sub={route.params.sub} ai={assistant().name} E={out.E} cur={cur} onOpen={openOn} onShare={openShare} onSheet={() => go('mark', id, 'grades')} rescans={FU ? FU.rescanList() : []} onRescans={() => setRescans(true)} onCovers={checkCovers} view={askV} /></div> : <Waiting text={t('mark.reading')} />)
       : <><div class="mk-body">
         {!solo && <StudentList batch={w.batch} cur={cur} onPick={pick} onReport={rep ? () => setRepList(true) : null} lf={lf} setLf={setLf} fold={fold} setFold={setFold} fm={fm} onHide={MK ? () => hideNames() : null} onShuffle={() => hideNames(true)} />}
         <div class="mk-mid" data-view-open={viewOpen ? '' : undefined}>

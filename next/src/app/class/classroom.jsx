@@ -6,7 +6,7 @@ import { h, Fragment } from 'preact';
 import { useState, useRef } from 'preact/hooks';
 import { Sheet, Button, Select, TextInput, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
-import { engine as B, change, classIn } from '../../students/book.js';
+import { engine as B, change, classIn, rosterPairs } from '../../students/book.js';
 import * as G from '../../engines/gbki.js';
 import { use as coreUse, state as coreState } from '../../engines/gcore.js';
 import { PARTS, go as goTo } from '../router.js';
@@ -42,11 +42,11 @@ export function ClassroomSheet({ onClose }) {
     if (!r) return setErr(t('class.gc_none'));
     // a class already here with the same name, or most of the same students, is the likely home for it
     const guess = G.gcNameOf(f.name), keys = r.students.map(s => s.name);
-    const hit = classes.find(c => guess && G.normName(c.name) === G.normName(guess)) || classes.find(c => c.names.length && B.rosterPairs(c.names, keys).size >= Math.max(2, keys.length / 2));
+    const hit = classes.find(c => guess && G.normName(c.name) === G.normName(guess)) || classes.find(c => c.names.length && rosterPairs(c.names, keys).size >= Math.max(2, keys.length / 2));
     setErr(''); setD({ ...r, file: f.name }); setTo(hit ? hit.id : ''); setName(guess);
   };
   const c = to ? classes.find(k => k.id === to) : null;
-  const fresh = k => { const took = new Set(B.rosterPairs(k.names, d.students.map(s => s.name)).values()); return d.students.filter(s => !took.has(s.name)); };
+  const fresh = k => { const took = new Set(rosterPairs(k.names, d.students.map(s => s.name)).values()); return d.students.filter(s => !took.has(s.name)); };
   const add = d ? (c ? fresh(c) : d.students) : [];
   const save = async () => {
     if (!c && !name.trim()) return setNameErr(t('class.name_needed'));
@@ -57,7 +57,7 @@ export function ClassroomSheet({ onClose }) {
       const was = k.names.slice(), more = fresh(k);
       k.names = k.names.concat(more.map(s => s.name));
       // an email in the file is kept as that student's details, the same as one pasted with a roster
-      const by = new Map([...B.rosterPairs(k.names, d.students.map(s => s.name))].map(([n, f]) => [f, n]));
+      const by = new Map([...rosterPairs(k.names, d.students.map(s => s.name))].map(([n, f]) => [f, n]));
       B.keepInfo(k, was, d.students.filter(s => s.email && by.has(s.name)).map(s => ({ name: by.get(s.name), email: s.email })));
     }, true);
     if (d.cols) { handoff.rows = d.rows; handoff.cls = id; }

@@ -487,7 +487,8 @@ function workUnits(keys, groups) {
   return out;
 }
 // How a saved download's scores stand, counted the way the Grades list counts them. Missing and excused have no number, and a partial isn't finished.
-function workCounts(work) {
+// np: the roster names with no paper in it (the row's np). none counts those she has said nothing about, so they aren't waited for.
+function workCounts(work, np) {
   const su = work.setup || {}, s = work.s || {}, read = work.read || {}, blank = v => v == null || v === '';
   // fb: Feedback complete switched on, what a formative activity counts in place of scores
   // marked: scored papers she worked on here (rubric rows, ink or a comment), what Focus counts as papers marked. A grade only typed in
@@ -516,6 +517,8 @@ function workCounts(work) {
     else if (every('scored')) { out.scored++; if (on.some(o => o.marked)) out.marked++; }
     else if (on.some(o => o.scored || o.partial)) out.partial++;
   }
+  const none = (np || []).filter(k => { const o = one(k); return !o.off && !o.fb && !o.sent && !o.scored && !o.partial && !units.some(u => u.length > 1 && u.includes(k)); }).length;
+  if (none) out.none = none;
   // kept only when there is some, so work with no Feedback complete is stored as before
   if (!out.fb) delete out.fb;
   if (!out.joined) delete out.joined;
@@ -530,11 +533,11 @@ function metaFor(ma, mb, work, id) {
   if (!m.name) m.name = 'A download';
   if (work) {
     m.t = work.t || m.t;
-    delete m.fb; delete m.sent; delete m.sentT; delete m.joined;
-    Object.assign(m, workCounts(work));
+    delete m.fb; delete m.sent; delete m.sentT; delete m.joined; delete m.none;
+    Object.assign(m, workCounts(work, m.np));
     // ret was set by any export: never read again
     delete m.ret; if (!(work.returned && work.returned.ok)) delete m.back;
-    m.n = m.joined ? Object.keys(work.s || {}).length - m.joined : Math.max(m.n || 0, Object.keys(work.s || {}).length);   // partners count once
+    m.n = m.joined ? new Set([...Object.keys(work.s || {}), ...(m.np || [])]).size - m.joined : Math.max(m.n || 0, Object.keys(work.s || {}).length);   // partners count once
   }
   return m;
 }

@@ -14,7 +14,7 @@
 // - A unit's link to its unit plan (src/app/screens.js askAtlas), and a unit moved to another class.
 import { h, Fragment } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
-import { Button, Checkbox, Dialog, TextInput, Select, Segmented, toast } from '../../ui/index.js';
+import { Button, Checkbox, Dialog, TextInput, Select, Segmented, toast, closeTop } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import * as B from '../../engines/gbook.js';
 import { libraryChange } from '../../students/undo.js';
@@ -60,13 +60,14 @@ function DueWeek({ due, except }) {
   return <p class="mute small asgweek" data-asg-week>{!sum.n ? t('class.due_none') : t('class.due_also', { n: sum.n, what: sum.s >= 60 ? t('class.due_about', { time: E.tkDur(sum.s) }) : t('class.due_papers', { n: sum.p }) })}</p>;
 }
 
-// New (it null: in classId, in unitId when there is one) or Edit (it: the card). onClose(true) once saved or deleted.
-export function AssignmentDialog({ lib: lib0, it: it0, classId, unitId, onClose }) {
+// New (it null: in classId, in unitId when there is one; named: a name to start from) or Edit (it: the card). onClose(true) once saved
+// or deleted; New says which card it made first: onClose(true, id).
+export function AssignmentDialog({ lib: lib0, it: it0, classId, unitId, named, onClose }) {
   // the card as it was when the box opened: a save while it's open (Delete, before the box shuts) leaves it in place
   const lib = on(lib0), [f] = useState(() => (it0 ? itemIn(lib, it0.id) : null));
   const start = f || unitIn(lib, unitId) || { c: holderOf(lib, classId) || lib.classes[0] || lib.loose, u: null };
   const sibs = start.c === lib.loose ? [] : B.lkSibs(start.c);
-  const [name, setName] = useState(f ? f.it.name : ''), [err, setErr] = useState('');
+  const [name, setName] = useState(f ? f.it.name : named || ''), [err, setErr] = useState('');
   const [ticked, setTicked] = useState(() => holders(lib).filter(c => c === start.c || sibs.includes(c)));
   const [cls, setCls] = useState(String(start.c.id)), [type, setType] = useState(f ? f.it.type || '' : ''), [due, setDue] = useState(f ? f.it.due || '' : '');
   const [unit, setUnit] = useState(f ? f.u.id : start.u ? start.u.name : ''), [also, setAlso] = useState(true), [sure, setSure] = useState(false);
@@ -97,7 +98,7 @@ export function AssignmentDialog({ lib: lib0, it: it0, classId, unitId, onClose 
       }));
       if (ok === false) return;
       if (rub) await R.putRubric(first, rub, false);
-      onClose(true);
+      onClose(true, first);
       if (ids.length > 1) toast(t('class.as_added', { names: joinNames(ticked.map(c => nameOf(lib, c))) }));
       return;
     }
@@ -125,9 +126,9 @@ export function AssignmentDialog({ lib: lib0, it: it0, classId, unitId, onClose 
   if (sure) return <Dialog open title={t('class.as_del_q', { name: f.it.name })} onClose={() => setSure(false)}
     actions={<><Button onClick={() => setSure(false)}>{t('setup.u_cancel')}</Button><Button variant="primary" onClick={del} data-asg-delok>{t('class.as_delete')}</Button></>}>
     <p>{t('class.as_del_say')}</p></Dialog>;
-  return <Dialog open title={t(f ? 'class.as_edit' : 'class.as_new')} onClose={() => onClose(false)}
+  return <Dialog open title={t(f ? 'class.as_edit' : 'class.as_new')} onClose={() => onClose(false)} typed={[name, type, due, cls, unit, !!rub, ticked.map(c => c.id)]}
     actions={<>{f && <Button variant="quiet" onClick={() => setSure(true)} data-asg-del>{t('class.as_delete')}</Button>}
-      <Button onClick={() => onClose(false)}>{t('setup.u_cancel')}</Button>
+      <Button onClick={closeTop}>{t('setup.u_cancel')}</Button>
       <Button variant="primary" disabled={!f && !ticked.length} onClick={save} data-asg-ok>{!f && ticked.length > 1 ? t('class.as_add_n', { n: ticked.length }) : t('class.as_save')}</Button></>}>
     <div class="asgdlg" data-asg-dlg>
       <TextInput label={t('class.as_name')} value={name} onInput={v => { setName(v); setErr(''); }} error={err} placeholder={t('class.as_ph')} autofocus data-asg-name

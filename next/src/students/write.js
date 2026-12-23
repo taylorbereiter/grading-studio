@@ -170,7 +170,7 @@ async function writeWork(id, data, M, hold, incoming) {
   let full = true;
   try {
     await work.put(data, id);
-    await metaAfter(id, data, M, incoming);
+    await metaAfter(id, data, M, incoming, hold);
   } catch (e) { if (e && e.name === 'ReadOnly') throw e; console.error(e); full = false; }
   if (!current()) return { quick: ok, full, superseded: true };
   if (full && !ok) quick.remove(qid);
@@ -179,15 +179,30 @@ async function writeWork(id, data, M, hold, incoming) {
 }
 
 // The download's row after its work was written (src/app/kept.js keepWork, metaFor): its counts from the work.
-async function metaAfter(id, data, M, incoming) {
+async function metaAfter(id, data, M, incoming, hold) {
   const m0 = await meta.get(id), m = { ...(m0 || { id }), t: data.t }, students = (m0 && m0.n || 0) + (m0 && m0.joined || 0);
   m.n = students;
-  delete m.fb; delete m.sent; delete m.sentT; delete m.joined; Object.assign(m, M.workCounts(data));
+  if (hold && hold.students) keepNp(m, hold);
+  delete m.fb; delete m.sent; delete m.sentT; delete m.joined; delete m.none; Object.assign(m, M.workCounts(data, m.np));
   if (m.joined) m.n = students - m.joined;
   delete m.ret; if (!(data.returned && data.returned.ok)) delete m.back;
   // the papers this save finished count toward today, and toward a focus session running (src/app/kept.js keepWork: fcSeen, fcGain)
   if (!incoming) try { await (await counter()).workCounted(id, m0, m); } catch (e) { console.error(e); }
   await meta.put(m, id);
+}
+
+// The roster names with no paper in the download, kept on its row (src/app/kept.js keptNoPaper): like the marking screen, Home and the
+// class page don't wait for them. Rows from before get theirs as the papers open.
+const keepNp = (m, b) => { const np = b.students.filter(st => st.gap && !st.files.length).map(st => st.key); if (np.length) m.np = np; else delete m.np; };
+export function noPapers(b) {
+  return oneAtATime(async () => {
+    try { check(b.id); } catch { return; }
+    const m0 = await meta.get(b.id); if (!m0) return;
+    const m = { ...m0 }; keepNp(m, b); delete m.none;
+    const none = m.np && (await merge()).workCounts((await newestWork(b.id)) || {}, m.np).none; if (none) m.none = none;
+    if (JSON.stringify([m.np, m.none]) === JSON.stringify([m0.np, m0.none])) return;
+    await meta.put(m, b.id);
+  });
 }
 
 // An open paper taking a change from another device. Its revisions are
@@ -260,6 +275,7 @@ export async function keepPapers(b, label, list) {
   await putPapers(id, rec);
   const m0 = await meta.get(id);
   const m = { ...(m0 || {}), id, name: b.name, n: b.students.length, t: Date.now(), asg: b.assignment ? b.assignment.id : (m0 || {}).asg, papers: true, size: list.reduce((a, e) => a + (e.data ? e.data.length : 0), 0) };
+  keepNp(m, b); delete m.none; const none = m.np && (await merge()).workCounts((await newestWork(id)) || {}, m.np).none; if (none) m.none = none;
   await meta.put(m, id);
   saved({ kind: 'papers', id, side: 'students' });
   askToKeep();

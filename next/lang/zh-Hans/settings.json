@@ -12,14 +12,6 @@
  "update.getting_n": "正在准备版本 {v}… 第 {n} 个，共 {of} 个文件",
  "update.newest": "你使用的是最新版本 {v}。",
  "update.failed": "暂时无法检查：新版本没有完整下载。请过几分钟再试。",
- "settings.classes": "班级和学期",
- "settings.grading": "评分方式和等级",
- "settings.marking": "批改",
- "settings.focus": "专注与目标",
- "settings.ai": "搭配 AI 使用",
- "settings.saving": "保存和同步",
- "settings.display": "显示",
- "settings.about": "关于与更新",
  "settings.about_page": "所有设置之后都可以更改。",
  "settings.theme_about": "只改颜色。布局和控件不变。“午夜”是深色主题。",
  "settings.install_h": "安装成应用程序",
@@ -29,6 +21,5 @@
  "settings.lang_miss": "暂时无法载入{name}，所以这次以英文显示。下次联网打开应用时会自动恢复。",
  "update.opens_in": "在这台设备上，Grading Studio 打开",
  "update.opens_new": "新版",
- "update.opens_previous": "上一版",
  "update.opens_text": "两者使用同一份已保存的工作，随时可以改回来。"
 }

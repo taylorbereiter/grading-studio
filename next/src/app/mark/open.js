@@ -8,13 +8,14 @@ import { meGrade, useLib } from '../../engines/gways.js';
 import { useStore } from '../../engines/gstore.js';
 import { prefs } from '../../students/prefs.js';
 import { library, gradingSetup, meta } from '../../students/index.js';
-import { keepPapers, saveLibrary, saveWork, bringBack, markNewer } from '../../students/write.js';
+import { keepPapers, saveLibrary, saveWork, bringBack, markNewer, noPapers } from '../../students/write.js';
 import * as K from './carry.js';
 import { plan, place, likelySet, likelyClass, whoIs, person } from './arrive.js';
 import { PARTS } from '../router.js';
 import { flushOpen, openHold, UnsavedPaper } from '../openwork.js';
 import { saving } from '../../services/saving.js';
 import { savedStamp } from '../../shared/tabs.js';
+import { PHONE } from '../../shared/phone.js';
 import './lines.js';
 import '../engine-lines.js';   // the engines' own words in the language, before any paper is opened
 import { heicSay } from './heic.js';
@@ -57,7 +58,7 @@ async function begin() {
 // fresh: papers being brought in, not read back. Several ZIPs with names of their own, or a ZIP beside other files, are often one per
 // student, so what was in each stays together under the ZIP's name (r.zip says which); the parts of one big download don't need it.
 async function rawOf(entries, label, fresh, from) {
-  const raw = [], bad = [], lost = E.zipLost();   // bad: ZIPs that would not open
+  const raw = [], bad = [], packed = [], lost = E.zipLost();   // bad: ZIPs that would not open; packed: files in one that no browser can unpack
   const own = p => tidyLabel(p.split('/').pop().replace(/\.zip$/i, '')), tops = entries.filter(e => !e.path.includes('/') && !E.junk(e.path) && !E.houseFile(e.path)), zips = tops.filter(e => /\.zip$/i.test(e.path));
   const apart = fresh && zips.length > 0 && (zips.length < tops.length || new Set(zips.map(e => own(e.path).toLowerCase())).size > 1);
   for (const e of entries) {
@@ -65,8 +66,8 @@ async function rawOf(entries, label, fresh, from) {
     if (/\.zip$/i.test(e.path)) {
       const data = e.data || new Uint8Array(await e.file.arrayBuffer());
       const dir = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/') + 1) : '';
-      const at = raw.length;
-      try { E.unzipInto(data, dir, raw, dir ? 1 : 0); if (apart && !dir) for (const r of raw.slice(at)) { r.zip = own(e.path); r.path = r.zip + '/' + r.path; } } catch (er) { console.warn(er); if (dir) raw.push({ path: e.path, data }); else bad.push(e.path); continue; }
+      const at = raw.length, had = E.zipLost();
+      try { E.unzipInto(data, dir, raw, dir ? 1 : 0); if (E.zipLost() > had) state().fflate.unzipSync(data, { filter: f => { if (f.compression !== 0 && f.compression !== 8) packed.push(e.path + '/' + f.name.replace(/\\/g, '/')); return false; } }); if (apart && !dir) for (const r of raw.slice(at)) { r.zip = own(e.path); r.path = r.zip + '/' + r.path; } } catch (er) { console.warn(er); if (dir) raw.push({ path: e.path, data }); else bad.push(e.path); continue; }
       if (!label && !dir && !apart) label = own(e.path);
       continue;
     }
@@ -74,7 +75,7 @@ async function rawOf(entries, label, fresh, from) {
   }
   if (fresh) apartPaths(raw);
   // from: the one folder or ZIP they came in, by its own name
-  return { raw, label: fresh && label ? tidyLabel(label) : label, bad, lost: E.zipLost() - lost, from: from ? tidyLabel(from) : tops.length === 1 && zips.length ? own(zips[0].path) : '' };
+  return { raw, label: fresh && label ? tidyLabel(label) : label, bad, packed, lost: E.zipLost() - lost, from: from ? tidyLabel(from) : tops.length === 1 && zips.length ? own(zips[0].path) : '' };
 }
 // No two files with one path: the second would open, and be saved, as the first.
 function apartPaths(raw) {
@@ -85,27 +86,42 @@ function apartPaths(raw) {
 const unzipped = (raw, one) => { const l = raw.map(r => (r.zip && (!one || one(r.zip)) ? { ...r, path: r.path.slice(r.zip.length + 1) } : { ...r })); apartPaths(l); return l; };
 // A download's name without what Google Drive and the browser add to it: "Essay-20261223T081500Z-3-001", "Essay (1)".
 const tidyLabel = s => s.replace(/-\d{8}T\d{6}Z(-\d+)*$/, '').replace(/\s*\(\d+\)$/, '').trim() || s;
-// Each student's files, and the list of what is kept in this browser (every file, the house files too).
-async function studentsOf(raw) {
+// How many files are made ready at once. Each photo being checked is a whole decoded picture in memory (about 50 MB), so a phone does two.
+const AT_ONCE = PHONE ? 2 : 6;
+const photo = (path, d) => /\.(png|jpe?g)$/i.test(path) && !!d && (d[0] === 0xff && d[1] === 0xd8 || d[0] === 0x89 && d[1] === 0x50);   // by its bytes too: an iPhone photo is often called .jpg
+// Each student's files, and the list of what is kept in this browser (every file, the house files too). onPaper(n, of): how many
+// students' papers are ready so far.
+async function studentsOf(raw, onPaper) {
   await E.srcRead(raw);
   await E.spellLikeSaved(raw);
   // a photo of a paper becomes a PDF page (makeFile, pictureToPdf), which needs pdf-lib: loaded first when there is one
   if (!state().PDFLib && raw.some(r => /\.(png|jpe?g|gif|webp|bmp|heic|heif|tiff?|avif)$/i.test(r.path))) use({ PDFLib: await PARTS.pdflib() });
   heicSay(raw.map(r => r.path));
-  const map = E.groupRaw(raw), keys = [...map.keys()].sort(E.natural), students = [], keepList = [];
+  const map = E.groupRaw(raw), keys = [...map.keys()].sort(E.natural), students = [], keepList = [], jobs = [];
   // Read raw File objects in parallel instead of sequentially awaiting every file across 30+ students
   const needRead = raw.filter(r => !r.data && r.file);
   if (needRead.length) await Promise.all(needRead.map(async r => { r.data = new Uint8Array(await r.file.arrayBuffer()); }));
   for (const key of keys) {
-    const files = [];
+    const files = [], st = { left: 0 };
     for (const r of map.get(key).sort((a, b) => E.natural(a.path, b.path))) {
       const data = r.data || null;
       keepList.push({ path: r.path, data });
-      if (!E.houseFile(r.path)) files.push(await E.makeFile(r.path, data));
+      if (!E.houseFile(r.path)) jobs.push({ path: r.path, data, files, at: st.left++, st });
     }
-    if (!files.length && map.get(key).every(r => E.houseFile(r.path))) continue;
+    if (!st.left) continue;
     students.push({ key, files, grade: { rubric: [], points: '', comment: '' }, layout: null, inc: {} });
   }
+  // Photos are checked a few at once, and each lands in its own place, so the order is the same. Everything else takes turns: an
+  // iPhone photo's decoder holds one picture at a time (src/intake.js heicToPdf).
+  const of = students.length; let next = 0, done = 0, turn = Promise.resolve();
+  const work = async () => {
+    while (next < jobs.length) {
+      const j = jobs[next++], make = () => E.makeFile(j.path, j.data);
+      j.files[j.at] = await (photo(j.path, j.data) ? make() : (turn = turn.then(make)));
+      if (!--j.st.left && onPaper) onPaper(++done, of);
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, work));
   return { students, keepList };
 }
 
@@ -173,7 +189,8 @@ async function lateFor(raw, assignment) {
 
 // question(q): how the screen asks which rubric to use when the card and the saved work disagree (returns 'a', 'b' or null).
 // onStep(n, of): papers coming down from her Google Drive, the first time a download is opened on this device (src/app/drive.js dvPull).
-export async function openKept(id, { question, onStep } = {}) {
+// onPaper(n, of): students' papers made ready to show.
+export async function openKept(id, { question, onStep, onPaper } = {}) {
   let lib;
   try { lib = await begin(); }
   catch (e) {
@@ -189,13 +206,19 @@ export async function openKept(id, { question, onStep } = {}) {
   if (!rec) throw new NotKept(id);
   let { raw, label } = await rawOf(rec.entries, rec.label);
   if (!raw.length) throw new NotKept(id);
-  const { students } = await studentsOf(raw);
+  const { students } = await studentsOf(raw, onPaper);
   const r = await assemble({ raw, label, students, lib, assignment: E.cardOfKept(id), question });
+  if (r) noPapers(r.batch).catch(e => console.error(e));
   // work just carried over from an older copy says so once, as the download opens (carrySay)
   if (r && carriedNow === id) { r.carried = true; carriedNow = null; }
+  if (r && zipBads.has(id)) r.batch.zipBad = zipBads.get(id);
   return r;
 }
 let carriedNow = null;
+// What a ZIP could not give up, for the opening report in this visit: { names } the ZIPs that would not open or { skip } how many files
+// could not be unpacked, n of them, and in: the paths that say whose they were (mark/report.jsx).
+const zipBads = new Map();
+const zipBad = got => got.bad.length ? { names: got.bad.map(p => p.split('/').pop()), n: got.bad.length, in: got.bad.concat(got.packed) } : got.lost ? { skip: got.lost, n: got.lost, in: got.packed } : null;
 
 // take: it was a take-home file, not papers (src/app/open.js intake says so)
 // zip: it was a ZIP that would not open: 'bad' (damaged or with a password), or 'packed' (its files are packed in a way no browser can
@@ -219,7 +242,7 @@ export async function bringIn(entries, { label, from, assignment, cls, question,
   const late = more && assignment && await lateFor(got.raw, (E.findItem(assignment.id) || {}).it || assignment);
   if (late) {
     const said = await more(late); if (!said) return null;
-    if (said === 'add') return { add: ((E.findItem(assignment.id) || {}).it || assignment).batchId, list: got.raw.filter(r => !E.houseFile(r.path)).map(r => ({ path: r.path, file: r.file || new File([r.data], r.path.split('/').pop()) })) };
+    if (said === 'add') return { lost: got.lost, bad: got.bad.length, add: ((E.findItem(assignment.id) || {}).it || assignment).batchId, list: got.raw.filter(r => !E.houseFile(r.path)).map(r => ({ path: r.path, file: r.file || new File([r.data], r.path.split('/').pop()) })) };
   }
   const { students, keepList } = await studentsOf(got.raw);
   if (!students.length) throw new NothingIn();
@@ -232,7 +255,8 @@ export async function bringIn(entries, { label, from, assignment, cls, question,
   if (!assignment) assignment = E.cardOfKept(id);
   const r = await assemble({ raw: got.raw, label: got.label, students, lib, assignment, question, earlier, paperList });
   if (!r) return null;
-  r.sorted = got.sorted; r.lost = got.lost;
+  r.sorted = got.sorted; r.lost = got.lost; r.bad = got.bad.length;
+  if (zipBad(got)) zipBads.set(id, zipBad(got)); else zipBads.delete(id);
   const b = r.batch;
   // a download she forgot, brought in again: kept, and saved straight away so it stays (src/folder.js folderPapers)
   const back = bringBack(id);
@@ -241,7 +265,7 @@ export async function bringIn(entries, { label, from, assignment, cls, question,
   if (put.old && put.old !== id) { const m = state().keptMeta.get(put.old); if (m) m.newer = id; await markNewer(put.old, id).catch(e => console.error(e)); }
   if (back && !earlier && !drive && !sameSize.length && !(b.fresh && b.keptWork && b.keptWork.scan)) await saveWork(id, d => { d.s = d.s || {}; }, { fresh: true });
   // the carried work is this download's first saved work, so it is there when the papers open for marking
-  if (earlier) { const kw = b.keptWork; await saveWork(id, d => { for (const k of Object.keys(kw)) if (k !== 't' && kw[k] !== undefined) d[k] = kw[k]; }, { fresh: true }); carriedNow = id; }
+  if (earlier) { const kw = b.keptWork; await saveWork(id, d => { for (const k of Object.keys(kw)) if (k !== 't' && kw[k] !== undefined) d[k] = kw[k]; }, { fresh: true }); carriedNow = id; r.sorted = null; }   // the box that says the work came over says enough
   else if (b.fresh && b.keptWork && b.keptWork.scan) await saveWork(id, d => { d.s = {}; d.scan = b.keptWork.scan; }, { fresh: true });
   // papers picked in Drive: Return can save the marked ones next to them (batch.drive, as src/app/drive.js openFromDrive keeps it)
   if (drive) { b.drive = drive; await saveWork(id, d => { d.s = d.s || {}; d.drive = drive; }, { fresh: true }); }
@@ -300,7 +324,7 @@ async function assemble({ raw, label, students, lib, assignment, question, earli
   batch.seen = seen;
   batch.lastS = saved && saved.s;
   E.restore();
-  if (saved) pickedUp(batch.id, batch.students.filter(st => saved.s && saved.s[st.key]).length);
+  if (saved && carriedNow !== bid) pickedUp(batch.id, batch.students.filter(st => saved.s && saved.s[st.key]).length);
   await E.photoTurns();
   if (saved && saved.cls != null) batch.classId = saved.cls;
   E.rosterSort();

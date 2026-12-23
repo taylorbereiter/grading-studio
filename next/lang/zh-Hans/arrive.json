@@ -62,5 +62,9 @@
  "arrive.more_what": "添加进去，所有人的作业、批注和分数都保持不变。",
  "arrive.more_else": "也可以只用这些。现有的作业会连同批注留在首页。",
  "arrive.more_add": "添加进去",
- "arrive.more_over": "只用这些"
+ "arrive.more_over": "只用这些",
+ "arrive.ln_say": "这批文件还没有关联到作业，所以分数不会计入成绩册。",
+ "arrive.ln_go": "关联到作业…",
+ "arrive.ln_none": "这个班级没有等待文件的作业。",
+ "arrive.ln_done": "已关联到{name}"
 }

@@ -309,7 +309,7 @@ const GRADING = [
     // what goes back to students (src/app/export.js, src/feedback.js, src/exportreport.js, src/anchors.js): which files, their names,
     // each paper with its marks baked in, the feedback page; the grades read off the papers and the grade sheet (src/app/gradesheet.js);
     // the Grades tab's rows (src/app/dialogs.js) and Returned (src/tabs.js)
-    'exportPlan', 'nameOut', 'xNoNames', 'rosterNum', 'outStem', 'flattenDoc', 'oneLeftOver', 'xOne', 'xNames', 'xEdit', 'xAll', 'xEarly', 'gotEarly', 'canvasJpg', 'exportWhy', 'fbOn', 'keyOn', 'asgName', 'fileSafe', 'outWord',
+    'exportPlan', 'nameOut', 'fbKey', 'newFolder', 'xNoNames', 'rosterNum', 'outStem', 'flattenDoc', 'oneLeftOver', 'xOne', 'xNames', 'xEdit', 'xAll', 'xEarly', 'gotEarly', 'canvasJpg', 'exportWhy', 'fbOn', 'keyOn', 'asgName', 'fileSafe', 'outWord',
     'scanAll', 'buildSheetPdf', 'parseGrade', 'foundLabel', 'manyReads', 'readsCount', 'disagreeNote',
     // the files nothing could be drawn from (src/exportreport.js unopenable); the check before returning's unmarked files are in
     // next/src/app/mark/out.js (src/grades.js unmarkedFile), so the drawing engine doesn't grow for them
@@ -800,7 +800,7 @@ const LAZY_CSS = ['plan-css', 'mark-css', 'class-css', 'todo-css'];
 const CSS_ORDER = ['tokens', 'parts-css', 'shell-css', 'plan-css', 'mark-css', 'class-css', 'todo-css', 'focus-css', 'pages-css'];
 const LAZY_CSS_SRC = { 'plan-css': 'src/app/plan.css', 'mark-css': 'src/app/mark.css', 'class-css': 'src/app/class.css', 'todo-css': 'src/app/todo.css' };
 const EAGER_CSS_SRC = ['src/ui/parts.css', 'src/app/shell.css', 'src/app/focus/focus.css', 'src/app/pages.css'];
-const UTIL_SEL_RX = /^\.(?:dot(?:\.big)?|grow|sub|t3|t4|saved(?:\s+\.i|\s+\.sv-w|:has\(\.sv-w\)\s+\.i)?|slidebox(?:\s+\.ls-slide)?|st(?:\.st-(?:ready|none|new))?|aimark(?:\s+\.mute)?|link(?::hover)?|strip(?:\s+button(?:\.on)?)?|home\s+\.first|vh|nb-vid)$/;
+const UTIL_SEL_RX = /^\.(?:dot(?:\.big)?|grow|sub|t3|t4|saved(?:\s+\.i|\s+\.sv-w|:has\(\.sv-w\)\s+\.i)?|slidebox(?:\s+\.ls-slide)?|st(?:\.st-(?:ready|none|new))?|aimark(?:\s+\.mute)?|link(?::hover)?|home\s+\.first|vh|nb-vid)$/;
 
 function splitTopCss(s) {
   const out = []; let cur = '', par = 0;
@@ -1021,7 +1021,7 @@ async function build() {
     } }],
     loader: { '.woff2': 'file', '.json': 'json', '.webp': 'file' }, assetNames: '[name]-[hash]',
     outdir: DIST, bundle: true, format: 'esm', target: ['chrome109', 'safari16'], minify: !process.env.GS_NEXT_DEBUG,
-    entryNames: '[name]', absWorkingDir: ROOT, legalComments: 'none', logLevel: 'warning',
+    entryNames: '[name]', absWorkingDir: ROOT, legalComments: 'none', logLevel: 'warning', logOverride: { 'import-is-undefined': 'error' },
     // An array-valued define injects its initializer into every chunk. Only the language picker needs the list.
     jsxFactory: 'h', jsxFragment: 'Fragment', define: { __GS_LANGS_JSON__: JSON.stringify(JSON.stringify(langList())), __GS_DATA_V__: String(dataVersion()), __GS_APP_VERSION__: JSON.stringify(VERSION), __GS_GCID__: JSON.stringify(process.env.GCID || require('../site.json').googleClientId || ''),
       // where this copy lives and where it is moving to (site.json), only while a move is on, as build.js writes it for the current app

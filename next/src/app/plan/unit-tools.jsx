@@ -35,7 +35,7 @@ const kb = n => n > 1e6 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.ro
 const DOC = 'text/html';
 const esc = s => String(s).replace(/[&"><]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function saveAs(name, b) { const a = document.createElement('a'), url = URL.createObjectURL(b); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
-// The name of the teacher's unit plan tool (Settings > Classes and terms), when given.
+// The name of the teacher's unit plan tool (Settings > Classes and setup), when given.
 const toolName = () => { const w = words.json(null); return (w && typeof w.unit === 'string' && w.unit.trim()) || ''; };
 
 export async function saveUnit(p, u) {
@@ -172,15 +172,15 @@ export async function readUnitReply(p, file, text) {
 }
 export function UnitAssist({ p, u, onClose }) {
   const ai = assistant(), name = aiName(), shots = u.files.filter(f => f.kind === 'atlas').length;
-  const [extra, setExtra] = useState(''), [pasted, setPasted] = useState(''), [got, setGot] = useState(null), [busy, setBusy] = useState(false), [over, setOver] = useState(false);
-  const doCopy = async () => { try { await navigator.clipboard.writeText(unitBrief(p, u, extra)); toast(t('more.unit_copied', { name, n: shots })); } catch (e) { console.error(e); toast(t('plan.copy_failed')); } };
+  const [used, setUsed] = useState(null), [extra, setExtra] = useState(''), [pasted, setPasted] = useState(''), [got, setGot] = useState(null), [busy, setBusy] = useState(false), [over, setOver] = useState(false);
+  const doCopy = async () => { try { await navigator.clipboard.writeText(unitBrief(p, u, extra)); setUsed(extra); toast(t('more.unit_copied', { name, n: shots })); } catch (e) { console.error(e); toast(t('plan.copy_failed')); } };
   const take = async (file, text) => { setBusy(true); try { const r = await readUnitReply(p, file, text); if (!r) toast(t('more.unit_none_back')); else setGot(r); } catch (e) { console.error(e); toast(t('plan.zip_bad')); } finally { setBusy(false); } };
   const keepIt = async () => {
     setBusy(true);
     try { const n = copy(u); if (got.title) n.title = got.title; n.weeks = got.weeks.map((w, i) => ({ focus: w.focus, standards: w.standards, notes: w.notes || (u.weeks[i] || {}).notes || '' })); await saveUnit(p, n); toast(t('more.unit_kept', { n: n.weeks.length })); onClose(); }
     catch (e) { saveFailed(e); } finally { setBusy(false); }
   };
-  return <Sheet open wide title={t('more.fill_with', { name })} icon={<Icon name="assist" />} onClose={onClose}
+  return <Sheet open wide title={t('more.fill_with', { name })} icon={<Icon name="assist" />} onClose={onClose} typed={(used !== extra && !!extra.trim()) || !!pasted.trim()}
     footer={got ? <><Button variant="quiet" onClick={() => setGot(null)}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy} onClick={keepIt} data-focus="unit-keep">{t('more.unit_keep', { n: got.weeks.length })}</Button></> : null}>
     {!got ? <div class="asst"><ol class="asteps">
       <li><b>{t('plan.step_copy')}</b><p class="mute">{shots ? t('more.unit_copy_text', { name, n: shots }) : t('more.unit_no_shots')}</p>

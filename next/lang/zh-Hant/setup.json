@@ -208,7 +208,7 @@
  "setup.sg_pts_pen": "與 ✗ 相同",
  "setup.sg_pts_credit": "依得分",
  "setup.sg_pts_credit_say": "全對：2/2 · 部分：1/2 · 無：0/2。總分和分數印章維持紅色。",
- "setup.sg_unit_h": "我的教學設定",
+ "setup.sg_unit_h": "單元計畫工具",
  "setup.sg_unit_label": "單元計畫工具的名稱",
  "setup.sg_unit_about": "每個單元計畫連結上顯示的文字，例如學校單元計畫工具的名稱。只是畫面上的文字，不會連接到該工具。",
  "setup.sg_unit_done": "單元計畫連結現在顯示 {name}。",
@@ -330,9 +330,10 @@
   "other": "來自 {n} 位學生,各在自己的資料夾,可以發還。"
  },
  "setup.r_skipped": {
-  "one": "{n} 位學生沒有任何批註,所以不包含在內。",
-  "other": "{n} 位學生沒有任何批註,所以不包含在內。"
+  "one": "{n} 位學生沒有分數、評語或批註，所以不包含在內：{names}。",
+  "other": "{n} 位學生沒有分數、評語或批註，所以不包含在內：{names}。"
  },
+ "setup.r_names_more": "{names} 和另外 {n} 位",
  "setup.r_left": {
   "one": "你排除的 {n} 個檔案不在其中。",
   "other": "你排除的 {n} 個檔案不在其中。"
@@ -359,8 +360,8 @@
   "other": "完成。ZIP 中有 {n} 個檔案。"
  },
  "setup.r_done_dir": {
-  "one": "完成。已將 {n} 個檔案儲存到「{dir}」。",
-  "other": "完成。已將 {n} 個檔案儲存到「{dir}」。"
+  "one": "完成。已將 {n} 個檔案儲存到「{dir}」裡的資料夾「{folder}」。",
+  "other": "完成。已將 {n} 個檔案儲存到「{dir}」裡的資料夾「{folder}」。"
  },
  "setup.r_none": "沒有可以匯出的內容。",
  "setup.r_failed": {
@@ -405,6 +406,7 @@
  "setup.r_one_none": "請先在「批改」分頁開啟一位學生的作業。",
  "setup.r_one_nothing": "{name} 的作業還沒有批改。批改後再匯出。",
  "setup.r_one_saved": "已儲存「{name}」。",
+ "setup.r_one_anon": "已儲存 {name} 的檔案。",
  "setup.r_one_zip": {
   "one": "已將這位學生的 {n} 個檔案存成一個 ZIP。",
   "other": "已將這位學生的 {n} 個檔案存成一個 ZIP。"
@@ -420,7 +422,6 @@
  "setup.k_xc": "加分",
  "setup.s_typed": "只有成績",
  "setup.s_none": "還沒有學生檔案",
- "setup.s_returned": "已發還",
  "setup.s_ready": "可以發還",
  "setup.s_feedback": "回饋進行中",
  "setup.s_scoring": "評分進行中",
@@ -479,6 +480,7 @@
  "setup.op_click": "點姓名即可前往。",
  "setup.op_cant": "無法開啟（{n}）",
  "setup.op_nothing": "沒有繳交（{n}）",
+ "setup.op_zip_who": "這裡沒有這些學生的檔案，但可能在那個 ZIP 裡：",
  "setup.op_odd": "看起來有異常（{n}）",
  "setup.op_files": {
   "one": "{n} 個檔案",
@@ -1166,8 +1168,12 @@
   "other": "{n} 位學生提早拿回"
  },
  "setup.w_back_on": "{d} 已發還",
+ "setup.w_not_scored": {
+  "one": "{n} 位尚未評分",
+  "other": "{n} 位尚未評分"
+ },
  "setup.w_brought": "{d} 匯入的作業",
- "setup.w_kept_not": "作業沒有存在這個瀏覽器中",
+ "setup.w_kept_not": "作業不在這個瀏覽器中",
  "setup.w_grades": "成績",
  "setup.w_insights": "分析",
  "setup.w_return": "發還",
@@ -1318,5 +1324,6 @@
   "one": "{n} 個檔案沒有加入：{names}",
   "other": "{n} 個檔案沒有加入：{names}"
  },
- "setup.w_late_add": "加入遲交的作業…"
+ "setup.w_late_add": "加入遲交的作業…",
+ "setup.w_bring_back": "重新匯入作業"
 }

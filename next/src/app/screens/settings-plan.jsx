@@ -4,12 +4,14 @@
 // a linked Planner folder gets timetable.json too. The slide template, its name and the teacher profile are kept as they are.
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { Card, Button, IconButton, TextInput, Select, Switch, toast, EmptyState } from '../../ui/index.js';
+import { Card, Button, IconButton, TextInput, Select, Switch, Dialog, toast, EmptyState } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { href, PARTS } from '../router.js';
 import { usePlan } from '../plan.js';
 import { saveKv } from '../../planning/write.js';
-import { plannerKv } from '../../planning/plan.js';
+import { plannerKv, nameKey } from '../../planning/plan.js';
+import { classesForHome } from '../../crossings.js';
+import { breaksOf, daysOf, nextMeet } from '../plan/daysoff.js';
 import { saveFailed } from '../plan/save.js';
 import '../plan/lines.js';
 import '../plan/cal-lines.js';
@@ -22,6 +24,11 @@ const ADD = ['content', 'twocol', 'text', 'steps', 'discuss', 'warmup', 'exit', 
 const ADD_LINE = { content: 'plan.layout_content', twocol: 'plan.layout_twocol', text: 'plan.layout_text', steps: 'plan.layout_steps', discuss: 'plan.layout_discuss', warmup: 'plan.layout_warmup',
   exit: 'plan.layout_exit', objectives: 'plan.layout_objectives', passage: 'plan.layout_passage', vocab: 'plan.layout_vocab', picture: 'plan.layout_picture', textpic: 'plan.layout_textpic', fullpic: 'plan.layout_fullpic', picprompt: 'plan.layout_picprompt', video: 'plan.layout_video' };
 const copy = x => JSON.parse(JSON.stringify(x));
+// The setup as this page shows it: a break in its days off is one row (plan/daysoff.js).
+const shown = s => { const d = copy(s || { classes: [] }); if (d.daysOff) d.daysOff = breaksOf(d.daysOff); return d; };
+const withDays = d => (d.daysOff ? { ...d, daysOff: daysOf(d.daysOff, d.classes) } : d);
+// The same class name, as the calendar matches the two; a name with no a to z in it as it is written.
+const nameOf = s => nameKey(s) || String(s || '').trim().toLowerCase();
 // Her changes to the timetable, put over what is stored now: My setup, the Planner folder or another window may have changed it
 // while she was editing (rebuild/audit/hooks.md H-015). A part she changed is hers; a part she left alone keeps the newer one; a
 // class she added or removed is added or removed, and a class added elsewhere stays.
@@ -57,12 +64,13 @@ async function readTemplate(file) {
   return { b64: btoa(b), name: file.name.replace(/\.(pptx|potx)$/i, '').slice(0, 120) };
 }
 
-// Events can run over several days (a "to" date, as the current Planner's "2026-11-09 to 2026-11-13 Midterms").
+// Days off and events can run over several days: "to" is the last one. New dates make the row's days again.
 function Dates({ list, onChange, label, add, to }) {
+  const put = (i, patch) => onChange(list.map((y, j) => { if (j !== i) return y; const n = { ...y, ...patch }; if (!('label' in patch)) delete n.days; return n; }));
   return <div class="dlist">{list.map((x, i) => <div class="drow">
-    <TextInput label={t('plan.date')} type="date" value={x.date} onInput={v => onChange(list.map((y, j) => j === i ? { ...y, date: v } : y))} />
-    {to && <TextInput label={t('cal.date_to')} type="date" value={x.to || ''} onInput={v => onChange(list.map((y, j) => j === i ? { ...y, to: v } : y))} data-ev-to />}
-    <TextInput label={label} value={x.label} onInput={v => onChange(list.map((y, j) => j === i ? { ...y, label: v } : y))} />
+    <TextInput label={t('plan.date')} type="date" value={x.date} onInput={v => put(i, { date: v })} />
+    <TextInput label={t('cal.date_to')} type="date" value={x.to || ''} onInput={v => put(i, { to: v })} {...{ [to]: '' }} />
+    <TextInput label={label} value={x.label} onInput={v => put(i, { label: v })} />
     <IconButton icon="trash" label={t('common.delete')} onClick={() => onChange(list.filter((_, j) => j !== i))} /></div>)}
     <div><Button size="sm" icon="plus" onClick={() => onChange([...list, { date: '', label: '' }])}>{add}</Button></div></div>;
 }
@@ -85,7 +93,7 @@ function ClassCard({ c, onChange, onRemove }) {
       <TextInput label={t('plan.ends')} type="time" value={m.end} onInput={v => meet(i, { end: v })} />
       <TextInput label={t('plan.period_label')} value={m.label || ''} onInput={v => meet(i, { label: v })} />
       <IconButton icon="trash" label={t('plan.remove_meeting')} onClick={() => set({ meets: c.meets.filter((_, j) => j !== i) })} /></div>)}
-    <div><Button size="sm" icon="plus" onClick={() => set({ meets: [...c.meets, { dow: 1, start: '08:00', end: '09:00', label: '' }] })}>{t('plan.add_meeting')}</Button></div>
+    <div class="addmeet"><Button size="sm" icon="plus" onClick={() => set({ meets: [...c.meets, nextMeet(c.meets)] })}>{t('plan.add_meeting')}</Button></div>
   </Card>;
 }
 
@@ -93,16 +101,22 @@ function ClassCard({ c, onChange, onRemove }) {
 async function keep(base, d) {
   const next = mergeSetup(base, d, await plannerKv('setup'));
   next.classes = next.classes.map(c => ({ ...c, name: c.name.trim(), course: (c.course || '').trim(), meets: c.meets.filter(m => /^\d\d:\d\d$/.test(m.start)).map(m => ({ dow: +m.dow, start: m.start, end: m.end || '', label: (m.label || '').trim() })) }));
-  for (const k of ['daysOff', 'events']) { const v = (next[k] || []).filter(x => isDate(x.date)).map(x => ({ date: x.date, ...(k === 'events' && isDate(x.to) && x.to > x.date ? { to: x.to } : {}), label: (x.label || '').trim() })); if (v.length) next[k] = v; else delete next[k]; }
+  const ev = (next.events || []).filter(x => isDate(x.date)).map(x => ({ date: x.date, ...(isDate(x.to) && x.to > x.date ? { to: x.to } : {}), label: (x.label || '').trim() })), off = daysOf(next.daysOff, next.classes);
+  for (const [k, v] of [['daysOff', off], ['events', ev]]) if (v.length) next[k] = v; else delete next[k];
   for (const k of ['semStart', 'semEnd']) if (!isDate(next[k])) delete next[k];
   await saveKv('setup', next);
   return next;
 }
+// Saved: and any lesson that has no class on its day any more is said, never left to be missed (plan/card-menu.jsx).
+const said = (was, next) => { toast(t('plan.timetable_saved')); return PARTS.calx().then(m => m.sayStranded(withDays(was), next)).catch(e => console.error(e)); };
 export function TimetableSettings() {
   const p = usePlan();
   const [d, setD] = useState(null), [base, setBase] = useState(null), [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false);
   const now = useRef({}); now.current = { d, base, dirty };
-  useEffect(() => { if (p && !dirty) { const s = copy(p.setup || { classes: [] }); setD(s); setBase(copy(s)); } }, [p]);
+  useEffect(() => { if (p && !dirty) { const s = shown(p.setup); setD(s); setBase(copy(s)); } }, [p]);
+  // The gradebook's classes that are not on the timetable yet: added by name, so only their times are left to give.
+  const [mine, setMine] = useState([]), [sure, setSure] = useState(null);
+  useEffect(() => { classesForHome().then(all => setMine(all.filter(c => !c.loose && c.name).map(c => String(c.name))), e => console.error(e)); }, []);
   useEffect(() => {
     // a class left with no name keeps the name it had, and a new one with none is left out
     const leave = () => {
@@ -110,7 +124,7 @@ export function TimetableSettings() {
       now.current = { ...now.current, dirty: false };
       const had = new Map((base.classes || []).map(c => [c.id, c]));
       const mine = { ...d, classes: (d.classes || []).map(c => (c.name.trim() ? c : had.has(c.id) ? { ...c, name: had.get(c.id).name } : null)).filter(Boolean) };
-      keep(base, mine).then(() => toast(t('plan.timetable_saved')), saveFailed);
+      keep(base, mine).then(next => said(base, next), saveFailed);
     };
     window.addEventListener('pagehide', leave);
     return () => { window.removeEventListener('pagehide', leave); leave(); };
@@ -125,23 +139,34 @@ export function TimetableSettings() {
     setBusy(true);
     try {
       const next = await keep(base, d);
-      now.current.dirty = false; setD(copy(next)); setBase(copy(next)); setDirty(false); toast(t('plan.timetable_saved'));
+      now.current.dirty = false; const s = shown(next); setD(s); setBase(copy(s)); setDirty(false); said(base, next);
     } catch (e) { saveFailed(e); } finally { setBusy(false); }
   };
   // a setup file put in place of the timetable: what she had changed here goes only once one is read
-  const loaded = async () => { const s = copy((await plannerKv('setup')) || { classes: [] }); setD(s); setBase(copy(s)); setDirty(false); };
-  const file = async how => { const S = await PARTS.setupFile(); if (how === 'save') S.saveSetupFile(d, p); else S.loadSetupFile(loaded); };
+  const loaded = async () => { const s = shown(await plannerKv('setup')); setD(s); setBase(copy(s)); setDirty(false); };
+  const file = async how => { const S = await PARTS.setupFile(); if (how === 'save') S.saveSetupFile(withDays(d), p); else S.loadSetupFile(loaded); };
+  const addClass = name => put({ ...d, classes: [...(d.classes || []), { id: nid(), name, course: '', color: CLASS_COLORS[(d.classes || []).length % 8], meets: [] }] });
+  // all of them in one press while the timetable has none, or one at a time under it
+  const missing = mine.filter(n => !(d.classes || []).some(c => nameOf(c.name) === nameOf(n)));
+  // A class with lessons is asked about first: they lose their place on the timetable.
+  const lessonsOf = c => (p.lessons || []).filter(l => (l.slots || []).some(s => s.classId === c.id)).length;
+  const drop = c => { setSure(null); put({ ...d, classes: d.classes.filter(x => x !== c) }); };
   return <div class="ttset">
     <div class="row gap"><Button size="sm" variant="quiet" icon="download" onClick={() => file('save')} data-setup-save>{t('cal.setup_save')}</Button>
       <Button size="sm" variant="quiet" icon="upload" onClick={() => file('load')} data-setup-load>{t('cal.setup_load')}</Button></div>
-    {!(d.classes || []).length && <EmptyState icon="cal" title={t('home.no_timetable')} text={t('plan.no_timetable_text')} />}
-    {(d.classes || []).length > 0 && <div class="ttclasses">{d.classes.map((c, i) => <ClassCard c={c} onChange={x => put({ ...d, classes: d.classes.map((y, j) => j === i ? x : y) })} onRemove={() => put({ ...d, classes: d.classes.filter((_, j) => j !== i) })} />)}</div>}
-    <div><Button icon="plus" onClick={() => put({ ...d, classes: [...(d.classes || []), { id: nid(), name: '', course: '', color: CLASS_COLORS[(d.classes || []).length % 8], meets: [] }] })} data-focus="add-class">{t('plan.add_class')}</Button></div>
+    {!(d.classes || []).length && <EmptyState icon="cal" title={t('home.no_timetable')} text={t('plan.no_timetable_text')}
+      action={missing.length > 0 && <Button variant="primary" onClick={() => put({ ...d, classes: missing.map((n, i) => ({ id: nid(), name: n.trim(), course: '', color: CLASS_COLORS[i % 8], meets: [] })) })} data-ttmine>{t('plan.tt_use_mine', { names: missing.map(n => n.trim()).join(', ') })}</Button>} />}
+    {(d.classes || []).length > 0 && <div class="ttclasses">{d.classes.map((c, i) => <ClassCard c={c} onChange={x => put({ ...d, classes: d.classes.map((y, j) => j === i ? x : y) })} onRemove={() => (lessonsOf(c) ? setSure(c) : drop(c))} />)}</div>}
+    <div class="ttadd">{missing.map(n => <Button icon="plus" onClick={() => addClass(n)} data-add-mine={n}>{t('plan.add_named', { name: n })}</Button>)}
+      <Button icon="plus" onClick={() => addClass('')} data-focus="add-class">{t('plan.add_class')}</Button></div>
+    <Dialog open={!!sure} title={t('plan.remove_class')} onClose={() => setSure(null)}
+      actions={<><Button onClick={() => setSure(null)}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => drop(sure)} data-remove-class>{t('common.remove')}</Button></>}>
+      {sure && <p>{t('plan.remove_class_n', { name: sure.name || t('plan.no_class'), n: lessonsOf(sure), all: t('cal.all_lessons'), none: t('cal.no_slot') })}</p>}</Dialog>
     <Card title={t('plan.semester')}><div class="drow">
       <TextInput label={t('plan.sem_start')} type="date" value={d.semStart || ''} onInput={v => put({ ...d, semStart: v })} />
       <TextInput label={t('plan.sem_end')} type="date" value={d.semEnd || ''} onInput={v => put({ ...d, semEnd: v })} /></div></Card>
-    <Card title={t('plan.days_off')}><Dates list={d.daysOff || []} label={t('plan.what_day')} add={t('plan.add_day_off')} onChange={v => put({ ...d, daysOff: v })} /></Card>
-    <Card title={t('plan.events')}><Dates to list={d.events || []} label={t('plan.what_event')} add={t('plan.add_event')} onChange={v => put({ ...d, events: v })} /></Card>
+    <Card title={t('plan.days_off')}><Dates to="data-off-to" list={d.daysOff || []} label={t('plan.what_day')} add={t('plan.add_day_off')} onChange={v => put({ ...d, daysOff: v })} /></Card>
+    <Card title={t('plan.events')}><Dates to="data-ev-to" list={d.events || []} label={t('plan.what_event')} add={t('plan.add_event')} onChange={v => put({ ...d, events: v })} /></Card>
     <Card title={t('plan.slide_template')}>
       <p class="mute" role="status">{d.template ? <>{t('plan.tpl_yours')} <b data-raw>{d.tplName || ''}</b></> : t('plan.tpl_plain')}</p>
       <div class="row"><label class="btn sm"><input type="file" class="vh" accept=".pptx,.potx" onChange={async e => { const f = e.currentTarget.files[0]; e.currentTarget.value = ''; const x = await readTemplate(f); if (x) put({ ...d, template: x.b64, tplName: x.name }); }} data-tpl />{d.template ? t('plan.tpl_pick_another') : t('plan.tpl_pick')}</label><DriveButton />
@@ -153,7 +178,7 @@ export function TimetableSettings() {
       <Select label={t('plan.rule_add')} value={deck.add || 'content'} options={ADD.map(k => ({ value: k, label: t(ADD_LINE[k]) }))} onChange={v => setDeck({ add: v === 'content' ? null : v })} />
     </Card>
     <div class="savebar"><span class="mute" role="status">{dirty ? t('plan.unsaved') : ''}</span><span class="grow" />
-      <Button variant="quiet" disabled={!dirty || busy} onClick={() => { setD(copy(p.setup || { classes: [] })); setDirty(false); now.current.dirty = false; }}>{t('common.cancel')}</Button>
+      <Button variant="quiet" disabled={!dirty || busy} onClick={() => { setD(shown(p.setup)); setDirty(false); now.current.dirty = false; }}>{t('common.cancel')}</Button>
       <Button variant="primary" disabled={!dirty || busy} onClick={save} data-focus="save-timetable">{t('common.save')}</Button></div>
   </div>;
 }

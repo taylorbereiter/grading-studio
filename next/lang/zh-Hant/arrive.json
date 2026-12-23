@@ -62,5 +62,9 @@
  "arrive.more_what": "加進去，所有人的作業、批註和分數都保持不變。",
  "arrive.more_else": "也可以只用這些。現有的作業會連同批註留在首頁。",
  "arrive.more_add": "加進去",
- "arrive.more_over": "只用這些"
+ "arrive.more_over": "只用這些",
+ "arrive.ln_say": "這批檔案還沒有連結到作業，所以分數不會計入成績冊。",
+ "arrive.ln_go": "連結到作業…",
+ "arrive.ln_none": "這個班級沒有等待檔案的作業。",
+ "arrive.ln_done": "已連結到{name}"
 }

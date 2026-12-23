@@ -30,7 +30,7 @@ import { boxAdd, CHIP_TYPE } from '../plan/cbox.js';
 
 const TABS = ['books', 'acts', 'video', 'unit', 'notes', 'box'];
 const { ytId, ytStart } = T;
-// The name of the teacher's unit plan tool, when they gave one (Settings > Classes and terms); otherwise the plain word.
+// The name of the teacher's unit plan tool, when they gave one (Settings > Classes and setup); otherwise the plain word.
 export const unitTool = () => { const w = words.json(null); return (w && typeof w.unit === 'string' && w.unit.trim()) || ''; };
 const aiName = () => assistant().name || t('assistant.generic');
 

@@ -848,8 +848,9 @@ test('E1-057 E1-058: a Word file\'s Edit a copy makes a document beside it; ↓ 
   assert.equal(d.name, 'Poem handout'); assert.equal(l.files.find(x => x.id === 'W1').name, 'Poem handout.docx', 'the Word file stays');
   const html = await p.evaluate(id => new Promise(r => { const q = indexedDB.open('gs-lessons'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('file:' + id); g.onsuccess = () => { q.result.close(); g.result.text().then(r); }; }; }), d.id);
   assert.equal(html, '<h1>Poem handout</h1><h2>Before you read</h2><p>Mark the <strong>stressed</strong> words.</p><ul><li>First reading</li><li>Second reading</li></ul><table><tr><td>Word</td><td>Why</td></tr></table>');
-  // the document comes down as .docx
+  // the document comes down as .docx (the address of the page under the document's sheet closes the sheet; the page may not be loaded again)
   await K.open(p, 'lesson/L2');
+  await p.waitForFunction(() => !document.querySelector('dialog[open]')); await p.evaluate(() => { window.__dl = []; });
   await p.waitForSelector('main [data-dl="' + d.id + '"]');
   await p.click('main [data-dl="' + d.id + '"]');
   assert.ok(await until(() => p.evaluate(() => window.__dl.length === 1)), 'the document downloads');
@@ -965,7 +966,7 @@ test('E1-062 E1-083: Beside on the Calendar\'s week, with each course\'s unit th
 
 test('E1-062 E1-080 E1-083: Beside on a unit\'s course line: the unit with its week, its own notebook page, and General notes and back', async () => {
   const p = await K.fresh();
-  await K.open(p, 'class/c1');
+  await K.open(p, 'class/c1/course');
   await p.waitForSelector('main [data-focus="unit-menu"]', { timeout: 10000 });
   await p.click('main [data-focus="unit-menu"]'); await p.waitForSelector('[role^="menuitem"]'); await K.item(p, 'Beside');
   await p.waitForSelector('aside.beside');

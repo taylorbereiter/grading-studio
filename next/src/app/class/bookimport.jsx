@@ -4,15 +4,16 @@
 // roster. Nothing is saved until Import, and then as one undo step; a score already there stays unless she says otherwise.
 import { h, Fragment } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
-import { Sheet, Button, Select, Checkbox, Segmented, toast, HeldInput } from '../../ui/index.js';
+import { Sheet, Button, Select, Checkbox, Segmented, toast, HeldInput, closeTop } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
-import { engine as B, classIn } from '../../students/book.js';
+import { engine as B, classIn, rosterPairs } from '../../students/book.js';
 import { useScoreSave } from './score-save.js';
 import * as G from '../../engines/gbki.js';
 import { use as coreUse, state as coreState, fmtNum } from '../../engines/gcore.js';
 import { undo as undoLast } from '../../services/undo.js';
 import { PARTS } from '../router.js';
 import { typeName } from './grades.jsx';
+import { where } from './bookedit.jsx';
 import './lines.js';
 import { DriveButton } from '../drive-button.jsx';
 
@@ -20,15 +21,21 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const SUM = G.BKI_SUM;
 const same = (a, b) => (a.st || '') === (b.st || '') && (a.v == null ? null : +a.v) === (b.v == null ? null : +b.v);
 // A file cell as it will be stored on a scale (bkiVal): max points, or null for percents; of: what the file says it is out of.
-function valOf(cell, max, of) {
-  if (!cell || cell.bad) return null;
-  if (cell.st === 'missing' || cell.st === 'excused') return { v: null, st: cell.st };
+// What she can change after the file is read: closing asks first when any of it isn't as the file came in.
+const choices = (s, d) => JSON.stringify([s.pick, s.over, s.cats, s.unit, s.all, s.keep, s.info, d.cols.map(c => [c.name, c.on, c.to, c.due, c.type, c.max, c.pct])]);
+// The first is the number before scores are rounded to half points (typed ones are too), to say when it changed one.
+function rawOf(cell, max, of) {
   let v;
   if (cell.pct != null) v = max ? cell.pct / 100 * max : cell.pct;
   else if (cell.of && cell.of !== max) v = max ? cell.v / cell.of * max : cell.v / cell.of * 100;
   else if (of && of !== max) v = max ? cell.v / of * max : cell.v / of * 100;
   else v = cell.v;
-  return { v: Math.max(0, Math.round(v * 2) / 2), st: cell.st || '' };
+  return Math.max(0, v);
+}
+function valOf(cell, max, of) {
+  if (!cell || cell.bad) return null;
+  if (cell.st === 'missing' || cell.st === 'excused') return { v: null, st: cell.st };
+  return { v: Math.round(rawOf(cell, max, of) * 2) / 2, st: cell.st || '' };
 }
 
 export function ImportSheet({ x, rows: given, onClose }) {
@@ -46,7 +53,7 @@ export function ImportSheet({ x, rows: given, onClose }) {
     const r = G.bkiRead(rows || []);
     if (!r || r.err) return set({ err: t(r && r.err === 'none' ? 'class.bki_no_names' : 'class.bki_empty') });
     if (!r.cols.length) return set({ err: t('class.bki_no_scores') });
-    const pairs = B.rosterPairs(c.names, r.students.map(st => st.name));
+    const pairs = rosterPairs(c.names, r.students.map(st => st.name));
     r.match = new Map([...pairs].map(([n, k]) => [k, n]));
     const pick = {}, build = !c.names.length, cats = {};
     if (build) { const seen = new Set(); r.students.forEach((st, i) => { const k = G.normName(st.name); pick[i] = seen.has(k) ? '' : '+'; seen.add(k); }); }
@@ -55,7 +62,7 @@ export function ImportSheet({ x, rows: given, onClose }) {
       if (col.cat) { if (!(col.cat in cats)) cats[col.cat] = G.bkiCatGuess(col.cat); col.type = cats[col.cat]; }
       const to = col.to && ex.find(y => y.it.id === col.to); if (to && !col.due) col.due = to.due || '';
     }
-    setS(s => ({ ...s, data: r, pick, over: {}, cats, build, err: '' }));
+    setS(s => { const o = { ...s, data: r, pick, over: {}, cats, build, err: '' }; return { ...o, was: choices(o, r) }; });
   };
   useEffect(() => { if (given) take(given); }, []);   // a Google Classroom file read on the way in
   const readFile = async f => {
@@ -82,17 +89,20 @@ export function ImportSheet({ x, rows: given, onClose }) {
   const useFile = (col, who) => { const o = s.over[col.i + '|' + who]; return o ? o === 'file' : !s.keep; };
   const plan = () => d.cols.filter(col => col.on).map(col => {
     const max = maxOf(col), it = col.to ? itOf(col.to) : null, old = (it && it.typed && it.typed.s) || {}, out = {}, clash = [];
-    const exCol = col.to ? x.cols.find(y => y.key === col.to) : null, fb = (it ? it.type : col.type) === 'fm';
+    const exCol = col.to ? x.cols.find(y => y.key === col.to) : null, fb = (it ? it.type : col.type) === 'fm', round = new Set(), of = fixed(col) !== undefined && col.how !== 'guess' && !col.pct ? col.max : null;
     let papers = 0;
     d.students.forEach((st, i) => {
       const who = whoOf(st, i); if (!who) return;
-      const v = valOf(G.bkiCell(st.cells[col.i]), max, fixed(col) !== undefined && col.how !== 'guess' && !col.pct ? col.max : null); if (!v) return;
+      const cell = G.bkiCell(st.cells[col.i]), v = valOf(cell, max, of); if (!v) return;
       const gc = exCol && exCol.cells.get(who);
       if (gc && !gc.typed && (gc.pct != null || gc.st)) { papers++; return; }
       if (old[who] && (old[who].v != null || old[who].st || old[who].fb) && !same(old[who], v)) clash.push({ who, was: old[who], now: v });
       out[who] = fb ? { ...v, fb: true } : v;
+      if (v.v != null && Math.abs(v.v - rawOf(cell, max, of)) > 1e-9) round.add(who); else round.delete(who);
     });
-    return { col, max, it, s: out, old, clash, papers };
+    // a score of hers that is kept wasn't rounded by this
+    for (const y of clash) if (!useFile(col, y.who)) round.delete(y.who);
+    return { col, max, it, s: out, old, clash, papers, round: round.size };
   });
   const info = () => {
     const add = [], differ = [];
@@ -107,7 +117,8 @@ export function ImportSheet({ x, rows: given, onClose }) {
     const p = plan(); if (!p.length || p.some(q => q.col.to === null)) return;
     const bad = p.find(q => fixed(q.col) === undefined && !q.col.pct && !(q.col.max > 0));
     if (bad) return toast(t('class.bki_say_max', { name: bad.col.name }));
-    const added = d.students.filter((st, i) => s.pick[i] === '+' && plusOk(i)).map(st => st.name), fill = s.info && (d.ids || d.mails) ? info().add : [];
+    const round = p.reduce((n, q) => n + q.round, 0), added = d.students.filter((st, i) => s.pick[i] === '+' && plusOk(i)).map(st => st.name), fill = s.info && (d.ids || d.mails) ? info().add : [];
+    const saved = [];
     const ok = await saveScores(p.filter(q => q.it).map(q => q.it.id), t('class.u_import'), l => {
       const k = classIn(l, c.id); if (!k) return;
       // new types first, as her own (lib.book.cats holds the whole list once it differs from the usual three)
@@ -129,15 +140,18 @@ export function ImportSheet({ x, rows: given, onClose }) {
           it.typed = B.typedStamp(it.typed, { max: q.max, s: out });
           if (!it.type) it.type = type;
           if (!it.due && col.due) it.due = col.due;
+          saved.push(it);
         } else {
           if (!u) { u = k.units.find(z => z.id === s.unit); if (!u) k.units.push(u = { id: uid(), name: t('class.bki_unit'), items: [] }); }
           u.items.push(it = { id: uid(), name, classId: k.id, type, due: col.due, typed: B.typedStamp(null, { max: q.max, s: q.s }) });
+          saved.push(it);
         }
       }
     });
     if (!ok) return;
-    toast(t('class.bki_done', { n: p.length }) + (added.length ? ' ' + t('class.bki_done_stu', { n: added.length }) : ''), { undo: undoLast });
-    onClose();
+    toast(t('class.bki_done', { n: p.length }) + (added.length ? ' ' + t('class.bki_done_stu', { n: added.length }) : '') + (round ? ' ' + t('class.rounded_n', { n: round }) : ''), { undo: undoLast });
+    // the gradebook goes to the term they are in: one that counts in no term first, since that is the one to be told about
+    onClose(where(saved.find(it => !B.bkTermOf({ due: it.due || '', term: it.term || '' }, x.conf.terms)) || saved[0]));
   };
 
   if (!d) return <Sheet open wide title={t('class.bki_title', { name: c.name })} onClose={onClose} footer={<><span class="grow" /><Button onClick={onClose}>{t('common.cancel')}</Button></>}>
@@ -176,9 +190,9 @@ export function ImportSheet({ x, rows: given, onClose }) {
       {col.how === 'guess' && <span class="tag" title={t('class.bki_guess_say')}>{t('class.bki_check')}</span>}</span>;
   };
   const order = d.cols.slice().sort((a, b) => (a.on && a.to === null ? 0 : a.on && a.sure === 1 && a.to ? 1 : 2) - (b.on && b.to === null ? 0 : b.on && b.sure === 1 && b.to ? 1 : 2));
-  return <Sheet open wide title={t('class.bki_title', { name: c.name })} onClose={onClose}
+  return <Sheet open wide title={t('class.bki_title', { name: c.name })} onClose={onClose} typed={choices(s, d) !== s.was}
     footer={<><span class="mute small" data-bki-count>{ask ? t('class.bki_ask_first', { n: ask }) : n ? t('class.bki_count', { n: nScores }) + ' · ' + t('class.bki_count_stu', { n: matched.length }) : ''}</span><span class="grow" />
-      <Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={!n || !matched.length || !!ask} onClick={save} data-bki-save>{n ? t('class.bki_import_n', { n }) : t('class.bki_import')}</Button></>}>
+      <Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" disabled={!n || !matched.length || !!ask} onClick={save} data-bki-save>{n ? t('class.bki_import_n', { n }) : t('class.bki_import')}</Button></>}>
     <div class="cp-bki" data-bki>
       <p>{t('class.bki_found', { n: d.cols.length })} {t('class.bki_found_stu', { n: d.students.length })} {s.build ? t('class.bki_build') : t('class.bki_matched', { n: matched.length - added.length })} <button type="button" class="link" onClick={() => set({ data: null })} data-bki-again>{t('class.bki_again')}</button></p>
       {cats.length > 0 && <><h3>{t('class.bki_cats')}</h3><p class="mute small">{t('class.bki_cats_say')}</p>

@@ -79,7 +79,7 @@ async function gbLook(key, again) {
     for (const [id, then] of Object.entries(got.work)) {
       const meta = keptMeta.get(id); if (!meta || !then) continue;   // forgotten since, or never in this browser: nothing here to restore it onto
       const now = await gbNow(id), d = gbDiff(then, now), ct = workCounts(then), cn = now ? workCounts(now) : { scored: 0 };
-      rows.push({ id, name: gbName(id), then, d, scoredThen: ct.scored, scoredNow: cn.scored, of: Math.max(0, (meta.n || 0) - (meta.off || 0)), t: meta.t || 0 });
+      rows.push({ id, name: gbName(id), then, d, scoredThen: ct.scored, scoredNow: cn.scored, of: keptOf(meta), t: meta.t || 0 });
     }
     if (gbk.open !== key) return;
     gbk.detail = { m, got, rows: rows.sort((a, b) => (b.d.students || b.d.set ? 1 : 0) - (a.d.students || a.d.set ? 1 : 0) || b.t - a.t) };

@@ -21,6 +21,7 @@
  "mark.next": "下一位学生",
  "mark.prev": "上一位学生",
  "mark.opening": "正在打开作业…",
+ "mark.opening_n": "正在打开作业：{n}/{of}",
  "mark.not_kept": "这份作业的文件没有保存在这个浏览器中。",
  "mark.not_kept_text": "在当前的应用中打开一次，或再把下载的文件拖进去，这里也就能打开了。",
  "mark.nothing_in": "还没有人提交。",

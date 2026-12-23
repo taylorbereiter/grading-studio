@@ -62,5 +62,9 @@
  "arrive.more_what": "Ajoutez-les : les copies, les annotations et les notes de tout le monde restent en place.",
  "arrive.more_else": "Ou ne gardez que celles-ci. Les copies actuelles restent sur l’accueil, avec leurs annotations.",
  "arrive.more_add": "Les ajouter",
- "arrive.more_over": "N’utiliser que celles-ci"
+ "arrive.more_over": "N’utiliser que celles-ci",
+ "arrive.ln_say": "Ces copies ne sont associées à aucun devoir : leurs notes ne comptent pas dans le carnet de notes.",
+ "arrive.ln_go": "Associer à un devoir…",
+ "arrive.ln_none": "Aucun devoir de cette classe n’attend de copies.",
+ "arrive.ln_done": "Associé à {name}"
 }

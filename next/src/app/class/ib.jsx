@@ -4,12 +4,12 @@
 // engine's; every change goes through the library save as one undo step.
 import { h, Fragment } from 'preact';
 import { useState } from 'preact/hooks';
-import { Sheet, Dialog, Button, IconButton, Select, TextInput, Checkbox, toast } from '../../ui/index.js';
+import { Sheet, Dialog, Button, IconButton, Select, TextInput, Checkbox, toast, closeTop } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { href } from '../router.js';
 import { copyText } from '../../services/clipboard.js';
 import { engine as B, change, classIn } from '../../students/book.js';
-import { itemIn } from './bookedit.jsx';
+import { itemIn, where } from './bookedit.jsx';
 import { undo as undoLast } from '../../services/undo.js';
 import { roundPct } from '../../engines/gcore.js';
 import { initials, pct } from './grades.jsx';
@@ -30,7 +30,7 @@ function setLv(c, term, n, k, v) {
 const bandWord = v => { const b = B.ibBandName(v); return b === 'limited' ? t('class.band_limited') : b === 'adequate' ? t('class.band_adequate') : b === 'substantial' ? t('class.band_substantial') : b === 'excellent' ? t('class.band_excellent') : ''; };
 
 // An MYP class's gradebook (ibBookView).
-export function MypBook({ x, cols, all, term, termName, tab }) {
+export function MypBook({ x, cols, all, term, termName, tab, onAdded }) {
   const { c } = x, crit = B.ibCrit(c), bounds = B.ibBounds(c), icols = B.ibCols(c, cols), top = crit.length * B.IB_TOP;
   const [fit, setFit] = useState(null), [add, setAdd] = useState(null);
   const yr = B.ibCols(c, all).filter(k => !k.fm), few = crit.map(k => [k.k, yr.filter(y => y.crit.includes(k.k)).length]).filter(k => 2 > k[1]);
@@ -57,7 +57,7 @@ export function MypBook({ x, cols, all, term, termName, tab }) {
     </table></div>
     <p class="mute small">{t('class.myp_say')}</p>
     {fit != null && <FitSheet c={c} crit={crit} bounds={bounds} icols={icols} term={term} termName={termName} i={fit} onStep={setFit} onClose={() => setFit(null)} />}
-    {add && <AddLevels c={c} itId={add.itId} onClose={() => setAdd(null)} />}
+    {add && <AddLevels c={c} itId={add.itId} onClose={got => { setAdd(null); if (onAdded) onAdded(got); }} />}
   </>;
 }
 
@@ -113,13 +113,14 @@ function AddLevels({ c, itId, onClose }) {
       for (const k of a.crit) { const raw = r.l && r.l[k]; if (raw == null || raw === '') continue; const v = B.ibLevel(raw); if (v == null) return toast(t('class.level_whole', { n: B.IB_TOP })); l[k] = v; }
       if (Object.keys(l).length || r.st) s[n] = { l, ...(r.st ? { st: r.st } : {}) };
     }
+    let got = null;
     const ok = await saveScores(itId ? [itId] : [], t('class.u_levels'), l => {
       const k0 = classIn(l, c.id); if (!k0) return;
       const was = it0 && itemIn(l, it0.id), typed = B.typedStamp(was && was.typed, { lv: true, s }), type = a.fm ? 'fm' : was && was.type && was.type !== 'fm' ? was.type : 'sum', due = a.due || B.isoDay(Date.now());
-      if (was) Object.assign(was, { name: a.name.trim(), type, due, crit: a.crit.slice(), typed });
-      else { let u = k0.units[k0.units.length - 1]; if (!u) k0.units.push(u = { id: uid(), name: t('class.unit_1'), items: [] }); u.items.push({ id: uid(), name: a.name.trim(), classId: k0.id, type, due, crit: a.crit.slice(), typed }); }
+      if (was) got = Object.assign(was, { name: a.name.trim(), type, due, crit: a.crit.slice(), typed });
+      else { let u = k0.units[k0.units.length - 1]; if (!u) k0.units.push(u = { id: uid(), name: t('class.unit_1'), items: [] }); u.items.push(got = { id: uid(), name: a.name.trim(), classId: k0.id, type, due, crit: a.crit.slice(), typed }); }
     });
-    if (ok) onClose();
+    if (ok) onClose(where(got));
   };
   const del = async () => {
     if (!await saveScores([itId], t('class.u_levels_del'), l => {
@@ -127,8 +128,8 @@ function AddLevels({ c, itId, onClose }) {
     })) return;
     toast(t('class.levels_deleted'), { undo: undoLast }); onClose();
   };
-  return <Sheet open wide title={t(it0 && it0.typed ? 'class.change_levels' : 'class.add_levels')} onClose={onClose}
-    footer={<>{it0 && it0.typed && <Button onClick={del} data-ib-del>{t('class.delete_levels')}</Button>}<span class="grow" /><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-ib-save>{t('common.save')}</Button></>}>
+  return <Sheet open wide title={t(it0 && it0.typed ? 'class.change_levels' : 'class.add_levels')} onClose={onClose} typed={a}
+    footer={<>{it0 && it0.typed && <Button onClick={del} data-ib-del>{t('class.delete_levels')}</Button>}<span class="grow" /><Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-ib-save>{t('common.save')}</Button></>}>
     <div class="cp-add" data-ib-addbox>
       <p class="mute small">{t('class.add_levels_say')}</p>
       <div class="cp-addgrid"><TextInput label={t('class.task')} value={a.name} error={err} onInput={v => setA(a => ({ ...a, name: v }))} maxLength={80} placeholder={t('class.task_ph')} data-ib-name autofocus={!it0} />
@@ -192,7 +193,7 @@ export function GradingDialog({ c, onClose }) {
     if (d.way === 'dp' && !Object.values(d.dpW).some(v => v > 0)) return toast(t('class.one_counts'));
     save();
   };
-  return <Sheet open wide title={t('class.graded_how', { name: c.name })} onClose={onClose} footer={<><span class="grow" /><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={check} data-grading-save>{t('common.save')}</Button></>}>
+  return <Sheet open wide title={t('class.graded_how', { name: c.name })} onClose={onClose} typed={d} footer={<><span class="grow" /><Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={check} data-grading-save>{t('common.save')}</Button></>}>
     <div class="cp-ways" role="radiogroup" aria-label={t('class.graded_how_short')}>{ways.map(([k, l, s]) => <button type="button" role="radio" aria-checked={String(d.way === k)} class={'cp-way' + (d.way === k ? ' on' : '')} onClick={() => set({ way: k })} data-way={k || 'pts'}><b>{l}</b><span>{s}</span></button>)}</div>
     {d.way === 'myp' && <div class="cp-ibcols"><div>
       <Select label={t('class.subject_group')} value={d.group} options={groups} onChange={v => setD(d => ({ ...d, group: v, crit: B.ibGroupCrit(v), mypB: d.touched ? d.mypB : null }))} data-ib-group />
