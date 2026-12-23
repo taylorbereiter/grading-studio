@@ -3,7 +3,7 @@
 // back. What each does is mark/change.js, the current app's own steps. Loaded with it as a part of its own (router.js PARTS.fileui).
 import { h, Fragment, render } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
-import { Button, IconButton, Menu, Dialog, TextInput, toast } from '../../ui/index.js';
+import { Button, IconButton, Menu, Dialog, TextInput, toast, closeTop } from '../../ui/index.js';
 import { state } from '../../engines/gcore.js';
 import { shownName, anonOn, anonOrder } from '../../engines/gdraw.js';
 import { lostPages } from '../../engines/gopen.js';
@@ -290,8 +290,8 @@ function PasteText({ st, name, onClose }) {
     catch (e) { toast(t('setup.f_paste_fail', { why: (e && e.message) || String(e) })); }
     onClose();
   };
-  return <Dialog open title={t('setup.f_paste_t', { name })} onClose={onClose}
-    actions={<><Button onClick={onClose}>{t('setup.cancel')}</Button><Button variant="primary" onClick={go} disabled={!clean || busy} data-ok>{t('setup.f_paste_add', { name })}</Button></>}>
+  return <Dialog open title={t('setup.f_paste_t', { name })} onClose={onClose} typed={text.trim()}
+    actions={<><Button onClick={closeTop}>{t('setup.cancel')}</Button><Button variant="primary" onClick={go} disabled={!clean || busy} data-ok>{t('setup.f_paste_add', { name })}</Button></>}>
     <p class="mute">{t('setup.f_paste_text')}</p>
     <TextInput label={t('setup.f_paste_name')} value={title} onInput={setTitle} autocomplete="off" data-ptname />
     <textarea class="input mk-pttext" aria-label={t('setup.f_paste_ph')} placeholder={t('setup.f_paste_ph')} value={text} onInput={e => setText(e.currentTarget.value)} data-raw data-pttext />

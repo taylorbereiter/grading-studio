@@ -6,7 +6,7 @@ import { h, Fragment } from 'preact';
 import { useState, useEffect, useMemo, useRef } from 'preact/hooks';
 import { Segmented, IconButton, Button, Icon, Chip, Switch, EmptyState, Menu, toast } from '../../ui/index.js';
 import { t, date, dateRange, getLocale } from '../../i18n/t.js';
-import { href, go, PARTS } from '../router.js';
+import { href, go, swapTo, PARTS } from '../router.js';
 import { usePart } from '../parts.js';
 import { assistant } from '../../services/assistant.js';
 import { usePlan } from '../plan.js';
@@ -280,7 +280,7 @@ export default function Calendar({ route }) {
   useEffect(() => {
     if (!p || !cls || !day) return;
     const l = lessonsOn(p, cls, day)[0];
-    (l ? Promise.resolve(l) : newLesson(p, cls, day)).then(x => { startFocus('les:' + x.id); location.replace(href('lesson', x.id, l ? '' : 'edit')); }, saveFailed);
+    (l ? Promise.resolve(l) : newLesson(p, cls, day)).then(x => { startFocus('les:' + x.id); swapTo(href('lesson', x.id, l ? '' : 'edit')); }, saveFailed);
   }, [!!p, cls, day]);
   const setView = v => { keep('view', v); go('calendar', v); };
   // The keys, when nothing is being typed and nothing is open over the calendar: T goes to today, the left and right arrows to

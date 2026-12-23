@@ -7,7 +7,7 @@ import { h, Fragment } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
 import { Tabs, Icon, EmptyState, Progress, Button, IconButton, Menu, toast } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
-import { href, go, PARTS } from '../router.js';
+import { href, go, goBack, swapTo, PARTS } from '../router.js';
 import { usePlan } from '../plan.js';
 import { toneOf, classTone } from '../colors.js';
 import { timetableClass } from '../../planning/plan.js';
@@ -133,12 +133,12 @@ export default function ClassPage({ route, classes }) {
     let live = true;
     classesForHome().then(all => {
       if (!live) return;
-      if (nm != null) { const k = all.find(c => !c.loose && String(c.name).trim().toLowerCase() === String(nm).trim().toLowerCase()); if (k) return location.replace(href('class', k.id)); }
+      if (nm != null) { const k = all.find(c => !c.loose && String(c.name).trim().toLowerCase() === String(nm).trim().toLowerCase()); if (k) return swapTo(href('class', k.id)); }
       else if (all.some(c => (c.id || '-') === id)) return;
       else if (p && p.setup && Array.isArray(p.setup.classes)) {
         const pc = p.setup.classes.find(c => String(c.id) === String(id));
         const k = pc && all.find(c => !c.loose && String(c.name).trim().toLowerCase() === String(pc.name).trim().toLowerCase());
-        if (k) return location.replace(href('class', k.id));
+        if (k) return swapTo(href('class', k.id));
       }
       toast(t('plan.no_such_class', { name: nm != null ? nm : id })); go('classes');
     }, e => console.error(e));
@@ -146,7 +146,7 @@ export default function ClassPage({ route, classes }) {
   }, [id, nm, !!classes, !!x, !!p]);
   const Work = usePart('work', tab === 'work'), People = usePart('people', tab === 'people' || route.params.id === 'new'), Grades = usePart('grades', tab === 'grades'), Todo = usePart('ctodo', tab === 'todo');
   if (route.params.id === 'new') return <div class="page classpage"><header class="ph"><h1>{t('nav.add_class')}</h1></header>
-    {People ? <People.RosterDialog c={null} onClose={id => (id ? go('class', id, 'people') : history.length > 1 ? history.back() : go('home'))} /> : <div class="loading" aria-busy="true" />}</div>;
+    {People ? <People.RosterDialog c={null} onClose={id => (id ? go('class', id, 'people') : goBack(() => go('home')))} /> : <div class="loading" aria-busy="true" />}</div>;
   if (!x) return <Later route={route} classes={classes} />;
   const c = p && timetableClass(p, x.name);
   const days = c ? [...new Set((c.meets || []).map(m => +m.dow))].sort().map(d => date(new Date(2024, 0, 7 + d), { weekday: 'short' })) : [];
@@ -160,7 +160,7 @@ export default function ClassPage({ route, classes }) {
       {!x.loose && x.students > 0 && <Button size="sm" icon="shuffle" onClick={() => setPk(true)} data-pick-name>{t('plan.pr_pick')}</Button>}</div></header>
     {pk && Pk && <Pk.PickerFor classId={x.id} onClose={() => setPk(false)} />}
     {Cl && !x.loose && <Cl.KeptTabs onTabs={setPins} />}
-    <Tabs label={t('plan.class_tabs')} value={tab} onChange={v => { const pin = pins.find(k => k.id === v); if (pin) location.hash = href('class', route.params.id, ...pin.to.split('/')); else go('class', route.params.id, v === 'course' ? '' : v); }}
+    <Tabs label={t('plan.class_tabs')} value={tab} onChange={v => { const pin = pins.find(k => k.id === v); if (pin) go('class', route.params.id, ...pin.to.split('/')); else go('class', route.params.id, v === 'course' ? '' : v); }}
       tabs={[{ id: 'course', label: t('plan.course_line') }, { id: 'work', label: t('plan.assignments') }, { id: 'people', label: t('plan.people'), count: x.students || null }, { id: 'grades', label: t('plan.grades') }, { id: 'todo', label: t('nav.todo') }, ...(x.loose ? [] : pins)]} />
     {tab === 'work' ? (Work ? <Work.default classId={route.params.id} sub={route.params.sub} /> : <div class="loading" aria-busy="true" />)
       : tab === 'people' && !x.loose ? (People ? <People.default classId={route.params.id} sub={route.params.sub} more={route.params.more} /> : <div class="loading" aria-busy="true" />)

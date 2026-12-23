@@ -6,7 +6,7 @@
 // goes (what would change, in counts), and Save goes at once with Undo.
 import { h, Fragment } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
-import { Button, IconButton, Segmented, Dialog, TextInput, Select, Switch, toast } from '../../ui/index.js';
+import { Button, IconButton, Segmented, Dialog, TextInput, Select, Switch, toast, closeTop } from '../../ui/index.js';
 import { state, rowsTop, rowHalf, rowsMax, rowLevels, rowSteps, rowScaleOf, topOk, ROW_TOP, SCALE12, SCALE_FIVES } from '../../engines/gcore.js';
 import { WORD_RX } from '../../engines/gdraw.js';
 import * as S from '../../engines/gsetup.js';
@@ -195,8 +195,8 @@ export function SetupDialog({ onClose }) {
   const topOpts = [...(top ? [] : [{ value: '', label: t('setup.su_each_own') }]), ...[...Array(TOP_MAX).keys()].map(k => ({ value: String(k + 1), label: String(k + 1) }))];
   const goalOpts = sel => [{ value: '', label: t('setup.su_no_goal') }, ...goals.map(g => ({ value: g.id, label: g.name })), ...(sel && !goals.some(g => g.id === sel) ? [{ value: sel, label: t('setup.su_goal_gone') }] : []), { value: '+', label: t('setup.su_goal_new') }];
 
-  return <Dialog open title={t('mark.su_title')} onClose={onClose}
-    actions={<><Button onClick={onClose} data-sucancel>{t('setup.su_cancel')}</Button><Button variant="primary" disabled={busy} onClick={save} data-susave>{t('setup.su_save')}</Button></>}>
+  return <Dialog open title={t('mark.su_title')} onClose={onClose} typed={[d, goal, page === undefined ? 0 : page ? page.name : 1]}
+    actions={<><Button onClick={closeTop} data-sucancel>{t('setup.su_cancel')}</Button><Button variant="primary" disabled={busy} onClick={save} data-susave>{t('setup.su_save')}</Button></>}>
     <div class="mk-su" data-setup>
       <Segmented label={t('setup.su_how')} value={d.mode} onChange={setMode} options={[{ value: 'points', label: t('setup.su_total') }, { value: 'rubric', label: t('setup.su_rows') }]} />
       <p class="mute mk-swsay">{t('setup.su_total_say')}</p>

@@ -5,9 +5,9 @@
 // The address carries the student's place on the roster (#/class/<id>/people/<n>), never a name, as the current app does.
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { Button, IconButton, Icon, EmptyState, Dialog, Sheet, TextInput, HeldInput, Segmented, Menu, CopyButton, Mic, toast } from '../../ui/index.js';
+import { Button, IconButton, Icon, EmptyState, Dialog, Sheet, TextInput, HeldInput, Segmented, Menu, CopyButton, Mic, toast, closeTop } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
-import { href, go, PARTS } from '../router.js';
+import { href, go, swapTo, PARTS } from '../router.js';
 import * as undoList from '../../services/undo.js';
 import { useBook, classBook } from './data.js';
 import { engine as B, change, classIn } from '../../students/book.js';
@@ -60,8 +60,8 @@ export function RosterDialog({ c, onClose }) {
     }, true);
     onClose(id);
   };
-  return <Dialog open title={t(c ? 'class.edit_roster' : 'class.new_class')} onClose={() => onClose(null)}
-    actions={<>{c && <Button variant="quiet" onClick={() => setSure(true)} data-class-del>{t('class.del_class')}</Button>}<Button onClick={() => onClose(null)}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-roster-save>{t('class.save')}</Button></>}>
+  return <Dialog open title={t(c ? 'class.edit_roster' : 'class.new_class')} onClose={() => onClose(null)} typed={[name, names]}
+    actions={<>{c && <Button variant="quiet" onClick={() => setSure(true)} data-class-del>{t('class.del_class')}</Button>}<Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-roster-save>{t('class.save')}</Button></>}>
     <TextInput label={t('class.class_name')} value={name} onInput={setName} error={err} data-roster-name autofocus={!c} />
     <label class="cp-fld"><span class="lab">{t('class.students_one_per_line')}</span>
       <textarea class="input roster-ta" rows="12" value={names} onInput={e => setNames(e.currentTarget.value)} placeholder={t('class.roster_ph')} data-roster-names /></label>
@@ -110,7 +110,7 @@ export default function People({ classId, sub, more }) {
   useEffect(() => {
     if (!b || !['attendance', 'seating', 'sheets'].includes(sub)) return;
     setTool(sub === 'attendance' ? { k: 'att', d: more || undefined } : sub === 'seating' ? { k: 'seat' } : { k: 'pss' });
-    location.replace(href('class', classId, 'people'));
+    swapTo(href('class', classId, 'people'));
   }, [b, sub, more]);
   if (!b) return <div class="loading" aria-busy="true" />;
   const x = classBook(b, classId);
@@ -237,7 +237,7 @@ function DetailsDialog({ c, n, onClose }) {
   const i = B.infoOf(c, n), [v, setV] = useState({ id: i.id || '', email: i.email || '', prev: i.prev || '' });
   const save = async () => { await change(t('class.u_details', { name: n }), l => { const k = classIn(l, c.id); if (k && k.names.includes(n)) B.setInfo(k, n, { id: v.id.trim(), email: v.email.trim(), prev: v.prev.trim() }); }, true); onClose(); };
   const f = (k, lab, type) => <TextInput label={lab} type={type || 'text'} value={v[k]} maxLength={120} onInput={val => setV(o => ({ ...o, [k]: val }))} onKeyDown={e => { if (e.key === 'Enter') save(); }} data-det={k} />;
-  return <Dialog open title={t('class.details_for', { name: n })} onClose={onClose} actions={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-det-save>{t('class.save')}</Button></>}>
+  return <Dialog open title={t('class.details_for', { name: n })} onClose={onClose} typed={v} actions={<><Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-det-save>{t('class.save')}</Button></>}>
     {f('id', t('class.student_id'))}{f('email', t('class.email'), 'email')}{f('prev', t('class.last_year_opt'))}</Dialog>;
 }
 
@@ -267,8 +267,8 @@ function PasteIds({ c, onClose }) {
     onClose();
     toast(!n ? t('class.paste_ids_none') : miss.length ? t('class.paste_ids_some', { n, names: miss.slice(0, 3).join(', '), more: miss.length > 3 ? t('class.paste_ids_more', { n: miss.length - 3 }) : '' }) : t('class.paste_ids_done', { n }), { ms: 6000 });
   };
-  return <Dialog open title={t('class.paste_ids_t')} onClose={onClose}
-    actions={<><Button onClick={onClose} data-paste-cancel>{t('common.cancel')}</Button><Button variant="primary" disabled={!v.trim()} onClick={fill} data-paste-fill>{t('class.paste_ids_ok')}</Button></>}>
+  return <Dialog open title={t('class.paste_ids_t')} onClose={onClose} typed={v}
+    actions={<><Button onClick={closeTop} data-paste-cancel>{t('common.cancel')}</Button><Button variant="primary" disabled={!v.trim()} onClick={fill} data-paste-fill>{t('class.paste_ids_ok')}</Button></>}>
     <p class="mute small">{t('class.paste_ids_say')}</p>
     <textarea class="input roster-ta" rows="10" value={v} onInput={e => setV(e.currentTarget.value)} placeholder={t('class.paste_ids_ph')} aria-label={t('class.paste_ids_t')} autofocus data-paste-in /></Dialog>;
 }

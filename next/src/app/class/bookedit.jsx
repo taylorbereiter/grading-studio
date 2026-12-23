@@ -3,7 +3,7 @@
 // is the current app's own: the lifted engine run on the library students/write.js hands in, as one undo step.
 import { h, Fragment } from 'preact';
 import { useState, useRef } from 'preact/hooks';
-import { Dialog, Sheet, Button, IconButton, Segmented, Select, TextInput, Checkbox, toast } from '../../ui/index.js';
+import { Dialog, Sheet, Button, IconButton, Segmented, Select, TextInput, Checkbox, toast, closeTop } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { engine as B, change, classIn } from '../../students/book.js';
 import { fmtNum, roundPct } from '../../engines/gcore.js';
@@ -94,8 +94,8 @@ export function SetupSheet({ conf, book, onClose }) {
     onClose();
   };
   const gone = B.BK_DEF.filter(d => !cats.some(c => c.id === d[0]));
-  return <Sheet open wide title={t('class.setup_title')} onClose={onClose}
-    footer={<><span class="mute small">{t('class.for_all')}</span><span class="grow" /><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-setup-save>{t('common.save')}</Button></>}>
+  return <Sheet open wide title={t('class.setup_title')} onClose={onClose} typed={[terms, cats, o]}
+    footer={<><span class="mute small">{t('class.for_all')}</span><span class="grow" /><Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-setup-save>{t('common.save')}</Button></>}>
     <div class="cp-setup" data-setup>
       <section><h3>{t('class.terms')}</h3>
         {terms.length > 0 && <div class="cp-trow head mute small"><span>{t('class.term_name')}</span><span>{t('class.starts')}</span><span>{t('class.ends')}</span><span /></div>}
@@ -186,9 +186,9 @@ export function AddSheet({ c, cols, conf, labelOf, itId, xc: wantXc, onClose }) 
   };
   const entered = xc ? c.names.filter(n => +((s[n] || {}).v) > 0).length : fm ? c.names.filter(n => (s[n] || {}).fb).length : c.names.filter(n => { const r = s[n]; return r && ((r.v != null && r.v !== '') || r.st === 'missing' || r.st === 'excused'); }).length;
   const st3 = n => <div class="seg sm" role="group" aria-label={t('class.mark_as')}>{[['missing', t('class.missing')], ['excused', t('class.excused')], ['late', t('class.late')]].map(([k, l]) => <button type="button" aria-pressed={String((s[n] || {}).st === k)} onClick={() => stBtn(n, k)} data-ast={k}>{l}</button>)}</div>;
-  return <Sheet open wide title={it ? t('class.typed_title', { name: it.name }) : t('class.add_title', { name: c.name })} onClose={() => onClose(false)}
+  return <Sheet open wide title={it ? t('class.typed_title', { name: it.name }) : t('class.add_title', { name: c.name })} onClose={() => onClose(false)} typed={[a, s]}
     footer={<><span class="mute small" data-add-count>{t(xc ? 'class.n_xc' : fm ? 'class.n_complete' : 'class.n_entered', { n: entered, total: c.names.length })}</span><span class="grow" />
-      <Button onClick={() => onClose(false)}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-add-save>{t(it ? 'class.save_scores' : 'class.add_to_book')}</Button></>}>
+      <Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-add-save>{t(it ? 'class.save_scores' : 'class.add_to_book')}</Button></>}>
     <div class="cp-add" data-add>
       <div class="cp-addgrid">
         <TextInput label={t('class.asg')} value={a.name} onInput={x => setA(a => ({ ...a, name: x }))} error={err} placeholder={t('class.asg_ph')} list="cp-cards" autofocus={!it} data-add-name

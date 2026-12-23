@@ -6,7 +6,7 @@ import { h, Fragment, Component } from 'preact';
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'preact/hooks';
 import { Segmented, Icon, EmptyState, Button, Menu, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
-import { href, PARTS } from '../router.js';
+import { href, swapTo, PARTS } from '../router.js';
 import { copyText } from '../../services/clipboard.js';
 import { useBook, classBook, handoff } from './data.js';
 import { engine as B, change } from '../../students/book.js';
@@ -87,9 +87,9 @@ export default function Grades({ classId, sub }) {
   }, []);
   const left = useLeft(classId);
   // #/class/<id>/grades/type-<card> (the Assignments tab's No papers: just type the scores): that card's typing, then the address back
-  useLayoutEffect(() => { if (!b || !/^type-/.test(sub || '')) return; setBox({ add: true, itId: sub.slice(5) }); location.replace(href('class', classId, 'grades')); }, [b, sub]);
+  useLayoutEffect(() => { if (!b || !/^type-/.test(sub || '')) return; setBox({ add: true, itId: sub.slice(5) }); swapTo(href('class', classId, 'grades')); }, [b, sub]);
   // grades/charts, grades/goals, grades/reports, grades/sheets: the card's sheet, opened (Find and the tab row reach them by address)
-  useLayoutEffect(() => { if (!b || !['charts', 'goals', 'reports', 'sheets'].includes(sub)) return; setBox({ [sub]: true }); location.replace(href('class', classId, 'grades')); }, [b, sub]);
+  useLayoutEffect(() => { if (!b || !['charts', 'goals', 'reports', 'sheets'].includes(sub)) return; setBox({ [sub]: true }); swapTo(href('class', classId, 'grades')); }, [b, sub]);
   const Gl = usePart('goals', !!(box && box.goals)), Rp = usePart('reports', !!(box && box.reports)), Ps = usePart('sheets', !!(box && box.sheets)), Mc = usePart('mypCharts', !!(box && box.charts && b && !b.error && (c0 => c0 && B.classWay(c0) === 'myp')((b.lib.classes || []).find(k => k.id === classId))));
   const x = b ? classBook(b, classId) : null;
   const xCols = x && x.cols, xConf = x && x.conf, xNow = x && x.now;

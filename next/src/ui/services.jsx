@@ -6,6 +6,7 @@ import { Icon, ICONS } from './icons.js';
 import { Button, IconButton, Field, Avatar } from './controls.jsx';
 import { Menu } from './popups.jsx';
 import { useModal, toast } from './overlay.jsx';
+import { carefully } from './back.js';
 import { t, num, date } from '../i18n/t.js';
 import { findCommands, onCommandsChange, setCommandOpener, commandsOpened } from '../services/commands.js';
 import { register, list as shortcutList, onShortcutsChange, pieces } from '../services/shortcuts.js';
@@ -27,7 +28,7 @@ export function CommandBar() {
   }, []);
   useEffect(() => { if (open) commandsOpened(); }, [open]);
   const found = open ? findCommands(q) : [];
-  const run = c => { setOpen(false); setTimeout(() => c.run(), 0); };
+  const run = c => { setOpen(false); setTimeout(() => carefully(c.run), 0); };
   const key = e => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setAt(i => (i + 1) % Math.max(1, found.length)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setAt(i => (i - 1 + found.length) % Math.max(1, found.length)); }

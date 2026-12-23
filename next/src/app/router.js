@@ -8,6 +8,8 @@
 
 import { addLines } from '../i18n/t.js';
 import { wrapLoaders } from './css.js';
+import { move, goBack } from '../ui/back.js';
+export { goBack };
 
 // [pattern, chunk, nav]: pattern pieces starting with ":" are named parts; nav is the sidebar item the route lights up.
 export const ROUTES = [
@@ -233,7 +235,9 @@ export function parse(hash) {
   return { path: parts.join('/'), chunk: 'later', nav: '', params: {}, known: false };
 }
 export const href = (...parts) => '#/' + parts.filter(p => p != null && p !== '').map(p => encodeURIComponent(String(p))).join('/');
-export const go = (...parts) => { const h = href(...parts); if (location.hash !== h) location.hash = h; };
+// Every page asked for goes through here or a link: ui/back.js keeps the browser's history right while a dialog is open or closing.
+export const go = (...parts) => move(href(...parts));
+export const swapTo = h => move(h, true);   // in place of this address: Back does not return to it
 export const current = () => parse(location.hash);
 
 const told = new Set();
@@ -266,7 +270,7 @@ function remember(path = was) {
 export function replaceHere(hash) {
   replacing = parse(hash).path;
   remember(replacing);
-  location.replace(hash);
+  move(hash, true);
 }
 // Restore during the route commit. A lazy screen may need to draw its heading, saved control, or full scroll area first.
 export function restore(path, fresh) {
@@ -307,7 +311,8 @@ export function start() {
   if (started) return; started = true;
   was = current().path;
   for (const type of inputEvents) document.addEventListener(type, () => { used = was; }, { capture: true, passive: true });
-  window.addEventListener('hashchange', () => {
+  window.addEventListener('hashchange', e => {
+    if (e.newURL && e.newURL !== location.href) return;   // another page was asked for since, or this one was put back (ui/back.js)
     used = null;
     remember();
     const r = current(), previous = parse(was);

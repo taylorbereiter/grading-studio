@@ -148,7 +148,7 @@ export function BringBack({ ctx, onClose }) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([fflate.zipSync(files)], { type: 'application/zip' }));
     a.download = t('paper.bb_zip_name', { ai: name, name: b.name }).replace(/[\\/:*?"<>|]+/g, '-') + '.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   };
-  return <Sheet open wide title={t('paper.bb_h', { ai: name })} onClose={onClose}
+  return <Sheet open wide title={t('paper.bb_h', { ai: name })} onClose={onClose} typed={text}
     footer={<><Checkbox label={t('paper.bb_add')} checked={add} onChange={setAdd} /><span class="grow" />
       {nP > 0 && <Button onClick={folders} data-bbpapers>{t('paper.bb_papers')}</Button>}
       <Button variant="primary" disabled={!ok.length} onClick={apply} data-bbapply>{t('paper.bb_apply')}</Button></>}>

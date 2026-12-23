@@ -3,9 +3,16 @@ import { h, Fragment, cloneElement, toChildArray } from 'preact';
 import { useState, useRef, useEffect, useLayoutEffect, useId } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { Icon } from './icons.js';
+import { opened, closed } from './back.js';
 
 // Portal host: stay in the top layer of an open modal <dialog> or fullscreen Present element so menus and tooltips are never hidden under them.
 const hostOf = el => (el && el.closest && el.closest('dialog[open]')) || document.fullscreenElement || document.body;
+
+// Back closes a menu as it closes a dialog (ui/back.js).
+export function useBack(on, close) {
+  const f = useRef(); f.current = close;
+  useLayoutEffect(() => { if (!on) return; const x = { typed: () => false, leave: then => { x.then = then || null; f.current(); } }; opened(x); return () => closed(x); }, [on]);
+}
 
 // Puts a floating box under (or over, when there is no room) the element it belongs to, inside the window.
 function place(box, anchor, gap = 6) {
@@ -62,6 +69,7 @@ export function Menu({ trigger, items, label, keepFocus }) {
       v?.removeEventListener('resize', reposition); v?.removeEventListener('scroll', reposition);
     };
   }, [open]);
+  useBack(open, () => close());
   const openAt = where => { first.current = where; setOpen(true); };
   const onBtnKey = e => {
     if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAt(0); }

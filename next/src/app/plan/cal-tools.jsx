@@ -156,12 +156,12 @@ export async function readWeek(p, mon, files) {
 
 export function WeekAssist({ p, mon, onClose }) {
   const E = engine(p), name = aiName(), ai = assistant(), rows = weekRows(p, mon);
-  const [pick, setPick] = useState(() => Object.fromEntries(rows.map(r => [r.key, !r.has.length]))), [extra, setExtra] = useState('');
+  const [pick, setPick] = useState(() => Object.fromEntries(rows.map(r => [r.key, !r.has.length]))), [extra, setExtra] = useState(''), [used, setUsed] = useState(null);
   const [got, setGot] = useState(null), [keep, setKeep] = useState({}), [busy, setBusy] = useState(false), [over, setOver] = useState(false);
   const chosen = rows.filter(r => pick[r.key]);
   const doCopy = async () => {
     if (!chosen.length) return toast(t('more.week_pick_one'));
-    try { await navigator.clipboard.writeText(await weekBrief(p, mon, chosen, extra)); toast(t('more.week_copied', { n: chosen.length, name })); }
+    try { await navigator.clipboard.writeText(await weekBrief(p, mon, chosen, extra)); setUsed(extra); toast(t('more.week_copied', { n: chosen.length, name })); }
     catch (e) { console.error(e); toast(t('plan.copy_failed')); }
   };
   const take = async fs => {
@@ -183,7 +183,7 @@ export function WeekAssist({ p, mon, onClose }) {
     } catch (e) { saveFailed(e); } finally { setBusy(false); }
   };
   const label = r => r.c.name + ' · ' + day(r.d);
-  return <Sheet open wide title={t('more.week_with', { name })} icon={<Icon name="assist" />} onClose={onClose}
+  return <Sheet open wide title={t('more.week_with', { name })} icon={<Icon name="assist" />} onClose={onClose} typed={used === extra ? null : extra}
     footer={got ? <><Button variant="quiet" onClick={() => setGot(null)}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy || !got.some(g => keep[g.r.key])} onClick={keepAll} data-focus="week-keep">{t('more.week_keep', { n: got.filter(g => keep[g.r.key]).length })}</Button></> : null}>
     {!got ? <div class="asst"><ol class="asteps">
       <li><b>{t('more.week_which')}</b>

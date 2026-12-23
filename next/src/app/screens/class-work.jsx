@@ -12,7 +12,7 @@ import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { Button, IconButton, Icon, EmptyState, Menu, Dialog, TextInput, toast } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
-import { href, go, PARTS } from '../router.js';
+import { href, go, swapTo, PARTS } from '../router.js';
 import { usePart } from '../parts.js';
 import { readLibrary, readKept, stateOf, backOf, canOpen } from '../../students/counts.js';
 import * as undoList from '../../services/undo.js';
@@ -94,10 +94,10 @@ export default function ClassWork({ classId, sub }) {
   const open = (kind, o) => PARTS.asg().then(A => setBox({ A, kind, ...o }), e => console.error(e));
   const shut = () => { setBox(null); load(); };
   // #/class/<id>/work/new (Find's New assignment): the New box, and the address back to the tab
-  useEffect(() => { if (sub === 'new') { open('asg', { unitId: null }); location.replace(href('class', classId, 'work')); } }, [sub, classId]);
+  useEffect(() => { if (sub === 'new') { open('asg', { unitId: null }); swapTo(href('class', classId, 'work')); } }, [sub, classId]);
   // Find's "Match files to a roster" (D-028): the matcher straight away, with no assignment, as the current app's Today button
   const ready = !!(lib && kept);
-  useEffect(() => { if (sub === 'match' && ready) { matchFor(null); location.replace(href('class', classId, 'work')); } }, [sub, classId, ready]);
+  useEffect(() => { if (sub === 'match' && ready) { matchFor(null); swapTo(href('class', classId, 'work')); } }, [sub, classId, ready]);
   const L = usePart('linked', true);   // linked classes (class/linked.jsx)
   const flip = id => setShown(o => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [tm, setTm] = useState(null);

@@ -4,7 +4,7 @@
 // roster. Nothing is saved until Import, and then as one undo step; a score already there stays unless she says otherwise.
 import { h, Fragment } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
-import { Sheet, Button, Select, Checkbox, Segmented, toast, HeldInput } from '../../ui/index.js';
+import { Sheet, Button, Select, Checkbox, Segmented, toast, HeldInput, closeTop } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { engine as B, classIn } from '../../students/book.js';
 import { useScoreSave } from './score-save.js';
@@ -20,6 +20,8 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const SUM = G.BKI_SUM;
 const same = (a, b) => (a.st || '') === (b.st || '') && (a.v == null ? null : +a.v) === (b.v == null ? null : +b.v);
 // A file cell as it will be stored on a scale (bkiVal): max points, or null for percents; of: what the file says it is out of.
+// What she can change after the file is read: closing asks first when any of it isn't as the file came in.
+const choices = (s, d) => JSON.stringify([s.pick, s.over, s.cats, s.unit, s.all, s.keep, s.info, d.cols.map(c => [c.name, c.on, c.to, c.due, c.type, c.max, c.pct])]);
 function valOf(cell, max, of) {
   if (!cell || cell.bad) return null;
   if (cell.st === 'missing' || cell.st === 'excused') return { v: null, st: cell.st };
@@ -55,7 +57,7 @@ export function ImportSheet({ x, rows: given, onClose }) {
       if (col.cat) { if (!(col.cat in cats)) cats[col.cat] = G.bkiCatGuess(col.cat); col.type = cats[col.cat]; }
       const to = col.to && ex.find(y => y.it.id === col.to); if (to && !col.due) col.due = to.due || '';
     }
-    setS(s => ({ ...s, data: r, pick, over: {}, cats, build, err: '' }));
+    setS(s => { const o = { ...s, data: r, pick, over: {}, cats, build, err: '' }; return { ...o, was: choices(o, r) }; });
   };
   useEffect(() => { if (given) take(given); }, []);   // a Google Classroom file read on the way in
   const readFile = async f => {
@@ -176,9 +178,9 @@ export function ImportSheet({ x, rows: given, onClose }) {
       {col.how === 'guess' && <span class="tag" title={t('class.bki_guess_say')}>{t('class.bki_check')}</span>}</span>;
   };
   const order = d.cols.slice().sort((a, b) => (a.on && a.to === null ? 0 : a.on && a.sure === 1 && a.to ? 1 : 2) - (b.on && b.to === null ? 0 : b.on && b.sure === 1 && b.to ? 1 : 2));
-  return <Sheet open wide title={t('class.bki_title', { name: c.name })} onClose={onClose}
+  return <Sheet open wide title={t('class.bki_title', { name: c.name })} onClose={onClose} typed={choices(s, d) !== s.was}
     footer={<><span class="mute small" data-bki-count>{ask ? t('class.bki_ask_first', { n: ask }) : n ? t('class.bki_count', { n: nScores }) + ' · ' + t('class.bki_count_stu', { n: matched.length }) : ''}</span><span class="grow" />
-      <Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={!n || !matched.length || !!ask} onClick={save} data-bki-save>{n ? t('class.bki_import_n', { n }) : t('class.bki_import')}</Button></>}>
+      <Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" disabled={!n || !matched.length || !!ask} onClick={save} data-bki-save>{n ? t('class.bki_import_n', { n }) : t('class.bki_import')}</Button></>}>
     <div class="cp-bki" data-bki>
       <p>{t('class.bki_found', { n: d.cols.length })} {t('class.bki_found_stu', { n: d.students.length })} {s.build ? t('class.bki_build') : t('class.bki_matched', { n: matched.length - added.length })} <button type="button" class="link" onClick={() => set({ data: null })} data-bki-again>{t('class.bki_again')}</button></p>
       {cats.length > 0 && <><h3>{t('class.bki_cats')}</h3><p class="mute small">{t('class.bki_cats_say')}</p>

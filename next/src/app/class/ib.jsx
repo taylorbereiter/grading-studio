@@ -4,7 +4,7 @@
 // engine's; every change goes through the library save as one undo step.
 import { h, Fragment } from 'preact';
 import { useState } from 'preact/hooks';
-import { Sheet, Dialog, Button, IconButton, Select, TextInput, Checkbox, toast } from '../../ui/index.js';
+import { Sheet, Dialog, Button, IconButton, Select, TextInput, Checkbox, toast, closeTop } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { href } from '../router.js';
 import { copyText } from '../../services/clipboard.js';
@@ -127,8 +127,8 @@ function AddLevels({ c, itId, onClose }) {
     })) return;
     toast(t('class.levels_deleted'), { undo: undoLast }); onClose();
   };
-  return <Sheet open wide title={t(it0 && it0.typed ? 'class.change_levels' : 'class.add_levels')} onClose={onClose}
-    footer={<>{it0 && it0.typed && <Button onClick={del} data-ib-del>{t('class.delete_levels')}</Button>}<span class="grow" /><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-ib-save>{t('common.save')}</Button></>}>
+  return <Sheet open wide title={t(it0 && it0.typed ? 'class.change_levels' : 'class.add_levels')} onClose={onClose} typed={a}
+    footer={<>{it0 && it0.typed && <Button onClick={del} data-ib-del>{t('class.delete_levels')}</Button>}<span class="grow" /><Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-ib-save>{t('common.save')}</Button></>}>
     <div class="cp-add" data-ib-addbox>
       <p class="mute small">{t('class.add_levels_say')}</p>
       <div class="cp-addgrid"><TextInput label={t('class.task')} value={a.name} error={err} onInput={v => setA(a => ({ ...a, name: v }))} maxLength={80} placeholder={t('class.task_ph')} data-ib-name autofocus={!it0} />
@@ -192,7 +192,7 @@ export function GradingDialog({ c, onClose }) {
     if (d.way === 'dp' && !Object.values(d.dpW).some(v => v > 0)) return toast(t('class.one_counts'));
     save();
   };
-  return <Sheet open wide title={t('class.graded_how', { name: c.name })} onClose={onClose} footer={<><span class="grow" /><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={check} data-grading-save>{t('common.save')}</Button></>}>
+  return <Sheet open wide title={t('class.graded_how', { name: c.name })} onClose={onClose} typed={d} footer={<><span class="grow" /><Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={check} data-grading-save>{t('common.save')}</Button></>}>
     <div class="cp-ways" role="radiogroup" aria-label={t('class.graded_how_short')}>{ways.map(([k, l, s]) => <button type="button" role="radio" aria-checked={String(d.way === k)} class={'cp-way' + (d.way === k ? ' on' : '')} onClick={() => set({ way: k })} data-way={k || 'pts'}><b>{l}</b><span>{s}</span></button>)}</div>
     {d.way === 'myp' && <div class="cp-ibcols"><div>
       <Select label={t('class.subject_group')} value={d.group} options={groups} onChange={v => setD(d => ({ ...d, group: v, crit: B.ibGroupCrit(v), mypB: d.touched ? d.mypB : null }))} data-ib-group />

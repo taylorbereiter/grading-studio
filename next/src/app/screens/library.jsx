@@ -7,9 +7,9 @@
 import { planCtx } from '../plan/ctx-on.js';
 import { h, Fragment } from 'preact';
 import { useState, useId, useEffect, useRef } from 'preact/hooks';
-import { Tabs, Chip, Button, Checkbox, Select, TextInput, Field, Sheet, EmptyState, Icon, toast } from '../../ui/index.js';
+import { Tabs, Chip, Button, Checkbox, Select, TextInput, Field, Sheet, EmptyState, Icon, toast, closeTop } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
-import { href, go, PARTS as PART } from '../router.js';
+import { href, go, swapTo, PARTS as PART } from '../router.js';
 import { usePlan } from '../plan.js';
 import { engine } from '../../planning/engine.js';
 import { saveKv, saveLesson } from '../../planning/write.js';
@@ -44,9 +44,9 @@ function EditActivity({ p, a, onClose }) {
     const n = normActivity({ ...d, how: lines(d.how), slide: lines(d.slide), parts: d.parts.length ? d.parts : ['activity'], video: d.video.trim() });
     write([n, ...mine(p).filter(x => x.id !== a.id)]);
   };
-  return <Sheet open title={isMine ? t('plan.edit_activity') : t('plan.my_activity')} icon={<Icon name="spark" />} onClose={() => onClose(false)}
+  return <Sheet open title={isMine ? t('plan.edit_activity') : t('plan.my_activity')} icon={<Icon name="spark" />} onClose={() => onClose(false)} typed={d}
     footer={<>{isMine && <Button variant="quiet" disabled={busy} onClick={() => write(mine(p).filter(x => x.id !== a.id))} data-focus="delete-activity">{t('common.delete')}</Button>}<span class="grow" />
-      <Button variant="quiet" onClick={() => onClose(false)}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy} onClick={save} data-focus="save-activity">{t('common.save')}</Button></>}>
+      <Button variant="quiet" onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy} onClick={save} data-focus="save-activity">{t('common.save')}</Button></>}>
     <div class="actedit">
       <TextInput label={t('plan.act_name')} value={d.name} onInput={v => set({ name: v })} data-act="name" />
       <Area label={t('plan.act_what')} value={d.what} rows={2} onInput={v => set({ what: v })} />
@@ -124,7 +124,7 @@ function Units({ p, classes, sub }) {
   // library/units/<unit id> (a unit from the command bar): its Course line, or the sheet
   // (only once the classes are read: before that no Course line can be found)
   const did = useRef('');
-  useEffect(() => { const u = sub && (p.units || []).find(x => x.id === sub); if (!u || !classes || did.current === sub) return; did.current = sub; const to = lineFor(u.course); if (to) { toLine(u, to); location.replace(href('class', to.x.id || '-')); } else { open(u); history.replaceState(null, '', href('library', 'units')); } }, [sub, classes]);
+  useEffect(() => { const u = sub && (p.units || []).find(x => x.id === sub); if (!u || !classes || did.current === sub) return; did.current = sub; const to = lineFor(u.course); if (to) { toLine(u, to); swapTo(href('class', to.x.id || '-')); } else { open(u); history.replaceState(history.state, '', href('library', 'units')); } }, [sub, classes]);
   if (!courses.length) return <><EmptyState icon="cal" title={t('plan.no_units')} text={t('cal.units_text')} action={add} />{sheet}</>;
   return <>{add && <div class="row libtop"><span class="grow" />{add}</div>}{sheet}{courses.map(course => { const to = lineFor(course), us = p.units.filter(u => u.course === course && u.start).sort((a, b) => a.start.localeCompare(b.start));
     return <section class="libsec"><h2 class="t4" data-raw>{course}</h2>

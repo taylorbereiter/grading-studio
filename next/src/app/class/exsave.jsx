@@ -5,7 +5,7 @@
 // app's own form. Loaded on its own (router.js PARTS.exsave) so the marking screen carries only the hooks.
 import { h, Fragment, render } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { Button, Segmented, Switch, Select, TextInput, Dialog, toast } from '../../ui/index.js';
+import { Button, Segmented, Switch, Select, TextInput, Dialog, toast, closeTop } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { state, pdfjsLib, workerReady, quizMarks } from '../../engines/gcore.js';
 import { batchClass, viewBytes, vpRot, sideFor } from '../../engines/gdraw.js';
@@ -208,8 +208,8 @@ function UseExample({ st, redo, onClose }) {
       toast(R ? t('class.es_made_again') : kind === 'paper' ? t('class.es_saved_paper', { l: rec.letter }) : t('class.es_saved_part'), R ? {} : { action: { label: t('class.es_see'), run: () => seeExamples() } });
     } catch (e) { setSaving(false); failed(e); }
   };
-  return <Dialog open title={t(R ? 'class.es_again_t' : 'class.es_use_t')} onClose={onClose}
-    actions={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} disabled={saving || !items || !items.length || (kind === 'part' && !part)} data-essave>{t(saving ? 'class.es_saving' : 'class.es_save')}</Button></>}>
+  return <Dialog open title={t(R ? 'class.es_again_t' : 'class.es_use_t')} onClose={onClose} typed={why}
+    actions={<><Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} disabled={saving || !items || !items.length || (kind === 'part' && !part)} data-essave>{t(saving ? 'class.es_saving' : 'class.es_save')}</Button></>}>
     <div class="esuse" data-esuse>
       <div class="espv" ref={wrap}>{err ? <p class="mute">{t('class.es_cant_draw')}</p> : !items ? <p class="mute">{t('class.es_getting')}</p> : !items.length ? <p class="mute">{t('class.es_no_pages')}</p>
         : items.map((_, k) => <div class={'espg' + (kind === 'part' ? ' part' : '')} data-espg={k} onPointerDown={e => down(e, k)} onPointerMove={move} onPointerUp={up}>
@@ -267,8 +267,8 @@ function ShotSave({ blob, watch, st, onClose }) {
       toast(t(watch ? 'class.es_shot_watch' : 'class.es_shot_ex'), { action: { label: t('class.es_see'), run: () => (watch || !onWork ? go('library', 'examples', watch ? 'watch' : '') : seeExamples()) } });
     } catch (e) { setBusy(false); failed(e); }
   };
-  return <Dialog open title={t(watch ? 'class.es_shot_wt' : 'class.es_shot_et')} onClose={onClose}
-    actions={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} disabled={busy} data-esshot-save>{t('class.save')}</Button></>}>
+  return <Dialog open title={t(watch ? 'class.es_shot_wt' : 'class.es_shot_et')} onClose={onClose} typed={[why, tags]}
+    actions={<><Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} disabled={busy} data-esshot-save>{t('class.save')}</Button></>}>
     <div class="esuse" data-esshot>
       <div class="espv one"><div class="espg" onPointerDown={down} onPointerMove={move} onPointerUp={up} data-esshotpv><canvas ref={cvs} />
         {box && <div class="escrop cover" style={{ left: box.x * 100 + '%', top: box.y * 100 + '%', width: box.w * 100 + '%', height: box.h * 100 + '%' }} />}</div></div>
