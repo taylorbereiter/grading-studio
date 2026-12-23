@@ -474,6 +474,7 @@
  "setup.op_click": "Klicke auf einen Namen, um dorthin zu gehen.",
  "setup.op_cant": "Nicht zu öffnen ({n})",
  "setup.op_nothing": "Nichts abgegeben ({n})",
+ "setup.op_zip_who": "Von diesen Schülern ist hier nichts, aber ihre Arbeiten sind vielleicht in dieser ZIP-Datei:",
  "setup.op_odd": "Ungewöhnlich ({n})",
  "setup.op_files": {
   "one": "{n} Datei",

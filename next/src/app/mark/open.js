@@ -57,7 +57,7 @@ async function begin() {
 // fresh: papers being brought in, not read back. Several ZIPs with names of their own, or a ZIP beside other files, are often one per
 // student, so what was in each stays together under the ZIP's name (r.zip says which); the parts of one big download don't need it.
 async function rawOf(entries, label, fresh, from) {
-  const raw = [], bad = [], lost = E.zipLost();   // bad: ZIPs that would not open
+  const raw = [], bad = [], packed = [], lost = E.zipLost();   // bad: ZIPs that would not open; packed: files in one that no browser can unpack
   const own = p => tidyLabel(p.split('/').pop().replace(/\.zip$/i, '')), tops = entries.filter(e => !e.path.includes('/') && !E.junk(e.path) && !E.houseFile(e.path)), zips = tops.filter(e => /\.zip$/i.test(e.path));
   const apart = fresh && zips.length > 0 && (zips.length < tops.length || new Set(zips.map(e => own(e.path).toLowerCase())).size > 1);
   for (const e of entries) {
@@ -65,8 +65,8 @@ async function rawOf(entries, label, fresh, from) {
     if (/\.zip$/i.test(e.path)) {
       const data = e.data || new Uint8Array(await e.file.arrayBuffer());
       const dir = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/') + 1) : '';
-      const at = raw.length;
-      try { E.unzipInto(data, dir, raw, dir ? 1 : 0); if (apart && !dir) for (const r of raw.slice(at)) { r.zip = own(e.path); r.path = r.zip + '/' + r.path; } } catch (er) { console.warn(er); if (dir) raw.push({ path: e.path, data }); else bad.push(e.path); continue; }
+      const at = raw.length, had = E.zipLost();
+      try { E.unzipInto(data, dir, raw, dir ? 1 : 0); if (E.zipLost() > had) state().fflate.unzipSync(data, { filter: f => { if (f.compression !== 0 && f.compression !== 8) packed.push(e.path + '/' + f.name.replace(/\\/g, '/')); return false; } }); if (apart && !dir) for (const r of raw.slice(at)) { r.zip = own(e.path); r.path = r.zip + '/' + r.path; } } catch (er) { console.warn(er); if (dir) raw.push({ path: e.path, data }); else bad.push(e.path); continue; }
       if (!label && !dir && !apart) label = own(e.path);
       continue;
     }
@@ -74,7 +74,7 @@ async function rawOf(entries, label, fresh, from) {
   }
   if (fresh) apartPaths(raw);
   // from: the one folder or ZIP they came in, by its own name
-  return { raw, label: fresh && label ? tidyLabel(label) : label, bad, lost: E.zipLost() - lost, from: from ? tidyLabel(from) : tops.length === 1 && zips.length ? own(zips[0].path) : '' };
+  return { raw, label: fresh && label ? tidyLabel(label) : label, bad, packed, lost: E.zipLost() - lost, from: from ? tidyLabel(from) : tops.length === 1 && zips.length ? own(zips[0].path) : '' };
 }
 // No two files with one path: the second would open, and be saved, as the first.
 function apartPaths(raw) {
@@ -193,9 +193,14 @@ export async function openKept(id, { question, onStep } = {}) {
   const r = await assemble({ raw, label, students, lib, assignment: E.cardOfKept(id), question });
   // work just carried over from an older copy says so once, as the download opens (carrySay)
   if (r && carriedNow === id) { r.carried = true; carriedNow = null; }
+  if (r && zipBads.has(id)) r.batch.zipBad = zipBads.get(id);
   return r;
 }
 let carriedNow = null;
+// What a ZIP could not give up, for the opening report in this visit: { names } the ZIPs that would not open or { skip } how many files
+// could not be unpacked, n of them, and in: the paths that say whose they were (mark/report.jsx).
+const zipBads = new Map();
+const zipBad = got => got.bad.length ? { names: got.bad.map(p => p.split('/').pop()), n: got.bad.length, in: got.bad.concat(got.packed) } : got.lost ? { skip: got.lost, n: got.lost, in: got.packed } : null;
 
 // take: it was a take-home file, not papers (src/app/open.js intake says so)
 // zip: it was a ZIP that would not open: 'bad' (damaged or with a password), or 'packed' (its files are packed in a way no browser can
@@ -219,7 +224,7 @@ export async function bringIn(entries, { label, from, assignment, cls, question,
   const late = more && assignment && await lateFor(got.raw, (E.findItem(assignment.id) || {}).it || assignment);
   if (late) {
     const said = await more(late); if (!said) return null;
-    if (said === 'add') return { add: ((E.findItem(assignment.id) || {}).it || assignment).batchId, list: got.raw.filter(r => !E.houseFile(r.path)).map(r => ({ path: r.path, file: r.file || new File([r.data], r.path.split('/').pop()) })) };
+    if (said === 'add') return { lost: got.lost, bad: got.bad.length, add: ((E.findItem(assignment.id) || {}).it || assignment).batchId, list: got.raw.filter(r => !E.houseFile(r.path)).map(r => ({ path: r.path, file: r.file || new File([r.data], r.path.split('/').pop()) })) };
   }
   const { students, keepList } = await studentsOf(got.raw);
   if (!students.length) throw new NothingIn();
@@ -232,7 +237,8 @@ export async function bringIn(entries, { label, from, assignment, cls, question,
   if (!assignment) assignment = E.cardOfKept(id);
   const r = await assemble({ raw: got.raw, label: got.label, students, lib, assignment, question, earlier, paperList });
   if (!r) return null;
-  r.sorted = got.sorted; r.lost = got.lost;
+  r.sorted = got.sorted; r.lost = got.lost; r.bad = got.bad.length;
+  if (zipBad(got)) zipBads.set(id, zipBad(got)); else zipBads.delete(id);
   const b = r.batch;
   // a download she forgot, brought in again: kept, and saved straight away so it stays (src/folder.js folderPapers)
   const back = bringBack(id);
@@ -241,7 +247,7 @@ export async function bringIn(entries, { label, from, assignment, cls, question,
   if (put.old && put.old !== id) { const m = state().keptMeta.get(put.old); if (m) m.newer = id; await markNewer(put.old, id).catch(e => console.error(e)); }
   if (back && !earlier && !drive && !sameSize.length && !(b.fresh && b.keptWork && b.keptWork.scan)) await saveWork(id, d => { d.s = d.s || {}; }, { fresh: true });
   // the carried work is this download's first saved work, so it is there when the papers open for marking
-  if (earlier) { const kw = b.keptWork; await saveWork(id, d => { for (const k of Object.keys(kw)) if (k !== 't' && kw[k] !== undefined) d[k] = kw[k]; }, { fresh: true }); carriedNow = id; }
+  if (earlier) { const kw = b.keptWork; await saveWork(id, d => { for (const k of Object.keys(kw)) if (k !== 't' && kw[k] !== undefined) d[k] = kw[k]; }, { fresh: true }); carriedNow = id; r.sorted = null; }   // the box that says the work came over says enough
   else if (b.fresh && b.keptWork && b.keptWork.scan) await saveWork(id, d => { d.s = {}; d.scan = b.keptWork.scan; }, { fresh: true });
   // papers picked in Drive: Return can save the marked ones next to them (batch.drive, as src/app/drive.js openFromDrive keeps it)
   if (drive) { b.drive = drive; await saveWork(id, d => { d.s = d.s || {}; d.drive = drive; }, { fresh: true }); }
@@ -300,7 +306,7 @@ async function assemble({ raw, label, students, lib, assignment, question, earli
   batch.seen = seen;
   batch.lastS = saved && saved.s;
   E.restore();
-  if (saved) pickedUp(batch.id, batch.students.filter(st => saved.s && saved.s[st.key]).length);
+  if (saved && carriedNow !== bid) pickedUp(batch.id, batch.students.filter(st => saved.s && saved.s[st.key]).length);
   await E.photoTurns();
   if (saved && saved.cls != null) batch.classId = saved.cls;
   E.rosterSort();

@@ -13,7 +13,7 @@ import { h, Fragment } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
 import { Button, IconButton, Icon, Progress, ICONS } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
-import { go } from '../router.js';
+import { go, PARTS } from '../router.js';
 import { register } from '../../services/shortcuts.js';
 import { addCommand } from '../../services/commands.js';
 import { fullCan, fullOn, fullToggle } from '../../services/size.js';
@@ -22,7 +22,8 @@ import { readLibrary } from '../../students/counts.js';
 import { classLink } from '../../students/book.js';
 import { engine as F, focusRead } from '../../students/focus.js';
 import { onSaved } from '../../shared/saved.js';
-import { gradeOf, noScore, fmtNum } from '../../engines/gcore.js';
+import { gradeOf, noScore, fmtNum, state } from '../../engines/gcore.js';
+import { batchClass } from '../../engines/gdraw.js';
 import { UnitLink } from '../class/assignment.jsx';
 import { LinkDialog } from '../class/classlink.jsx';
 import './lines.js';
@@ -159,7 +160,15 @@ export function Full({ fm }) {
     <div class="mk-fsedge" aria-hidden="true" onPointerDown={e => { if (e.pointerType !== 'mouse') { e.preventDefault(); peek(true); } }} />
     <button type="button" class="mk-fstab" title={t('top.fs_tab') + ' ( [ )'} aria-label={t('top.fs_tab')} onClick={() => compact() ? pin() : peek(true)} data-fstab><Icon name="people" /><span aria-hidden="true">›</span></button>
     <button type="button" class="mk-rtab" title={t('mark.panel_show') + ' ( ] )'} aria-label={t('mark.panel_show')} onClick={() => { const b = q('[data-panelshow]'); if (b) b.click(); }} data-rtab><span aria-hidden="true">‹</span></button>
+    <Unlinked />
   </>;
+}
+
+// Papers open with no assignment: the line that says so, in a part of its own (mark/cardlink.jsx Loose) loaded only then
+function Unlinked() {
+  const [L, setL] = useState(null), b = state().batch, on = !!b && !b.assignment;
+  useEffect(() => { let live = true; if (on && !L) PARTS.cardlink().then(x => live && setL(() => x.Loose), e => console.error(e)); return () => { live = false; }; }, [on, !!L]);
+  return on && L ? <L key={b.id} /> : null;
 }
 
 /* ---------------- the Setup menu's links, and Find ---------------- */
@@ -171,7 +180,9 @@ const unitOf = (l, id) => { for (const c of [...(l.classes || []), ...(l.loose ?
 const visit = url => { const w = window.open(url, '_blank', 'noopener'); if (w) w.opener = null; };
 // ctx: { batch, cls, share(kind), dlg(Part) }: dlg shows a dialog of this part's (it is handed onClose)
 export function items({ batch, cls, share, dlg }) {
-  const L = lib(), out = [], aid = batch.assignment && batch.assignment.id;
+  const L = lib(), out = [], aid = batch.assignment && batch.assignment.id, k = batchClass();
+  // which class the papers are from (src/app/screens.js renderClassSel)
+  if ((L.classes || []).length) out.push({ label: k ? t('top.su_cls', { name: k.name }) : t('top.su_cls_none'), icon: 'people', onSelect: () => PARTS.cardlink().then(x => dlg(x.ClassBox), e => console.error(e)) });
   if (cls) out.push({ label: t('mark.cmd_book'), sub: t('top.book_tip'), icon: 'grades', onSelect: () => go('class', cls.id, 'grades') });
   const u = aid ? unitOf(L, aid) : null, tool = String((L.me || {}).unit || '').trim();
   if (u) out.push(u.atlas ? { label: tool ? t('mark.cw_ul_open_n', { name: tool }) : t('mark.cw_ul_open'), sub: t('top.su_link_tip'), icon: 'link', onSelect: () => visit(u.atlas) }

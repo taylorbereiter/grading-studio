@@ -5,6 +5,7 @@
 import { h, Fragment } from 'preact';
 import { useState } from 'preact/hooks';
 import { Button, Sheet, toast } from '../../ui/index.js';
+import { ClassPick } from './cardlink.jsx';
 import { state, use } from '../../engines/gcore.js';
 import { batchClass, rosterMatch } from '../../engines/gdraw.js';
 import { rosterSort } from '../../engines/gopen.js';
@@ -19,14 +20,21 @@ import './top-lines.js';
 import './setup-lines.js';
 import '../class/lines.js';
 
-export function StrangerSheet({ st, onClose }) {
+// Which class the papers are from can be put right here too (mark/cardlink.jsx ClassPick): on that class's roster the folder may be known
+// already, and else the sheet starts again with its students.
+export function StrangerSheet(p) {
+  const c = batchClass(), [, again] = useState(0);
+  const picked = () => { const k = batchClass(); if (k && k.names.length && [...rosterMatch(k.names).values()].includes(p.st)) p.onClose(); else again(n => n + 1); };
+  return <Stranger key={c ? c.id : ''} {...p} picked={picked} />;
+}
+function Stranger({ st, onClose, picked }) {
   const c = batchClass(), folder = st.key, matched = c && c.names.length ? rosterMatch(c.names) : new Map();
   // a name with no paper of its own is still free, though the list has a row waiting for it
   const has = n => { const m = matched.get(n); return !!m && m !== st && m.files.some(f => !f.virtual); };
   const free = c ? c.names.filter(n => !has(n)) : [], fit = n => nameFit(n, folder) * 2 + nameNear(n, folder);
   // the name most like it, or the only one with a word of it ("Liz Placeholder" for Elizabeth Placeholder)
   const word = whoIs(folder, free.map(n => person(n, c.info && c.info[n]))).i, near = [...free].sort((a, b) => fit(b) - fit(a)), guess = near.find(n => nameFit(n, folder) || nameNear(n, folder)) || free[word], rest = c ? c.names.filter(n => !free.includes(n)) : [];
-  const [to, setTo] = useState(guess || ''), [busy, setBusy] = useState(false);
+  const [to, setTo] = useState(guess || ''), [busy, setBusy] = useState(false), [which, setWhich] = useState(!c || !c.names.length), any = (state().lib.classes || []).length > 0;
   const link = async () => {
     const n = to; if (!n || !c) return;
     setBusy(true);
@@ -60,6 +68,7 @@ export function StrangerSheet({ st, onClose }) {
         </select></label>
         <Button variant="primary" size="sm" disabled={busy || !to} onClick={link} data-stlink>{t('top.st_link')}</Button></p>
       <p class="mute small" data-raw>{t('top.st_saves', { folder })}</p></>
-      : <p class="mute">{c ? t('top.st_add', { cls: c.name }) : t('top.st_none')}</p>}
+      : c && <p class="mute">{t('top.st_add', { cls: c.name })}</p>}
+    {any && (which ? <><p><b>{t('top.st_which')}</b></p><ClassPick onDone={picked} /></> : <p><button type="button" class="link" onClick={() => setWhich(true)} data-stcls>{t('top.st_which')}</button></p>)}
   </div></Sheet>;
 }

@@ -479,6 +479,7 @@
  "setup.op_click": "點姓名即可前往。",
  "setup.op_cant": "無法開啟（{n}）",
  "setup.op_nothing": "沒有繳交（{n}）",
+ "setup.op_zip_who": "這裡沒有這些學生的檔案，但可能在那個 ZIP 裡：",
  "setup.op_odd": "看起來有異常（{n}）",
  "setup.op_files": {
   "one": "{n} 個檔案",

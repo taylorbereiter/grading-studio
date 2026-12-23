@@ -478,6 +478,7 @@
  "setup.op_click": "Clique em um nome para ir até lá.",
  "setup.op_cant": "Não abriram ({n})",
  "setup.op_nothing": "Nada entregue ({n})",
+ "setup.op_zip_who": "Não há trabalhos destes alunos aqui, mas podem estar nesse ZIP:",
  "setup.op_odd": "Parecem estranhos ({n})",
  "setup.op_files": {
   "one": "{n} arquivo",

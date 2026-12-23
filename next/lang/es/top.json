@@ -59,6 +59,9 @@
  "top.st_link": "Vincular",
  "top.st_saves": "Al vincular, “{folder}” se guarda como otra forma de escribir su nombre, y las próximas descargas con este nombre irán a ese alumno solas.",
  "top.st_add": "Añade alumnos a la lista de {cls} para vincular esta carpeta con uno.",
- "top.st_none": "Esta descarga no tiene lista, así que esta carpeta no se puede vincular con un alumno.",
- "top.st_linked": "“{folder}” ahora está vinculado con {name}"
+ "top.st_linked": "“{folder}” ahora está vinculado con {name}",
+ "top.su_cls": "Clase: {name}",
+ "top.su_cls_none": "Elegir la clase…",
+ "top.su_cls_say": "Todos los de su lista aparecen aquí. Si los trabajos están en una tarea, la tarea también pasa a esa clase.",
+ "top.st_which": "¿De qué clase son estos trabajos?"
 }

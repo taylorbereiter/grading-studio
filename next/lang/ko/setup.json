@@ -479,6 +479,7 @@
  "setup.op_click": "이름을 클릭하면 그곳으로 갑니다.",
  "setup.op_cant": "열 수 없음 ({n})",
  "setup.op_nothing": "제출한 것 없음 ({n})",
+ "setup.op_zip_who": "이 학생들의 제출물은 여기 없지만 그 ZIP에 있을 수 있어요:",
  "setup.op_odd": "확인 필요 ({n})",
  "setup.op_files": {
   "one": "파일 {n}개",

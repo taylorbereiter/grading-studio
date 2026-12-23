@@ -62,5 +62,9 @@
  "arrive.more_what": "추가하면 모두의 제출물, 표시, 점수가 그대로 남아요.",
  "arrive.more_else": "이것만 사용할 수도 있어요. 지금 있는 제출물은 표시와 함께 홈에 남아요.",
  "arrive.more_add": "추가하기",
- "arrive.more_over": "이것만 사용"
+ "arrive.more_over": "이것만 사용",
+ "arrive.ln_say": "이 제출물은 과제에 연결되어 있지 않아 점수가 성적부에 반영되지 않아요.",
+ "arrive.ln_go": "과제에 연결…",
+ "arrive.ln_none": "이 학급에 제출물을 기다리는 과제가 없어요.",
+ "arrive.ln_done": "{name}에 연결됨"
 }

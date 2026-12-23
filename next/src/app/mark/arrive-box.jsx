@@ -56,7 +56,8 @@ export function MoreBox({ ask }) {
 }
 // What to say once they are in, or why nothing came.
 export function said(r) {
+  if (r.bad) zipSaid('bad');
   if (r.lost) return toast(t('arrive.lost', { n: r.lost }), { ms: 12000 });
-  if (r.sorted) toast(t('arrive.done', { n: r.sorted.students }), { ms: 6000 });
+  if (r.sorted && !r.bad) toast(t('arrive.done', { n: r.sorted.students }), { ms: 6000 });
 }
 export const zipSaid = kind => toast(t(kind === 'bad' ? 'arrive.zip_bad' : 'arrive.zip_packed'), { ms: 12000 });

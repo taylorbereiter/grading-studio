@@ -472,6 +472,7 @@
  "setup.op_click": "Cliquez sur un nom pour y aller.",
  "setup.op_cant": "Impossible d’ouvrir ({n})",
  "setup.op_nothing": "Rien rendu ({n})",
+ "setup.op_zip_who": "Aucune copie de ces élèves ici, mais elles sont peut-être dans ce ZIP :",
  "setup.op_odd": "Semble anormal ({n})",
  "setup.op_files": {
   "one": "{n} fichier",

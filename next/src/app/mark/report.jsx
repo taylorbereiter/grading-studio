@@ -12,6 +12,8 @@ import * as R from '../../engines/greport.js';
 import { prefs } from '../../students/prefs.js';
 import { libs } from './paper.js';
 import { updateReport } from './touch.js';
+import { whoIs, person } from './arrive.js';
+import { batchClass, rosterMatch } from '../../engines/gdraw.js';
 import './lines.js';
 import './setup-lines.js';
 import './inout-lines.js';
@@ -26,7 +28,18 @@ async function facts() {
     await R.checkFile(f);
     if (f.data !== raw) f.numPages = prevN;
   }
-  return state().batch === b ? R.openingFacts() : null;
+  return state().batch === b ? inZip(R.openingFacts()) : null;
+}
+// A student whose paper is in a ZIP this browser couldn't open has turned something in, so they are listed with the ZIP (x.maybe) and
+// not under Nothing turned in. The ZIP's name or its list of files says who; when neither does, it could be any of them.
+function inZip(x) {
+  const b = state().batch; if (!x.zip || !x.nothing.length) return x;
+  const c = batchClass(), names = c ? c.names : [], people = names.map(n => person(n, c.info && c.info[n])), on = names.length ? rosterMatch(names) : new Map(), whose = new Set();
+  for (const p of x.zip.in || []) for (const s of p.split('/')) { const m = whoIs(s, people); if (m.sure) whose.add(on.get(names[m.i])); }
+  x.maybe = x.nothing.filter(o => !whose.size || whose.has(b.students[o.i]));
+  x.nothing = x.nothing.filter(o => !x.maybe.includes(o));
+  const not = new Set(x.maybe.map(o => 'none|' + b.students[o.i].key)); x.keys = x.keys.filter(k => !not.has(k));
+  return x;
 }
 const keysOf = x => x.keys.concat(x.zip ? ['zip'] : []).map(R.hash);
 function sawAll(id, keys) { const all = prefs.get('gs.openSeen', {}) || {}; all[id] = [...new Set((all[id] || []).concat(keys))]; prefs.set('gs.openSeen', all); }
@@ -94,6 +107,7 @@ export function OpenedList({ onClose, onGo }) {
       <p class={'xchk' + (good ? ' ok' : '')}>{good ? (x.total ? t('setup.op_all', { files: t('setup.op_files', { n: x.total }), students: t('setup.op_students', { n: x.nStu }) }) : t('setup.op_none')) : R.repHead(x) + ' ' + t('setup.op_click')}</p>
       {(x.cant.length > 0 || x.zip) && <details open data-group="cant"><summary>{t('setup.op_cant', { n: x.cant.length + (x.zip ? x.zip.n : 0) })}</summary>
         {x.zip && <p>{R.zipSay(x.zip)}</p>}
+        {x.maybe && x.maybe.length > 0 && <div data-repmaybe><p>{t('setup.op_zip_who')}</p><ul>{x.maybe.map(o => <li>{go(o)}</li>)}</ul></div>}
         {whys.map(w => { const of = x.cant.filter(o => o.why === w); return <><p>{w} {of[0].next}</p><ul>{of.map(o => <li>{go(o)} {o.shown && <span class="mute" data-raw>{o.shown}</span>}</li>)}</ul></>; })}</details>}
       {x.nothing.length > 0 && <details open data-group="nothing"><summary>{t('setup.op_nothing', { n: x.nothing.length })}</summary><ul>{x.nothing.map(o => <li>{go(o)}</li>)}</ul><p class="mute" data-oplater>{t('inout.op_later', { bring: t('mark.bf_menu').replace(/…$/, ''), setup: t('mark.setup'), add: '+ ' + t('setup.f_add_menu') })}</p></details>}
       {x.odd.length > 0 && <details open data-group="odd"><summary>{t('setup.op_odd', { n: x.odd.length })}</summary><ul>{x.odd.map(o => <li>{go(o)} {o.note}</li>)}</ul></details>}

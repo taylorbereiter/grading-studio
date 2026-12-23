@@ -62,5 +62,9 @@
  "arrive.more_what": "Add them, and everyone’s papers, marks and scores stay where they are.",
  "arrive.more_else": "Or use only these instead. The papers there now stay on Home, with their marks.",
  "arrive.more_add": "Add them",
- "arrive.more_over": "Use only these"
+ "arrive.more_over": "Use only these",
+ "arrive.ln_say": "These papers aren’t linked to an assignment, so their scores won’t count in the gradebook.",
+ "arrive.ln_go": "Link to an assignment…",
+ "arrive.ln_none": "No assignment in this class is waiting for papers.",
+ "arrive.ln_done": "Linked to {name}"
 }
