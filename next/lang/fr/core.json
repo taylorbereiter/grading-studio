@@ -102,7 +102,7 @@
  "look.not_kept": "Le thème est affiché ici mais pas gardé, car une autre fenêtre travaille sur votre travail enregistré.",
  "keys.fold": "Masquer ou afficher la barre latérale",
  "keys.title": "Raccourcis clavier",
- "keys.about": "Tous les raccourcis de l’application, tirés de la même liste que celle qu’elle utilise.",
+ "keys.about": "Les raccourcis valables sur tous les écrans. Pendant la correction, appuyez sur ? pour voir aussi ceux de la correction.",
  "sample.title": "Exemple",
  "sample.text": "Tout ici est inventé. Votre travail est gardé à part.",
  "sample.leave": "Quitter l’exemple",

@@ -32,6 +32,8 @@ const keysOf = x => x.keys.concat(x.zip ? ['zip'] : []).map(R.hash);
 function sawAll(id, keys) { const all = prefs.get('gs.openSeen', {}) || {}; all[id] = [...new Set((all[id] || []).concat(keys))]; prefs.set('gs.openSeen', all); }
 
 // The line under the top bar after papers open; nothing when there's nothing new.
+// With every file opened it goes by itself after a few seconds; a file that didn't open keeps it there until she closes it.
+const STAYS = 8000;
 export function OpenedBar({ onList, folded }) {
   const [x, setX] = useState(null), [slot, setSlot] = useState(null), bar = useRef(null);
   useEffect(() => { const b = state().batch; let live = true;
@@ -70,12 +72,17 @@ export function OpenedBar({ onList, folded }) {
     fit();
     return () => observer.disconnect();
   }, [x, folded, slot]);
+  useEffect(() => {
+    if (!x || x.cant.length || x.zip) return;
+    const wait = setInterval(() => { if (!document.hidden && !bar.current?.matches(':hover,:focus-within')) saw(false); }, STAYS);
+    return () => clearInterval(wait);
+  }, [x]);
   if (!x) return null;
-  const saw = list => updateReport(() => {
+  function saw(list) { updateReport(() => {
     if (!bar.current) return;
     sawAll(state().batch.id, keysOf(x)); setX(null);
     if (list) onList();
-  });
+  }); }
   const report = <div ref={bar} class="mk-opened" role="status"><span class="grow">{R.repHead(x)}</span>
     <Button size="sm" onClick={() => saw(true)} data-rep>{t('setup.op_list')}</Button>
     <IconButton icon="x" label={t('setup.op_close')} onClick={() => saw(false)} data-repx /></div>;

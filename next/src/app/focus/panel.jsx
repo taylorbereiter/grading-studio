@@ -1,4 +1,4 @@
-// The focus panel in the bottom left, over every screen (src/focus.js fcPanelHtml): the session's clock and ring, what it is on,
+// The focus panel in the bottom left, over every screen; while marking, at the right of the paper (src/focus.js fcPanelHtml): the session's clock and ring, what it is on,
 // the papers it has finished and today's goal, the music, and Pause, +5 minutes and End; when the time is up, a break or a few
 // more minutes; the break's own clock; and a look back when it is done. A running session folds down to a pill.
 import { h, Fragment } from 'preact';
@@ -9,7 +9,7 @@ import { focusConf, lessonReady } from '../../students/focus-write.js';
 import { todoChange } from '../../students/todo.js';
 import { href } from '../router.js';
 import { Start, Goal, Ring, sgText } from './start.jsx';
-import { nextTrack, setVolume } from './run.js';
+import { nextTrack, setVolume, tuck } from './run.js';
 import './lines.js';
 
 const raw = s => <span data-raw>{s}</span>;
@@ -109,7 +109,7 @@ export function Panel({ ui, close, start, draw }) {
       {r.one ? <div class="fcacts">{w && w.left > 0 && (E.fcN(r) > 1 && w.left >= 3 ? <Button variant="primary" onClick={() => start(r.w, c.len, 3)}>{t('focus.three_more')}</Button> : <Button variant="primary" onClick={() => start(r.w, c.len, 1)}>{t('focus.one_more')}</Button>)}
         <Button onClick={() => start(r.w, c.len)}>{t('focus.keep_going', { n: c.len })}</Button></div>
         : <><div class="fcacts"><Button variant="primary" data-fc-break onClick={() => { E.fcBreak(); draw(); }}>{t('focus.take_break', { n: c.brk })}</Button><Button data-fc-again onClick={() => start(r.w, mins)}>{t('focus.more_min', { n: mins })}</Button></div>
-          <div class="fcacts fcext" role="group" aria-label={t('focus.few_more')}><span class="mute">{t('focus.few_more')}</span>{[2, 5, 10].map(n => <Button size="sm" data-fc-ext={n} onClick={() => { E.fcExt(n); draw(); }}>{t('focus.plus_n', { n })}</Button>)}</div></>}
+          <div class="fcacts fcext" role="group" aria-label={t('focus.few_more')}><span class="mute">{t('focus.few_more')}</span>{[2, 5, 10].map(n => <Button size="sm" data-fc-ext={n} onClick={() => { E.fcExt(n); tuck(); draw(); }}>{t('focus.plus_n', { n })}</Button>)}</div></>}
       <div class="fcacts"><Button size="sm" variant="quiet" data-fc-stop onClick={() => { E.fcStop(); draw(); }}>{t('focus.stop_now')}</Button></div>
     </aside>;
   }

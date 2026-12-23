@@ -201,12 +201,13 @@ export function Shell() {
   useEffect(() => {
     keysStart();
     const offs = [
-      register({ id: 'undo', keys: 'mod+z', label: 'keys.undo', inDialogs: true, run: () => { const e = undo.undo(); if (e) toast(t('undo.undone', { what: e.label })); } }),
+      register({ id: 'undo', keys: 'mod+z', label: 'keys.undo', inDialogs: true, run: () => { const e = undo.undo(); if (e) toast(t('undo.undone', { what: e.label }), { tag: 'undo', ms: e.ms }); } }),
       register({ id: 'redo', keys: ['mod+shift+z', 'mod+y'], label: 'keys.redo', inDialogs: true, run: () => undo.redo() }),
       register({ id: 'fold', keys: 'mod+\\', label: 'keys.fold', run: fold }),
       register({ id: 'todo-add', keys: 'n', label: 'nav.todo_add', when: () => router.current().chunk !== 'mark', run: () => { askAdd(); router.go('todo'); } }),
       register({ id: 'full', keys: 'f', label: 'keys.full', when: () => { const r = router.current(); return fullCan() && r.chunk !== 'mark' && r.params.view !== 'present' && (!document.fullscreenElement || document.fullscreenElement === document.documentElement); }, run: fullToggle }),
-      register({ id: 'keys', keys: '?', label: 'keys.show_list', run: () => router.go('help', 'keys') }),
+      // a paper open for marking shows the list over itself (mark/paper-more.jsx Keys): its keys are only registered while it is open
+      register({ id: 'keys', keys: '?', label: 'keys.show_list', run: () => { if (dispatchEvent(new Event('gsnkeys', { cancelable: true }))) router.go('help', 'keys'); } }),
       ...[['home', 'nav.home', 'home'], ['calendar', 'nav.calendar', 'cal'], ['todo', 'nav.todo', 'todo'], ['library', 'nav.library', 'library'], ['school', 'nav.school', 'school'], ['settings', 'nav.settings', 'settings'], ['help', 'nav.help', 'help']]
         .map(([id, line, icon]) => addCommand({ id: 'go-' + id, label: () => t(line), group: t('cmd.group_go'), icon, run: () => router.go(id) })),
       addCommand({ id: 'focus', label: () => t('nav.focus'), group: t('cmd.group_do'), icon: 'timer', run: openFocus }),

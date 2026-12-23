@@ -65,6 +65,7 @@ body>main[role=alert] .btn{min-height:44px}
 
 /* Home */
 .home .say{margin:-12px 0 20px;color:var(--mute)}
+.home .hnow{margin:-8px 0 28px}
 section.now{padding:22px 24px 0;border-radius:16px;box-shadow:var(--sh-r2);background:var(--s);overflow:hidden}
 @media (min-width:780px){
   .now .nowtop:has(.first){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:32px;align-items:start}
