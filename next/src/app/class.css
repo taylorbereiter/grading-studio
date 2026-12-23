@@ -708,7 +708,8 @@ dialog.dlg:has([data-wl-ask]){width:min(760px,calc(100vw - 32px));margin-top:6vh
    room beside the roster for a student's actions, even with the sidebar open. */
 @media screen and (max-width:1023px){
   .mbpanel{max-width:calc(100vw - 32px)}
-  .classpage{overflow-wrap:anywhere}
+  .classpage{overflow-wrap:break-word}
+  .classpage .tag:not([data-raw]){white-space:nowrap}
   .classpage .ph.clh{gap:10px;margin:0 0 10px;align-items:center}
   .classpage .clh h1{font-size:var(--t5)}
   .classpage .clh .meta{gap:4px 12px;font-size:var(--t2)}
@@ -722,6 +723,8 @@ dialog.dlg:has([data-wl-ask]){width:min(760px,calc(100vw - 32px));margin-top:6vh
   .gbw{max-height:max(220px,calc(var(--view-h,100dvh) - 98px));scroll-padding-inline:148px 92px;scroll-padding-block:94px 6px}
   .book thead tr.cp-grp th{white-space:nowrap}
   .book th,.book td{padding-inline:8px}
+  .book thead tr.c th{min-width:84px}
+  .book thead .colbtn{min-width:min-content}
   .book th:first-child,.book td:first-child{min-width:140px;max-width:168px;white-space:normal}
   .book .stu .nm{white-space:normal}
   .pgrid{gap:14px}
@@ -740,6 +743,7 @@ dialog.dlg:has([data-wl-ask]){width:min(760px,calc(100vw - 32px));margin-top:6vh
   .kpi:nth-child(2){border-right:0}
   .kpi:nth-child(-n+2){border-bottom:1px solid var(--line)}
   .att{grid-template-columns:minmax(0,1fr)}
+  .attrow .attnote{flex:1 0 100%}
   .attseg button{flex:auto;justify-content:center;padding-block:6px}
   .attwrap{max-height:min(60dvh,calc(var(--view-h,100dvh) - 64px))}
 }
@@ -754,9 +758,14 @@ dialog.dlg:has([data-wl-ask]){width:min(760px,calc(100vw - 32px));margin-top:6vh
   .roster .stu{gap:6px}
 }
 @media screen and (max-width:559px){
-  .attrow{gap:6px;padding:10px}
-  .attrow .attseg{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .attrow .attseg button{height:auto;min-height:40px;white-space:normal}
+  .attrow{gap:0 6px;padding:1px 4px 1px 12px;min-height:52px}
+  .attrow .attn{min-width:0;line-height:1.25}
+  .attrow .attseg{flex:none}
+  .attrow .attseg button{width:44px;height:44px;padding:0;justify-content:center;font-size:var(--t2)}
+  .attrow .attwhy{flex:1 0 100%;margin-bottom:6px}
+  .attrow .attwhy button{display:block;flex:1;min-height:40px;text-align:center}
+  .attrow .attwhy button::first-letter{text-transform:uppercase}
+  .attrow .attnote{height:40px;margin-bottom:6px}
   .book th.term,.book td.term{position:static}
   .gbw{scroll-padding-right:4px}
   .sp-sec .wl td.k,.sp-sec .wl td.s{width:auto}
@@ -765,4 +774,5 @@ dialog.dlg:has([data-wl-ask]){width:min(760px,calc(100vw - 32px));margin-top:6vh
   .roster .stu,.book tbody td,.book tbody th,.phin{min-height:44px}
   .book tbody td,.book tbody th{height:44px}
   .roster .btn,.sp-head .btn,.phstu .btn,.classpage .lhead .btn,.attnav .btn,.attrow .attseg button,.cp-add .seg button{min-height:40px;min-width:40px}
+  .classpage .seg button,.sp-head .acts .btn:not(.icon){min-height:40px}
 }

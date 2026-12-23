@@ -4,7 +4,7 @@
 // Undo takes back. A file dropped on this page, or a web address pasted, becomes a new item here.
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { Button, IconButton, Icon, Menu, Sheet, Dialog, TextInput, TextBox, Checkbox, Chip, EmptyState, toast } from '../../ui/index.js';
+import { Button, IconButton, Icon, Menu, Sheet, Dialog, TextInput, TextBox, Checkbox, Chip, EmptyState, toast, closeTop } from '../../ui/index.js';
 import { t, num, addLines } from '../../i18n/t.js';
 import { go, href } from '../router.js';
 import { usePlan } from '../plan.js';
@@ -177,7 +177,7 @@ function ItemForm({ o, s, choices, onClose, change }) {
     toast(t('school.added', { n: got.length }));
   };
   const enter = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save(); } };
-  return <Sheet open title={title} onClose={onClose} footer={<><Button onClick={onClose}>{t('school.cancel')}</Button><Button variant="primary" disabled={busy} onClick={save} data-schok>{it ? t('school.save') : t('school.add')}</Button></>}>
+  return <Sheet open title={title} onClose={onClose} typed={[url, name, group, note, [...on]]} footer={<><Button onClick={closeTop}>{t('school.cancel')}</Button><Button variant="primary" disabled={busy} onClick={save} data-schok>{it ? t('school.save') : t('school.add')}</Button></>}>
     <div class="schform" onKeyDown={enter} data-schform={kind}>
       {kind === 'link' && <TextInput label={t('school.url')} value={url} onInput={setUrl} placeholder={t('school.url_ph')} inputMode="url" spellcheck={false} autoFocus={!url} data-schurl />}
       {one ? <TextInput label={t('school.name')} value={name} onInput={setName} autoFocus={kind !== 'link' || !!url} data-schname />
@@ -234,7 +234,7 @@ function PersonForm({ o, s, onClose, change, onMade }) {
     if (change(t('school.u_person'), s => { s.people = s.people || []; const x = p && s.people.find(q => q.id === p.id); if (x) { for (const k of ['role', 'email', 'note']) delete x[k]; Object.assign(x, got); } else s.people.push({ id, ...got }); }) !== false && onMade) onMade(id);
   };
   const enter = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save(); } };
-  return <Sheet open title={p ? t('school.title_edit', { name: p.name }) : o.role || t('school.add_person')} onClose={onClose} footer={<><Button onClick={onClose}>{t('school.cancel')}</Button><Button variant="primary" onClick={save} data-schpok>{p ? t('school.save') : t('school.add')}</Button></>}>
+  return <Sheet open title={p ? t('school.title_edit', { name: p.name }) : o.role || t('school.add_person')} onClose={onClose} typed={[role, name, mail, note]} footer={<><Button onClick={closeTop}>{t('school.cancel')}</Button><Button variant="primary" onClick={save} data-schpok>{p ? t('school.save') : t('school.add')}</Button></>}>
     <div class="schform" onKeyDown={enter} data-schpform>
       <TextInput label={t('school.role')} value={role} onInput={setRole} placeholder={t('school.role_ph')} list="sch-roles" autoFocus={!o.role && !p} data-schprole />
       <datalist id="sch-roles">{roles.map(x => <option value={x} />)}</datalist>
@@ -255,7 +255,7 @@ export function NewPerson({ onClose, onMade }) {
 function Spots({ s, onClose, change }) {
   const [v, setV] = useState(S.roles(s).join('\n'));
   const save = () => { const list = [...new Set(v.split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim().slice(0, 80)).filter(Boolean))].slice(0, 30); onClose(); change(t('school.u_roles'), s => { s.roles = { list: list.length ? list : S.SCH_ROLES.slice(), at: Date.now() }; }); };
-  return <Sheet open title={t('school.spots_title')} onClose={onClose} footer={<><Button onClick={onClose}>{t('school.cancel')}</Button><Button variant="primary" onClick={save} data-schrolesok>{t('school.save')}</Button></>}>
+  return <Sheet open title={t('school.spots_title')} onClose={onClose} typed={v} footer={<><Button onClick={closeTop}>{t('school.cancel')}</Button><Button variant="primary" onClick={save} data-schrolesok>{t('school.save')}</Button></>}>
     <TextBox label={t('school.spots_label')} value={v} onInput={setV} rows={8} dictate={false} spellcheck={false} data-schrolesin />
     <p class="hint">{t('school.spots_say')}</p>
   </Sheet>;

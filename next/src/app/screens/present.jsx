@@ -12,7 +12,7 @@
 // drawn underneath both, so its pictures are ready when she gets there.
 import { h, Fragment } from 'preact';
 import { useState, useLayoutEffect, useEffect, useRef } from 'preact/hooks';
-import { IconButton, Button, Icon, Switch, Sheet, Select, TextInput, toast } from '../../ui/index.js';
+import { IconButton, Button, Icon, Switch, Sheet, Select, TextInput, toast, useBack } from '../../ui/index.js';
 import { changeLesson } from '../../planning/lesson-change.js';
 import { latestTaught, saveTaughtNote, waitsForComputer } from '../../planning/taught-in.js';
 import { fullCan } from '../../services/size.js';
@@ -332,6 +332,7 @@ function Present({ p, l, start = 0, className, slot, onClose }) {
     const ask = slot && slot.date === today() && l.slots?.some(s => sameSlot(s, slot)) && Date.now() - began.current >= 120000;
     onClose(st.current.i, ask ? { lesson: l, slot, slide: far.current + 1, agenda: st.current.agenda } : null);
   }
+  useBack(true, end);
   const s = l.slides[i], cur = items.findIndex((x, j) => !x.lvl && !ticks.has(j)), big = PT.bigOn();
   const chip = tm ? (tm.done ? t('present.up') : mmss(tm.left)) : '', clock = date(now, { hour: 'numeric', minute: '2-digit' });
   const chipLabel = tm ? (tm.done ? t('present.up_clear') : t(tm.paused ? 'present.chip_go' : 'present.chip_pause', { time: mmss(tm.left) })) : '';

@@ -7,11 +7,14 @@ import { useState, useRef, useEffect } from 'preact/hooks';
 import { Sheet, Button, Segmented, Menu, IconButton, HeldInput, toast } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { href } from '../router.js';
+import { useMatches } from '../layout.js';
 import { engine as B, change, classIn, attPlan } from '../../students/book.js';
 import { copyText } from '../../services/clipboard.js';
 import './lines.js';
 
 const WAYS = ['p', 'l', 'a', 'e'], WORD = { p: 'class.att_p', l: 'class.att_l', a: 'class.att_a', e: 'class.att_e' };
+// On a phone: one letter each, and why a student is absent only once they are.
+const LETTER = { p: 'class.att_sp', l: 'class.att_sl', a: 'class.att_sa' }, WHY = { a: 'class.att_unknown', e: 'class.att_excused' };
 const at = d => new Date(d + 'T12:00:00');
 const long = d => date(at(d), { weekday: 'long', month: 'long', day: 'numeric' });
 const short = d => date(at(d), { month: 'short', day: 'numeric' });
@@ -40,8 +43,8 @@ export function AttendSheet({ x, day, onClose }) {
 }
 
 function Day({ c, d, today, setD }) {
-  const r = B.attRec(c, d), list = useRef(null), [focus, setFocus] = useState(null);
-  useEffect(() => { if (focus == null || !list.current) return; const b = list.current.querySelector('[data-att-row="' + focus.i + '"] [data-att-s="' + focus.k + '"]'); if (b) b.focus(); setFocus(null); });
+  const r = B.attRec(c, d), list = useRef(null), [focus, setFocus] = useState(null), slim = useMatches('(max-width:559px)');
+  useEffect(() => { if (focus == null || !list.current) return; const b = list.current.querySelector('[data-att-row="' + focus.i + '"] :is([data-att-s="' + focus.k + '"],[data-att-why="' + focus.k + '"])'); if (b) b.focus(); setFocus(null); });
   const set = (i, k, move) => { const n = c.names[i]; put(c, t('class.u_att'), m => B.attSet(m, d, n, k)); setFocus({ i: move && i + 1 < c.names.length ? i + 1 : i, k: move && i + 1 < c.names.length ? B.attOf(c, d, c.names[i + 1]) || 'p' : k }); };
   // a note is saved when she leaves the box (src/attend.js saves it on change), and what she types is held while she is in it: a
   // plain onChange is a save per key here (preact/compat), and a redraw from that save put the saved, trimmed words back under her cursor (a space typed was lost)
@@ -74,7 +77,10 @@ function Day({ c, d, today, setD }) {
     <div class={'attlist' + (r ? '' : ' untaken')} ref={list} onKeyDown={keyDown}>{c.names.map((n, i) => {
       const s = B.attOf(c, d, n) || 'p', nt = B.attNote(c, d, n);
       return <div class={'attrow s' + s} data-att-row={i}><span class="attn" data-raw>{n}</span>
-        <div class="seg attseg" role="radiogroup" aria-label={n}>{WAYS.map(k => <button type="button" role="radio" aria-checked={String(s === k)} tabIndex={s === k ? 0 : -1} onClick={() => set(i, k)} data-att-s={k}>{t(WORD[k])}</button>)}</div>
+        {slim ? <><div class="seg attseg" role="radiogroup" aria-label={n}>{Object.keys(LETTER).map(k => { const on = s === k || (k === 'a' && s === 'e');
+          return <button type="button" role="radio" aria-checked={String(on)} tabIndex={on ? 0 : -1} aria-label={t(k === 'a' ? 'class.att_abs' : WORD[k])} onClick={() => on || set(i, k)} data-att-s={k}>{t(LETTER[k])}</button>; })}</div>
+          {(s === 'a' || s === 'e') && <div class="seg attwhy" role="radiogroup" aria-label={t('class.att_abs') + ' · ' + n}>{Object.keys(WHY).map(k => <button type="button" role="radio" aria-checked={String(s === k)} tabIndex={s === k ? 0 : -1} onClick={() => set(i, k)} data-att-why={k}>{t(WHY[k])}</button>)}</div>}</>
+        : <div class="seg attseg" role="radiogroup" aria-label={n}>{WAYS.map(k => <button type="button" role="radio" aria-checked={String(s === k)} tabIndex={s === k ? 0 : -1} onClick={() => set(i, k)} data-att-s={k}>{t(WORD[k])}</button>)}</div>}
         {(s !== 'p' || nt) && <HeldInput type="text" class="input attnote" maxLength={120} value={nt} placeholder={t('class.att_note_ph')} aria-label={t('class.att_note_for', { name: n })} onChange={e => note(i, e.currentTarget.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} data-att-note />}
       </div>; })}</div>
     <p class="mute small">{r ? t('class.att_saved') : t('class.att_starts')} {t('class.att_keys')}</p>

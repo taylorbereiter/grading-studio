@@ -225,6 +225,7 @@
 }
 @media (max-width:1023px) and (pointer:coarse){
   .lh .btn.icon{width:40px;min-height:40px}
+  :is(.lh,.lbar) .seg button{min-height:40px}
 }
 @media (max-width:480px){
   /* The class and date are already on the line underneath. Retain the link's accessible name. */
@@ -607,8 +608,9 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 }
 @media (max-width:1023px) and (pointer:coarse){
   .calnav .btn.icon,.calendar .gaps .btn.icon{width:40px;height:40px}
-  .calendar .filters .chip,.calendar .gaps .btn,.calendar .sem .wkc .link{min-height:36px}
-  .cal .lcw>[data-cardmenu],.cal .planit [data-slotmenu]{display:inline-flex;top:auto;bottom:3px;right:3px;width:34px;height:34px}
+  .calnav .seg button,.calendar .sem .wkc .link{min-height:40px}
+  .cal .lcw>[data-cardmenu],.cal .planit [data-slotmenu]{display:inline-flex;top:auto;bottom:3px;right:3px;width:34px;height:34px;min-width:0;min-height:0}
+  .cal .lcw>[data-cardmenu]::after,.cal .planit [data-slotmenu]::after{content:'';position:absolute;inset:-3px}
   .cal :is(.lcw,.planit) .lm{order:1;min-height:34px;padding-right:33px;margin-top:auto}
   .bytime .tslot{container-type:size}
   @container (max-height:145px){
@@ -757,7 +759,8 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 }
 @media (max-width:1023px) and (pointer:coarse){
   .lessonpage :is(.stx,.svbar,.ed-bar,.bhead) .btn.icon{width:40px;height:40px}
-  .ed-stagebar .btn,.ed-stagebar .rtb{min-height:36px;min-width:36px}
+  :is(.lessonpage .lside,.svbar,.ed-top,.ed-form,.beside .bbody) .btn{min-height:40px}
+  .ed-stagebar .btn,.ed-stagebar .rtb{min-height:40px;min-width:36px}
   .ed-stagebar .rttools{gap:1px}
   .ed-stagebar .rttools .rtb{padding-inline:4px;min-width:34px}
 }

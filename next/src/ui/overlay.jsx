@@ -4,9 +4,11 @@
 import { h, Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState, useId } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import { IconButton } from './controls.jsx';
+import { Button, IconButton } from './controls.jsx';
 import { Icon } from './icons.js';
 import { t } from '../i18n/t.js';
+import { opened, closed } from './back.js';
+export { leaveTop as closeTop } from './back.js';   // the top dialog closed as Escape would: for a Cancel button in one with typing in it (useModal, typed)
 
 const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])';
 export function trapTab(e, root) {
@@ -29,8 +31,27 @@ const firstIn = (d, initial) => (initial && d.querySelector(initial)) || d.query
 // typing in it that a stray click beside it must not close). Gives focus back on closing.
 // Shown in the same step that puts it on the page (a layout effect, not a later one): until showModal its fields are in the page
 // but can't take the focus, so keys typed in that moment went to the page behind, where a plain key is a shortcut ('n', 't').
-export function useModal(open, onClose, { initial, stay } = {}) {
-  const ref = useRef(), back = useRef(null), node = useRef(null);
+// typed: what she types in it, for a dialog that keeps nothing until its own Save: any value (null: nothing to ask about now), or
+// true or false when the dialog knows itself.
+// Once it isn't what it was at the start, every way out but onClose itself asks first: Escape, a click outside, Back, a link to
+// another page, the header's Close, and a Cancel button that calls closeTop.
+// stay: a click outside does nothing.
+// esc: Escape is taken as it is pressed. A second Escape with nothing pressed in between closes a dialog without asking in some
+// browsers, and gives the focus away. Not for a dialog whose own keys use Escape for something else first.
+export function useModal(open, onClose, { initial, typed, esc, stay } = {}) {
+  const ref = useRef(), back = useRef(null), node = useRef(null), shut = useRef(), now = useRef(), first = useRef(null), me = useRef(null);
+  shut.current = onClose; now.current = typed;
+  if (!me.current) {
+    const x = me.current = {
+      typed: () => (typeof now.current === 'boolean' ? now.current : now.current != null && first.current != null && JSON.stringify(now.current) !== first.current),
+      leave: then => {
+        const go = () => { x.then = then || null; shut.current && shut.current(); };
+        if (x.typed() && ask) ask({ x, go }); else go();
+      },
+    };
+  }
+  useLayoutEffect(() => { if (!open) first.current = null; else if (first.current == null && typed != null) first.current = JSON.stringify(typed); });
+  useLayoutEffect(() => { if (!open) return; const x = me.current; opened(x); return () => { closed(x); if (ask) ask(a => (a && a.x === x ? null : a)); }; }, [open]);
   useLayoutEffect(() => {
     const d = ref.current; if (!d) return;
     node.current = d;   // kept here: by the time the dialog leaves the page its ref is already cleared
@@ -53,29 +74,44 @@ export function useModal(open, onClose, { initial, stay } = {}) {
   }, []);
   const props = {
     ref,
-    // only this dialog's own: a file picker inside it closed without a file sends cancel too, and that one bubbles
-    onCancel: e => { if (e.target !== e.currentTarget) return; e.preventDefault(); onClose && onClose(); },
-    // a second Escape with nothing pressed in between closes it without asking (the browser's rule); shown again, then the owner decides
-    onClose: e => { const d = ref.current; if (e.target !== d || !open || !d.isConnected || d.open) return; d.showModal(); if (!stack.includes(d)) stack.push(d); moved(); onClose && onClose(); },
-    onKeyDown: e => trapTab(e, ref.current),
-    onClick: e => { if (e.target === ref.current && !stay) { const r = ref.current.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose && onClose(); } },
+    onCancel: e => { if (e.target !== ref.current) return; e.preventDefault(); me.current.leave(); },
+    // The browser closes a dialog by itself on the second Escape (or a phone's Back) with nothing pressed in between, without
+    // asking: it is put back as it was, and closed the way every other way out does.
+    onClose: e => { const d = ref.current; if (!open || !d || d.open || e.target !== d || !d.isConnected) return; d.showModal(); if (!stack.includes(d)) stack.push(d); moved(); me.current.leave(); },
+    leave: () => me.current.leave(),
+    onKeyDown: e => {
+      if (esc && e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && e.target.closest('dialog') === ref.current) { e.preventDefault(); me.current.leave(); }
+      else trapTab(e, ref.current);
+    },
+    onClick: e => { if (e.target === ref.current && !stay) { const r = ref.current.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) me.current.leave(); } },
   };
   return props;
 }
-export function Sheet({ open, title, onClose, wide, children, footer, icon, stay }) {
-  const id = useId(), p = useModal(open, onClose, { stay });
+export function Sheet({ open, title, onClose, wide, children, footer, icon, typed, stay }) {
+  const id = useId(), p = useModal(open, onClose, { typed, stay, esc: true });
   return <dialog class={'sheet' + (wide ? ' wide' : '')} aria-labelledby={id} {...p}>
     {open && <>
-      <header>{icon}<h2 id={id}>{title}</h2><IconButton icon="x" label={t('common.close')} onClick={onClose} tip={false} /></header>
+      <header>{icon}<h2 id={id}>{title}</h2><IconButton icon="x" label={t('common.close')} onClick={p.leave} tip={false} /></header>
       <div class="body">{children}</div>{footer && <footer>{footer}</footer>}</>}
   </dialog>;
 }
 // A short question. actions: the buttons, the main one last.
-export function Dialog({ open, title, onClose, children, actions }) {
-  const id = useId(), p = useModal(open, onClose);
+export function Dialog({ open, title, onClose, children, actions, typed }) {
+  const id = useId(), p = useModal(open, onClose, { typed, esc: true });
   return <dialog class="dlg" aria-labelledby={id} {...p} role={actions ? 'alertdialog' : 'dialog'}>
     {open && <><header><h2 id={id}>{title}</h2></header><div class="body">{children}</div>{actions && <footer>{actions}</footer>}</>}
   </dialog>;
+}
+
+// The question over a dialog with typing in it. One for the whole app, drawn beside the toasts; Escape and Back on it keep typing.
+let ask = null;
+function AskLeave() {
+  const [a, setA] = useState(null);
+  useLayoutEffect(() => { ask = setA; return () => { ask = null; }; }, []);
+  const keep = () => setA(null);
+  return a && <Dialog open title={t('common.leave_q')} onClose={keep}
+    actions={<><Button onClick={keep} data-keep-typing>{t('common.keep_typing')}</Button><Button variant="primary" onClick={() => { setA(null); a.go(); }} data-leave>{t('common.leave')}</Button></>}>
+    <p>{t('common.leave_say')}</p></Dialog>;
 }
 
 // Toasts: a short line at the bottom, with Undo when the thing can be taken back. toast(text, { undo, action, ms, tag }).
@@ -109,12 +145,12 @@ export function ToastHost() {
     return () => { document.removeEventListener('fullscreenchange', place); moved = () => {}; b.remove(); };
   }, []);
   const drop = id => setList(l => l.filter(y => y.id !== id));
-  return createPortal(<div class="toasts" role="region" aria-label={t('toast.region')}>
+  return <><AskLeave />{createPortal(<div class="toasts" role="region" aria-label={t('toast.region')}>
     {list.map(x => <div class={'toast' + (x.undo || x.action ? '' : ' plain')} key={x.tag || x.id} role="status" aria-live="polite">
       <span>{x.text}</span>
       {x.undo && <button type="button" onClick={() => { drop(x.id); x.undo(); }}>{t('common.undo')}</button>}
       {x.action && <button type="button" onClick={() => { drop(x.id); x.action.run(); }}>{x.action.label}</button>}
       {(x.undo || x.action) && <button type="button" class="x" aria-label={t('common.dismiss')} onClick={() => drop(x.id)}><Icon name="x" size="xs" /></button>}
     </div>)}
-  </div>, box.current);
+  </div>, box.current)}</>;
 }

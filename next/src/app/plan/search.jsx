@@ -67,7 +67,7 @@ const MAX = 80;
 
 export function Search({ p, q: q0 }) {
   const [q, setQ] = useState(q0), [hits, setHits] = useState(null), tm = useRef(0);
-  const run = async v => { const rs = await findAll(p, v); setHits(rs); history.replaceState(null, '', href('library', 'search', v.trim())); };
+  const run = async v => { const rs = await findAll(p, v); setHits(rs); history.replaceState(history.state, '', href('library', 'search', v.trim())); };
   useEffect(() => { run(q); }, [p]);
   useEffect(() => () => clearTimeout(tm.current), []);
   const qq = q.trim();

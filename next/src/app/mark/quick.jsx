@@ -7,7 +7,7 @@
 // Example on an answer (or E) keeps it as a strong example with the name covered, and takes it back (class/exsave.jsx keepAnswer).
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { Button, IconButton, Segmented, toast, useModal, Mic } from '../../ui/index.js';
+import { Button, IconButton, Segmented, toast, useModal, useBack, Mic } from '../../ui/index.js';
 import { input, refocus } from './focus.js';
 import { revealEditor } from './touch.js';
 import { state, use, fmtNum, COLORS, NOTE_COLORS, PTS_AMBER, ptsColor, percentFor, setCheckInk, totalInk } from '../../engines/gcore.js';
@@ -243,6 +243,7 @@ export function QuickMark({ onClose, onBoxes, onOpen }) {
   const star = (s, x, qi) => PARTS.exsave().then(m => m.keepAnswer(s, x, qi, () => close()));
   const [focusAt, setFocusAt] = useState(null), [seen, setSeen] = useState(!!prefs.get('gs.qmCopySeen', 0)), [copyNote, setCopyNote] = useState(false);
   const body = useRef(), p = useModal(true, () => close());
+  useBack(!!peek, () => setPeek(null));   // Back closes the answer shown large, not the whole of Quick mark
   Object.assign(KEEP, { view, at, stu, only });
   useEffect(() => { let live = true; libs().then(() => { if (live) setReady(true); }); redraw = () => { setVer(v => v + 1); }; return () => { live = false; redraw = () => {}; }; }, []);
   const close = () => { Z.qzLetGo(); onClose(); C.reopen(); };   // the open paper shows the new marks

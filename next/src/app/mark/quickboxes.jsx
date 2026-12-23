@@ -6,7 +6,7 @@
 // resize it, Ctrl D copies it just below, Delete takes it out. Save boxes is one undo step (mark/change.js quickBoxesSave).
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { Button, Segmented, toast, useModal, HeldInput } from '../../ui/index.js';
+import { Button, Segmented, toast, useModal, HeldInput, closeTop } from '../../ui/index.js';
 import { state, fmtNum } from '../../engines/gcore.js';
 import { shownName } from '../../engines/gdraw.js';
 import * as Z from '../../engines/gquiz.js';
@@ -64,7 +64,7 @@ export function QuickBoxes({ onClose, onSaved }) {
   const [si, setSi] = useState(() => { const was = W.qs.length ? who.find(i => bb.students[i].key === W.from) : null; return was != null ? was : who[0]; });
   const [sel, setSel] = useState(null), [mode, setMode] = useState(null), [ansBack, setAnsBack] = useState(false), [, again] = useState(0), [ready, setReady] = useState(false), [busy, setBusy] = useState(false);
   const re = () => again(n => n + 1);
-  const p = useModal(true, () => close()), pagesEl = useRef(), drag = useRef(null);
+  const p = useModal(true, () => close(), { typed: [W.qs, W.how, W.total] }), pagesEl = useRef(), drag = useRef(null);
   useEffect(() => { let live = true; libs().then(() => { if (live) setReady(true); }); return () => { live = false; }; }, []);
   const close = () => { Z.qzLetGo(); onClose(); };
   const st = bb.students[si], qOf = id => W.qs.find(q => q.id === id), c = S.ibTaskClass();
@@ -271,7 +271,7 @@ export function QuickBoxes({ onClose, onSaved }) {
       </div>
     </div>
     <footer><span class="mute grow" data-qbsum>{W.qs.length ? t(W.qs.length === 1 ? 'qk.qb_sum1' : 'qk.qb_sum', { n: W.qs.length, pts: fmtNum(sum) }) : t('qk.qb_none')}</span>
-      <Button onClick={close} data-qbcancel>{t('qk.qb_cancel')}</Button><Button variant="primary" disabled={busy} onClick={save} data-qbsave>{t('qk.qb_save')}</Button></footer>
+      <Button onClick={closeTop} data-qbcancel>{t('qk.qb_cancel')}</Button><Button variant="primary" disabled={busy} onClick={save} data-qbsave>{t('qk.qb_save')}</Button></footer>
   </dialog>
   {gbox && h(gbox, { lib: state().lib, onClose: goalsBack })}</>;
 }

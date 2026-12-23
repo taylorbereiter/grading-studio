@@ -8,7 +8,7 @@ import { useRove } from '../mark/rove.js';
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'preact/hooks';
 import { Tabs, Button, IconButton, Icon, EmptyState, Dialog, Progress, Avatar, TextInput, Menu, Mic, Segmented, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
-import { go, href, PARTS } from '../router.js';
+import { go, goBack, href, PARTS } from '../router.js';
 import { register, pieces } from '../../services/shortcuts.js';
 import { addCommand } from '../../services/commands.js';
 import { forget } from '../../services/undo.js';
@@ -613,7 +613,7 @@ export default function MarkScreen({ route, classes }) {
     // the opener (mark/open.js, with the lifted opening code) loads as a part of its own, so it isn't in this screen's own load
     protectWork(id).then(done => { unlock = done; if (!live) return done(); return PARTS.bring(); })
       .then(O => live && O.openKept(id, { question: q => new Promise(done => setAsk({ q, done: v => { setAsk(null); done(v); } })), onStep: (n, of) => live && setDl({ n, of }) }))
-      .then(r => { if (!live) return; setDl(null); if (!r) return history.length > 1 ? history.back() : go('home');
+      .then(r => { if (!live) return; setDl(null); if (!r) return goBack(() => go('home'));
         release = setOpenWork(r.batch, saveOpen, unlock); setW(r);
         const want = keep('want'); if (want) keep('want', null);   // from a score in the gradebook (class/topaper.js)
         const k = wantKey.current || (want && want.id === id ? want.key : null), at = k ? r.batch.students.findIndex(st => st.key === k) : -1; wantKey.current = null;
@@ -626,7 +626,7 @@ export default function MarkScreen({ route, classes }) {
     batch: () => (w && state().batch === w.batch ? w.batch : null), cur: () => state().cur,
     save: flushOpen,
     reopen: key => { wantKey.current = key; setAgain(n => n + 1); toast(t('mark.win_reopened')); },
-    forgotten: () => { toast(t('mark.win_forgot')); history.length > 1 ? history.back() : go('home'); },
+    forgotten: () => { toast(t('mark.win_forgot')); goBack(() => go('home')); },
   }), [w]);
   const solo = w ? soloOf(w.batch) : null, soloI = solo ? w.batch.students.findIndex(st => st.key === solo.key) : -1;
   const pick = useCallback(i => { if (!w || state().batch !== w.batch) return; if (soloOf(w.batch)) return; const n = Math.max(0, Math.min(w.batch.students.length - 1, i)); if (MK) MK.M.commit(); if (n !== state().cur) seam.ready = false; setCur(n); use({ cur: n }); }, [w]);

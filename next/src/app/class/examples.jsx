@@ -4,7 +4,7 @@
 // Whose work it was (who, from) is shown to the teacher only, never on a picture, a sheet or Show to the class.
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { Segmented, Select, Button, IconButton, Menu, Dialog, TextInput, EmptyState, Icon, CopyButton, toast } from '../../ui/index.js';
+import { Segmented, Select, Button, IconButton, Menu, Dialog, TextInput, EmptyState, Icon, CopyButton, toast, closeTop, useBack } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { PARTS, href } from '../router.js';
 import { usePart } from '../parts.js';
@@ -181,8 +181,8 @@ export function AsgExamples({ batch, twins = [], label }) {
 function EditDialog({ r, k, allTags, onClose }) {
   const [v, setV] = useState(k === 'why' ? r.why || '' : exTags(r).join(', '));
   const save = async () => { const patch = k === 'why' ? { why: v.trim().slice(0, 300) } : { tags: tagsOf(v, allTags) }; try { await putExample({ ...r, ...patch }); onClose(); } catch {} };
-  return <Dialog open title={t(k === 'why' ? (r.watch ? 'class.ex_note_t' : 'class.ex_why_t') : 'class.ex_tags_t', { name: exLabel(r) })} onClose={onClose}
-    actions={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-exedit-save>{t('class.save')}</Button></>}>
+  return <Dialog open title={t(k === 'why' ? (r.watch ? 'class.ex_note_t' : 'class.ex_why_t') : 'class.ex_tags_t', { name: exLabel(r) })} onClose={onClose} typed={v}
+    actions={<><Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-exedit-save>{t('class.save')}</Button></>}>
     <TextInput label={t(k === 'why' ? (r.watch ? 'class.ex_note_l' : 'class.ex_why_l') : 'class.ex_tags_l')} value={v} maxLength={k === 'why' ? 300 : 200} onInput={setV} onKeyDown={e => { if (e.key === 'Enter') save(); }} data-exedit autoFocus />
     {k === 'tags' && allTags.length > 0 && <p class="extags">{allTags.map(x => <button type="button" class="chip" onClick={() => setV(tagsOf((v ? v + ', ' : '') + x, allTags).join(', '))} data-raw>{x}</button>)}</p>}
   </Dialog>;
@@ -216,6 +216,7 @@ export function CoverDialog({ r, onClose }) {
 export function Show({ list, at: start, onClose }) {
   const [at, setAt] = useState(start || 0), [zoom, setZoom] = useState(1), [note, setNote] = useState(true), box = useRef(null), st = useRef();
   st.current = { at, n: list.length };
+  useBack(true, onClose);
   useEffect(() => {
     const key = e => { const stop = () => { e.preventDefault(); e.stopPropagation(); };
       const k = e.key, s = st.current;

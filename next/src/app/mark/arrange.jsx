@@ -4,7 +4,7 @@
 // step on the undo list (mark/change.js arrangeSave). Loaded with the file tools (mark/fileui.jsx).
 import { h } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
-import { Button, Checkbox, Segmented, useModal, toast } from '../../ui/index.js';
+import { Button, Checkbox, Segmented, useModal, useBack, toast } from '../../ui/index.js';
 import { state } from '../../engines/gcore.js';
 import * as D from '../../engines/gdraw.js';
 import { thumbCache } from '../../engines/gmark.js';
@@ -69,6 +69,7 @@ export function Arrange({ st, onClose }) {
   const a = A.current, [, tick] = useState(0), redraw = () => tick(n => n + 1);
   const [size, setSize] = useState(() => { const v = +prefs.get('gs.arrsize', 1); return v >= 0 && v <= 2 ? v : 1; }), [big, setBig] = useState(null), [ins, setIns] = useState(null);
   const p = useModal(true, onClose, { initial: '[data-asave]' });
+  useBack(!!big, () => setBig(null));
   const anon = D.anonOn(), bb = state().batch;
   const lists = () => a.L.map(d => d.pages).concat([a.tray]);
   const listOf = w => w === 'tray' ? a.tray : a.L[+w].pages;

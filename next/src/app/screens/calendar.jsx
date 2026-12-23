@@ -3,10 +3,10 @@
 // off, events and the semester come from the timetable setup. A lesson drags to another of its class's periods. Work due and the
 // teacher's own to-dos come from the grading side through crossings.js (names and days only).
 import { h, Fragment } from 'preact';
-import { useState, useEffect, useMemo, useRef } from 'preact/hooks';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { Segmented, IconButton, Button, Icon, Chip, Switch, EmptyState, Menu, toast } from '../../ui/index.js';
 import { t, date, dateRange, getLocale } from '../../i18n/t.js';
-import { href, go, PARTS } from '../router.js';
+import { href, go, swapTo, PARTS } from '../router.js';
 import { usePart } from '../parts.js';
 import { assistant } from '../../services/assistant.js';
 import { usePlan } from '../plan.js';
@@ -145,12 +145,23 @@ function useDrop(p, dragging) {
   });
 }
 
+// On a phone the week is wider than its box. This week opens with today beside the class names; another week opens on its first day.
+function useToday(days) {
+  const box = useRef(null), moved = useRef(false), here = days.includes(today());
+  useLayoutEffect(() => {
+    const el = box.current, col = here && el.querySelector('.dh.now');
+    if (col && el.scrollWidth > el.clientWidth) { const row = col.parentNode; el.scrollLeft = col.offsetLeft - row.offsetLeft - row.firstElementChild.offsetWidth; moved.current = true; }
+    else if (moved.current) { el.scrollLeft = 0; moved.current = false; }
+  }, [days[0], days.length]);
+  return box;
+}
+
 function ByClass({ p, days, dayInfo, shown, workIdx, clsIdx, layers, dragging, setDragging, busy, setBusy, onTool, ai, links }) {
   const drop = useDrop(p, dragging), now = today();
-  const classes = p.setup.classes.filter(c => shown(c.id));
+  const classes = p.setup.classes.filter(c => shown(c.id)), box = useToday(days);
   // lessons of a class no longer on the timetable, in a row of their own
   const gone = dayInfo.some(x => x.strays.some(r => r.c.gone)) ? [{ id: '', name: t('plan.no_class'), gone: true }] : [];
-  return <div class="cal byclass" role="table" aria-label={t('plan.by_class')} style={colsOf(dayInfo)}>
+  return <div class="cal byclass" ref={box} role="table" aria-label={t('plan.by_class')} style={colsOf(dayInfo)}>
     <div class="cr hd" role="row"><span role="columnheader" />{dayInfo.map(({ d, off, dt }) => <span role="columnheader" class={'dh' + (d === now ? ' now' : '') + (off ? ' off' : '')}><span data-raw>{date(dt, { weekday: 'short' })}</span> <b class="num">{dt.getDate()}</b></span>)}</div>
     {eventRow(p, dayInfo, layers, workIdx)}
     {[...classes, ...gone].map(c => {
@@ -192,8 +203,8 @@ function ByTime({ p, days, dayInfo, shown, workIdx, clsIdx, layers, dragging, se
   const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => { const iv = setInterval(() => setNowTick(Date.now()), 60000); return () => clearInterval(iv); }, []);
   const nowD = new Date(nowTick), nowM = nowD.getHours() * 60 + nowD.getMinutes();
-  const anyDue = layers.work && days.some(d => workIdx.dueByDay.has(d)), lost = layers.lessons ? dayInfo.map(x => x.strays.filter(r => shown(r.c.id))) : [];
-  return <div class="cal bytime" style={colsOf(dayInfo)}>
+  const anyDue = layers.work && days.some(d => workIdx.dueByDay.has(d)), lost = layers.lessons ? dayInfo.map(x => x.strays.filter(r => shown(r.c.id))) : [], box = useToday(days);
+  return <div class="cal bytime" ref={box} style={colsOf(dayInfo)}>
     <div class="cr hd"><span />{dayInfo.map(({ d, off, dt }) => <span class={'dh' + (d === now ? ' now' : '') + (off ? ' off' : '')}><span data-raw>{date(dt, { weekday: 'short' })}</span> <b class="num">{dt.getDate()}</b></span>)}</div>
     {eventRow(p, dayInfo, layers, workIdx)}
     {anyDue && <div class="cr ev"><span class="rh mute">{t('plan.work_due')}</span>{dayInfo.map(({ d, slim }) => <span class={'cc' + (slim ? ' wkd' : '')}>{(workIdx.dueByDay.get(d) || []).map(x => <DueChip x={x} clsIdx={clsIdx} />)}</span>)}</div>}
@@ -300,7 +311,7 @@ export default function Calendar({ route }) {
   useEffect(() => {
     if (!p || !cls || !day) return;
     const l = lessonsOn(p, cls, day)[0];
-    (l ? Promise.resolve(l) : newLesson(p, cls, day)).then(x => { startFocus('les:' + x.id); location.replace(href(...lessonAt(x, cls, day, l ? '' : 'edit'))); }, saveFailed);
+    (l ? Promise.resolve(l) : newLesson(p, cls, day)).then(x => { startFocus('les:' + x.id); swapTo(href(...lessonAt(x, cls, day, l ? '' : 'edit'))); }, saveFailed);
   }, [!!p, cls, day]);
   const setView = v => { keep('view', v); go('calendar', v); };
   // The keys, when nothing is being typed and nothing is open over the calendar: T goes to today, the left and right arrows to

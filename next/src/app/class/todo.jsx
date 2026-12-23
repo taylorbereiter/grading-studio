@@ -4,7 +4,7 @@
 // kept in their details (c.info[name].nudge) and the wording in lib.book.miss, both saved as the current app saves them.
 import { h, Fragment } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
-import { Button, Segmented, EmptyState, Dialog, TextInput, Checkbox, toast } from '../../ui/index.js';
+import { Button, Segmented, EmptyState, Dialog, TextInput, Checkbox, toast, closeTop } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { href, replaceHere, routeInteracted } from '../router.js';
 import * as undoList from '../../services/undo.js';
@@ -115,7 +115,7 @@ function Words({ mc, onClose }) {
     await change(t('class.u_mis_words'), l => { l.book = { ...(l.book || {}), miss: { ...((l.book || {}).miss || {}), subj: s && s !== B.MIS_WORDS.subj ? s : '', body: bd.trim() && bd !== B.MIS_WORDS.body ? bd : '' } }; }, true);
     onClose(); toast(t('class.mis_words_saved'));
   };
-  return <Dialog open title={t('class.mis_wording_t')} onClose={onClose} actions={<><Button onClick={() => { setSubj(B.MIS_WORDS.subj); setBody(B.MIS_WORDS.body); }} data-mis-reset>{t('class.mis_builtin')}</Button><span class="grow" /><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={go} data-mis-save>{t('class.save')}</Button></>}>
+  return <Dialog open title={t('class.mis_wording_t')} onClose={onClose} typed={[subj, body]} actions={<><Button onClick={() => { setSubj(B.MIS_WORDS.subj); setBody(B.MIS_WORDS.body); }} data-mis-reset>{t('class.mis_builtin')}</Button><span class="grow" /><Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={go} data-mis-save>{t('class.save')}</Button></>}>
     <p class="mute small">{t('class.mis_words_say')}</p><p class="mute small">{t('class.mis_fills')}</p>
     <TextInput label={t('class.mis_subject')} value={subj} onInput={setSubj} maxLength={160} data-mis-subj />
     <label class="cp-fld"><span class="lab">{t('class.mis_body')}</span><textarea class="input" rows="11" value={body} onInput={e => setBody(e.currentTarget.value)} data-mis-body /></label>

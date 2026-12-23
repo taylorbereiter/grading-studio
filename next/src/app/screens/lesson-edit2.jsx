@@ -7,7 +7,7 @@
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef, useLayoutEffect } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import { Button, IconButton, Icon, TextInput, Sheet, Checkbox, toast } from '../../ui/index.js';
+import { Button, IconButton, Icon, TextInput, Sheet, Checkbox, toast, closeTop, useBack } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import '../plan/les-lines.js';
 import '../plan/edit-lines.js';
@@ -247,6 +247,7 @@ const hint = combo => pieces(combo).join(isMac() ? ' ' : '+');
 // over everything, with the arrow keys, Home, End and Escape, and closed by a press anywhere else.
 function SlideMenu({ at, items, onClose }) {
   const box = useRef(null);
+  useBack(true, () => onClose(true));
   const real = () => [...box.current.querySelectorAll('.mi:not([aria-disabled="true"])')];
   useLayoutEffect(() => {
     const b = box.current, w = b.offsetWidth, hh = b.offsetHeight;
@@ -509,7 +510,7 @@ export function StageBar({ live, R, k: { s, T, keys, box, sizeOf, setSize, fit, 
 // What she wants on this slide, for the assistant and never shown (the slide's ask, src/planner/lessons.js), from the slide's actions.
 export function AskSheet({ s, ai, onSave, onClose }) {
   const [v, setV] = useState(s.ask || '');
-  return <Sheet open title={t('les.slide_ask', { name: ai })} icon={<Icon name="assist" />} onClose={onClose} footer={<><span class="grow" /><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => { onSave(v.trim()); onClose(); }} data-focus="ask-save">{t('common.save')}</Button></>}>
+  return <Sheet open title={t('les.slide_ask', { name: ai })} icon={<Icon name="assist" />} onClose={onClose} typed={v} footer={<><span class="grow" /><Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => { onSave(v.trim()); onClose(); }} data-focus="ask-save">{t('common.save')}</Button></>}>
     <TextBox label={t('les.slide_ask', { name: ai })} value={v} onInput={setV} rows={4} data-focus="slide-ask" autoFocus />
   </Sheet>;
 }

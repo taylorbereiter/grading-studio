@@ -15,7 +15,7 @@
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import * as fflate from 'fflate';
-import { Sheet, Dialog, Button, IconButton, Icon, TextInput, Checkbox, Segmented, Menu, toast } from '../../ui/index.js';
+import { Sheet, Dialog, Button, IconButton, Icon, TextInput, Checkbox, Segmented, Menu, toast, closeTop } from '../../ui/index.js';
 import { Mic } from '../../ui/services.jsx';
 import { t, date } from '../../i18n/t.js';
 import { go, PARTS } from '../router.js';
@@ -121,8 +121,8 @@ export function ImportSheet({ p, slot, onClose }) {
     } catch (e) { saveFailed(e); } finally { setBusy(false); }
   };
   const pasted = async () => { const v = box.current ? box.current.querySelector('textarea').value : text; if (!v.trim()) return; setBusy(true); try { after(await importText(p, v, slot)); } catch (e) { saveFailed(e); } finally { setBusy(false); } };
-  return <Sheet open title={t('tool.import_title')} icon={<Icon name="upload" />} onClose={onClose}
-    footer={<><span class="grow" /><Button variant="quiet" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy || !text.trim()} onClick={pasted} data-focus="import-paste">{t('tool.import_pasted')}</Button></>}>
+  return <Sheet open title={t('tool.import_title')} icon={<Icon name="upload" />} onClose={onClose} typed={text}
+    footer={<><span class="grow" /><Button variant="quiet" onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy || !text.trim()} onClick={pasted} data-focus="import-paste">{t('tool.import_pasted')}</Button></>}>
     <div class="actedit" ref={box}>
       <p class="mute">{t('tool.import_text')}</p>
       <label class="btn"><Icon name="upload" />{t('tool.choose_file')}<input type="file" class="vh" accept=".gslesson,.json,.zip" onChange={e => { const f = e.currentTarget.files[0]; e.currentTarget.value = ''; file(f); }} data-import /></label><DriveButton />

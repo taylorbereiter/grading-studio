@@ -14,7 +14,7 @@
 // - A unit's link to its unit plan (src/app/screens.js askAtlas), and a unit moved to another class.
 import { h, Fragment } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
-import { Button, Checkbox, Dialog, TextInput, Select, Segmented, toast } from '../../ui/index.js';
+import { Button, Checkbox, Dialog, TextInput, Select, Segmented, toast, closeTop } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import * as B from '../../engines/gbook.js';
 import { libraryChange } from '../../students/undo.js';
@@ -126,9 +126,9 @@ export function AssignmentDialog({ lib: lib0, it: it0, classId, unitId, named, o
   if (sure) return <Dialog open title={t('class.as_del_q', { name: f.it.name })} onClose={() => setSure(false)}
     actions={<><Button onClick={() => setSure(false)}>{t('setup.u_cancel')}</Button><Button variant="primary" onClick={del} data-asg-delok>{t('class.as_delete')}</Button></>}>
     <p>{t('class.as_del_say')}</p></Dialog>;
-  return <Dialog open title={t(f ? 'class.as_edit' : 'class.as_new')} onClose={() => onClose(false)}
+  return <Dialog open title={t(f ? 'class.as_edit' : 'class.as_new')} onClose={() => onClose(false)} typed={[name, type, due, cls, unit, !!rub, ticked.map(c => c.id)]}
     actions={<>{f && <Button variant="quiet" onClick={() => setSure(true)} data-asg-del>{t('class.as_delete')}</Button>}
-      <Button onClick={() => onClose(false)}>{t('setup.u_cancel')}</Button>
+      <Button onClick={closeTop}>{t('setup.u_cancel')}</Button>
       <Button variant="primary" disabled={!f && !ticked.length} onClick={save} data-asg-ok>{!f && ticked.length > 1 ? t('class.as_add_n', { n: ticked.length }) : t('class.as_save')}</Button></>}>
     <div class="asgdlg" data-asg-dlg>
       <TextInput label={t('class.as_name')} value={name} onInput={v => { setName(v); setErr(''); }} error={err} placeholder={t('class.as_ph')} autofocus data-asg-name

@@ -367,6 +367,12 @@ dialog.cmd{width:min(600px,calc(100vw - 24px));border-radius:var(--r4);margin:13
   /* Small text fields cause Safari to zoom the page as they receive focus. */
   input:not([type=range],[type=checkbox],[type=radio],[type=file],[type=color]),textarea,select,[contenteditable=true]{
     font-size:max(16px,var(--t3))!important}
+  /* Room for a finger on the small controls. The computer keeps its own sizes. */
+  .btn,.seg button,dialog .seg button,.chip,.sw[role=switch]{min-height:40px}
+  .btn.icon{min-width:40px}
+  :is(a,button).link{padding-block:10px}
+  /* A link inside a sentence keeps the lines together. The extra room is only where a press counts. */
+  p :is(a,button).link{margin-block:-7px}
 }
 @media (max-width:1023px) and (max-height:430px){
   :is(.dlg,.sheet)>header,:is(.dlg,.sheet)>footer{padding-block:6px}

@@ -7,7 +7,7 @@
 // sends it to its student, and the bubbles are read when the papers open (mark/quizread.jsx).
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { Button, IconButton, Segmented, Checkbox, toast, useModal, HeldInput } from '../../ui/index.js';
+import { Button, IconButton, Segmented, Checkbox, toast, useModal, HeldInput, closeTop } from '../../ui/index.js';
 import { fmtNum } from '../../engines/gcore.js';
 import * as K from '../../engines/gqmake.js';
 import { libraryChange } from '../../students/undo.js';
@@ -78,7 +78,7 @@ export function QuizMaker({ it, names, onClose }) {
   if (!it.quiz) for (const q of m.items) if (q.t === 'tf') q.opts = [t('qk.qf_true'), t('qk.qf_false')];
   const [sel, setSel] = useState(0), [show, setShow] = useState(false), [, again] = useState(0), [busy, setBusy] = useState(false);
   const re = () => again(n => n + 1);
-  const p = useModal(true, onClose), ed = useRef();
+  const p = useModal(true, onClose, { typed: m }), ed = useRef();
   // the quiz's language, when it is not the screen's (printedIn): the preview shows the pages as they print
   const L = useRef(null);
   if (!L.current) L.current = langFor(m).catch(e => { console.error(e); return null; });
@@ -120,7 +120,7 @@ export function QuizMaker({ it, names, onClose }) {
     </div>
     <footer><span class="mute grow" data-qfsum>{t('qk.qf_sum', { n: m.items.length, pts: fmtNum(K.qmkPts(m)), pages: pages.length, auto, sa })}</span>
       <label class="qfblank"><span>{t('qk.qf_blank')}</span><input class="input sm" type="number" min="0" max="40" value={String(m.blank || 0)} onInput={e => { m.blank = +e.currentTarget.value || 0; }} data-qfblank /></label>
-      <Button onClick={onClose} data-qfcancel>{t('qk.qf_cancel')}</Button><Button disabled={busy} onClick={() => save(false)} data-qfsave>{t('qk.qf_save')}</Button>
+      <Button onClick={closeTop} data-qfcancel>{t('qk.qf_cancel')}</Button><Button disabled={busy} onClick={() => save(false)} data-qfsave>{t('qk.qf_save')}</Button>
       <Button variant="primary" disabled={busy} onClick={() => save(true)} data-qfprint>{t('qk.qf_print', { n: names.length })}</Button></footer>
   </dialog>;
 }

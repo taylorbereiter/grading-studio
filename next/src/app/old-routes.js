@@ -4,6 +4,7 @@
 // The previous version's routes are in src/app/screens.js (routeOf) and src/phone.js; the Planner's own (planner.html#week…) are
 // sent here by the root's planner.html. No saved work is read: an address names a class, an assignment or a lesson by its id, the
 // same id in both versions.
+import { move } from '../ui/back.js';
 const e = encodeURIComponent;
 // The class page's tabs then, and the new tab each one's work is on now (a student's own page keeps its place on the roster).
 const CLASS_TAB = { gradebook: 'grades', students: 'people', attendance: 'people', seating: 'people', missing: 'todo', charts: 'grades', goals: 'grades', reports: 'grades' };
@@ -38,6 +39,6 @@ export function newHash(hash) {
 export function goNew() {
   const to = newHash(location.hash);
   if (!to || to === location.hash) return false;
-  location.replace(to);
+  move(to, true);
   return true;
 }

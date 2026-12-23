@@ -5,7 +5,7 @@
 import { h, Fragment } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
 import { leavingReady } from '../../students/write.js';
-import { Sheet, Dialog, Button, Segmented, TextInput, Checkbox, Select, Mic, toast } from '../../ui/index.js';
+import { Sheet, Dialog, Button, Segmented, TextInput, Checkbox, Select, Mic, toast, closeTop } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import * as undoList from '../../services/undo.js';
 import { copyText } from '../../services/clipboard.js';
@@ -104,7 +104,7 @@ function Words({ rc, onClose }) {
     for (const [k] of B.RPT_SLOTS) { const lines = v[k].split('\n').map(s => s.trim()).filter(Boolean); if (lines.length && lines.join('\n') !== B.RPT_WORDS[k].join('\n')) out[k] = lines; }
     await putConf({ words: out, cut: cut.map(n => Math.max(0, Math.min(100, +n || 0))).sort((a, b) => b - a) }); onClose(); toast(t('class.rp_words_saved'));
   };
-  return <Dialog open title={t('class.rp_wording_t')} onClose={onClose} actions={<><Button onClick={() => setV(Object.fromEntries(B.RPT_SLOTS.map(([k]) => [k, B.RPT_WORDS[k].join('\n')])))}>{t('class.mis_builtin')}</Button><span class="grow" /><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={go} data-rp-words-save>{t('class.save')}</Button></>}>
+  return <Dialog open title={t('class.rp_wording_t')} onClose={onClose} typed={[v, cut]} actions={<><Button onClick={() => setV(Object.fromEntries(B.RPT_SLOTS.map(([k]) => [k, B.RPT_WORDS[k].join('\n')])))}>{t('class.mis_builtin')}</Button><span class="grow" /><Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={go} data-rp-words-save>{t('class.save')}</Button></>}>
     <p class="mute small">{t('class.rp_words_say')}</p><p class="mute small">{t('class.rp_fills')}</p>
     <div class="row gap wrap rpcuts" data-rp-cuts><b>{t('class.rp_cuts')}</b>{['class.rp_cut_hi', 'class.rp_cut_good', 'class.rp_cut_mid'].map((l, j) => <label class="row gap-s">{t(l)}<input class="input num" type="number" min="0" max="100" value={cut[j]} onInput={ev => { const n = ev.currentTarget.value; setCut(o => o.map((y, k) => (k === j ? n : y))); }} data-rp-cut={j} />%</label>)}</div>
     <div class="rpwords">{B.RPT_SLOTS.map(([k]) => <label class="cp-fld"><span class="lab">{t(SLOT[k])}</span><textarea class="input" rows="3" value={v[k]} onInput={ev => { const x = ev.currentTarget.value; setV(o => ({ ...o, [k]: x })); }} data-rp-slot={k} /></label>)}</div>

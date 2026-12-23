@@ -3,7 +3,7 @@
 // is the current app's own: the lifted engine run on the library students/write.js hands in, as one undo step.
 import { h, Fragment } from 'preact';
 import { useState, useRef } from 'preact/hooks';
-import { Dialog, Sheet, Button, Icon, IconButton, Segmented, Select, TextInput, Checkbox, toast } from '../../ui/index.js';
+import { Dialog, Sheet, Button, Icon, IconButton, Segmented, Select, TextInput, Checkbox, toast, closeTop } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { href } from '../router.js';
 import { engine as B, change, classIn, rosterPairs } from '../../students/book.js';
@@ -103,8 +103,8 @@ export function SetupSheet({ conf, book, onClose }) {
     onClose();
   };
   const gone = B.BK_DEF.filter(d => !cats.some(c => c.id === d[0]));
-  return <Sheet open wide title={t('class.setup_title')} onClose={onClose}
-    footer={<><span class="mute small">{t('class.for_all')}</span><span class="grow" /><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-setup-save>{t('common.save')}</Button></>}>
+  return <Sheet open wide title={t('class.setup_title')} onClose={onClose} typed={[terms, cats, o]}
+    footer={<><span class="mute small">{t('class.for_all')}</span><span class="grow" /><Button onClick={closeTop}>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-setup-save>{t('common.save')}</Button></>}>
     <div class="cp-setup" data-setup>
       <section><h3>{t('class.terms')}</h3>
         {terms.length > 0 && <div class="cp-trow head mute small"><span>{t('class.term_name')}</span><span>{t('class.starts')}</span><span>{t('class.ends')}</span><span /></div>}
