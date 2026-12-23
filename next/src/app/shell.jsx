@@ -219,7 +219,7 @@ export function Shell() {
       addCommand({ id: 'fold', label: () => t('keys.fold'), group: t('cmd.group_do'), icon: 'menu', keys: 'mod+\\', run: fold }),
     ];
     // the focus timer's runner and panel (app/focus/run.js): a session going on shows on every screen, and time is counted
-    const fc = setTimeout(runner, 600);
+    const fc = setTimeout(() => runner().catch(e => console.error(e)), 600);
     // a new school year started in Settings: the Planner's side moves on once (app/plan/setupfile.js yearMoveOn)
     let ny = null; try { ny = localStorage.getItem('gsp.newYear'); } catch {}
     if (ny) router.PARTS.setupFile().then(m => m.yearMoveOn(), e => console.error(e));

@@ -7,7 +7,8 @@ const told = new Set();
 let run = null;
 export const onFocus = f => { told.add(f); return () => told.delete(f); };
 export const focusChanged = () => told.forEach(f => { try { f(); } catch (e) { console.error(e); } });
-export const runner = () => (run ||= PARTS.focus().then(m => { m.boot(); return m; }));
+// not loaded (offline for a moment): the next press asks for it again
+export const runner = () => (run ||= PARTS.focus().then(m => { m.boot(); return m; }).catch(e => { run = null; throw e; }));
 // key: 'mark:<download>', 'td:<to-do>', 'les:<lesson>' or '' (the timer only); len in minutes; one: 1 or 3 papers, else 0.
 export const startFocus = (key, len, one) => runner().then(m => m.start(key, len, one));
 export const openFocus = () => runner().then(m => m.open());
