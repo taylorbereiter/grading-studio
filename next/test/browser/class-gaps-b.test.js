@@ -141,7 +141,8 @@ test('B-005 B-006 B-007 B-010 B-002 B-003: a card\'s name opens it; typed-in pil
   await p.waitForFunction(() => /Also due that week: 1 set, 6 papers/.test((document.querySelector('dialog[open] [data-asg-week]') || {}).textContent || ''), { timeout: 15000 });
   await p.$eval('dialog[open] input[data-asg-due], dialog[open] [data-asg-due] input', e => { e.value = '2027-02-10'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await p.waitForFunction(() => /Nothing else to grade/.test((document.querySelector('dialog[open] [data-asg-week]') || {}).textContent || ''));
-  await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+  await p.keyboard.press('Escape'); await p.waitForSelector('[data-leave]'); await p.click('[data-leave]');   // a date was put in, so it asks
+  await p.waitForFunction(() => !document.querySelector('dialog[open]'));
   // B-010: a unit with assignments asks first; Cancel keeps it, Delete takes it, Undo brings it back
   const u = (await libOf(p)).classes[0].units[0];
   await menu(p, `[data-umenu="${u.id}"]`, '^Delete unit');

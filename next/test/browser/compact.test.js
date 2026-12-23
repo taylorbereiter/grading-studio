@@ -263,7 +263,14 @@ test('a menu, a score sheet and Find stay reachable in short views and above a s
       await check(p, '[data-add-name]', '[data-add-save]');
       assert.equal(await p.$eval('[data-add-name]', e => e.value), 'Draft score column');
     }
+    // a name was typed, so it asks before it goes
     await p.keyboard.press('Escape');
+    await p.waitForSelector('[data-leave]');
+    for (const [w, h] of sizes) {
+      await resize(p, w, h);
+      await check(p, '[data-keep-typing]', '[data-leave]');
+    }
+    await p.tap('[data-leave]');
     await p.waitForSelector('dialog[open]', { hidden: true });
     await resize(p, ...sizes[1]);
     await p.keyboard.down('Control'); await p.keyboard.press('k'); await p.keyboard.up('Control');
@@ -308,11 +315,21 @@ test('the class roster, student actions and every attendance choice are reachabl
     await p.waitForSelector('[data-att-row]');
     for (const [w, small] of sizes) {
       await resize(p, w, small);
-      await reach(p, '[data-att-all]');
+      await reach(p, w === sizes[0][0] ? '[data-att-all]' : '[data-att-copy]');
       for (const row of ['first-child', 'last-child']) {
         const sel = '[data-att-row]:' + row;
         await reach(p, sel);
-        await check(p, ...['p', 'l', 'a', 'e'].map(k => sel + ' [data-att-s=' + k + ']'));
+        // narrow: P, L and A, with the reason under the student once A is chosen; wider: the four choices in words
+        await check(p, ...(w < 560 ? ['p', 'l', 'a'] : ['p', 'l', 'a', 'e']).map(k => sel + ' [data-att-s=' + k + ']'));
+        if (w < 560) {
+          await p.tap(sel + ' [data-att-s=a]');
+          await p.waitForSelector(sel + ' [data-att-why=e]');
+          await p.$eval(sel + ' [data-att-why=e]', e => e.scrollIntoView({ block: 'center' }));
+          await check(p, ...['a', 'e'].map(k => sel + ' [data-att-why=' + k + ']'));
+          await reach(p, sel + ' [data-att-s=p]');
+          await p.tap(sel + ' [data-att-s=p]');
+          await p.waitForSelector(sel + ' [data-att-why]', { hidden: true });
+        }
       }
       assert.ok(await p.$$eval('[data-att-s]', bs => bs.every(b => {
         const r = b.getBoundingClientRect();

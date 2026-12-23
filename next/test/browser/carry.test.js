@@ -75,6 +75,9 @@ const typeIn = async (p, sel, v) => {
 const settings = async p => { await p.goto(srv.url + 'next/#/settings/saving'); await p.waitForSelector('[data-svcarry]', { timeout: 30000 }); };
 const PASS = 'three plain words';
 
+// A press that ends in the page being loaded again. Closing a dialog steps the browser's history too, so a navigation alone says nothing.
+const loadedAgain = async (p, press) => { await p.evaluate(() => { window.stillHere = 1; }); await press(); await p.waitForFunction(() => !window.stillHere, { timeout: 90000 }); };
+
 test('take my work with me: a protected file, the wrong passphrase turned away, and brought in on an empty browser', async () => {
   const p = await open();
   await settings(p);
@@ -105,7 +108,7 @@ test('take my work with me: a protected file, the wrong passphrase turned away, 
   await p.waitForSelector('[data-svpreview]', { timeout: 60000 });
   const pv = await p.$eval('[data-svpreview]', e => e.textContent);
   assert.match(pv, /2 new downloads/); assert.match(pv, /Narrative essay/); assert.match(pv, /Poetry analysis/);
-  await Promise.all([p.waitForNavigation({ timeout: 60000 }), p.click('[data-svbringgo]')]);
+  await loadedAgain(p, () => p.click('[data-svbringgo]'));
   await p.waitForSelector('[data-svcarry]', { timeout: 30000 });
   const w = await until(() => workOf(p, 'gs.b.n1'));
   assert.ok(w && Object.keys(w.s).length === 6, 'every student’s work came in');
@@ -150,7 +153,7 @@ test('a take-home file with only a new term grade still offers the transfer and 
   };
   await preview();
   assert.ok(await p.$('[data-svbringgo]'));
-  await Promise.all([p.waitForNavigation({ timeout: 60000 }), p.click('[data-svbringgo]')]);
+  await loadedAgain(p, () => p.click('[data-svbringgo]'));
   await p.waitForSelector('[data-svcarry]');
   const r = await grades();
   assert.deepEqual([r.A, r.B], [0, 4]);
@@ -289,7 +292,7 @@ test('the downloaded year must match before a switch in either direction', async
   const current = await libOf(p);
   assert.equal(current.year, '2027–28');
   assert.equal(current.years[0].file, 'restorable.gswork');
-  await Promise.all([p.waitForNavigation(), p.click('dialog[open] [data-ok]')]);
+  await loadedAgain(p, () => p.click('dialog[open] [data-ok]'));
   await p.waitForSelector('[data-svyear]');
   await p.evaluate(() => { window.showSaveFilePicker = undefined; });
   const last = await p.evaluate(() => localStorage.getItem('gs.lastBackup'));
@@ -329,7 +332,7 @@ test('a new school year: the year goes into a checked file, the classes carry on
   assert.equal(L.classes[0].units[0].items.length, 4, 'the cards carry');
   assert.equal(L.classes[0].units[0].items.some(i => i.batchId), false, 'no card points at last year’s download');
   assert.equal(await workOf(p, 'gs.b.n1'), null, 'last year’s work left this browser');
-  await Promise.all([p.waitForNavigation({ timeout: 30000 }), p.click('dialog[open] [data-ok]')]);
+  await loadedAgain(p, () => p.click('dialog[open] [data-ok]'));
   await p.waitForSelector('[data-svyear]', { timeout: 30000 });
   assert.match(await p.$eval('[data-svyear]', e => e.textContent), /This year: 2027–28.*Archived: 2026–27 in Grading Studio 2026-27\.gswork/);
   // open the archived year: this one is saved first, then last year comes back
@@ -338,7 +341,7 @@ test('a new school year: the year goes into a checked file, the classes carry on
   await p.waitForSelector('dialog[open] [data-svp1]'); await typeIn(p, 'dialog[open] [data-svp1]', PASS); await p.click('dialog[open] [data-ok]');
   await p.waitForSelector('[data-svyopengo]', { timeout: 60000 });
   assert.match(await p.$eval('[data-svyopengo]', e => e.textContent), /Save 2027–28 and open 2026–27/);
-  await Promise.all([p.waitForNavigation({ timeout: 90000 }), p.click('[data-svyopengo]')]);
+  await loadedAgain(p, () => p.click('[data-svyopengo]'));
   await p.waitForSelector('[data-svyear]', { timeout: 30000 });
   assert.ok((await files(p)).includes('Grading Studio 2027-28.gswork'), 'the year that was here went to its own file first');
   const w = await until(() => workOf(p, 'gs.b.n1'));
@@ -359,7 +362,7 @@ test('remove from this computer: only after typing REMOVE, and the planning and 
   assert.match(await p.$eval('dialog[open]', e => e.textContent), /2 downloads.*haven’t made a take-home file/);
   assert.equal(await p.$eval('dialog[open] [data-ok]', e => e.disabled), true, 'not until REMOVE is typed');
   await typeIn(p, '[data-svrmtype]', 'remove');
-  await Promise.all([p.waitForNavigation({ timeout: 30000 }), p.click('dialog[open] [data-ok]')]);
+  await loadedAgain(p, () => p.click('dialog[open] [data-ok]'));
   await p.waitForSelector('[data-svcarry]', { timeout: 30000 });
   assert.equal(await workOf(p, 'gs.b.n1'), null);
   assert.equal(await p.evaluate(() => localStorage.getItem('gs.lib')), null);

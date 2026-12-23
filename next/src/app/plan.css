@@ -737,6 +737,8 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
   .lessonpage :is(.stx,.svbar,.ed-bar,.bhead) .btn.icon{width:40px;height:40px}
   :is(.lessonpage .lside,.svbar,.ed-top,.ed-form,.beside .bbody) .btn{min-height:40px}
   .ed-stagebar .btn,.ed-stagebar .rtb{min-height:40px;min-width:36px}
+  .lside .mlist .mopen{flex:1 0 45%}
+  .lside .mlist small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ed-stagebar .rttools{gap:1px}
   .ed-stagebar .rttools .rtb{padding-inline:4px;min-width:34px}
 }

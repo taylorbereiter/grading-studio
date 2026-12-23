@@ -1386,6 +1386,7 @@ html.still .pdflk-play{animation:none}
   .mk-paper .pop .nsw{position:relative}
   .mk-paper .pop .nsw::after{content:"";position:absolute;inset:-3px}
   .mk-side .mk-shead .link{min-height:40px;margin-block:-6px}
+  .mk-paper .rd-card summary .link{margin-block:-10px}
   .mk-w button{height:36px;width:38px}
   .mk-crit{--th:44px}
   .mk-crit .strack{height:auto;margin-top:4px}
