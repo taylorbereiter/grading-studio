@@ -517,7 +517,7 @@ function CommentBox({ st, off, onInput, onLeave }) {
   // Assigning a saved value also puts an untouched caret at the end. Leave the caret alone during input.
   useLayoutEffect(() => { const v = st.grade.comment || ''; const b = ta.current; if (!b || b.value === v) return;
     const at = document.activeElement === b && b.selectionEnd < b.value.length && b.selectionEnd; b.value = v; if (at !== false) b.setSelectionRange(at, at); }, [st, val]);
-  return <span class="dfield mk-cbox"><textarea ref={ta} class="mk-cmt" aria-label={t('mark.comment_for')} placeholder={t('mark.comment_for_ph')} disabled={off} data-raw
+  return <span class="dfield mk-cbox"><textarea ref={ta} class="mk-cmt" dir="auto" aria-label={t('mark.comment_for')} placeholder={t('mark.comment_for_ph')} disabled={off} data-raw
     onInput={e => onInput(e.currentTarget.value, e.dictated)} onBlur={onLeave} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur(); }} />{!off && <Mic target={() => ta.current} />}</span>;
 }
 // Her saved comments, one click from the comment box (src/markscreen.js cmtChips): the first three as chips, the rest and saving this

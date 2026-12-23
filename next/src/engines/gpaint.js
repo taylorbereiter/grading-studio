@@ -1,7 +1,7 @@
 // MADE BY next/build.js FROM the grading page's source (next/tools/lift.js). Do not edit: change the source and build again.
 /* eslint-disable */
 import STICKER_SRC from './stickers.js';
-import { batch, cur, selected, zoom, CHECK_INK, totalInk, HL } from './gcore.js';
+import { batch, cur, selected, zoom, CHECK_INK, tr, totalInk, HL } from './gcore.js';
 import { scrubMarks, anonOn, anonRx, one, AT_END } from './ganon.js';
 
 // src/app/draw.js
@@ -13,10 +13,18 @@ const sideFor = W => Math.round(Math.max(200, W * 0.4));
 // src/app/draw.js
 const sideScreen = W => Math.round(Math.max(150, W * 0.25));
 // src/app/draw.js
+const isRtl = s => { const c = /\p{L}/u.exec(s); return !!c && /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/.test(c[0]); };
+// src/app/draw.js
+function inkLine(ctx, s, x, y, w, rtl) {
+  if (!rtl) return ctx.fillText(s, x, y);
+  const was = ctx.textAlign; ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.fillText(s, x + w, y); ctx.direction = 'ltr'; ctx.textAlign = was;
+}
+// src/app/draw.js
 function wrapText(ctx, text, maxW) {
-  const lines = [];
+  const lines = []; lines.rtl = [];
   for (const para of String(text).split('\n')) {
-    if (!para.trim()) { lines.push(''); continue; }
+    const at = lines.length, r = isRtl(para);
+    if (!para.trim()) { lines.push(''); lines.rtl.push(false); continue; }
     let line = '';
     for (const tok of para.match(/\S+\s*|\s+/g) || []) {
       const t = line + tok;
@@ -26,6 +34,7 @@ function wrapText(ctx, text, maxW) {
       for (const ch of tok) { if (ctx.measureText(line + ch).width > maxW && line) { lines.push(line); line = ''; } line += ch; }
     }
     if (line.trim()) lines.push(line.trimEnd());
+    for (let i = at; i < lines.length; i++) lines.rtl[i] = r;
   }
   return lines;
 }
@@ -37,11 +46,13 @@ function textLayout(m, W) {
   const room = Math.max(40, W - m.x - 6), maxW = m.bw ? Math.max(24, Math.min(m.bw, room)) : room;
   const lines = wrapText(measureCtx, m.text || '', maxW);
   const w = m.bw ? maxW : Math.max(10, ...lines.map(l => measureCtx.measureText(l).width));
-  return { lines, w, h: Math.max(1, lines.length) * m.size * 1.25, maxW, ink: Math.max(10, ...lines.map(l => measureCtx.measureText(l).width)) };
+  const ink = Math.max(10, ...lines.map(l => measureCtx.measureText(l).width)), rtl = lines.some(l => l) && lines.every((l, i) => !l || lines.rtl[i]);
+  // ix: how far into the box the words start (right-to-left words keep to the right of a wide one); edW: how wide the box is while she types in it
+  return { lines, w, h: Math.max(1, lines.length) * m.size * 1.25, maxW, ink, rtl, ix: rtl ? w - ink : 0, edW: rtl && !m.bw ? Math.min(maxW, w + 2) : maxW };
 }
 // src/app/draw.js
-function layoutNotes(notes, W, H, side) {
-  const M = 10, pad = 7, gap = 8, boxX = W + 12, boxW = side - 22;
+function layoutNotes(notes, W, H, side, paged) {
+  let M = 10, pad = 7, gap = 8, foot = 0, over = []; const boxX = W + 12, boxW = side - 22;
   // ry is the height the line runs across the page at: its spot, unless she dragged the line up or down off the words (n.ly).
   const list = notes.map(n => ({ n, ax: n.ax, ay: n.ay, ry: noteRunY(n, H) })).sort((p, q) => p.ry - q.ry || p.ax - q.ax);
   let fs = 10, boxes = [];
@@ -49,16 +60,36 @@ function layoutNotes(notes, W, H, side) {
     const lh = fs * 1.3;
     measureCtx.font = fs + 'px ' + FONT;
     boxes = list.map(o => { const lines = wrapText(measureCtx, o.n.text, boxW - pad * 2 - (o.n.qza ? 4 : 0)); return { ...o, lines, lh, h: Math.max(1, lines.length) * lh + pad * 2 }; });
+    return stack();
+  };
+  const stack = () => {
     let y = M;
     for (const b of boxes) { b.y = Math.max(b.ry - 10, y); y = b.y + b.h + gap; }
-    let bottom = H - M;
+    let bottom = H - M - foot;
     for (let i = boxes.length - 1; i >= 0; i--) { if (boxes[i].y + boxes[i].h > bottom) boxes[i].y = bottom - boxes[i].h; bottom = boxes[i].y - gap; }
     return !boxes.length || boxes[0].y >= M - 0.5;
   };
-  while (!run() && fs > 6) fs -= 0.5;
+  const least = paged ? 8 : 6; let fits;
+  while (!(fits = run()) && fs > least) fs -= 0.5;
+  if (!fits && paged) {
+    foot = 16;
+    const keep = new Set(); let y = M;
+    for (const b of boxes.slice().sort((p, q) => noteSort(p.n, q.n))) { if (y + b.h > H - M - foot) over.push(b.n); else { keep.add(b); y += b.h + gap; } }
+    boxes = boxes.filter(b => keep.has(b)); stack();
+  } else if (!fits) {
+    const cut = n => { for (const b of boxes) { if (b.lines.length > n) { const r = b.lines.rtl; b.lines = b.lines.slice(0, n); b.lines.rtl = r; b.lines[n - 1] = b.lines[n - 1].slice(0, -1).trimEnd() + '…'; } b.h = Math.max(1, b.lines.length) * b.lh + pad * 2; } return stack(); };
+    for (let n = Math.max(...boxes.map(b => b.lines.length)) - 1; n > 0 && !fits; n--) fits = cut(n);
+    if (!fits) { pad = 2; gap = 2; fits = cut(1); }
+    if (!fits) boxes.forEach((b, i) => { b.y = M + i * (H - 2 * M - b.h) / (boxes.length - 1); });   // more than a page can hold one line each: every one still shows its top edge
+  }
   for (const b of boxes) { b.x = boxX; b.w = boxW; b.y = Math.max(b.y, M / 2); b.fs = fs; b.pad = pad; }
+  boxes.over = over;
   return boxes;
 }
+// src/app/draw.js
+const noteSort = (p, q) => p.ay - q.ay || p.ax - q.ax;
+// src/app/draw.js
+const numbered = (notes, all) => notes.filter(n => all ? !n.qza : n.hl).sort(noteSort);
 // src/app/draw.js
 const noteRunY = (n, H) => n.ly == null ? n.ay : Math.max(0, Math.min(H, n.ly));
 // src/app/draw.js
@@ -109,7 +140,7 @@ function noteMarkings(ctx, n, num) {
   numberBadge(ctx, last.x + last.w + 1, last.y - 1, num, col);
 }
 // src/app/draw.js
-function drawMarks(ctx, marks, W, H, side, screen) {
+function drawMarks(ctx, marks, W, H, side, screen, paged) {
   const notes = marks.filter(m => m.t === 'note');
   if (side) {
     ctx.fillStyle = '#F6F7F9'; ctx.fillRect(W, 0, side, H);
@@ -130,7 +161,7 @@ function drawMarks(ctx, marks, W, H, side, screen) {
     } else if (m.t === 'text' && !(screen && screen.editing === m)) {
       const L = textLayout(m, W);
       ctx.fillStyle = m.color; ctx.font = m.size + 'px ' + FONT; ctx.textBaseline = 'top';
-      L.lines.forEach((ln, i) => ctx.fillText(ln, m.x, m.y + i * m.size * 1.25 + m.size * 0.1));
+      L.lines.forEach((ln, i) => inkLine(ctx, ln, m.x, m.y + i * m.size * 1.25 + m.size * 0.1, L.w, L.lines.rtl[i]));
       ctx.textBaseline = 'alphabetic';
     } else if (m.t === 'check') drawCheck(ctx, m);
     else if (m.t === 'stamp') drawStamp(ctx, m);
@@ -140,11 +171,10 @@ function drawMarks(ctx, marks, W, H, side, screen) {
     }
   }
   // A comment's words: a lighter tint, a line under them in the comment's color, and its number, the same as on its card.
-  const order = side ? notes.filter(n => n.hl).sort((p, q) => p.ay - q.ay || p.ax - q.ax) : [];
-  for (const n of notes) if (n.hl) noteMarkings(ctx, n, side ? order.indexOf(n) + 1 : 0);
-  let boxes = [];
+  let boxes = side && notes.length ? layoutNotes(notes, W, H, side, paged) : [];
+  const over = boxes.over || [], order = side ? numbered(notes, over.length) : [];
+  for (const n of notes) if (n.hl) noteMarkings(ctx, n, order.indexOf(n) + 1);
   if (side && notes.length) {
-    boxes = layoutNotes(notes, W, H, side);
     for (const b of boxes) {
       const [r, g, bl] = rgb(b.n.color), dk = v => Math.round(v * 0.72), col = 'rgb(' + dk(r) + ',' + dk(g) + ',' + dk(bl) + ')';
       const qa = ansLab(b.n), hot = qa && screen && screen.hot === b.n;
@@ -155,7 +185,8 @@ function drawMarks(ctx, marks, W, H, side, screen) {
       }
       ctx.strokeStyle = col; ctx.lineWidth = screen && screen.line === b.n ? 1.4 : hot ? 1.8 : qa ? 1.1 : 0.7;
       noteLeader(ctx, b, W);
-      if (!qa) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(b.ax, b.ay, 2.2, 0, Math.PI * 2); ctx.fill(); }
+      if (!qa && over.length && !b.n.hl) numberBadge(ctx, b.ax, b.ay, order.indexOf(b.n) + 1, col);
+      else if (!qa) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(b.ax, b.ay, 2.2, 0, Math.PI * 2); ctx.fill(); }
       ctx.fillStyle = '#fff'; ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.fillStyle = 'rgba(' + r + ',' + g + ',' + bl + ',0.14)'; ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.strokeStyle = col; ctx.lineWidth = 0.9; ctx.strokeRect(b.x, b.y, b.w, b.h);
@@ -163,14 +194,20 @@ function drawMarks(ctx, marks, W, H, side, screen) {
       ctx.fillStyle = '#1B1F27'; ctx.font = b.fs + 'px ' + FONT;
       b.lines.forEach((ln, i) => {
         const x = b.x + b.pad, y = b.y + b.pad + b.fs * 0.95 + i * b.lh, k = i ? -1 : ln.indexOf(':');
-        if (!b.n.qza || k < 1) return ctx.fillText(ln, x, y);
+        if (!b.n.qza || k < 1) return inkLine(ctx, ln, x, y, b.w - b.pad * 2, b.lines.rtl[i]);
         // a quiz answer note: its label (Answer:) in bold gold, the answer after it in the usual dark text
         ctx.fillStyle = col; ctx.font = '700 ' + b.fs + 'px ' + FONT; ctx.fillText(ln.slice(0, k + 1), x, y);
         const w = ctx.measureText(ln.slice(0, k + 1)).width;
         ctx.fillStyle = '#1B1F27'; ctx.font = b.fs + 'px ' + FONT; ctx.fillText(ln.slice(k + 1), x + w, y);
       });
-      if (b.n.hl) numberBadge(ctx, b.x + 1.25, b.y, order.indexOf(b.n) + 1, col);
+      if (b.n.hl || over.length) numberBadge(ctx, b.x + 1.25, b.y, order.indexOf(b.n) + 1, col);
       if (hot) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.strokeRect(b.x - 1, b.y - 1, b.w + 2, b.h + 2); ctx.restore(); }
+    }
+    // those with no room here: each has its number (or a quiz answer its label) at its spot, and the margin says where the words are
+    for (const n of over) { if (ansLab(n)) qzPill(ctx, n.ax, n.ay, ansLab(n), noteInk(n)); else if (!n.hl) numberBadge(ctx, n.ax, n.ay, order.indexOf(n) + 1, noteInk(n)); }
+    if (over.length) {
+      const say = tr('More comments on the next page.');
+      ctx.font = '700 8.5px ' + FONT; ctx.fillStyle = '#3F444C'; ctx.fillText(say, W + 12, H - 9, side - 22);
     }
     // the pills last, over every line, so none is hidden where lines cross
     for (const b of boxes) {
@@ -540,4 +577,4 @@ function marksMine(list, f, st) {
   return st ? list.filter(m => !stampHidden(m, st.key)) : list;
 }
 export { FONT, AT_END, drawMarks, layoutNotes, textLayout, wrapText, bboxOf, sideFor, sideScreen, drawStamp, stampBox, strokePath, drawHls, hlSheet, stickersReady, STICKERS, lightLut, lightCanvas, draw, marksMine, impHas, vpRot, vpDraw, skewXf, rotOf, skewOf, pageLit, lightLive, lightFor, lightOpts, pageOwnL, LIGHT0, lightOn };
-export { measureCtx, lightPgKey, pageLitDefault, stampHidden, noteRunY, hasPress, PRESS_MAX, textGrips, canResize, cornerPt, isSticker, isScoreStamp, stickerAspect, rgb, lightForPage, stampScore, quizLabel, qzAnsLab };
+export { measureCtx, lightPgKey, pageLitDefault, stampHidden, noteRunY, hasPress, PRESS_MAX, textGrips, canResize, cornerPt, isSticker, isScoreStamp, stickerAspect, isRtl, inkLine, rgb, noteSort, numbered, noteInk, numberBadge, ansLab, qzPill, lightForPage, stampScore, quizLabel, qzAnsLab };

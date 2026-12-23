@@ -326,8 +326,16 @@
   "other": "{n} 个文件已就绪"
  },
  "setup.r_from": {
-  "one": "来自 {n} 位学生,各在自己的文件夹,可以发回。",
-  "other": "来自 {n} 位学生,各在自己的文件夹,可以发回。"
+  "one": "给 {n} 位学生，每人一个文件夹。",
+  "other": "给 {n} 位学生，每人一个文件夹。"
+ },
+ "setup.r_from_loose": {
+  "one": "给 {n} 位学生，全部放在同一个文件夹。",
+  "other": "给 {n} 位学生，全部放在同一个文件夹。"
+ },
+ "setup.r_from_nn": {
+  "one": "给 {n} 位学生，只有编号，不含姓名。",
+  "other": "给 {n} 位学生，只有编号，不含姓名。"
  },
  "setup.r_skipped": {
   "one": "{n} 位学生没有分数、评语或批注，所以不包含在内：{names}。",
@@ -372,18 +380,17 @@
  "setup.r_wrong": "出错了：{why}",
  "setup.r_returned": "已于{when}发回。",
  "setup.r_exported": {
-  "one": "已于{when}导出 · {n} 个文件。",
-  "other": "已于{when}导出 · {n} 个文件。"
+  "one": "{n} 个文件已于{when}保存。",
+  "other": "{n} 个文件已于{when}保存。"
  },
  "setup.r_mark": "标为已发还",
  "setup.r_unmark": "标记为未发回",
  "setup.r_once": "学生拿到后，请标记为已发回。",
  "setup.r_today": "今天 {t}",
  "setup.r_on": "{d}",
- "setup.r_options": "选项",
  "setup.r_keep": "保留学生文件夹",
  "setup.r_one": "每位学生一个 PDF",
- "setup.r_one_hint": "把该学生的所有作业放在一个文件中,反馈页在最前面。Word 作业也会变成页面。你评过分的 Word 评分标准仍以 Word 文件发回。",
+ "setup.r_one_hint": "把该学生批改过的作业放在一个文件中，反馈页在最前面。Word 作业也会变成页面。你评过分的 Word 评分标准仍以 Word 文件发回。",
  "setup.r_names": "每个文件依学生和作业命名",
  "setup.r_names_like": "例如“{name}”。有分数时标为“已评分”，没有时标为“反馈”。",
  "setup.r_names_off": "文件保留缴交时的名称。",
@@ -402,8 +409,7 @@
  "setup.r_foot": "你的原始文件不会改变。只要有批改过的文件，就会完整发回，所有页面按顺序排列。评语放在右侧页边。",
  "setup.r_one_title": "一次一位学生",
  "setup.r_one_text": "不用等其他人,现在就把批改好的作业发回给一位学生。",
- "setup.r_one_btn": "导出{name}的作业",
- "setup.r_one_none": "请先在“批改”标签页打开一名学生的作业。",
+ "setup.r_one_btn": "下载这份作业",
  "setup.r_one_nothing": "{name} 的作业还没有批改。批改后再导出。",
  "setup.r_one_saved": "已保存“{name}”。",
  "setup.r_one_anon": "已保存 {name} 的文件。",
@@ -411,7 +417,7 @@
   "one": "已将这名学生的 {n} 个文件保存为一个 ZIP。",
   "other": "已将这名学生的 {n} 个文件保存为一个 ZIP。"
  },
- "setup.r_sent": "已于{when}导出",
+ "setup.r_sent": "已于{when}下载",
  "setup.r_more": {
   "one": "还有 {n} 项",
   "other": "还有 {n} 项"

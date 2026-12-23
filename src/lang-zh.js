@@ -124,7 +124,7 @@ const LANG_ZH = {
     '(paper)': '(作業)', 'Status': '狀態', 'No finished scores yet, so there’s nothing to chart.': '還沒有完成的分數,所以沒有可以畫成圖表的內容。', 'No rubric rows scored yet.': '還沒有已評分的評分規準列。', 'Next without feedback': '下一位未給回饋', 'Opens the next student whose feedback isn’t complete (Enter, or N)': '開啟下一位回饋未完成的學生 (Enter 或 N)',
     'Next': '下一位', 'See what every score means on this row': '查看這一列每個分數的意思', 'Point at a score to see what it means.': '指向一個分數即可看到它的意思。', 'Less': '收起', 'Nothing written for this row yet. Edit rubric adds it.': '這一列還沒有寫任何內容。用「編輯評分規準」加入。',
     'Click a name to go there.': '點姓名即可前往。', 'Scores not finished': '分數未完成', 'No paper': '沒有作業', 'Scores that disagree with the paper': '與作業不一致的分數', 'Files with no marks': '沒有批註的檔案', 'Grades to confirm': '待確認的成績', 'it couldn’t be opened, so it won’t be in the export': '無法開啟,所以不會包含在匯出中',
-    'Keep student folders': '保留學生資料夾', 'One PDF for each student': '每位學生一個 PDF', 'All their papers in one file, the feedback page first. Word papers become pages too. A Word rubric you scored still goes as a Word file.': '把該學生的所有作業放在一個檔案中,回饋頁在最前面。Word 作業也會變成頁面。你評過分的 Word 評分規準仍以 Word 檔發還。',
+    'Keep student folders': '保留學生資料夾', 'One PDF for each student': '每位學生一個 PDF', 'Their marked papers in one file, the feedback page first. Word papers become pages too. A Word rubric you scored still goes as a Word file.': '把該學生批改過的作業放在一個檔案中，回饋頁在最前面。Word 作業也會變成頁面。你評過分的 Word 評分規準仍以 Word 檔發還。',
     'Name each file by student and assignment': '每個檔案依學生和作業命名', 'Files keep the names they were turned in with.': '檔案保留繳交時的名稱。', 'Add the grade sheet (a crop of each typed grade, in folder order)': '加入成績單(每個手寫成績的裁切圖,依資料夾順序)', 'Keep marks editable': '保持批註可編輯',
     'Bring a file back in later and change its marks. Files are about twice as big.': '之後可以重新匯入檔案並修改批註。檔案大約會變成兩倍大。', 'Add a key to the marks used on each paper': '在每份作業加上所用符號的圖例', 'No file has proofreading marks yet.': '還沒有檔案有校對符號。', 'Change what they mean…': '更改它們的意思…',
     'Put a feedback page in front of each paper': '在每份作業前加一頁回饋頁', 'The score, each rubric row with what its level means, your comment, and the comments on the paper with their page numbers.': '分數、每一列評分規準及其等級的意思、你的評語,以及作業上的評語和頁碼。', 'Also send back files with no marks (Word files, other files and unmarked pages)': '也發還沒有批註的檔案(Word 檔、其他檔案和未批註的頁面)',
@@ -415,7 +415,7 @@ const LANG_ZH = {
     'A language other than English covers these screens so far: the sidebar, Today, the welcome, Settings, a class page with all its tabs and most boxes it opens, the marking screen with its Grades, Insights and Return tabs, Help and the feedback page students get. The other screens are still in English. The translations have not yet been checked by fluent speakers, so a line may read oddly.': '英文以外的語言目前涵蓋最先看到的畫面：側邊欄、今天、歡迎畫面、設定、班級頁面及其所有分頁和大部分彈出視窗、批改畫面及其成績、分析、發還分頁、說明，以及學生收到的回饋頁。其他畫面仍是英文。翻譯尚未經母語人士檢查，所以有些句子讀起來可能不太自然。',
     /* the feedback page in a returned paper */
     'How it was scored': '評分方式', 'From your teacher': '老師的話', 'Comment on your paper': '作業上的評語', 'Comments on your paper': '作業上的評語',
-    'Your marked paper starts on the next page.': '批改後的作業從下一頁開始。', 'Your feedback continues on the next page.': '回饋接續在下一頁。',
+    'Your marked paper starts on the next page.': '批改後的作業從下一頁開始。', 'More comments on the next page.': '更多評語在下一頁。', 'Your feedback continues on the next page.': '回饋接續在下一頁。',
     /* returned file names: Student - Assignment - Graded.pdf */
     'Graded': '已評分', 'Feedback': '回饋', 'Student name': '學生姓名',
     'Missing': '缺交', 'Excused': '免交', 'Late': '遲交', 'Retake': '重做', 'Answer': '答案', 'First try': '第一次', 'counts as': '採計',
@@ -486,7 +486,7 @@ const LANG_ZH = {
     [/^(\d+) answers?$/, '$1 則解答'],
     [/^No answer matches “(.*)”\. Try one word, like “roster” or “export”\.$/, '沒有符合「$1」的解答。試試一個詞，例如「名單」或「匯出」。'],
     /* the feedback page */
-    [/^([\d.,½]+) of (\d+)$/, '$1 / $2'], [/^p\. (\d+)$/, '第 $1 頁'],
+    [/^([\d.,½]+) of (\d+)$/, '$1 / $2'], [/^More comments on page (\d+)$/, '第 $1 頁的其他評語'], [/^p\. (\d+)$/, '第 $1 頁'],
   ],
   // The lines with a number or a name in them that src/lang.js matches for every language (LANG_FILLS): {1} {2} are the parts found
   // in the English, {t1} is that part in this language when it is known, and a pair is one / many.

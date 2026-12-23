@@ -300,6 +300,7 @@ test('C-066: anchor papers: High, Mid or Low in More for this paper (gaps C-057)
   // Return: the card lists them, and one button makes both files in a ZIP, named for the assignment and the level
   await p.evaluate(() => { location.hash = location.hash.replace(/(\/mark\/[^/]+).*$/, '$1/return'); });
   await p.waitForSelector('#rtAnchors [data-anchout]', { timeout: 60000 });
+  await p.$eval('[data-rtways]', e => { e.open = true; });
   assert.equal(await p.$$eval('#rtAnchors li:not(.none)', l => l.length), 2);
   const zip = await dl.next(() => p.click('#rtAnchors [data-anchout]'));
   assert.match(zip.name, /^Anchor papers - .+\.zip$/);
@@ -489,22 +490,23 @@ test('Return (D-029 D-030 D-031 D-032 D-033 D-034 D-035 A-020 A-021 A-022 A-023 
   // D-030: the same groups as the current app's check, the same students in each
   const now = await p.evaluate(() => Object.fromEntries(Object.entries(window.__mark.out.check()).map(([k, v]) => [k, v.map(o => o.i)])));
   assert.deepEqual(now, mainCheck, 'the same things to look at as the current app');
-  const n = Object.values(now).reduce((a, v) => a + v.length, 0);
+  // the page counts students, not things: one with two things to look at is one student, on one row
+  const n = new Set(Object.values(now).flat()).size;
   assert.ok(n > 0, 'something to look at (unscored papers)');
   assert.equal(await p.$eval('[data-xcheck]', e => e.dataset.xcheck), String(n));
-  assert.match(await p.$eval('#xCheck summary', e => e.textContent), new RegExp(n + ' things? to look at before you return these'));
-  await p.click('#xCheck summary');
+  assert.match(await p.$eval('#xCheck summary', e => e.textContent), new RegExp('^' + n + ' students? needs? a look$'));
+  assert.equal(await p.$eval('#xCheck', e => e.open), true, 'the names are there without a click');
   const first = now.unfinished[0];
-  await p.click('[data-group="unfinished"] [data-chk="' + first + '"]');
+  await p.click('#xCheck [data-ckrow] [data-chk="' + first + '"]');
   await p.waitForFunction(i => window.__mark.state().cur === i && !/\/return/.test(location.hash), { timeout: 30000 }, first);
   // D-029: who got theirs early, by name, and what the box does
   await p.goto(url); await p.waitForSelector('[data-xearly]', { timeout: 60000 });
   const early = await p.evaluate(() => ({ say: document.querySelector('[data-xearly]').textContent, who: window.__mark.state().batch.students[2].key }));
   assert.ok(early.say.includes(early.who), 'the early student is named');
   // D-032: the options say what's on before they're opened, and stay open once opened, in either app (gs.xopts)
-  await p.waitForFunction(() => /^Options: /.test(document.querySelector('[data-xoptssay]').textContent), { timeout: 30000 });
+  await p.waitForFunction(() => /Options: /.test(document.querySelector('[data-xoptssay]').textContent), { timeout: 30000 });
   const sum = await p.$eval('[data-xoptssay]', e => e.textContent);
-  assert.match(sum, /^Options: /); assert.match(sum, /student folders/); assert.match(sum, /grade sheet/);
+  assert.match(sum, /^One PDF each: .+Options: /); assert.match(sum, /student folders/); assert.match(sum, /grade sheet/);
   assert.equal(await p.$eval('details.xopts', e => e.open), false);
   await p.click('[data-xoptssay]');
   await p.waitForFunction(() => localStorage.getItem('gs.xopts') === 'true');
@@ -517,6 +519,7 @@ test('Return (D-029 D-030 D-031 D-032 D-033 D-034 D-035 A-020 A-021 A-022 A-023 
   await p.waitForFunction(() => /#\/settings\/marking/.test(location.hash) && document.querySelector('[data-sgmk]'), { timeout: 30000 });
   // A-020 A-021 A-022: Ask your assistant opens Share at papers, marks only, and Bring back
   await p.goto(url); await p.waitForSelector('[data-rtask="marks"]', { timeout: 60000 });
+  await p.$eval('[data-rtways]', e => { e.open = true; });
   await p.click('[data-rtask="marks"]');
   await p.waitForSelector('dialog[open] [data-share] .seg [data-v="marks"][aria-checked="true"]', { timeout: 30000 });
   await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open] [data-share]'));
@@ -866,9 +869,9 @@ test('Hide names keeps Return, Grades and the paper in sync on toggle and straig
   await p.goto(srv.url + 'next/#/mark/' + encodeURIComponent(old.id) + '/return');
   await p.waitForSelector('.mk-ret [data-rtone]', { timeout: 60000 });
   await p.click('.mk-ret summary[data-xoptssay]');
-  const retBtn = await p.$eval('.mk-ret [data-rtone]', e => e.textContent.trim());
+  const retBtn = await p.$eval('.mk-ret [data-rtwho]', e => e.selectedOptions[0].textContent.trim());
   const retText = await p.$eval('.mk-ret', e => e.textContent);
-  assert.ok(retBtn.includes(openLabel), `Return single-paper button (${retBtn}) agrees with open paper (${openLabel})`);
+  assert.ok(retBtn.includes(openLabel), `Return one-student picker (${retBtn}) agrees with open paper (${openLabel})`);
   assert.ok(retText.includes('…'), 'Return filename example masks the student name');
   for (const n of realNames) assert.ok(!retText.includes(n), 'Return hides real name: ' + n);
   await p.close();
@@ -889,11 +892,11 @@ test('Hide names keeps Return, Grades and the paper in sync on toggle and straig
   }, realNames);
   await r.goto(srv.url + 'next/#/mark/' + encodeURIComponent(old.id) + '/return');
   await r.waitForSelector('.mk-ret [data-rtone]', { timeout: 60000 });
-  const coldRetBtn = await r.$eval('.mk-ret [data-rtone]', e => e.textContent.trim());
+  const coldRetBtn = await r.$eval('.mk-ret [data-rtwho]', e => e.selectedOptions[0].textContent.trim());
   const coldRetText = await r.$eval('.mk-ret', e => e.textContent);
   const leaks = await r.evaluate(() => [...new Set(window.__leaks)]);
   assert.deepEqual(leaks, [], 'no real student name ever appeared during cold load of Return');
-  assert.match(coldRetBtn, /Paper \d+/, 'cold-reloaded Return button shows Paper N');
+  assert.match(coldRetBtn, /Paper \d+/, 'cold-reloaded Return picker shows Paper N');
   for (const n of realNames) assert.ok(!coldRetText.includes(n), 'cold-reloaded Return hides real name: ' + n);
 
   // Move from cold-reloaded Return straight to Paper: both read the same single state and show the same Paper N.
@@ -917,7 +920,7 @@ test('Hide names keeps Return, Grades and the paper in sync on toggle and straig
   await r.waitForFunction(() => !window.__mark.state().batch.anon || !window.__mark.state().batch.anon.on, { timeout: 30000 });
   await r.goto(srv.url + 'next/#/mark/' + encodeURIComponent(old.id) + '/return');
   await r.waitForSelector('.mk-ret [data-rtone]', { timeout: 60000 });
-  const offRetBtn = await r.$eval('.mk-ret [data-rtone]', e => e.textContent.trim());
+  const offRetBtn = await r.$eval('.mk-ret [data-rtwho]', e => e.selectedOptions[0].textContent.trim());
   assert.ok(realNames.some(n => offRetBtn.includes(n)), `Return shows real name once Hide names is off (${offRetBtn})`);
   assert.deepEqual(errors, []);
   await ctx.close();

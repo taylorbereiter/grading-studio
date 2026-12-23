@@ -29,7 +29,7 @@ const inView = (area, pg) => { const P = area.getBoundingClientRect(), R = pg.wr
 export function editText(pg, m, isNew) {
   K.commitEditors();
   pg.editing = m; K.redrawAll();
-  const ta = el('textarea', 'ed', { 'aria-label': t('mark.text_box'), 'data-raw': '' }); ta.value = m.text;
+  const ta = el('textarea', 'ed', { 'aria-label': t('mark.text_box'), 'data-raw': '', dir: 'auto' }); ta.value = m.text;
   const hd = el('div', 'edh', { title: t('mark.wrap_drag') });
   const bar = el('div', 'edbar', { role: 'toolbar', 'aria-label': t('mark.text_box') });
   const grip = el('span', 'edgrip', { 'data-grip': '', title: t('mark.move_box') }); grip.textContent = t('mark.move');
@@ -41,9 +41,9 @@ export function editText(pg, m, isNew) {
   let reposition;
   const fit = () => {
     const L = textLayout(m, pg.W), s = pg.s;
-    Object.assign(ta.style, { left: m.x * s + 'px', top: m.y * s + 'px', fontSize: m.size * s + 'px', color: m.color, width: L.maxW * s + 'px' });
+    Object.assign(ta.style, { left: m.x * s + 'px', top: m.y * s + 'px', fontSize: m.size * s + 'px', color: m.color, width: L.edW * s + 'px' });
     ta.style.height = '0'; ta.style.height = Math.max(m.size * 1.3 * s, ta.scrollHeight) + 'px';
-    Object.assign(hd.style, { left: (m.x + L.maxW) * s + 'px', top: m.y * s + Math.min(ta.offsetHeight / 2, 18) + 'px' });
+    Object.assign(hd.style, { left: (m.x + L.edW) * s + 'px', top: m.y * s + Math.min(ta.offsetHeight / 2, 18) + 'px' });
     size.textContent = m.size; full.classList.toggle('on', !m.bw);
     for (const b of sws) { const on = TEXT_COLORS[b.dataset.tc] === m.color; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
     placeBar(); reposition?.();
@@ -103,7 +103,7 @@ export function openNote(pg, m, isNew) {
   K.commitEditors();
   const pop = el('div', 'pop', { role: 'dialog', 'aria-label': isNew ? t('mark.new_comment') : t('mark.comment') });
   const lbl = el('div', 'lbl'); lbl.textContent = isNew ? t('mark.new_comment') : t('mark.comment');
-  const ta = el('textarea', '', { placeholder: t('mark.comment_ph'), 'aria-label': t('mark.comment'), 'data-raw': '' }); ta.value = m.text;
+  const ta = el('textarea', '', { placeholder: t('mark.comment_ph'), 'aria-label': t('mark.comment'), 'data-raw': '', dir: 'auto' }); ta.value = m.text;
   const inkRow = el('div', 'row ncol'); const inkL = el('span', 'lbl'); inkL.textContent = t('mark.color'); inkRow.append(inkL);
   for (const [k, v] of Object.entries(NOTE_COLORS)) inkRow.append(button('nsw', { 'data-nc': k, style: 'background:' + v, 'aria-pressed': v === m.color, title: colorName(k), 'aria-label': t('mark.comment_in', { c: colorName(k) }) }));
   const rows = el('div', 'choices'); rows.append(inkRow);

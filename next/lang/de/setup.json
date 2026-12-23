@@ -322,8 +322,16 @@
   "other": "{n} Dateien bereit"
  },
  "setup.r_from": {
-  "one": "Von {n} Person, im eigenen Ordner, bereit zum Zurückgeben.",
-  "other": "Von {n} Personen, jeweils im eigenen Ordner, bereit zum Zurückgeben."
+  "one": "Für {n} Person, im eigenen Ordner.",
+  "other": "Für {n} Personen, je ein Ordner."
+ },
+ "setup.r_from_loose": {
+  "one": "Für {n} Person, alles in einem Ordner.",
+  "other": "Für {n} Personen, alles in einem Ordner."
+ },
+ "setup.r_from_nn": {
+  "one": "Für {n} Person, nummeriert, ohne Namen.",
+  "other": "Für {n} Personen, nummeriert, ohne Namen."
  },
  "setup.r_skipped": {
   "one": "{n} Person hat weder Bewertung noch Bemerkung oder Markierungen und bleibt deshalb draußen: {names}.",
@@ -368,18 +376,17 @@
  "setup.r_wrong": "Etwas ist schiefgelaufen: {why}",
  "setup.r_returned": "Zurückgegeben {when}.",
  "setup.r_exported": {
-  "one": "Exportiert {when} · {n} Datei.",
-  "other": "Exportiert {when} · {n} Dateien."
+  "one": "{n} Datei gespeichert {when}.",
+  "other": "{n} Dateien gespeichert {when}."
  },
  "setup.r_mark": "Als zurückgegeben markieren",
  "setup.r_unmark": "Als nicht zurückgegeben markieren",
  "setup.r_once": "Sobald die Lernenden sie haben, als zurückgegeben markieren.",
  "setup.r_today": "heute um {t}",
  "setup.r_on": "am {d}",
- "setup.r_options": "Optionen",
  "setup.r_keep": "Schülerordner behalten",
  "setup.r_one": "Ein PDF pro Person",
- "setup.r_one_hint": "Alle Arbeiten in einer Datei, die Rückmeldeseite zuerst. Word-Arbeiten werden auch zu Seiten. Ein bewertetes Word-Raster geht weiter als Word-Datei.",
+ "setup.r_one_hint": "Die korrigierten Arbeiten in einer Datei, die Rückmeldeseite zuerst. Word-Arbeiten werden auch zu Seiten. Ein bewertetes Word-Raster geht weiter als Word-Datei.",
  "setup.r_names": "Jede Datei nach Person und Aufgabe benennen",
  "setup.r_names_like": "Etwa „{name}“. Bewertet, wenn eine Bewertung vorhanden ist, sonst Rückmeldung.",
  "setup.r_names_off": "Dateien behalten den Namen, mit dem sie abgegeben wurden.",
@@ -397,8 +404,7 @@
  "setup.r_foot": "Ihre Originaldateien bleiben unverändert. Eine irgendwo markierte Datei geht vollständig zurück, alle Seiten in Reihenfolge. Bemerkungen stehen in einem rechten Rand.",
  "setup.r_one_title": "Eine Person nach der anderen",
  "setup.r_one_text": "Einer Person ihre korrigierte Arbeit jetzt geben, ohne auf die anderen zu warten.",
- "setup.r_one_btn": "Arbeit von {name} exportieren",
- "setup.r_one_none": "Öffnen Sie zuerst die Arbeit einer Person im Tab Korrigieren.",
+ "setup.r_one_btn": "Diese Arbeit herunterladen",
  "setup.r_one_nothing": "Auf der Arbeit von {name} ist noch nichts korrigiert. Korrigieren Sie sie, dann exportieren Sie.",
  "setup.r_one_saved": "„{name}“ gespeichert.",
  "setup.r_one_anon": "Datei für {name} gespeichert.",
@@ -406,7 +412,7 @@
   "one": "{n} Datei für diese Person in einer ZIP-Datei gespeichert.",
   "other": "{n} Dateien für diese Person in einer ZIP-Datei gespeichert."
  },
- "setup.r_sent": "exportiert {when}",
+ "setup.r_sent": "heruntergeladen {when}",
  "setup.r_more": {
   "one": "und {n} weitere",
   "other": "und {n} weitere"
