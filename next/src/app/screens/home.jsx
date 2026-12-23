@@ -10,6 +10,7 @@ import { countsForHome, focusForHome } from '../../crossings.js';
 import { openFocus, onFocus, runner } from '../focus/bus.js';
 import { usePlan } from '../plan.js';
 import { toneOf, classTone } from '../colors.js';
+import { lessonAt } from '../plan/lessons.js';
 import { Slide } from '../plan/slide.jsx';
 import { usePart } from '../parts.js';
 import { phoneView, useMatches } from '../layout.js';
@@ -22,6 +23,7 @@ import { sampleOn, enterSample } from '../sample.js';
 const hm = s => { const m = /^(\d{1,2}):(\d\d)$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
 const clock = s => { const m = /^(\d{1,2}):(\d\d)$/.exec(s || ''); return m ? date(new Date(2000, 0, 1, +m[1], +m[2]), { hour: 'numeric', minute: '2-digit' }) : ''; };
 const dayOf = s => date(new Date(s + 'T12:00:00'), { weekday: 'long' });
+const isoOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const raw = s => (s ? <span data-raw>{s}</span> : null);   // a teacher's own words, or a time or day written by the browser
 const dot = parts => parts.filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x]));
 function greeting(d) { const hr = d.getHours(); return t(hr < 12 ? 'home.morning' : hr < 18 ? 'home.afternoon' : 'home.evening'); }
@@ -51,6 +53,8 @@ function NowCard({ teach, now, plan }) {
   if (!teach) return <Card class="card pad now"><EmptyState icon="cal" title={t('home.no_timetable')} text={t('home.no_timetable_text')} action={<a class="btn" href={href('settings', 'timetable')} data-tt-go>{t('home.tt_go')}</a>} /></Card>;
   if (teach.off || !teach.rows.length) return <Card class="card pad now"><EmptyState icon="sun" title={t('home.no_classes_today')} text={typeof teach.off === 'string' ? raw(teach.off) : null} /></Card>;
   const cur = teach.rows.find(r => r.now), d = new Date(now), mins = d.getHours() * 60 + d.getMinutes();
+  // opened as the class pressed, today: one lesson can be on two classes
+  const as = (r, view) => href(...lessonAt((plan && plan.lessons.find(x => x.id === r.lesson.id)) || r.lesson, r.classId, isoOf(d), view));
   return <section class="card now" aria-label={t('home.next_class')} data-home="teach">
     {cur ? <div class="nowtop">
       <div class="cls"><ClassDot color={toneOf(cur.color)} /><b data-raw>{cur.name}</b><span class="mute">{t('home.time_range', { from: clock(cur.start), to: clock(cur.end) })}</span></div>
@@ -59,18 +63,18 @@ function NowCard({ teach, now, plan }) {
       <h2>{cur.lesson ? (raw(cur.lesson.title) || t('home.untitled_lesson')) : t('home.nothing_planned')}</h2>
       {cur.lesson && <div class="meta">{(cur.lesson.ready || cur.lesson.done) && <span class="ok"><Icon name="check" size="xs" />{t('home.ready')}</span>}
         {cur.lesson.n > 0 && <span><Icon name="slides" size="xs" />{t('home.slides', { n: cur.lesson.n })}</span>}</div>}
-      {cur.lesson && (l => l && l.slides && l.slides[0] ? <a class="first" href={href('lesson', l.id)} aria-label={t('home.open_lesson')}><Slide slide={l.slides[0]} lesson={l} plan={plan} width={340} fill /></a> : null)(plan && plan.lessons.find(x => x.id === cur.lesson.id))}
-      <div class="acts">{cur.lesson ? <>{cur.lesson.show && <a class="btn pri lg" href={href('lesson', cur.lesson.id, 'present', cur.classId)} data-now-present><Icon name="play" />{t('home.present')}</a>}<a class={'btn lg' + (cur.lesson.show ? '' : ' pri')} href={href('lesson', cur.lesson.id)}>{t('home.open_lesson')}</a>
-        <a class="btn lg" href={href('lesson', cur.lesson.id, 'edit')} data-now-edit><Icon name="pen" />{t('plan.edit_lesson')}</a></>
+      {cur.lesson && (l => l && l.slides && l.slides[0] ? <a class="first" href={as(cur)} aria-label={t('home.open_lesson')}><Slide slide={l.slides[0]} lesson={l} plan={plan} width={340} fill /></a> : null)(plan && plan.lessons.find(x => x.id === cur.lesson.id))}
+      <div class="acts">{cur.lesson ? <>{cur.lesson.show && <a class="btn pri lg" href={href('lesson', cur.lesson.id, 'present', cur.classId)} data-now-present><Icon name="play" />{t('home.present')}</a>}<a class={'btn lg' + (cur.lesson.show ? '' : ' pri')} href={as(cur)}>{t('home.open_lesson')}</a>
+        <a class="btn lg" href={as(cur, 'edit')} data-now-edit><Icon name="pen" />{t('plan.edit_lesson')}</a></>
         : <a class="btn pri lg" href={href('class', cur.classId)}>{t('home.plan_it')}</a>}</div>
     </div> : <p class="mute nowdone">{t('home.day_over')}</p>}
     <ol class="day" aria-label={t('home.today_classes')}>{teach.rows.map(r => { const l = r.lesson, what = l ? (l.show ? t('home.present') : t('home.open_lesson')) : t('home.plan_it');
       // each class goes where the current app's Teaching today row goes: presenting, its lesson, or planning it (src/today.js todayHtml)
-      const to = l ? (l.show ? href('lesson', l.id, 'present', r.classId) : href('lesson', l.id)) : href('class', r.classId);
-      const note = l && l.got ? (l.got.slide >= l.got.of ? t('home.taught') : t('home.taught_to', { n: l.got.slide, of: l.got.of })) : '';
+      const to = l ? (l.show ? href('lesson', l.id, 'present', r.classId) : as(r)) : href('class', r.classId);
+      const note = l && l.got ? (!l.got.slide || l.got.slide >= l.got.of ? t('home.taught') : t('home.taught_to', { n: l.got.slide, of: l.got.of })) : '';
       return <li class={r.now ? 'on' : hm(r.end) <= mins ? 'past' : ''} style={{ '--cc': toneOf(r.color) }}>
         <a class="p" href={to} title={what} aria-label={t('home.row_go', { cls: r.name, what })} data-teach={r.classId}><ClassDot color={toneOf(r.color)} />{raw(r.name)}</a>
-        <span class="tm"><span data-raw>{clock(r.start)}</span>{note && <span data-taught> · {note}</span>}{l && <> · <a href={href('lesson', l.id, 'edit')} aria-label={t('home.row_go', { cls: r.name, what: t('common.edit') })} data-tedit={r.classId}>{t('common.edit')}</a></>}{r.todo && <> · <a href={href('class', r.todo.classId, 'todo')} data-ttodo={r.todo.classId}>{t('home.row_todo', { n: r.todo.n })}</a></>}</span>
+        <span class="tm"><span data-raw>{clock(r.start)}</span>{note && <span data-taught> · {note}</span>}{l && <> · <a href={as(r, 'edit')} aria-label={t('home.row_go', { cls: r.name, what: t('common.edit') })} data-tedit={r.classId}>{t('common.edit')}</a></>}{r.todo && <> · <a href={href('class', r.todo.classId, 'todo')} data-ttodo={r.todo.classId}>{t('home.row_todo', { n: r.todo.n })}</a></>}</span>
         {r.att && <a class={'tatt' + (r.att.taken ? ' done' : '')} href={href('class', r.att.classId, 'people', 'attendance')} data-tatt={r.att.classId}>{attLine(r.att)}</a>}</li>; })}</ol>
   </section>;
 }
@@ -115,10 +119,10 @@ function FolderAsk({ work }) {
 function pickUp(plan, now) {
   const l = ((plan && plan.lessons) || []).filter(x => x && !x.library && now - (x.updated || 0) < 3 * 864e5).sort((a, b) => b.updated - a.updated)[0];
   if (!l) return null;
-  const d = new Date(now), today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const today = isoOf(new Date(now));
   const slot = (l.slots || []).filter(s => s.date >= today).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
   const c = slot && ((plan.setup && plan.setup.classes) || []).find(x => x.id === slot.classId);
-  return { l, sub: slot ? [c ? raw(c.name) : null, slot.date === today ? t('plan.today') : dayOf(slot.date)] : [t('plan.off_timetable')] };
+  return { l, to: href(...lessonAt(l, slot && slot.classId, slot && slot.date)), sub: slot ? [c ? raw(c.name) : null, slot.date === today ? t('plan.today') : dayOf(slot.date)] : [t('plan.off_timetable')] };
 }
 function Line({ icon, title, sub, href: to, kind, menu, id }) {
   return <li class="hl" data-kind={kind} data-id={id}><span class="hi"><Icon name={icon} /></span><span class="tx"><b>{title}</b>{sub && sub.length > 0 && <small>{sub}</small>}</span>
@@ -217,7 +221,7 @@ export default function Home({ classes }) {
       <div class="hcol">{TD && <TD.TodoCard L={{ title: t('nav.todo'), all: t('home.all_todos'), none: t('home.td_none'), add: t('home.td_add'), more: n => t('home.td_more', { n }), see: t('home.td_all'), tick_step: t('home.td_step_tick'), add_step: t('home.td_step_add') }} />}
       <section aria-labelledby="h-needs"><div class="hrow"><h2 id="h-needs">{t('home.needs_you')}</h2>{!TD && <a class="link" href={href('todo')}>{t('home.all_todos')}</a>}</div>
         <ul class="card hlist" data-home="needs">
-          {pk && <Line kind="pick" icon="slides" title={t('plan.pick_up')} sub={dot([raw(pk.l.title) || t('home.untitled_lesson'), ...pk.sub])} href={href('lesson', pk.l.id)} />}
+          {pk && <Line kind="pick" icon="slides" title={t('plan.pick_up')} sub={dot([raw(pk.l.title) || t('home.untitled_lesson'), ...pk.sub])} href={pk.to} />}
           {v.mark.map(mark)}
           {v.back.map(m => <Line kind="back" id={m.id} menu={menu(m)} icon="upload" title={t('home.hand_back', { name: m.name || t('home.student_work') })} sub={dot([raw(m.cls), t('home.all_scored', { n: m.of })])} href={m.open ? href('mark', m.id, 'return') : null} />)}
           {v.toPlan.map(p => <Line kind="plan" icon="slides" title={p.in === 0 ? t('home.plan_today', { cls: p.className }) : p.in === 1 ? t('home.plan_tomorrow', { cls: p.className }) : t('home.plan_lesson', { cls: p.className, day: dayOf(p.day) })} sub={dot([raw(clock(p.start)), raw(p.lesson) || t('home.nothing_planned')])} href={href('class', p.classId)} />)}

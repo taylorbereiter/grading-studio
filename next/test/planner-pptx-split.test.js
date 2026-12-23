@@ -205,7 +205,8 @@ test('downloadAll and downloadWeek fail closed with error toast when loadPlanPpt
         b.onResolve({ filter: /^\.\.\/plan\/lessons\.js$/ }, () => ({ path: 'st-les', namespace: 'lt' }));
         b.onLoad({ filter: /^st-les$/, namespace: 'lt' }, () => ({
           contents: `
-            export const weekDays = () => ['2026-10-05'];
+            export const shownDays = () => ['2026-10-05'];
+            export const strays = () => [];
             export const periods = p => p.setup.classes.map(c => ({ c }));
             export const lessonsOn = p => p.lessons;
             export const at = d => new Date(d);

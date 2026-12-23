@@ -13,7 +13,6 @@
  "les.classes": "Turmas",
  "les.take_off": "Tirar de {name}",
  "les.add_class": "Turma",
- "les.not_meet": "Pelo seu horário, essa turma não tem aula nesse dia. Você pode adicionar mesmo assim.",
  "les.add": "Adicionar",
  "les.plan_time_tip": "Tempo gasto planejando esta aula",
  "les.plan_min": "{n} min de planejamento",

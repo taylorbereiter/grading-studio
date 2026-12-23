@@ -15,7 +15,7 @@ import { engine } from '../../planning/engine.js';
 import { saveKv, saveLesson } from '../../planning/write.js';
 import { nameKey, plannerKv } from '../../planning/plan.js';
 import { saveFailed } from '../plan/save.js';
-import { today, at, classOf, mondayOf } from '../plan/lessons.js';
+import { today, at, classOf, nextUnitStart } from '../plan/lessons.js';
 import { normActivity } from '../../engines/activities.js';
 import { ActList, UseActivity, PARTS, KINDS, PART_LINE, KIND_LINE, mine } from '../plan/acts.jsx';
 import '../plan/lines.js';
@@ -115,7 +115,7 @@ function Units({ p, classes, sub }) {
   const ttCourses = [...new Set(tt.map(c => c.course || c.name).filter(Boolean))];
   // A unit made or changed here, in the same sheet as on the Course line and the week (app/plan/unit-edit.jsx, through PARTS.calx).
   const open = u => PART.calx().then(m => { setX(m); setEdit(u); }, e => console.error(e));
-  const newUnit = () => open(E.normUnit({ course: ttCourses[0] || '', start: mondayOf(p, today()), title: t('plan.new_unit'), weeks: Array.from({ length: 6 }, () => ({})) }));
+  const newUnit = () => open(E.normUnit({ course: ttCourses[0] || '', start: nextUnitStart(p, ttCourses[0] || ''), title: t('plan.new_unit'), weeks: Array.from({ length: 6 }, () => ({})) }));
   const add = ttCourses.length ? <Button icon="plus" onClick={newUnit} data-lib-newunit>{t('plan.new_unit')}</Button> : null;
   const sheet = edit && X && <X.UnitSheet p={p} unit={edit} courses={[...new Set([...ttCourses, ...courses])]} onClose={() => setEdit(null)} />;
   // A course's units open on the Course line of the first class that takes it; a unit of a course no class takes opens in the sheet.

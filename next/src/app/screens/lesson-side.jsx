@@ -26,7 +26,8 @@ let opener = null, cOpen = null, tOpen = null, aOpen = null;
 export function slotItems(p, l, save) {
   return [{ id: 'slot-add', label: t('les.add_slot'), icon: 'plus', onSelect: () => opener && opener(true) },
     ...(l.slots || []).map((s, i) => { const k = classOf(p, s.classId); return { id: 'unslot' + i, label: t('les.take_off', { name: (k ? k.name : '') + ', ' + day(s) }), icon: 'x',
-      onSelect: () => { const n = copy(l); n.slots.splice(i, 1); save(n); } }; }),
+      onSelect: () => { const same = x => x.classId === s.classId && x.date === s.date; save(n => { n.slots = n.slots.filter(x => !same(x)); return n; });
+        toast(t('plan.taken_off', { name: (k ? k.name : '') + ', ' + day(s) }), { undo: () => save(n => n.slots.some(same) ? null : (n.slots.splice(Math.min(i, n.slots.length), 0, s), n)) }); } }; }),
     // The lesson's name and its title slide's title kept the same (src/planner/lessons.js titlesLinked, in its More menu).
     ...(l.slides.some(s => s.layout === 'title') ? [{ id: 'tlink', label: t('les.title_linked'), checked: !l.titleApart, onSelect: () => { const n = copy(l);
       if (n.titleApart) { delete n.titleApart; n.slides.find(s => s.layout === 'title').title = n.title; } else n.titleApart = true; save(n); } }] : []),
@@ -63,7 +64,7 @@ export function SlotSheet({ p, l, save }) {
     footer={<><span class="grow" /><Button onClick={() => setOn(false)}>{t('common.cancel')}</Button><Button variant="primary" onClick={add} data-focus="slot-add">{t('les.add')}</Button></>}>
     <div class="addslot"><Select label={t('plan.class')} value={c} options={cls.map(x => ({ value: x.id, label: x.name }))} onChange={setC} data-focus="slot-class" data-raw />
       <TextInput label={t('plan.date')} type="date" value={d} onInput={setD} data-focus="slot-date" />
-      {c && d && !meets && <p class="mute" role="status" data-focus="slot-warn">{t('les.not_meet')}</p>}</div>
+      {c && d && !meets && <p class="mute" role="status" data-focus="slot-warn">{t('plan.not_meet')}</p>}</div>
   </Sheet>;
 }
 
@@ -105,13 +106,13 @@ export function Taught({ p, l, save }) {
   const ts = l.taught || [];
   if (!ts.length) return null;
   const who = whoOf(p);
-  const where = x => x.slide >= x.of ? t('rev.finished', { n: x.of }) : t('rev.got_slide', { slide: x.slide, of: x.of });
+  const where = x => !x.slide ? '' : x.slide >= x.of ? t('rev.finished', { n: x.of }) : t('rev.got_slide', { slide: x.slide, of: x.of });
   const del = i => { const n = copy(l), [x] = n.taught.splice(i, 1); if (!n.taught.length) delete n.taught; save(n);
     // Undo puts back only that note, onto the lesson as it is then.
     toast(t('rev.removed'), { undo: () => save(m => { const ts = m.taught || []; if (ts.some(y => JSON.stringify(y) === JSON.stringify(x))) return null; ts.splice(Math.min(i, ts.length), 0, x); m.taught = ts; return m; }) }); };
   return <section class="taught" data-taught><h2 class="sub">{t('rev.taught')}</h2>
     <p class="mute">{t('rev.taught_about')}</p>
-    {<ul class="tglist">{ts.map((x, i) => <li data-tg={i}><b data-raw>{who(x)}</b><span>{where(x)}{x.agenda ? ' · ' + t('rev.agenda', { a: x.agenda[0], b: x.agenda[1] }) : ''}</span>
+    {<ul class="tglist">{ts.map((x, i) => <li data-tg={i}><b data-raw>{who(x)}</b><span>{where(x)}{x.agenda ? (x.slide ? ' · ' : '') + t('rev.agenda', { a: x.agenda[0], b: x.agenda[1] }) : ''}</span>
       {x.note && <span class="mute" data-raw>{x.note}</span>}
       <Menu label={t('rev.note_menu', { who: who(x) })} trigger={q => <IconButton icon="dots" size="sm" label={t('rev.note_menu', { who: who(x) })} {...q} />} items={[{ id: 'tedit', label: t('common.edit'), icon: 'pen', onSelect: () => tOpen && tOpen({ edit: x }) }, { id: 'tdel', label: t('common.remove'), icon: 'trash', onSelect: () => del(i) }]} /></li>)}</ul>}
   </section>;
@@ -132,15 +133,16 @@ function TaughtSheet({ p, l, pre, who, save, onClose }) {
   const h0 = had(slots[at0]), [sl, setSl] = useState(String(h0 ? h0.slide : n)), [note, setNote] = useState(h0 ? h0.note || '' : '');
   const pick = v => { const i = +v, h = had(slots[i]); setAt(i); if (h) { setSl(String(h.slide)); setNote(h.note || ''); } };
   const keep = () => {
-    const s = slots[at0], o = had(s), x = { classId: s.classId, date: s.date, slide: Math.max(1, Math.min(n, +sl || n)), of: n, note: note.replace(/\s+/g, ' ').trim().slice(0, 300), at: Date.now() };
+    const s = slots[at0], o = had(s), x = { classId: s.classId, date: s.date, slide: Math.max(0, Math.min(n, +sl)), of: n, note: note.replace(/\s+/g, ' ').trim().slice(0, 300), at: Date.now() };
     if (o && o.agenda) x.agenda = o.agenda;
-    const c = copy(l); c.taught = [...(c.taught || []).filter(y => !(y.classId === s.classId && y.date === s.date) && !(pre.edit && y.classId === pre.edit.classId && y.date === pre.edit.date)), x].sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at);
+    const c = copy(l); c.taught = [...(c.taught || []).filter(y => !(y.classId === s.classId && y.date === s.date) && !(pre.edit && y.classId === pre.edit.classId && y.date === pre.edit.date)), ...(x.slide || x.note ? [x] : [])].sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at);   // neither place nor note: no record
+    if (!c.taught.length) delete c.taught;
     save(c); toast(t('rev.noted')); onClose();
   };
   return <Sheet open title={t('rev.where_title')} icon={<Icon name="check" />} onClose={onClose}
     footer={<><span class="grow" /><Button onClick={onClose}>{t('rev.not_now')}</Button><Button variant="primary" onClick={keep} data-focus="taught-save">{t('common.save')}</Button></>}>
     <div class="addslot">{slots.length > 1 ? <Select label={t('plan.class')} value={String(at0)} options={slots.map((s, i) => ({ value: String(i), label: who(s) }))} onChange={pick} data-focus="taught-class" data-raw /> : <p data-raw>{who(slots[0])}</p>}
-      <Select label={t('rev.got_to')} value={sl} options={l.slides.map((s, i) => ({ value: String(i + 1), label: (i === n - 1 ? t('rev.slide_end', { n: i + 1 }) : t('plan.slide_n', { n: i + 1 })) + (s.title ? ' · ' + String(s.title).replace(/<[^>]*>/g, '').slice(0, 60) : '') }))} onChange={setSl} data-focus="taught-slide" />
+      <Select label={t('rev.got_to')} value={sl} options={[...(sl === '0' ? [{ value: '0', label: t('plan.got_to_ask') }] : []), ...l.slides.map((s, i) => ({ value: String(i + 1), label: (i === n - 1 ? t('rev.slide_end', { n: i + 1 }) : t('plan.slide_n', { n: i + 1 })) + (s.title ? ' · ' + String(s.title).replace(/<[^>]*>/g, '').slice(0, 60) : '') }))]} onChange={setSl} data-focus="taught-slide" />
       <TextInput label={t('rev.next_time')} hint={t('rev.next_hint')} value={note} onInput={setNote} maxLength={200} data-focus="taught-note" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); keep(); } }} /></div>
   </Sheet>;
 }
@@ -220,24 +222,47 @@ export const otherWindow = () => t('rev.other_window');
 
 // What happened in class, kept on the class's place in "taught" as the current Planner's After class note keeps it
 // (src/planner/present.js taughtDlg). On a phone the lesson is never written, as today (src/phone.js phAfter): the note waits in gsp.taughtIn.
+// The note is saved as it is typed. A note alone says nothing about where the class got to: the place is the one Present reached (far),
+// or 0, not known, and the picker asks. A lesson on more than one class or day says whose note this is, and changes to another here.
 const sameSlot = (x, s) => x.classId === s.classId && x.date === s.date;
-export function AfterClass({ l, slot, onSave }) {
-  const had = (l.taught || []).find(x => sameSlot(x, slot));
-  const shown = () => latestTaught(l, slot, had)?.note || '';
-  const [v, setV] = useState(shown);
-  useEffect(() => { setV(shown()); }, [l.id, slot.classId, slot.date, had && had.at]);
+export function AfterClass({ p, l, slot, onSave, far, onSlot }) {
+  const hadOf = x => (x.taught || []).find(y => sameSlot(y, slot)), had = hadOf(l), current = latestTaught(l, slot, had), of = l.slides.length;
+  const shown = () => latestTaught(l, slot, hadOf(l))?.note || '';
+  const [v, setV] = useState(shown), [, again] = useState(0), job = useRef(null), waits = useRef(false);
+  const farthest = far && far.slot && sameSlot(far.slot, slot) ? Math.min(far.slide, of) : 0;
   const put = (slide, note) => {
-    const of = l.slides.length;
-    if (waitsForComputer(l)) { try { saveTaughtNote(l, slot, slide, note); toast(t('plan.note_waits')); } catch (e) { saveFailed(e); } return; }
-    const n = copy(l), t0 = had ? { ...had, slide, of, note, at: Date.now() } : { classId: slot.classId, date: slot.date, slide, of, note, at: Date.now() };
-    n.taught = [...(n.taught || []).filter(x => !sameSlot(x, slot)), t0];
-    onSave(n);
+    if (waitsForComputer(l)) {
+      const was = latestTaught(l, slot, had); if (slide == null && (was?.note || '') === note) return;
+      try { saveTaughtNote(l, slot, slide ?? (was ? was.slide : farthest), note); waits.current = true; again(k => k + 1); } catch (e) { saveFailed(e); }
+      return;
+    }
+    onSave(b => {
+      const n = b.id === l.id ? b : copy(l), mine = hadOf(n), was = latestTaught(n, slot, mine); if (slide == null && (was?.note || '') === note) return null;
+      const x = { classId: slot.classId, date: slot.date, ...mine, slide: slide ?? (was ? was.slide : farthest), of: slide == null && mine ? mine.of : n.slides.length, note, at: Date.now() };
+      n.taught = [...(n.taught || []).filter(y => !sameSlot(y, slot)), ...(x.slide || note ? [x] : [])];   // an emptied note with no place is no record
+      if (!n.taught.length) delete n.taught;
+      return n;
+    });
   };
-  const keep = () => { if (shown() !== v.trim()) put(latestTaught(l, slot, had)?.slide || of, v.trim()); };
-  const reached = v2 => put(Math.max(1, Math.min(of, +v2 || of)), waitsForComputer(l) ? shown() : v.trim());
-  const of = l.slides.length, current = latestTaught(l, slot, had);
-  return <section class="after"><TextBox label={t('plan.after_class')} hint={t('plan.after_class_hint')} value={v} onInput={setV} onBlur={keep} rows={3} />
-    <Select label={t('plan.got_to_label')} value={current ? String(Math.min(current.slide, of)) : ''} data-focus="got-to"
-      options={[...(current ? [] : [{ value: '', label: t('plan.got_to_none') }]), ...l.slides.map((x, i) => ({ value: String(i + 1), label: i + 1 === of ? t('plan.got_to_last', { n: i + 1 }) : t('plan.slide_n', { n: i + 1 }) }))]}
-      onChange={reached} /></section>;
+  const flush = () => { const j = job.current; if (!j) return; clearTimeout(j.t); job.current = null; j.save(); };
+  // The page is going: a lesson's own save may not finish, so the note also waits where a phone's does (planning/taught-in.js), and is
+  // put on the lesson the next time the app opens unless the save did.
+  const leave = () => { const j = job.current; flush(); if (j) try { j.wait(); } catch (e) { console.error(e); } };
+  const type = s => { setV(s); if (job.current) clearTimeout(job.current.t);
+    job.current = { save: () => put(null, s.trim()), wait: () => { if (!waitsForComputer(l)) saveTaughtNote(l, slot, current ? current.slide : farthest, s); }, t: setTimeout(flush, 600) }; };
+  const said = () => { if (waits.current) { waits.current = false; toast(t('plan.note_waits')); } };
+  // Another class's note, once this one's last words are saved.
+  useEffect(() => { setV(shown()); return flush; }, [l.id, slot.classId, slot.date]);
+  // Changed somewhere else (Undo, another window): shown, unless she is typing.
+  useEffect(() => { if (!job.current && shown() !== v.trim()) setV(shown()); }, [had && had.at]);
+  useEffect(() => { const hide = () => document.hidden && flush(); document.addEventListener('visibilitychange', hide); addEventListener('pagehide', leave); return () => { document.removeEventListener('visibilitychange', hide); removeEventListener('pagehide', leave); }; }, []);
+  const reached = x => { if (!+x) return; if (job.current) clearTimeout(job.current.t); job.current = null; put(Math.min(of, +x), v.trim()); said(); };
+  const now = today(), days = (l.slots || []).filter(s => !(s.date > now)).sort((a, b) => a.date.localeCompare(b.date)), key = s => s.classId + '|' + s.date, who = s => [classOf(p, s.classId)?.name, day(s)].filter(Boolean).join(' · ');
+  const ask = !!current && !current.slide && !!current.note, many = days.length > 1;
+  return <section class="after"><h2 class="sub">{t('plan.after_class')}{!many && <> · <span data-raw>{who(slot)}</span></>}</h2>
+    {many && <Select label={t('plan.class')} value={key(slot)} options={days.map(s => ({ value: key(s), label: who(s) }))} onChange={k => { flush(); onSlot(days.find(s => key(s) === k)); }} data-focus="after-slot" data-raw />}
+    <div class={ask ? 'ask' : ''}><Select label={t('plan.got_to_label')} value={current && current.slide ? String(Math.min(current.slide, of)) : ''} data-focus="got-to"
+      options={[...(current && current.slide ? [] : [{ value: '', label: t(ask ? 'plan.got_to_ask' : 'plan.got_to_none') }]), ...l.slides.map((x, i) => ({ value: String(i + 1), label: i + 1 === of ? t('plan.got_to_last', { n: i + 1 }) : t('plan.slide_n', { n: i + 1 }) }))]}
+      onChange={reached} /></div>
+    <TextBox label={t('plan.after_class_hint')} value={v} onInput={type} onBlur={() => { flush(); said(); }} rows={3} /></section>;
 }

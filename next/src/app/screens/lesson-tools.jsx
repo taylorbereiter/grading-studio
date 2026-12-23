@@ -23,7 +23,7 @@ import { engine, loadPlanPptx } from '../../planning/engine.js';
 import * as T from '../../engines/plantools.js';
 import { saveLesson, saveVersion, saveLessonFile, dropLessonFile } from '../../planning/write.js';
 import { lessonBlob } from '../../planning/plan.js';
-import { periods, lessonsOn, weekDays, at, classOf } from '../plan/lessons.js';
+import { periods, strays, lessonsOn, shownDays, at, classOf } from '../plan/lessons.js';
 import { isExample } from '../plan/examples.js';
 import { assistant } from '../../services/assistant.js';
 import { saveFailed } from '../plan/save.js';
@@ -282,7 +282,7 @@ export async function downloadWeek(p, mon) {
   const all = {}; let n = 0;
   toast(t('tool.week_getting'), { ms: 4000 });
   try {
-    for (const d of weekDays(p, mon)) for (const { c } of periods(p, d)) for (const l of lessonsOn(p, c.id, d)) {
+    for (const d of shownDays(p, mon)) for (const { c } of [...periods(p, d), ...strays(p, d)]) for (const l of lessonsOn(p, c.id, d)) {
       const dir = safeName(date(at(d), { weekday: 'short', month: 'numeric', day: 'numeric' }).replace(/\//g, '-') + ' · ' + c.name + ' · ' + (l.title || '') + (l.variantOf || l.variant ? ' (' + varName(l) + ')' : ''));
       Object.assign(all, await lessonEntries(p, l, dir)); n++;
     }

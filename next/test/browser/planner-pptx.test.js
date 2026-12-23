@@ -510,7 +510,7 @@ test('stalled planpptx: pop-out class window shows slide within cap in pending l
     await p2.goto(srv.url + 'next/#/lesson/les-tpl/present', { waitUntil: 'domcontentloaded' });
     await p2.waitForSelector('.present .ls-slide', { timeout: 3000 });
 
-    const popP = new Promise(res => ctx.once('targetcreated', async t => { res(await t.page()); }));
+    const popP = new Promise(res => ctx.on('targetcreated', async t => { if (t.type() === 'page') res(await t.page()); }));   // the service worker starting is a target too, and no page
     await p2.click('[data-pb="out"]');
     const pop = await popP;
     const tOpen = Date.now();

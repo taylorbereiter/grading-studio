@@ -254,7 +254,7 @@ test('a lesson just made from a class page or the calendar opens in the editor, 
   const p = await fresh(1366);
   await K.open(p, 'class/c1');
   await p.click('main [data-plan="A1|2026-11-02"]');
-  await p.waitForFunction(() => /^#\/lesson\/[^/]+\/edit$/.test(location.hash) && !/\/L\d\//.test(location.hash), { timeout: 10000 });
+  await p.waitForFunction(() => /^#\/lesson\/(?!L\d\/)[^/]+\/edit\/A1\/2026-11-02$/.test(location.hash), { timeout: 10000 });
   await p.waitForSelector(ON + ' .ls-ed[data-k="title"][role="button"]', { timeout: 10000 });
   await K.open(p, 'calendar/class');
   await p.click('main [data-plan="A2|2026-10-28"]');

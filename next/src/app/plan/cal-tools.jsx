@@ -16,7 +16,7 @@ import { go } from '../router.js';
 import { engine } from '../../planning/engine.js';
 import { nameKey } from '../../planning/plan.js';
 import { saveLesson, saveLessonFile } from '../../planning/write.js';
-import { periods, lessonsOn, weekDays, at, classOf, newLesson } from './lessons.js';
+import { periods, lessonsOn, weekDays, at, classOf, newLesson, agendaDay, lessonAt } from './lessons.js';
 import { ACTIVITIES, actSlide } from '../../engines/activities.js';
 import { assistant } from '../../services/assistant.js';
 import { saveFailed } from './save.js';
@@ -35,7 +35,7 @@ async function copyOnto(p, l, classId, d) {
   const E = engine(p), j = copy(l);
   for (const k of ['_file', '_mod', '_sync', 'pending', 'taught', 'ready', 'final', 'finals', 'variantOf', 'variant']) delete j[k];
   j.id = E.lid(); j.slots = [{ classId, date: d }, ...E.partnerSlots(classId, d)]; j.created = j.updated = Date.now(); j.status = ''; j.claudeNote = '';
-  j.slides = j.slides.map(s => ({ ...s, id: E.lid() }));
+  j.slides = agendaDay(j.slides, (l.slots || []).map(s => s.date), d).map(s => ({ ...s, id: E.lid() }));
   j.files = (l.files || []).filter(f => String(f.id).startsWith('gsex:') || f.kind === 'doc').map(f => ({ ...f }));
   return saveLesson(E.normLesson(j));
 }
@@ -56,7 +56,7 @@ export function UseLesson({ p, c, d, onClose }) {
       let n;
       if (asCopy) n = await copyOnto(p, l, c.id, d);
       else { n = copy(l); delete n._file; delete n._mod; n.slots = [...(n.slots || []), { classId: c.id, date: d }]; n = await saveLesson(n); }
-      toast(asCopy ? t('more.used_copy', { title: l.title || t('plan.untitled') }) : t('more.used_on', { title: l.title || t('plan.untitled') })); onClose(); go('lesson', n.id);
+      toast(asCopy ? t('more.used_copy', { title: l.title || t('plan.untitled') }) : t('more.used_on', { title: l.title || t('plan.untitled') })); onClose(); go(...lessonAt(n, c.id, d));
     } catch (e) { saveFailed(e); } finally { setBusy(false); }
   };
   const Rows = ({ list, asCopy }) => <ul class="list">{list.map(l => <li><button type="button" class="lrow" disabled={busy} onClick={() => pick(l, asCopy)} data-use={l.id}>
@@ -80,7 +80,7 @@ export function FromLibrary({ p, c, d, onClose }) {
     try {
       const l = await newLesson(p, c.id, d), n = copy(l); n.title = a.name; n.slides[0].title = a.name;
       n.slides = n.slides.filter(x => x.layout === 'title' || x.layout === 'agenda'); n.slides.push(actSlide(a));
-      await saveLesson(n); toast(t('more.started_with', { name: a.name })); onClose(); go('lesson', n.id, 'edit');
+      await saveLesson(n); toast(t('more.started_with', { name: a.name })); onClose(); go(...lessonAt(n, c.id, d, 'edit'));
     } catch (e) { saveFailed(e); } finally { setBusy(false); }
   };
   return <Sheet open title={t('more.from_library_on', { name: c.name, day: day(d) })} icon={<Icon name="spark" />} onClose={onClose}>
@@ -109,7 +109,7 @@ export async function weekBrief(p, mon, rows, extra) {
     const c2 = (await E.lessonContext(stub)).split(/\n(?=## )/).filter(x => !x.trim().startsWith('## Activities')).join('\n').trim();
     const last = lastFor(p, r.c, mon);
     ctx += '\n### ' + r.c.name + ', ' + date(at(r.d), { weekday: 'long', month: 'long', day: 'numeric' }) + ' (file: ' + fileFor(r) + ')\n' + c2.replace(/^## /gm, '#### ') + '\n' +
-      (last ? 'Last lesson taught to this class: "' + (last.l.title || '') + '"' + (last.x.of ? ', got to slide ' + (last.x.slide || 0) + ' of ' + last.x.of : '') + (last.x.note ? '. My note: ' + last.x.note : '') + '\n' : '');
+      (last ? 'Last lesson taught to this class: "' + (last.l.title || '') + '"' + (last.x.of && last.x.slide ? ', got to slide ' + last.x.slide + ' of ' + last.x.of : '') + (last.x.note ? '. My note: ' + last.x.note : '') + '\n' : '');
   }
   const acts = (p.activities || []).filter(a => a && a.name).slice(0, 25);
   return 'Here is my week from my Planner. Everything you need is in this message. Don\'t look for, open or ask for any folder or file on my computer.\n\n' +

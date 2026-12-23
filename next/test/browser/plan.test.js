@@ -69,8 +69,8 @@ test('a lesson planned in the new app is one the current Planner opens as its ow
   const p = await fresh();
   await open(p, 'class/c1');
   await p.click('main [data-plan="A1|2026-11-02"]');
-  // a lesson just made opens in the editor (it opened on the Lesson view before the Edit lesson change)
-  await p.waitForFunction(() => /^#\/lesson\/[^/]+\/edit$/.test(location.hash) && !/L\d\/edit$/.test(location.hash), { timeout: 10000 });
+  // a lesson just made opens in the editor, as the class pressed (it goes to the section beside it too; it opened on the Lesson view before the Edit lesson change)
+  await p.waitForFunction(() => /^#\/lesson\/(?!L\d\/)[^/]+\/edit\/A1\/2026-11-02$/.test(location.hash), { timeout: 10000 });
   const id = await p.evaluate(() => location.hash.split('/')[2]);
   const mine = await lessonInDb(p, id);
   assert.ok(mine, 'the lesson is saved');
@@ -320,7 +320,7 @@ test('Settings > Timetable: a class renamed and recoloured, a meeting and a day 
   await (await dayOff.$(':scope > div:last-child button')).click();
   const rows = await dayOff.$$('.drow');
   const inputs = await rows[1].$$('input');
-  await inputs[0].type('12252026'); await inputs[1].type('Winter break');
+  await inputs[0].type('12252026'); await inputs[2].type('Winter break');
   // A made-up school template: only the two layouts the slides go in
   const fflate = require('fflate'), L = n => fflate.strToU8('<p:sldLayout><p:cSld name="' + n + '"></p:cSld></p:sldLayout>');
   const tpl = path.join(require('os').tmpdir(), 'gs-plan-tpl-' + process.pid + '.pptx');

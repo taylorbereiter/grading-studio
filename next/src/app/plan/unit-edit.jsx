@@ -11,7 +11,7 @@ import { t, date } from '../../i18n/t.js';
 import { engine } from '../../planning/engine.js';
 import { saveKv, dropLessonFile } from '../../planning/write.js';
 import { saveFailed } from './save.js';
-import { at, plus } from './lessons.js';
+import { at, plus, nextUnitStart } from './lessons.js';
 import './lines.js';
 import './cal-lines.js';
 
@@ -73,6 +73,10 @@ export function UnitSheet({ p, unit, courses, onClose }) {
     setPaste(null);
   };
   const mon = s => date(at(s), { day: 'numeric', month: 'short' });
+  // Another unit of the course is under way in the week this one starts: the weeks show that one until it ends, so it is said.
+  const start = E.normUnit({ start: u.start }).start, over = (p.units || []).find(x => x && x.start && x.id !== unit.id && x.course === u.course && x.start <= start && start <= E.unitEnd(x));
+  // A new unit still on the start it was given moves to the other course's next free week with it.
+  const course = v => set({ course: v, ...(isNew && start === nextUnitStart(p, u.course) ? { start: nextUnitStart(p, v) } : {}) });
   // One week fewer; when the last week has writing in it, it can be had back (src/planner/units.js asks first).
   const fewer = () => { const last = u.weeks[u.weeks.length - 1], was = u; set({ weeks: u.weeks.slice(0, -1) }); if (writing(last)) toast(t('cal.week_off', { n: u.weeks.length }), { undo: () => setU(was) }); };
   return <Sheet open wide title={isNew ? t('plan.new_unit') : t('plan.edit_unit')} icon={<Icon name="cal" />} onClose={close}
@@ -84,8 +88,9 @@ export function UnitSheet({ p, unit, courses, onClose }) {
     <div class="unitedit">
       <TextInput label={t('plan.unit_name')} value={u.title} onInput={v => set({ title: v })} data-focus="unit-name" />
       <div class="row">
-        <Select label={t('plan.course')} value={u.course} options={courses.map(c => ({ value: c, label: c }))} onChange={v => set({ course: v })} data-raw />
-        <Select label={t('plan.unit_starts')} value={E.normUnit({ start: u.start }).start} options={mondays(p, E, E.normUnit({ start: u.start }).start)} onChange={v => set({ start: v })} data-unit-start />
+        <Select label={t('plan.course')} value={u.course} options={courses.map(c => ({ value: c, label: c }))} onChange={course} data-raw />
+        <Select label={t('plan.unit_starts')} value={start} options={mondays(p, E, start)} onChange={v => set({ start: v })}
+          hint={over ? t('plan.unit_overlap', { title: over.title, day: mon(plus(E.unitEnd(over), 4)) }) : undefined} data-unit-start />
         <Field label={t('plan.unit_weeks')}><span class="step"><IconButton icon="minus" label={t('plan.week_fewer')} disabled={u.weeks.length <= 1} onClick={() => fewer()} data-week-fewer />
           <b class="num">{u.weeks.length}</b><IconButton icon="plus" label={t('plan.week_more')} onClick={() => set({ weeks: [...u.weeks, { focus: '', notes: '', standards: '' }] })} /></span></Field>
       </div>

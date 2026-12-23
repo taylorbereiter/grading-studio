@@ -37,7 +37,7 @@ test('E2-075 E2-082 E2-019 E2-074 E2-029: the card menu by right-click or from t
   await h.open(p, 'calendar/class');
   // delete, then undo
   await cardMenu(p, 'L5');
-  assert.deepEqual(await p.$$eval('.pop [role="menuitem"]', b => b.map(x => x.querySelector('b').textContent)), ['Present', 'Edit lesson', 'Download slides', 'Copy to another class or day…', 'Add the class page link…', 'Comment for your assistant on this lesson…', 'Add this lesson to your assistant\'s box', 'Delete lesson']);
+  assert.deepEqual(await p.$$eval('.pop [role="menuitem"]', b => b.map(x => x.querySelector('b').textContent)), ['Present', 'Edit lesson', 'Move to another day…', 'Download slides', 'Copy to another class or day…', 'Add the class page link…', 'Comment for your assistant on this lesson…', 'Add this lesson to your assistant\'s box', 'Delete lesson']);
   await menuItem(p, 'Delete lesson');
   await until(p, () => !document.querySelector('a[data-lesson="L5"]'));
   assert.equal(await h.lessonInDb(p, 'L5'), null, 'deleted');
