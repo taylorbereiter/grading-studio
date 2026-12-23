@@ -261,7 +261,7 @@ function saveNow(leaving) {
   const l = pg.marks(), was = m.text, i = l.indexOf(m);
   m.text = a.note ? text.trim() : text;
   if (!text) l.splice(i, i < 0 ? 0 : 1); else if (i < 0) l.push(m);
-  if (a.note) box.closest('.pop').dataset.kept = 1;
+  (a.note ? box.closest('.pop') : box).dataset.kept = 1;
   try { return K.saveNow(leaving); } finally { m.text = was; if (!text) { if (i >= 0) l.splice(i, 0, m); } else if (i < 0) l.splice(l.indexOf(m), 1); }
 }
 // Someone typing without a pause is saved every two seconds, not only when she stops.

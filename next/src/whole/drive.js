@@ -179,13 +179,14 @@ async function once(choice, check) {
     rows = plan.rows; tomb = plan.tomb;
     // Here each keeps its own version, and in Drive the other's, so every device goes on as it was. A question about a setting holds
     // the whole assignment, and so does one about a student while the rubric or the files differ too: a score never goes up under
-    // rows it wasn't given on.
+    // rows it wasn't given on. This device's own copy counts as well: rows changed only on the other device would move its scores onto
+    // the new ones before she has answered. A download being forgotten is not held, or its papers would stay with a note refusing their saves.
     asks = [...left.lib, ...left.work];
     if (asks.length) S.questions = { email: G.email, asks };
-    for (const q of left.lib) { cards[q.id] = q.there; if (q.part && q.batchId) held.set(q.batchId, got.work[q.batchId]); }
+    for (const q of left.lib) { cards[q.id] = q.there; if (q.part && q.batchId && !tomb[q.batchId]) held.set(q.batchId, got.work[q.batchId]); }
     for (const q of left.work) {
       const row = rows.find(r => r.id === q.id);
-      if (q.part || paperShape(row.work) !== paperShape(got.work[q.id])) held.set(q.id, got.work[q.id]);
+      if (q.part || [row.work, before[q.id]].some(w => paperShape(w) !== paperShape(got.work[q.id]))) held.set(q.id, got.work[q.id]);
       else (students[q.id] ||= []).push(q.key);
     }
     // Only a confirmed local commit can advance the checked revision.

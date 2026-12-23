@@ -147,7 +147,8 @@ function listen(link, ui, enabled, events) {
         const b = active();
         msg = queue[b ? queue.findIndex(m => ui.ready(b, [m.student])) : 0];
         if (!msg) break;
-        if (!b || b.id !== msg.batch || !b.students.some(s => s.key === msg.student)) { done(); continue; }
+        // Partners share one grade: one of them alone would be overwritten by the other's older one, so Drive brings them together.
+        if (!b || b.id !== msg.batch || !b.students.some(s => s.key === msg.student) || b.groups?.some(g => g.k.includes(msg.student))) { done(); continue; }
         let record;
         const applied = await receiveWork(b, prev => {
           if (stopped || b !== active() || paperShape(prev) !== msg.shape) return;

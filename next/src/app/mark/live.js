@@ -39,11 +39,13 @@ export function editing() {
     document.activeElement?.isContentEditable || typing();
 }
 const openKey = () => { const s = state(); return s.batch?.students[s.cur]?.key; };
+// Partners share one grade, and the next key on either is copied to the other (groupSync), so a box in use covers them all.
+const atOpen = keys => { const k = openKey(), g = state().batch?.groups?.find(g => g.k.includes(k)); return keys.some(x => x === k || g?.k.includes(x)); };
 // keys: the students a change is about, when it is about nothing else.
 export function ready(b, keys) {
   return b && b === state().batch && b.revs && !b.reopening && !b.behind && !b.bad &&
     saveLabel() === 'saved' && savedStamp(b.id) === b.seen &&
-    !(keys && !keys.includes(openKey()) ? held() : editing());
+    !(keys && !atOpen(keys) ? held() : editing());
 }
 // No polling while the teacher has a box open. The editor, keyboard
 // and canvas can all finish on the same event, so check after handlers.

@@ -571,6 +571,24 @@ test('leaving with a delayed save keeps both sync and an immediate reopen behind
   assert.deepEqual(await gradeOnScreen(a), [true, 'Last change before leaving']);
 });
 
+test('partners who share one grade: typing about one never writes over the score just given to the other', { timeout: 90000 }, async t => {
+  const { a, b, D } = await direct(t);
+  await a.evaluate(([one, two]) => { const s = __mark.state(); s.batch.groups = [{ k: [two, one], p: { [one]: one + '/Draft.pdf', [two]: two + '/Draft.pdf' } }]; s.saveSoon(); }, keys);
+  await until(() => D.file().work[id].groups?.length, 'the group is in Drive');
+  for (const p of [a, b]) { await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForSelector('.hello'); await syncHere(p, D); await reopen(p); await p.waitForFunction(() => __mark.state().batch.groups?.length === 1); }
+  const grade = (p, i) => p.evaluate(i => { const g = __mark.state().batch.students[i].grade; return [g.rubric[0] ?? null, g.rubric[1] ?? null, g.comment || ''].join(); }, i);
+  await b.evaluate(() => document.querySelector('.mk-row[data-st="1"]').click());
+  await b.waitForFunction(() => __mark.ready && __mark.state().cur === 1 && __mark.state().pages[0]?.bmp);
+  await a.focus('.mk-cmt'); await a.keyboard.type('Good'); await a.evaluate(() => __mark.saved());
+  await pause(2500);   // the caret stays in the box, past the pause that counts as typing
+  await b.evaluate(() => { document.querySelector('.mk-crit[data-row="0"] [data-v="4"]').click(); document.querySelector('.mk-crit[data-row="1"] [data-v="3"]').click(); });
+  await pause(700);   // the phone's record is here directly, before Drive has it
+  await a.keyboard.type(' work'); await a.evaluate(() => __mark.saved());
+  const both = async p => [await grade(p, 0), await grade(p, 1)].every(g => g === '4,3,Good work');
+  await a.evaluate(() => document.activeElement.blur());
+  await until(async () => await both(a) && await both(b), 'both partners have the scores and the comment on both devices', 45000);
+});
+
 test('a direct receipt queued on the save lock cannot update a detached batch', async t => {
   const { a, b, D } = await direct(t);
   await lockSave(a);

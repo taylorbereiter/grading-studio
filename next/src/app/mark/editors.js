@@ -91,6 +91,7 @@ export function editText(pg, m, isNew) {
     if (!m.text) { const a = pg.marks(), i = a.indexOf(m); if (i >= 0) a.splice(i, 1); if (isNew) st.undoStack.pop(); if (st.selected && st.selected.mark === m) use({ selected: null }); }
     else if (st.pages.includes(pg)) use({ selected: { page: pg, mark: m, fresh: true } });   // it keeps its handles; until she clicks it, keys and swatches leave it alone
     if (same) K.redrawAll(); else K.changed(pg);   // opened and closed as it was: nothing to save, and Redo stays
+    if (same && ta.dataset.kept) st.saveSoon();   // a save while it was open took other words (marking.js saveNow): the last one is how it ends
     st.renderTools();
   } };
   use({ activeEditor: me });

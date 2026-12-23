@@ -111,6 +111,44 @@ test('the rubric itself changed on both devices holds that assignment, and its s
   assert.deepEqual([(await T.grade(b, 1))[0], (await T.grade(b, 2))[0]], [3, 1]);
 });
 
+test('the rubric changed on one device while the other scored: the question stays until it is answered, with every score as it was given', { timeout: 90000 }, async t => {
+  const { a, b, D } = await pair(t);
+  for (const p of [a, b]) await T.observe(p);
+  const home = async p => { await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForSelector('.hello'); };
+  const names = l => a.evaluate(l => { const s = __mark.state(); s.setup.criteria.splice(0, 99, ...l); s.saveSoon(); }, l), rows = () => D.file().work[T.id].setup.criteria.join();
+  await home(b);
+  await names(['Ideas', 'Evidence', 'Style']);
+  await until(() => rows() === 'Ideas,Evidence,Style', 'the rubric is in Drive');
+  await T.sync(b); await until(async () => (await T.stored(b)).setup.criteria.join() === 'Ideas,Evidence,Style', 'and on the phone');
+  await T.go(b);
+  await b.setOfflineMode(true);
+  for (const [row, v] of [4, 1, 3].entries()) await T.score(b, v, row);
+  await b.evaluate(() => __mark.saved());
+  await home(b);
+  await names(['Ideas', 'Sources', 'Grammar', 'Style']);
+  await until(() => rows() === 'Ideas,Sources,Grammar,Style', 'the laptop’s new rubric is in Drive');
+  await b.setOfflineMode(false);
+  const same = async say => { const w = await T.stored(b); assert.deepEqual([w.setup.criteria.join(), w.s[keys[0]].g.rubric.slice(0, 3).join()], ['Ideas,Evidence,Style', '4,1,3'], say); };
+  await until(async () => { await T.sync(b); return T.asks(b); }, 'the phone asks');
+  await same('nothing moved while it asks');
+  for (let i = 0; i < 2; i++) { await T.sync(b); assert.ok(await T.asks(b), 'the question is still there'); await same('and so is every score'); }
+  assert.equal(onDrive(D)?.g?.rubric?.[0] ?? null, null, 'and none has gone up under other rows');
+});
+
+test('words added to a text box and taken out again, with a save in between, are not left in the saved copy', { timeout: 60000 }, async t => {
+  const D = T.fakeDrive(), a = await device(t, D);
+  const box = async () => { const [x, y] = await a.evaluate(() => { const r = __mark.state().pages[0].canvas.getBoundingClientRect(); return [r.left + 96, r.top + 206]; }); await a.click('.mk-tools [data-tool="text"]'); await a.mouse.click(x, y); await a.waitForFunction(() => __mark.state().activeEditor); };
+  const text = () => onDrive(D)?.f?.[paths[0]]?.[0]?.map(m => m.text).join('|');
+  await box(); await a.keyboard.type('Why this one'); await a.keyboard.press('Escape');
+  await until(() => text() === 'Why this one', 'the box is saved');
+  await box(); await a.keyboard.press('End'); await a.keyboard.type(' xyz');
+  await T.hide(a, true); await a.evaluate(() => __mark.saved()); await T.hide(a, false);
+  await until(() => text() === 'Why this one xyz', 'the words in the open box are kept');
+  for (let i = 0; i < 4; i++) await a.keyboard.press('Backspace');
+  await a.keyboard.press('Escape');
+  await until(() => text() === 'Why this one', 'and what she took out is out of the saved copy');
+});
+
 test('two rows of one rubric, one scored on each device at the same moment, both stay', { timeout: 60000 }, async t => {
   const { a, b, D } = await pair(t);
   for (const p of [a, b]) await T.observe(p);
