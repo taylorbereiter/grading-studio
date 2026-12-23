@@ -1,12 +1,13 @@
 // Settings: the frame with its groups (the feature list's "Settings > …" homes). Display (theme, language, the sample) and About
 // and updates work now; the others arrive with the screens that use them and say so.
 import { h, Fragment } from 'preact';
-import { NavItem, ThemePicker, Select, Button, Card, Segmented, Dialog, toast } from '../../ui/index.js';
+import { NavItem, ListRow, Icon, ThemePicker, Select, Button, Card, Segmented, Dialog, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { href, PARTS, current as currentRoute } from '../router.js';
 import { usePart } from '../parts.js';
+import { useMatches } from '../layout.js';
 import { currentLook, saveLook, onLook } from '../../services/theme.js';
-import { useState, useEffect, useRef } from 'preact/hooks';
+import { useState, useEffect } from 'preact/hooks';
 import { goNew } from '../old-routes.js';
 import { LANGUAGES, savedLanguage, saveLanguage, langMissed } from '../language.js';
 import { sampleOn, enterSample, leaveSample } from '../sample.js';
@@ -91,27 +92,23 @@ function About() {
   </Card></>;
 }
 export default function Settings({ route }) {
-  const nav = useRef(null);
+  // On a phone the groups are a page of their own, one to a row, and each group's page has the way back to them.
+  const narrow = useMatches('(max-width:640px)');
   const g = GROUPS.find(x => x[0] === route.params.group) || GROUPS.find(x => x[0] === 'display');
-  // The vertical list becomes a scrolling strip. Reveal its selection without
-  // scrolling the settings page or moving focus out of an open form.
-  useEffect(() => {
-    const el = nav.current, current = el.querySelector('[aria-current=page]');
-    if (!current) return;
-    const ro = new ResizeObserver(() => {
-      if (el.scrollWidth > el.clientWidth) el.scrollLeft = current.offsetLeft - (el.clientWidth - current.offsetWidth) / 2;
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [g[0]]);
   // a page of the previous version's Settings (#/settings/claude…): the group with those settings now (old-routes.js)
   useEffect(() => { if (route.params.group && g[0] !== route.params.group) goNew(); }, [route.path]);
+  if (narrow && !route.params.group) return <div class="page">
+    <header class="ph"><h1>{t('nav.settings')}</h1></header>
+    <nav aria-label={t('nav.settings')}><ul class="list setlist">{GROUPS.map(([id, icon, line]) => <li><ListRow icon={icon} title={t(line)} href={href('settings', id)} end={<Icon name="chr" />} /></li>)}</ul></nav>
+    <p class="mute setsay">{t('settings.about_page')}</p>
+  </div>;
   return <div class="page">
-    <header class="ph"><h1>{t('nav.settings')}</h1><p>{t('settings.about_page')}</p></header>
+    {narrow ? <header class="ph setph"><a class="back" href={href('settings')} data-setback><Icon name="chl" size="sm" />{t('nav.settings')}</a><h1>{t(g[2])}</h1></header>
+      : <header class="ph"><h1>{t('nav.settings')}</h1><p>{t('settings.about_page')}</p></header>}
     <div class="setg">
-      <nav class="setnav" ref={nav} aria-label={t('nav.settings')}>{GROUPS.map(([id, icon, line]) => <NavItem icon={icon} label={t(line)} href={href('settings', id)} current={id === g[0]} />)}</nav>
+      {!narrow && <nav class="setnav" aria-label={t('nav.settings')}>{GROUPS.map(([id, icon, line]) => <NavItem icon={icon} label={t(line)} href={href('settings', id)} current={id === g[0]} />)}</nav>}
       <section class="setbody" aria-label={t(g[2])}>
-        <h2 class="h2">{t(g[2])}</h2>
+        {!narrow && <h2 class="h2">{t(g[2])}</h2>}
         {g[0] === 'display' ? <><Display /><MorePart name="DisplayMore" /></> : g[0] === 'about' ? <About /> : g[0] === 'timetable' ? <TimetableSettings />
           : g[0] === 'grading' ? <Parts key="grading" names={['setgrade', 'setmore']} draw={(G, M) => <><G.GradingSettings /><M.GradingMore /></>} />
           : g[0] === 'marking' ? <Parts key="marking" names={['setgrade', 'setmore']} draw={(G, M) => <><G.MarkingSettings /><M.MarkingMore /></>} />

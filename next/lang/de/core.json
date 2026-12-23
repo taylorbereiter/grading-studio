@@ -165,6 +165,7 @@
  "nav.todo_add": "Aufgabe hinzufügen",
  "nav.time": "Zeiterfassung",
  "nav.focus": "Fokus-Timer",
+ "nav.focus_short": "Fokus",
  "drive.pick_one": "Datei wählen",
  "drive.pick_many": "Dateien wählen",
  "drive.getting": {

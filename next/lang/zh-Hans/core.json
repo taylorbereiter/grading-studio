@@ -168,6 +168,7 @@
  "nav.todo_add": "添加待办事项",
  "nav.time": "时间记录",
  "nav.focus": "专注计时器",
+ "nav.focus_short": "专注",
  "drive.pick_one": "选择文件",
  "drive.pick_many": "选择多个文件",
  "drive.getting": {

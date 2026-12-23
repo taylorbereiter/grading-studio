@@ -286,7 +286,7 @@
  "saving.done": "Feito",
  "saving.close": "Fechar",
  "saving.ask_h": "Escolha onde seu trabalho fica guardado",
- "saving.ask_text": "Agora sua correção existe só neste navegador, e limpar os dados do navegador a apagaria. Escolha uma pasta neste computador uma vez. Cada salvamento vai também para lá, com uma cópia de cada dia para você voltar. Nada é enviado para a internet.",
+ "saving.ask_text": "Agora sua correção existe só neste navegador, e limpar os dados do navegador a apagaria. Escolha uma pasta neste computador uma vez. Cada salvamento vai também para lá, com uma cópia de cada dia para você voltar. Com uma pasta, nada é enviado para a internet.",
  "saving.ask_none_h": "Seu trabalho não tem cópia de segurança",
  "saving.ask_take": "Criar um arquivo para levar",
  "saving.ask_later": "Agora não",

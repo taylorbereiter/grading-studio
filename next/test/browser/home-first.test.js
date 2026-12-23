@@ -37,6 +37,7 @@ async function page(ctx, errors, D) {
   p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text() + (m.location().url || ''))) errors.push(m.text()); });
   await p.setBypassServiceWorker(true);
+  await p.emulateTimezone('UTC');   // still a school morning on any computer; once classes are over the day folds to one line
   await p.evaluateOnNewDocument(STEADY); await p.setViewport({ width: 1440, height: 1000 });
   if (D) await D.hook(p);
   return p;
@@ -115,19 +116,21 @@ test('A-139: the welcome has the language picker; a language picked there draws 
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test('A-901 A-078 A-079: Home’s header signs in with Google and out again, shows the account and its state, and has Use on your phone; the folder question says a folder she has brings her work back', async () => {
+test('A-901 A-078 A-079: Home signs in with Google and out again where it says where the work is kept, shows the account and its state, and has Use on your phone; the folder question says a folder she has brings her work back', async () => {
   const errors = [], D = fakeDrive(), ctx = await browser.createBrowserContext();
   const s = seed(); delete s.ls['gsc.folderLater'];
   const p = await home(ctx, errors, s, D);
   await p.waitForSelector('[data-home="folder"] [data-fask-have]', { timeout: 15000 });
   assert.equal(await p.$eval('[data-fask-have]', e => e.textContent), 'Already have a Grading Studio folder? Choose it and your work comes back.');
-  await p.waitForSelector('.hello [data-hg-in]', { timeout: 15000 });
-  await p.click('.hello [data-hg-in]');
-  await p.waitForSelector('.hello [data-hg-acct]', { timeout: 20000 });
+  // while Home asks where to keep the work, signing in is one of its answers; signed in, the account is on the card at the end
+  await p.waitForSelector('[data-home="folder"] [data-hg-in]', { timeout: 15000 });
+  await p.click('[data-home="folder"] [data-hg-in]');
+  await p.waitForSelector('[data-home="kept"] [data-hg-acct]', { timeout: 20000 });
+  assert.equal(await p.$('[data-home="folder"]'), null, 'nothing left to ask');
   assert.match(await p.$eval('[data-hg-acct]', e => e.textContent), /Google: teacher@example\.com/);
   assert.equal(await ls(p, 'gs.gEmail'), 'teacher@example.com');
   // Use on your phone: the QR code of this page and the steps
-  await p.click('.hello [data-gphone]');
+  await p.click('[data-home="kept"] [data-gphone]');
   await p.waitForSelector('[data-phhow] svg', { timeout: 15000 });
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => !document.querySelector('[data-phhow]'), { timeout: 5000 });
@@ -137,7 +140,7 @@ test('A-901 A-078 A-079: Home’s header signs in with Google and out again, sho
   const items = await p.$$eval('[role="menuitem"]', l => l.map(e => e.textContent));
   assert.deepEqual(items, ['Sync now', 'Sign out']);
   await p.evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].find(e => e.textContent === 'Sign out').click());
-  await p.waitForSelector('.hello [data-hg-in]', { timeout: 10000 });
+  await p.waitForSelector('[data-home="folder"] [data-hg-in]', { timeout: 10000 });
   assert.equal(await ls(p, 'gs.gEmail'), null);
   assert.deepEqual(errors, []); await ctx.close();
 });

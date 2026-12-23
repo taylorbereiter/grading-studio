@@ -286,7 +286,7 @@
  "saving.done": "Erledigt",
  "saving.close": "Schließen",
  "saving.ask_h": "Wählen Sie, wo Ihre Arbeit aufbewahrt wird",
- "saving.ask_text": "Im Moment ist Ihre Korrektur nur in diesem Browser, und das Löschen der Browserdaten würde sie entfernen. Wählen Sie einmal einen Ordner auf diesem Computer. Jedes Speichern geht dann auch dorthin, mit einer Kopie von jedem Tag zum Zurückgehen. Nichts wird hochgeladen.",
+ "saving.ask_text": "Im Moment ist Ihre Korrektur nur in diesem Browser, und das Löschen der Browserdaten würde sie entfernen. Wählen Sie einmal einen Ordner auf diesem Computer. Jedes Speichern geht dann auch dorthin, mit einer Kopie von jedem Tag zum Zurückgehen. Mit einem Ordner wird nichts hochgeladen.",
  "saving.ask_none_h": "Ihre Arbeit ist nicht gesichert",
  "saving.ask_take": "Mitnahmedatei erstellen",
  "saving.ask_later": "Nicht jetzt",

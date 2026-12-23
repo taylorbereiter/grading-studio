@@ -167,6 +167,7 @@
  "nav.todo_add": "Añadir un pendiente",
  "nav.time": "Registro de tiempo",
  "nav.focus": "Temporizador de enfoque",
+ "nav.focus_short": "Enfoque",
  "drive.pick_one": "Elegir un archivo",
  "drive.pick_many": "Elegir archivos",
  "drive.getting": {

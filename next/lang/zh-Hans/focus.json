@@ -187,7 +187,7 @@
  "focus.nothing_counted": "这个范围内还没有计算任何时间。",
  "focus.u_settings": "更改专注设置",
  "focus.s_timer": "专注计时器",
- "focus.s_timer_say": "一个计时器，让你分成短时段批改和备课，中间穿插休息。可以从待办事项、首页、课程或批改界面开始。",
+ "focus.s_timer_say": "一个计时器，让你分成短时段批改和备课，中间穿插休息。可以从侧边栏、待办事项、课程或批改界面开始。",
  "focus.s_len": "每段时间",
  "focus.s_brk": "休息时间",
  "focus.s_llen": "备课时段长度",

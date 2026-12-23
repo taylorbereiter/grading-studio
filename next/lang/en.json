@@ -167,6 +167,7 @@
  "nav.todo_add": "Add a to-do",
  "nav.time": "Time tracker",
  "nav.focus": "Focus timer",
+ "nav.focus_short": "Focus",
  "drive.pick_one": "Choose a file",
  "drive.pick_many": "Choose files",
  "drive.getting": {
