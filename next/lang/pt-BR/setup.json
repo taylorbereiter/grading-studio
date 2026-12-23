@@ -329,9 +329,10 @@
   "other": "De {n} alunos, cada um na própria pasta, prontos para devolver."
  },
  "setup.r_skipped": {
-  "one": "{n} aluno não tem nada marcado, então fica de fora.",
-  "other": "{n} alunos não têm nada marcado, então ficam de fora."
+  "one": "{n} aluno não tem nota, comentário nem marcas, então fica de fora: {names}.",
+  "other": "{n} alunos não têm nota, comentário nem marcas, então ficam de fora: {names}."
  },
+ "setup.r_names_more": "{names} e mais {n}",
  "setup.r_left": {
   "one": "{n} arquivo que você deixou de fora não está incluído.",
   "other": "{n} arquivos que você deixou de fora não estão incluídos."
@@ -358,8 +359,8 @@
   "other": "Feito. {n} arquivos no ZIP."
  },
  "setup.r_done_dir": {
-  "one": "Feito. {n} arquivo salvo em “{dir}”.",
-  "other": "Feito. {n} arquivos salvos em “{dir}”."
+  "one": "Feito. {n} arquivo salvo em “{dir}”, na pasta “{folder}”.",
+  "other": "Feito. {n} arquivos salvos em “{dir}”, na pasta “{folder}”."
  },
  "setup.r_none": "Nada pôde ser exportado.",
  "setup.r_failed": {
@@ -404,6 +405,7 @@
  "setup.r_one_none": "Primeiro abra o trabalho de um aluno na aba Corrigir.",
  "setup.r_one_nothing": "Nada no trabalho de {name} foi corrigido ainda. Corrija e depois exporte.",
  "setup.r_one_saved": "“{name}” salvo.",
+ "setup.r_one_anon": "Arquivo de {name} salvo.",
  "setup.r_one_zip": {
   "one": "{n} arquivo deste aluno salvo em um ZIP.",
   "other": "{n} arquivos deste aluno salvos em um ZIP."
@@ -419,7 +421,6 @@
  "setup.k_xc": "Pontos extras",
  "setup.s_typed": "Só notas",
  "setup.s_none": "Ainda sem trabalhos",
- "setup.s_returned": "Devolvido",
  "setup.s_ready": "Pronto para devolver",
  "setup.s_feedback": "Dando comentários",
  "setup.s_scoring": "Dando notas",
@@ -1162,6 +1163,10 @@
   "other": "{n} alunos receberam o seu antes"
  },
  "setup.w_back_on": "Devolvido em {d}",
+ "setup.w_not_scored": {
+  "one": "{n} sem nota",
+  "other": "{n} sem nota"
+ },
  "setup.w_brought": "Trabalhos trazidos em {d}",
  "setup.w_kept_not": "Os trabalhos não ficam guardados neste navegador",
  "setup.w_grades": "Notas",

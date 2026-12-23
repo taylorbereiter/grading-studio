@@ -326,9 +326,10 @@
   "other": "Von {n} Personen, jeweils im eigenen Ordner, bereit zum Zurückgeben."
  },
  "setup.r_skipped": {
-  "one": "{n} Person hat nichts markiert und bleibt deshalb draußen.",
-  "other": "{n} Personen haben nichts markiert und bleiben deshalb draußen."
+  "one": "{n} Person hat weder Bewertung noch Bemerkung oder Markierungen und bleibt deshalb draußen: {names}.",
+  "other": "{n} Personen haben weder Bewertung noch Bemerkung oder Markierungen und bleiben deshalb draußen: {names}."
  },
+ "setup.r_names_more": "{names} und {n} weitere",
  "setup.r_left": {
   "one": "{n} weggelassene Datei ist nicht enthalten.",
   "other": "{n} weggelassene Dateien sind nicht enthalten."
@@ -355,8 +356,8 @@
   "other": "Fertig. {n} Dateien in der ZIP-Datei."
  },
  "setup.r_done_dir": {
-  "one": "Fertig. {n} Datei in „{dir}“ gespeichert.",
-  "other": "Fertig. {n} Dateien in „{dir}“ gespeichert."
+  "one": "Fertig. {n} Datei in „{dir}“ gespeichert, im Ordner „{folder}“.",
+  "other": "Fertig. {n} Dateien in „{dir}“ gespeichert, im Ordner „{folder}“."
  },
  "setup.r_none": "Es konnte nichts exportiert werden.",
  "setup.r_failed": {
@@ -400,6 +401,7 @@
  "setup.r_one_none": "Öffnen Sie zuerst die Arbeit einer Person im Tab Korrigieren.",
  "setup.r_one_nothing": "Auf der Arbeit von {name} ist noch nichts korrigiert. Korrigieren Sie sie, dann exportieren Sie.",
  "setup.r_one_saved": "„{name}“ gespeichert.",
+ "setup.r_one_anon": "Datei für {name} gespeichert.",
  "setup.r_one_zip": {
   "one": "{n} Datei für diese Person in einer ZIP-Datei gespeichert.",
   "other": "{n} Dateien für diese Person in einer ZIP-Datei gespeichert."
@@ -415,7 +417,6 @@
  "setup.k_xc": "Zusatzpunkte",
  "setup.s_typed": "Nur Noten",
  "setup.s_none": "Noch keine Arbeiten",
- "setup.s_returned": "Zurückgegeben",
  "setup.s_ready": "Zur Rückgabe bereit",
  "setup.s_feedback": "Rückmeldung läuft",
  "setup.s_scoring": "Bewertung läuft",
@@ -1159,6 +1160,10 @@
   "other": "{n} Lernende haben ihre Arbeit früher bekommen"
  },
  "setup.w_back_on": "Zurückgegeben am {d}",
+ "setup.w_not_scored": {
+  "one": "{n} unbewertet",
+  "other": "{n} unbewertet"
+ },
  "setup.w_brought": "Arbeiten übernommen am {d}",
  "setup.w_kept_not": "Die Arbeiten werden nicht in diesem Browser gespeichert",
  "setup.w_grades": "Noten",

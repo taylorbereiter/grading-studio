@@ -88,7 +88,7 @@ async function anchorDocPdf(st, d, cover) {
       const f = fileByPath(st, path);
       if (!js.has(path)) js.set(path, await pdfjsLib.getDocument({ data: (await viewBytes(f)).slice(), isEvalSupported: false }).promise);
       const v1 = vpRot(f, p, await js.get(path).getPage(p + 1), 1);
-      const r = await sharePage(st, f, js.get(path), p, Math.min(150 / 72, 8000 / Math.max(v1.width * 1.5, v1.height)), rx, shareOpts(st));
+      const r = await sharePage(st, f, js.get(path), p, Math.min(150 / 72, 8000 / Math.max(v1.width * 1.5, v1.height)), rx, nameless(st));
       out.addPage([r.W + r.side, r.H]).drawImage(await out.embedJpg(await canvasJpg(r.c, 0.88)), { x: 0, y: 0, width: r.W + r.side, height: r.H });
       r.c.width = r.c.height = 0;
     }

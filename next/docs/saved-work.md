@@ -145,13 +145,16 @@ The current app's own legs (web address and double-clicked copy, main against th
 | `gs.xall` | students | pref | json | a grading screen setting | app/export.js |
 | `gs.xcU` | students | pref | json | a grading screen setting | grades.js |
 | `gs.mcU` | students | pref | json | a grading screen setting | (no longer in the source) |
+| `gs.xdpi` | students | pref | json | a grading screen setting | (no longer in the source) |
 | `gs.xearly` | students | pref | json | a grading screen setting | app/export.js |
 | `gs.xedit` | students | pref | json | a grading screen setting | app/export.js |
 | `gs.xfb` | students | pref | json | a grading screen setting | app/export.js, feedback.js |
+| `gs.xkeep` | students | pref | json | a grading screen setting | (no longer in the source) |
 | `gs.xnames` | students | pref | json | a grading screen setting | app/export.js, setupin.js |
 | `gs.xnonames` | students | pref | json | a grading screen setting | app/export.js |
 | `gs.xone` | students | pref | json | a grading screen setting | app/export.js, setupin.js |
 | `gs.xopts` | students | pref | json | a grading screen setting | app/export.js |
+| `gs.xsheet` | students | pref | json | a grading screen setting | (no longer in the source) |
 | `gs.zoom` | students | pref | json | a grading screen setting | app/display.js, app/panels.js, app/start.js |
 
 ### The Planner side (planning)

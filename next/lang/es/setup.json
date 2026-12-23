@@ -329,9 +329,10 @@
   "other": "De {n} estudiantes, en sus propias carpetas, listos para devolver."
  },
  "setup.r_skipped": {
-  "one": "{n} estudiante no tiene nada marcado, así que se queda fuera.",
-  "other": "{n} estudiantes no tienen nada marcado, así que se quedan fuera."
+  "one": "{n} estudiante no tiene nota, comentario ni marcas, así que se queda fuera: {names}.",
+  "other": "{n} estudiantes no tienen nota, comentario ni marcas, así que se quedan fuera: {names}."
  },
+ "setup.r_names_more": "{names} y {n} más",
  "setup.r_left": {
   "one": "{n} archivo que dejaste fuera no está incluido.",
   "other": "{n} archivos que dejaste fuera no están incluidos."
@@ -358,8 +359,8 @@
   "other": "Hecho. {n} archivos en el ZIP."
  },
  "setup.r_done_dir": {
-  "one": "Hecho. {n} archivo guardado en “{dir}”.",
-  "other": "Hecho. {n} archivos guardados en “{dir}”."
+  "one": "Hecho. {n} archivo guardado en “{dir}”, en la carpeta “{folder}”.",
+  "other": "Hecho. {n} archivos guardados en “{dir}”, en la carpeta “{folder}”."
  },
  "setup.r_none": "No se pudo exportar nada.",
  "setup.r_failed": {
@@ -404,6 +405,7 @@
  "setup.r_one_none": "Primero abre el trabajo de un estudiante en la pestaña Corregir.",
  "setup.r_one_nothing": "Aún no hay nada corregido en el trabajo de {name}. Corrígelo y luego exporta.",
  "setup.r_one_saved": "“{name}” guardado.",
+ "setup.r_one_anon": "Guardado el archivo de {name}.",
  "setup.r_one_zip": {
   "one": "{n} archivo de este estudiante guardado en un ZIP.",
   "other": "{n} archivos de este estudiante guardados en un ZIP."
@@ -419,7 +421,6 @@
  "setup.k_xc": "Puntos extra",
  "setup.s_typed": "Solo notas",
  "setup.s_none": "Aún sin trabajos",
- "setup.s_returned": "Devuelto",
  "setup.s_ready": "Listo para devolver",
  "setup.s_feedback": "Dando comentarios",
  "setup.s_scoring": "Poniendo notas",
@@ -1165,6 +1166,10 @@
   "other": "{n} estudiantes recibieron el suyo antes"
  },
  "setup.w_back_on": "Devuelto {d}",
+ "setup.w_not_scored": {
+  "one": "{n} sin nota",
+  "other": "{n} sin nota"
+ },
  "setup.w_brought": "Trabajos traídos {d}",
  "setup.w_kept_not": "Los trabajos no se guardan en este navegador",
  "setup.w_grades": "Notas",

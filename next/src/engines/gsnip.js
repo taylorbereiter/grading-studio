@@ -96,7 +96,7 @@ function labelCovers(items, cover) {
 // src/app/claude.js
 async function autoCovers(page, vp, rx, xf, opts) {
   const out = [];
-  if (!rx || !nameFindOn()) return out;
+  if (!rx || !(nameFindOn() || (opts && opts.find))) return out;
   const tc = await page.getTextContent();
   const cover = (it, from, n, tall) => {
     const tx = pdfjsLib.Util.transform(vp.transform, it.transform), fh = Math.hypot(tx[2], tx[3]) || 10, run = Math.hypot(tx[0], tx[1]) || 1;

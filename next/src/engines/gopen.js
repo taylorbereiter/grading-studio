@@ -3,7 +3,7 @@
 import { batch, cur, setup, lib, pages, tr, keptMeta, saveSoon, pdfjsLib, PDFLib, fflate, workerReady, heicLoad, toast, groupJust, store, kdo, kget, idbDo, pickedUpNew, groupNoteRefresh, SCALE12, rowTop, rowsMax, rowScaleOf, setupOver, maxPoints, gradeOf, creditSay, fmtNum, noScore, ibSetup } from './gcore.js';
 import { nameFold, rosterMatch, batchClass, WORD_RX, one } from './ganon.js';
 import { rotOf, skewOf, draw, stampHidden } from './gpaint.js';
-import { viewable, fileByPath, lostPages, tnHasG } from './gdraw.js';
+import { viewable, fileByPath, tryOfFile, lostPages, tnHasG } from './gdraw.js';
 
 // src/app/start.js
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
@@ -505,12 +505,6 @@ function stampSoon(st) {
     saveSoon();
   }, 0);
 }
-// src/grades.js
-function tryOfFile(st, f) {
-  const ts = st && st.grade && st.grade.tries; if (!ts || !ts.length || !f) return 0;
-  const i = ts.findIndex(t => (t.files || []).includes(f.path));
-  return i < 0 ? 0 : i + 1;
-}
 // src/saving.js
 const newestWork = (a, b) => !a ? b || null : !b ? a : (b.t || 0) > (a.t || 0) ? b : a;
 // src/carryover.js
@@ -870,4 +864,4 @@ function ibStampText(st) { return ibTaskLevels(st).filter(x => x[1] != null).map
 // src/phone.js
 const ph = { cols: null, ver: -1, busy: null, lib: null, later: false };
 export { paperGet, srcRead, spellLikeSaved, groupRaw, houseFile, makeFile, batchIdOf, revsBase, restore, rosterSort, loadAdded, loadEdits, applyRubricPage, rubricMissing, loadRefs, photoTurns, natural, newestWork, cardOfKept, findItem, holders, rubricsDiffer, workScored, rubricFitting, junk, unzipInto, zipLost, qmkFor, revsOf, partHashes, batchClass, compareFiles, compareNames, matchLevel, mapBoxes, mapLit, mapPaths, rubricNamed, sameBytes, nfc, carryRoster, lostPages, studentOf, hasGsTail, underId, REF_KEY, isNotes };
-export { GS_TAIL, syncScoreStamps, boxKey, hasSheet, stampSoon, tryOfFile, canvasJpg, groupFileOf, groupOwn, hash, realType, moveFileNow, setRot, setSkew, goneNow, gradeHasWork, pv, ibStampText };
+export { GS_TAIL, syncScoreStamps, boxKey, hasSheet, stampSoon, canvasJpg, groupFileOf, groupOwn, hash, realType, moveFileNow, setRot, setSkew, goneNow, gradeHasWork, pv, ibStampText };

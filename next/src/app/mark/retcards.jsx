@@ -4,7 +4,7 @@
 // the files that weren't in an export, kept until closed (src/exportreport.js exportReport, D-035), and the side cards: Ask your
 // assistant and Rescans (src/tabs.js returnSideHtml, A-020 to A-023).
 import { h, Fragment } from 'preact';
-import { Button, Card } from '../../ui/index.js';
+import { Button, Card, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { anonOn, shownName } from '../../engines/gdraw.js';
 import { state } from '../../engines/gcore.js';
@@ -41,8 +41,8 @@ export function Early({ early, on }) {
 }
 
 // What the options have on, so she needn't open them to know.
-export function optsSay({ o, keep, sheet, dpi }) {
-  const nn = !!o.nonames, on = [[o.one, 'inout.r_on_one'], [keep && !nn, 'inout.r_on_folders'], [nn, 'inout.r_on_nonames'], [o.names && !nn, 'inout.r_on_names'], [sheet && !nn, 'inout.r_on_sheet'], [o.edit && !nn, 'inout.r_on_edit'], [o.key, 'inout.r_on_key'], [o.fb, 'inout.r_on_fb'], [o.all, 'inout.r_on_all'], [dpi > 150, 'inout.r_on_sharp']].filter(x => x[0]).map(x => t(x[1]));
+export function optsSay(o) {
+  const { keep, sheet, dpi } = o, nn = !!o.nonames, on = [[o.one, 'inout.r_on_one'], [keep && !nn, 'inout.r_on_folders'], [nn, 'inout.r_on_nonames'], [o.names && !nn, 'inout.r_on_names'], [sheet && !nn, 'inout.r_on_sheet'], [o.edit && !nn, 'inout.r_on_edit'], [o.key, 'inout.r_on_key'], [o.fb, 'inout.r_on_fb'], [o.all, 'inout.r_on_all'], [dpi > 150, 'inout.r_on_sharp']].filter(x => x[0]).map(x => t(x[1]));
   return t('inout.r_opts_say', { list: on.length ? on.join(', ') : t('inout.r_on_none') });
 }
 
@@ -52,11 +52,25 @@ export function KeyHint({ p, onChange }) {
   return <p class="hint mute" data-xkeysay>{say} <button type="button" class="link" onClick={onChange} data-mkey>{t('inout.r_key_change')}</button></p>;
 }
 
+// One student's files made and saved (the Return tab's card, and ⋯ under the score), with what was saved, and any file that couldn't be
+// made (onFails lists them; without it a message does). With names hidden the message says the paper's number: the file is named for
+// the student.
+export async function saveOne(E, st, name, onFails) {
+  if (E.exporting()) return toast(t('setup.r_busy'));
+  try {
+    const x = await E.exportOne(st);
+    if (x.none) return toast(t('setup.r_one_nothing', { name }));
+    if (x.n) { E.saveFile(x.name, x.blob); toast(x.n > 1 ? t('setup.r_one_zip', { n: x.n }) : anonOn() ? t('setup.r_one_anon', { name }) : t('setup.r_one_saved', { name: x.name })); }
+    if (x.failed.length) (onFails || failSay)(x.failed);
+  } catch (er) { console.error(er); toast(t('setup.r_wrong', { why: er.message || String(er) })); }
+}
+
 // The files an export left out and why. Stays until she closes it; with names hidden, the paper's number and not the file's name.
-export function Fails({ failed, onClose }) {
-  const b = state().batch, anon = anonOn();
-  return <div class="xfails" id="xFails" role="alert"><b>{t('inout.r_fails', { n: failed.length })}</b>
-    <ul>{failed.map(x => <li data-raw>{t('inout.r_fail_row', { who: anon && x.st ? shownName(x.st, b.students.indexOf(x.st)) : x.path, why: anon ? x.why.replace(/ \(.*$/s, '') : x.why })}</li>)}</ul>
+const failWho = x => anonOn() && x.st ? shownName(x.st, state().batch.students.indexOf(x.st)) : x.path, failWhy = x => anonOn() ? x.why.replace(/ \(.*$/s, '') : x.why;
+export const failSay = failed => toast(t('setup.r_failed', { n: failed.length, list: failed.map(x => failWho(x).split('/').pop() + ' (' + failWhy(x) + ')').join(', ') }), { ms: 8000 });
+export function Fails({ failed, onClose, id = 'xFails' }) {
+  return <div class="xfails" id={id} role="alert"><b>{t('inout.r_fails', { n: failed.length })}</b>
+    <ul>{failed.map(x => <li data-raw>{t('inout.r_fail_row', { who: failWho(x), why: failWhy(x) })}</li>)}</ul>
     <Button size="sm" variant="quiet" onClick={onClose} data-xfailsclose>{t('common.close')}</Button></div>;
 }
 

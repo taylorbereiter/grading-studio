@@ -10,7 +10,7 @@ import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { Button, IconButton, Menu, Sheet, ShortcutList, toast } from '../../ui/index.js';
 import { state, use, noScore, gradeOf, ibSetup } from '../../engines/gcore.js';
-import { shownName, anonOn, viewable, namesNow } from '../../engines/gdraw.js';
+import { shownName, anonOn, viewable, namesNow, saidTry } from '../../engines/gdraw.js';
 import { notesFileOf } from '../../engines/gmedia.js';
 import { t } from '../../i18n/t.js';
 import { addCommand } from '../../services/commands.js';
@@ -56,12 +56,7 @@ const when = ms => { const d = new Date(ms); return d.toDateString() === new Dat
 async function exportNow(st, name) {
   const [E, m] = await Promise.all([PARTS.outEngine(), M()]);
   E.withMarking(m);
-  if (E.exporting()) return toast(t('setup.r_busy'));
-  try {
-    const x = await E.exportOne(st);
-    if (x.none) toast(t('setup.r_one_nothing', { name }));
-    else { E.saveFile(x.name, x.blob); toast(x.n === 1 ? t('setup.r_one_saved', { name: x.name }) : t('setup.r_one_zip', { n: x.n })); }
-  } catch (er) { console.error(er); toast(t('setup.r_wrong', { why: er.message || String(er) })); }
+  await (await PARTS.retcards()).saveOne(E, st, name);
   m.changedNow();
 }
 
@@ -99,7 +94,7 @@ function moreItems(st, cur, { onSolo, onSetup, open, R }) {
     { id: 'tn', label: np ? t('top.pm_notes') : t('mark.tn_title'), icon: 'note', onSelect: () => PARTS.typed().then(m => m.typeNotes(), e => console.error(e)) },
     ...(vid ? [] : [{ id: 'tm', label: t('setup.tm_title'), icon: 'clock', onSelect: () => PARTS.typed().then(m => m.timerOpen(), e => console.error(e)) }]),
     ...(!fm && !noScore(st) && g.total != null && !ibSetup() ? [{ id: 'stamp', label: t('mark.stamp_tip'), icon: 'stamp', onSelect: () => M().then(m => { if (!state().pages.length) return toast(t('mark.stamp_open')); if (m.scoreStamp(null)) toast(t('mark.stamp_where')); }) }] : []),
-    ...(st.files.length ? [{ id: 'out', label: anonOn() ? t('top.pm_export_anon') : t('top.pm_export', { name }), icon: 'download', onSelect: () => exportNow(st, name) }] : []),
+    ...(st.files.length || saidTry(st) >= 0 ? [{ id: 'out', label: anonOn() ? t('top.pm_export_anon') : t('top.pm_export', { name }), icon: 'download', onSelect: () => exportNow(st, name) }] : []),
     ...(anch ? [{ sep: true }, { heading: t('paper.an_label') }, ...C.ANCHOR_LV.map(lv => ({ id: 'an-' + lv, label: anchorName(lv), checked: on === lv,
       onSelect: () => { if (C.setAnchor(st, lv)) toast(t('paper.an_set', { lv: anchorName(lv) })); } }))] : []),
     { sep: true },

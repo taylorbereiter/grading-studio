@@ -10,7 +10,8 @@ import { layoutOf, docIn, docAuto, fileByPath, shownName, anonOn, viewable } fro
 import { store } from '../../engines/gstore.js';
 import { PARTS } from '../router.js';
 import { libs as pdfReady } from './paper.js';
-import { tryOfFile, syncScoreStamps } from '../../engines/gopen.js';
+import { syncScoreStamps } from '../../engines/gopen.js';
+import { tryOfFile, saidTry } from '../../engines/gdraw.js';
 // The grades read off a student's papers, sorted into the one that counts and the ones to confirm (src/app/replace.js refound), as
 // the current app does after reading the papers and after a file changes. The lifted code calls it through gcore's hook.
 export function refound(st) {
@@ -41,14 +42,15 @@ const scanKeyOf = (f, sp) => gradeMarksOf(f).join('\0') + '|' + (f.data ? f.data
   + '|' + (f.rot ? JSON.stringify(f.rot) : '') + '|' + (f.skew ? JSON.stringify(f.skew) : '')
   + '|' + (sp ? JSON.stringify(sp) : '') + '|' + (state().disp && state().disp.trim ? 1 : 0);
 let fastScanP = null;
-async function fastScanAll(onStep) {
+async function fastScanAll(onStep, only) {   // only: one student's papers
   while (fastScanP) await fastScanP;
   const b0 = state().batch;
   if (!b0) return;
   fastScanP = (async () => {
     const spot = (state().setup && state().setup.spot) || null, jobs = [];
     let total = 0, n = 0;
-    for (const st of b0.students) {
+    const who = only ? [only] : b0.students;
+    for (const st of who) {
       syncScoreStamps(st);
       for (const f of st.files.filter(viewable)) {
         total++;
@@ -84,14 +86,14 @@ async function fastScanAll(onStep) {
       await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, run));
       if (state().batch !== b0) return;
     } else if (onStep && total) onStep(n, total);
-    for (const st of b0.students) { for (const f of st.files) X.wordScore(f); refound(st); }
+    for (const st of who) { for (const f of st.files) X.wordScore(f); refound(st); }
   })().finally(() => { fastScanP = null; });
   await fastScanP;
 }
 
 // A grade written on a paper counts, so the papers are read first, as the current app reads them before Grades, Insights and Return.
 // Word rubrics already highlighted give their scores first (mark/word.js scoresAll), as the current app runs wordScoresAll here.
-export async function readPapers(onStep) { await load(); M.commit(); if (hasWord()) { await wordTools(); await (await PARTS.word()).scoresAll(M); } await fastScanAll(onStep); }
+export async function readPapers(onStep, only) { await load(); M.commit(); if (hasWord()) { await wordTools(); await (await PARTS.word()).scoresAll(M); } await fastScanAll(onStep, only); }
 // Word papers made into pages (gexport.js wordPdf, wordPdfStage) need html2canvas, and mammoth for one the app's own Word reader can't
 // open; the current app always has both at hand. Here they come only when this download has Word papers, and mammoth only for one that
 // needs it. Before, a Word paper boxed by hand was read as one that failed (H-030), and that Word file wouldn't convert (H-029).
@@ -165,16 +167,18 @@ export const stats = () => X.classStats();
 export const leftOut = s => X.leftOutText(s);
 
 /* ---------- Return ---------- */
-// The options the current Return box keeps (the same keys), read fresh each time.
-export const opts = () => ({ one: X.xOne(), names: X.xNames(), nonames: X.xNoNames(), edit: X.xEdit(), key: X.keyOn(), fb: X.fbOn(), all: X.xAll(), early: X.xEarly() });
-const KEYS = { one: 'gs.xone', names: 'gs.xnames', nonames: 'gs.xnonames', edit: 'gs.xedit', fb: 'gs.xfb', all: 'gs.xall', early: 'gs.xearly' };
+// The options the current Return box keeps (the same keys), read fresh each time. Folders, the grade sheet and the sharpness are kept
+// here too: the current box forgets them each time it opens.
+export const opts = () => ({ keep: store.get('gs.xkeep', true) !== false, sheet: store.get('gs.xsheet', true) !== false, dpi: +store.get('gs.xdpi', 150) === 220 ? 220 : 150, one: X.xOne(), names: X.xNames(), nonames: X.xNoNames(), edit: X.xEdit(), key: X.keyOn(), fb: X.fbOn(), all: X.xAll(), early: X.xEarly() });
+const KEYS = { keep: 'gs.xkeep', sheet: 'gs.xsheet', dpi: 'gs.xdpi', one: 'gs.xone', names: 'gs.xnames', nonames: 'gs.xnonames', edit: 'gs.xedit', fb: 'gs.xfb', all: 'gs.xall', early: 'gs.xearly' };
 export const anchorCover = v => store.set('gs.anchorCover', !!v);
 export function setOpt(k, v) { if (k === 'key') X.setKey(o => { o.on = v; }); else if (KEYS[k]) store.set(KEYS[k], v); }
 // What would go back now: the files, from how many students, who is left out and why (the current Return box's counts).
 export function plan() {
   const s = state(), b = s.batch, list = X.exportPlan(true);
   const early = [...new Set(X.exportPlan(true, true).map(o => o.st))].filter(X.gotEarly), nOut = X.xEarly() ? early.length : 0;
-  const nStu = new Set(list.map(o => o.st)).size, skipped = b.students.length - nStu - nOut;
+  // left out: nothing to give them. Not those kept back because they got theirs early, nor those whose files she left out herself.
+  const going = new Set(list.map(o => o.st)), nStu = going.size, skipped = b.students.filter(st => !going.has(st) && !(nOut && early.includes(st)) && !layoutOf(st).some(d => !docAuto(st, d) && !docIn(st, d)));
   const nLeft = b.students.reduce((a, st) => a + layoutOf(st).filter(d => !docAuto(st, d) && !docIn(st, d)).length, 0);
   // files that get a mark key page: those with a proofreading mark on them (the current Return box's hint)
   const nKey = list.filter(o => o.d && X.keyRows(o.d.pages.flatMap(([path, p]) => fileByPath(o.st, path).marks[p] || [])).length).length;
@@ -210,11 +214,13 @@ export function check() {
   });
   return c;
 }
+// A finished score, a rubric row or a comment: something to give back even with no paper.
+export const graded = st => saidTry(st) >= 0;
 let busy = false;
 export const exporting = () => busy;
-// Every marked file, flattened as the current app flattens it, into a ZIP (or a folder she picked). Returns the files made and any
-// that couldn't be, with the current app's reason for each.
-export async function exportAll({ keep = true, dpi = 150, sheet = true, dir = null, onStep = () => {} } = {}) {
+// Every marked file, flattened as the current app flattens it, into a ZIP (or a new folder inside one she picked, so nothing there is
+// written over). Returns the files made and any that couldn't be, with the current app's reason for each.
+export async function exportAll({ keep = opts().keep, dpi = opts().dpi, sheet = opts().sheet, dir = null, onStep = () => {} } = {}) {
   if (busy) throw new Error('busy');
   busy = true;
   try {
@@ -222,11 +228,12 @@ export async function exportAll({ keep = true, dpi = 150, sheet = true, dir = nu
     const b = state().batch;
     if (b.lineBusy) await b.lineRun;
     const o = opts(), files = {}, failed = [], fbGiven = new Set(), tnGiven = new Set();
+    let into = null, folder = '';
     const putOut = async (path, make, st) => {
       try {
         const bytes = await make();
         if (dir) {
-          const parts = path.split('/'); let h = dir;
+          const parts = path.split('/'); let h = await (into ||= X.newFolder(dir, 'Marked - ' + b.name)); folder = h.name;
           for (const part of parts.slice(0, -1)) h = await h.getDirectoryHandle(part, { create: true });
           const w = await (await h.getFileHandle(parts[parts.length - 1], { create: true })).createWritable(); await w.write(bytes); await w.close();
         } else files[path] = [bytes, { level: 0 }];
@@ -240,7 +247,7 @@ export async function exportAll({ keep = true, dpi = 150, sheet = true, dir = nu
     let nOut = 0;
     for (let i = 0; i < items.length; i++) {
       onStep('bake', i, items.length);
-      const it = items[i], fk = it.one ? it : it.st;
+      const it = items[i], fk = X.fbKey(it);
       if (await putOut(it.path, () => it.raw ? it.f.data : X.flattenDoc(it.st, it.d, dpi, o.edit, o.key, o.fb && !fbGiven.has(fk) && !!fbGiven.add(fk), !tnGiven.has(it.st) && !!tnGiven.add(it.st)), it.st)) nOut++;
       if (it.one) for (const x of X.oneLeftOver(it)) if (await putOut(x.path, () => x.bytes, it.st)) nOut++;
     }
@@ -248,7 +255,7 @@ export async function exportAll({ keep = true, dpi = 150, sheet = true, dir = nu
     await X.unopenable(failed);   // files nothing could be drawn from never reach the plan; they are still named (src/exportreport.js)
     const zip = !dir && Object.keys(files).length ? new Blob([state().fflate.zipSync(files)], { type: 'application/zip' }) : null;
     if (nOut && (dir || zip)) M.setReturned(nOut);
-    return { nOut, failed, zip, name: 'Marked - ' + b.name + '.zip', paths: Object.keys(files), files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, v[0]])) };
+    return { nOut, failed, zip, folder, name: 'Marked - ' + b.name + '.zip', paths: Object.keys(files), files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, v[0]])) };
   } finally { busy = false; }
 }
 // One student's paper on its own (the current app's exportOne): one file as it is, or several in one ZIP. Marks them as exported.
@@ -258,24 +265,27 @@ export async function exportOne(st) {
   try {
     await M.saveNowDone(); if (hasWord()) { await wordTools(); await (await PARTS.word()).scoresAll(M); }
     const b = state().batch, o = opts(), mine = () => X.nameOut(X.exportPlan(false, true).filter(x => x.st === st));
+    await load();
     let items = mine();
-    if (!items.length) { await readPapers(); items = mine(); }
+    // a grade written on the paper goes on its feedback page, so the paper is read first
+    if (!items.length || st.files.some(f => viewable(f) && f.kami === undefined)) { await readPapers(undefined, st); items = mine(); }
     if (!items.length) return { none: true };
-    const files = {}, failed = [];
-    let fbGiven = false, tnGiven = false;
+    const files = {}, failed = [], fbGiven = new Set();
+    let tnGiven = false;
     for (const it of items) {
       const base = it.path.split('/').pop(), name = o.nonames || o.names || base.includes(st.key) ? base : st.key + ' - ' + base;
+      const fk = X.fbKey(it);
       try {
-        files[name] = it.raw ? it.f.data : await X.flattenDoc(st, it.d, 150, o.edit, o.key, o.fb && (it.one || !fbGiven) && (fbGiven = true), !tnGiven && (tnGiven = true));
+        files[name] = it.raw ? it.f.data : await X.flattenDoc(st, it.d, 150, o.edit, o.key, o.fb && !fbGiven.has(fk) && !!fbGiven.add(fk), !tnGiven && (tnGiven = true));
         if (it.one) for (const x of X.oneLeftOver(it)) files[x.path.split('/').pop()] = x.bytes;
-      } catch (er) { console.error(it.path, er); failed.push({ path: it.path, why: X.exportWhy(er, false) }); }
+      } catch (er) { console.error(it.path, er); failed.push({ path: it.path, st, why: X.exportWhy(er, false) }); }
     }
     const names = Object.keys(files);
-    if (!names.length) throw new Error('the file couldn’t be made');
+    if (!names.length) return { n: 0, failed };
     let blob, name;
     if (names.length === 1) { name = names[0]; blob = new Blob([files[name]], { type: /\.pdf$/i.test(name) ? 'application/pdf' : 'application/octet-stream' }); }
     else { const z = {}; for (const n of names) z[n] = [files[n], { level: 0 }]; name = (o.nonames ? X.fileSafe(X.rosterNum(st) + ' - ' + X.asgName()) : o.names ? X.outStem(st) : st.key + ' - ' + b.name) + '.zip'; blob = new Blob([state().fflate.zipSync(z)], { type: 'application/zip' }); }
-    if (state().batch === b) M.markSent(st);
+    if (state().batch === b && !failed.length) M.markSent(st);   // with a file missing they don't have all of it yet
     return { name, blob, n: names.length, failed };
   } finally { busy = false; }
 }

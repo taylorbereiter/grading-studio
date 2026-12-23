@@ -14,14 +14,14 @@ function fbData(st, d) {
   if (cnt && !g.status && st.grade.status === 'late') g.status = 'late';
   const rubricOf = old ? old.rubric || [] : st.grade.rubric;
   const rows = rub ? setup.criteria.map((name, i) => { const v = rubricOf[i]; return v == null ? null : { name, v, ...(rowTop(setup, i) !== ROW_TOP ? { top: rowTop(setup, i) } : {}), text: ((setup.levels && setup.levels[i] && setup.levels[i][Math.floor(v)]) || '').trim() }; }).filter(Boolean) : [];
-  const notes = [];
+  const notes = [], clean = xNoNames() ? (rx => s => scrub(s, rx))(coverRx(st)) : s => s;   // No names: none in her own words either
   d.pages.forEach(([path, p], k) => {
     const f = fileByPath(st, path); if (!f) return;
     const all = (f.marks[p] || []).concat((f.kami && f.kami[p] && f.kami[p].notes) || []).filter(m => m.t === 'note' && (m.text || '').trim());
     const numbered = all.filter(n => n.hl).sort((a, b) => a.ay - b.ay || a.ax - b.ax);   // the numbers the page itself shows
-    for (const n of [...all].sort((a, b) => a.ay - b.ay || a.ax - b.ax)) notes.push({ n: numbered.indexOf(n) + 1, text: n.text.trim(), color: n.color, page: k });
+    for (const n of [...all].sort((a, b) => a.ay - b.ay || a.ax - b.ax)) notes.push({ n: numbered.indexOf(n) + 1, text: clean(n.text.trim()), color: n.color, page: k });
   });
-  const comment = ((old ? old.comment : st.grade.comment) || '').trim(), scored = g.total != null && !g.partial && !ibSetup();   // an MYP task goes back with its levels, no total
+  const comment = clean(((old ? old.comment : st.grade.comment) || '').trim()), scored = g.total != null && !g.partial && !ibSetup();   // an MYP task goes back with its levels, no total
   const trySay = old ? tr(tryName(tn)) : cnt ? tr('Retake') + (cnt.tryNow && cnt.pct !== g.pct ? ' · ' + tr('counts as') + ' ' + fmtPct(cnt.pct) : '') : '';
   if (!scored && !rows.length && !comment && !notes.length) return null;
   const rn = rosterNames(), who = xNoNames() ? '#' + rosterNum(st) : rn.get(st) || st.key;   // the paper goes back to its student, so it carries their name even while she marks with names hidden; with No names, their number
@@ -141,7 +141,8 @@ function fbPages(blocks, top, bottom) {
 
 // Adds the feedback page(s) to a PDF being made, the size of the paper's first page when that is an ordinary sheet.
 // Returns how many pages it added.
-async function fbAddPages(out, data, W, H, dpi, more) {
+// more: typed notes follow. alone: nothing does.
+async function fbAddPages(out, data, W, H, dpi, more, alone) {
   if (!(W >= 400 && H >= 500 && W <= 1300 && H <= 1300) || W > H) { W = 612; H = 792; }
   const M = Math.max(44, Math.round(W * 0.095)), top = M, bottom = H - M - 22, UI = 'Inter, ' + FONT, scale = dpi / 72;
   const probe = document.createElement('canvas').getContext('2d');
@@ -156,7 +157,8 @@ async function fbAddPages(out, data, W, H, dpi, more) {
     const mine = fbPages(fbBlocks(ctx, data, W, M, pages.length), top, bottom)[i] || [];
     let y = top; for (const b of mine) { b.draw(y); y += b.h; }
     ctx.font = '10px ' + UI; ctx.fillStyle = FB_MUTED; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText(tr(i === pages.length - 1 && !more ? 'Your marked paper starts on the next page.' : 'Your feedback continues on the next page.'), M, H - M + 6);
+    const last = i === pages.length - 1 && !more;
+    if (!last || !alone) ctx.fillText(tr(last ? 'Your marked paper starts on the next page.' : 'Your feedback continues on the next page.'), M, H - M + 6);
     out.addPage([W, H]).drawImage(await out.embedJpg(await canvasJpg(c, 0.92)), { x: 0, y: 0, width: W, height: H });
     c.width = c.height = 0;
   }

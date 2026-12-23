@@ -330,9 +330,10 @@
   "other": "{n} 人の生徒分、各自のフォルダに入り、返却できます。"
  },
  "setup.r_skipped": {
-  "one": "{n} 人は何もマークがないので含まれません。",
-  "other": "{n} 人は何もマークがないので含まれません。"
+  "one": "{n} 人は点数もコメントもマークもないので含まれません：{names}。",
+  "other": "{n} 人は点数もコメントもマークもないので含まれません：{names}。"
  },
+ "setup.r_names_more": "{names} ほか {n} 人",
  "setup.r_left": {
   "one": "除外した {n} ファイルは含まれていません。",
   "other": "除外した {n} ファイルは含まれていません。"
@@ -359,8 +360,8 @@
   "other": "完了。ZIP に {n} ファイル入っています。"
  },
  "setup.r_done_dir": {
-  "one": "完了。{n} ファイルを「{dir}」に保存しました。",
-  "other": "完了。{n} ファイルを「{dir}」に保存しました。"
+  "one": "完了。{n} ファイルを「{dir}」の中のフォルダ「{folder}」に保存しました。",
+  "other": "完了。{n} ファイルを「{dir}」の中のフォルダ「{folder}」に保存しました。"
  },
  "setup.r_none": "書き出せるものがありませんでした。",
  "setup.r_failed": {
@@ -405,6 +406,7 @@
  "setup.r_one_none": "まず「採点」タブで生徒の提出物を開いてください。",
  "setup.r_one_nothing": "{name} の提出物はまだ採点されていません。採点してから書き出してください。",
  "setup.r_one_saved": "「{name}」を保存しました。",
+ "setup.r_one_anon": "{name} のファイルを保存しました。",
  "setup.r_one_zip": {
   "one": "この生徒の {n} ファイルを 1 つの ZIP に保存しました。",
   "other": "この生徒の {n} ファイルを 1 つの ZIP に保存しました。"
@@ -420,7 +422,6 @@
  "setup.k_xc": "加点",
  "setup.s_typed": "成績のみ",
  "setup.s_none": "まだ提出物がありません",
- "setup.s_returned": "返却済み",
  "setup.s_ready": "返却できます",
  "setup.s_feedback": "フィードバック中",
  "setup.s_scoring": "採点中",
@@ -1166,6 +1167,10 @@
   "other": "{n} 人の生徒が早めに受け取りました"
  },
  "setup.w_back_on": "{d} に返却済み",
+ "setup.w_not_scored": {
+  "one": "{n} 人が未採点",
+  "other": "{n} 人が未採点"
+ },
  "setup.w_brought": "{d} に取り込んだ提出物",
  "setup.w_kept_not": "提出物はこのブラウザーに保存されていません",
  "setup.w_grades": "成績",

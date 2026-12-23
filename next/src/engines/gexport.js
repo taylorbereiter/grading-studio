@@ -6,8 +6,8 @@ export const sheetNow = () => ({ all: sheetAll, found: sheetFound, out: sheetSho
 import { batch, cur, setup, lib, selected, pages, docs, undoStack, redoStack, disp, once, LANG_LOCALE, tr, gradesOrder, saveSoon, pdfjsLib, PDFLib, fflate, mammoth, html2canvas, workerReady, toast, renderList, renderTools, renderGrade, openStudent, gradeMarksChanged, openImported, rescanFile, refound, groupJust, store, ROW_TOP, rowTop, rowScaleOf, maxPoints, roundPct, percentWith, gradeOf, tryGrade, ownGrade, fmtNum, fmtPct, COLORS, HL, noScore, wordPart, quizCount, quizPart, ibSetup, set } from './gcore.js';
 import { scrub, scrubMarks, nameFold, rosterMatch, batchClass, anonOn, shownName, WORD_RX, isLatin, rawWords, namesNow, ownNames, coverRx, one } from './ganon.js';
 import { FONT, measureCtx, sideFor, wrapText, rgb, textLayout, drawMarks, rotOf, vpRot, skewOf, skewXf, vpDraw, draw, lightOpts, lightForPage, lightCanvas, stampScore, stampBox, drawStamp, marksMine } from './gpaint.js';
-import { viewable, fileByPath, layoutOf, docMarked, docIn, docAuto, docAdded, viewBytes, tnMine, tnOut } from './gdraw.js';
-import { natural, GS_TAIL, syncScoreStamps, boxKey, findItem, hasSheet, stampSoon, tryOfFile, canvasJpg, groupFileOf, groupOwn } from './gopen.js';
+import { viewable, fileByPath, layoutOf, docMarked, docIn, gradeSaid, saidTry, quietDoc, docAuto, fileMarked, docAdded, tryOfFile, viewBytes, tnMine, tnOut } from './gdraw.js';
+import { natural, GS_TAIL, syncScoreStamps, boxKey, findItem, hasSheet, stampSoon, canvasJpg, groupFileOf, groupOwn } from './gopen.js';
 
 // src/app/start.js
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -73,25 +73,55 @@ const rawOut = f => !viewable(f) && !!f.data && f.kind !== 'link' && (f.virtual 
 // src/app/export.js
 const outPath = (st, path) => batch.moved && batch.moved[path] === st.key && path.includes('/') ? st.key + path.slice(path.indexOf('/')) : path;
 // src/app/export.js
+const rawItem = (st, f, keepFolders) => { const fp = outPath(st, f.path); return { st, f, raw: true, path: (keepFolders ? fp : (fp.includes('/') ? st.key + ' - ' : '') + f.name).replace(/[\\:*?"<>|]+/g, '-') }; };
+// src/app/export.js
 function exportPlan(keepFolders, early = !xEarly()) {
   const out = [];
-  for (const st of batch.students) for (const f of st.files.filter(rawOut)) {
-    const fp = outPath(st, f.path), dir = fp.includes('/') ? fp.slice(0, fp.lastIndexOf('/') + 1) : '';
-    out.push({ st, f, raw: true, path: (keepFolders ? fp : (dir ? st.key + ' - ' : '') + f.name).replace(/[\\:*?"<>|]+/g, '-') });
-  }
+  for (const st of batch.students) for (const f of st.files.filter(rawOut)) out.push(rawItem(st, f, keepFolders));
   for (const st of batch.students) for (const d of layoutOf(st)) {
-    if (xAll() ? !(docIn(st, d) || docAuto(st, d)) : (!docIn(st, d) || !(docMarked(st, d) || docAdded(st, d) || tnOut(st)))) continue;   // typed notes that go back are something to return
+    if (xAll() ? !(docIn(st, d) || docAuto(st, d)) : (!docIn(st, d) || !(docMarked(st, d) || docAdded(st, d) || tnOut(st) || quietDoc(st, d)))) continue;   // typed notes that go back, a score or a comment are something to return
     const first = outPath(st, d.pages[0][0]), dir = first.includes('/') ? first.slice(0, first.lastIndexOf('/') + 1) : '';
     let path = dir + d.name.replace(/\.(png|jpe?g|gif|webp|bmp|heic|heif|tiff?|avif)$/i, '.pdf');
     if (!/\.pdf$/i.test(path)) path += '.pdf';
     if (!keepFolders) path = (dir ? st.key + ' - ' : '') + path.split('/').pop();
     out.push({ st, d, path: path.replace(/[\\:*?"<>|]+/g, '-') });
   }
+  for (const st of batch.students) quietOut(st, out, keepFolders);
   if (!early) for (let i = out.length - 1; i >= 0; i--) if (gotEarly(out[i].st)) out.splice(i, 1);
   if (xOne()) oneEach(out);
+  wordPages(out);
   const used = new Set();
   for (const o of out) { let p = o.path, k = 2; while (used.has(p.toLowerCase())) p = o.path.replace(/(\.[^./]+)?$/, ' (' + k++ + ')$1'); used.add(p.toLowerCase()); o.path = p; }
   return out;
+}
+// src/app/export.js
+function quietOut(st, out, keepFolders) {
+  const n = saidTry(st); if (n < 0) return;
+  const mine = f => !!f && !f.virtual && tryOfFile(st, f) === n, on = d => d.pages.some(([path]) => mine(fileByPath(st, path)));
+  if (out.some(o => o.st === st && (o.d ? on(o.d) : wordCanPdf(o.f) && mine(o.f)))) return;
+  const w = st.files.find(f => wordCanPdf(f) && mine(f));
+  if (w) return void out.push(rawItem(st, w, keepFolders));
+  if (layoutOf(st).some(d => !docAuto(st, d) && !docIn(st, d) && on(d)) || out.some(o => o.st === st && o.d)) return;   // she left it out herself, or her rubric page carries it
+  const p = st.files.length ? outPath(st, st.files[0].path) : batch.students.some(s => s.files.some(f => f.path.includes('/'))) ? st.key + '/' : '';
+  const name = fileSafe(st.key + ' - ' + asgName()) + '.pdf';
+  out.push({ st, d: { name, pages: [], words: [] }, path: ((keepFolders ? p.slice(0, p.lastIndexOf('/') + 1) : '') + name).replace(/[\\:*?"<>|]+/g, '-') });
+}
+// src/app/export.js
+const tryOut = o => tryOfFile(o.st, o.d ? (o.d.pages.length ? fileByPath(o.st, o.d.pages[0][0]) : (o.d.words || [])[0]) : o.f);
+// src/app/export.js
+const fbKey = o => o.st.key + '\n' + tryOut(o);
+// src/app/export.js
+function wordPages(out) {
+  const bare = xNoNames();
+  for (const o of out.slice()) {
+    if (!o.raw || !wordCanPdf(o.f)) continue;
+    const st = o.st, n = tryOfFile(st, o.f), k = fbKey(o), w = wordScore(o.f);
+    const front = (fbOn() || tnOut(st)) && gradeSaid(st, n) && !out.some(x => x.st === st && x.d && fbKey(x) === k) &&
+      !(w && w.total != null && !n && !tnOut(st) && !(st.grade.comment || '').trim() && tryGrade(st).total === w.total);
+    if (!front && !bare) continue;
+    const it = { st, d: { name: o.f.name, pages: [], words: [o.f] }, one: true, path: o.path.replace(/\.[^./]+$/, '') + '.pdf' };
+    out.splice(out.indexOf(o), !bare && !xOne() && rawOut(o.f) ? 0 : 1, it);
+  }
 }
 // src/app/export.js
 const xOne = () => store.get('gs.xone', true) !== false;
@@ -102,7 +132,7 @@ function oneEach(out) {
   const groups = new Map();
   for (const o of out) {
     if (!canJoin(o)) continue;
-    const f = o.d ? fileByPath(o.st, o.d.pages[0][0]) : o.f, tn = tryOfFile(o.st, f), k = o.st.key + '\n' + tn;
+    const tn = tryOut(o), k = fbKey(o);
     if (!groups.has(k)) groups.set(k, { st: o.st, tn, list: [] });
     groups.get(k).list.push(o);
   }
@@ -168,7 +198,7 @@ function nameOut(items) {
 }
 // src/app/export.js
 async function flattenDoc(st, d, dpi, edit, key, fb, tn) {
-  const bare = xNoNames(), rx = bare ? coverRx(st) : null, ro = bare ? (await classCommon(), shareOpts(st)) : null;
+  const bare = xNoNames(), rx = bare ? coverRx(st) : null, ro = bare ? (await classCommon(), nameless(st)) : null, alone = !d.pages.length && !(d.words || []).length;
   if (bare) edit = false;   // the original pages carry the name
   // a score stamp goes out saying the score as it is now
   syncScoreStamps(st);
@@ -188,12 +218,13 @@ async function flattenDoc(st, d, dpi, edit, key, fb, tn) {
   out.setCreator('Grading Studio'); out.setProducer('Grading Studio');
   if (bare) { out.setTitle(''); out.setAuthor(''); }
   try {
-    const said = fb ? fbData(st, d) : null, notes = !!tn && tnOut(st);
+    // no paper to send: the feedback page is the file, whatever the option says
+    const said = fb || alone ? fbData(st, d) : null, notes = !!tn && tnOut(st);
     // only Word papers: a Letter page
     let W0 = 612, H0 = 792;
     if ((said || notes) && d.pages.length) { const [p0, n0] = d.pages[0], { f: f0, js: j0 } = await src(p0), v0 = vpRot(f0, n0, await j0.getPage(n0 + 1), 1); W0 = v0.width; H0 = v0.height; }
-    if (said) await fbAddPages(out, said, W0, H0, dpi, notes);
-    if (said && notes) await tnAddPages(out, st, W0, H0, dpi, true);
+    if (said) await fbAddPages(out, said, W0, H0, dpi, notes, alone);
+    if (said && notes) await tnAddPages(out, st, W0, H0, dpi, !alone);
     for (const [path, p] of d.pages) {
       const { f, js, lib } = await src(path);
       if (bare) {   // the page as an assistant's copy draws it: her marks (names in them scrubbed), the lighting, and black boxes over names
@@ -233,8 +264,11 @@ async function flattenDoc(st, d, dpi, edit, key, fb, tn) {
       if (typeof wordSaves !== 'undefined') await Promise.all([...wordSaves].map(s => s()));
       d.left = [];
       for (const f of d.words) {
-        try { const wl = await PDFLib.PDFDocument.load(await wordPagesPdf(f)); for (const cp of await out.copyPages(wl, wl.getPageIndices())) out.addPage(cp); }
-        catch (er) { console.error(f.path, er); d.left.push(f); }
+        try {
+          const wb = await wordPagesPdf(f);
+          if (bare) await wordBare(out, st, f, wb, dpi, rx, ro);
+          else { const wl = await PDFLib.PDFDocument.load(wb); for (const cp of await out.copyPages(wl, wl.getPageIndices())) out.addPage(cp); }
+        } catch (er) { if (bare) throw er; console.error(f.path, er); d.left.push(f); }   // with No names the Word file itself never goes: the name is in it
       }
     }
     // The mark key: what each proofreading mark on this file means, on its own page(s) after the last one, the last page's size.
@@ -266,6 +300,27 @@ async function flattenDoc(st, d, dpi, edit, key, fb, tn) {
   if (!edit || !d.pages.length) return bytes;
   const tail = new TextEncoder().encode('\n' + GS_TAIL + '\n'), all = new Uint8Array(bytes.length + tail.length);
   all.set(bytes); all.set(tail, bytes.length); return all;
+}
+// src/app/export.js
+const nameless = st => ({ ...shareOpts(st), find: true });
+// src/app/export.js
+async function wordBare(out, st, f, bytes, dpi, rx, ro) {
+  const js = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+  try {
+    for (let p = 0; p < js.numPages; p++) {
+      const r = await sharePage(st, f, js, p, dpi / 72, rx, ro);
+      out.addPage([r.W + r.side, r.H]).drawImage(await out.embedJpg(await canvasJpg(r.c, 0.88)), { x: 0, y: 0, width: r.W + r.side, height: r.H });
+      r.c.width = r.c.height = 0;
+    }
+  } finally { js.destroy(); }
+}
+// src/app/export.js
+async function newFolder(dir, name) {
+  for (let k = 1; ; k++) {
+    const n = fileSafe(name) + (k > 1 ? ' (' + k + ')' : '');
+    try { await dir.getDirectoryHandle(n); }
+    catch (er) { if (er && er.name === 'NotFoundError') return dir.getDirectoryHandle(n, { create: true }); if (!er || er.name !== 'TypeMismatchError') throw er; }
+  }
 }
 // src/app/gradesheet.js
 const NUM = '(\\d{1,3}(?:[.,]\\d{1,2})?)';
@@ -545,7 +600,7 @@ function sheetRows(box) {
     const inc = fs.filter(f => fileIn(st, f)), out = fs.filter(f => !fileIn(st, f));
     const cand = words.map(f => ({ st, i, f, word: true })).concat(inc.map(f => ({ st, i, f })));
     const shown = box || sheetAll ? cand : cand.filter(rowGraded);
-    if (!shown.length && cand.length && appScored(st)) shown.push(cand[0]);   // her score shows beside the paper it's for
+    if (!shown.length && cand.length && appScored(st)) shown.push(cand.find(r => !r.word && fileMarked(r.f)) || cand.find(r => !r.word) || cand[0]);   // her score shows beside the paper it's for: the marked one, then a PDF before a Word file
     if (!shown.length && (!out.length || !sheetShowOut)) rows.push({ st, i, f: null, none: !fs.length && !st.files.length, nograde: cand.length > 0, first: cand[0] && cand[0].f });
     rows.push(...shown);
     if (sheetShowOut) for (const f of out) rows.push({ st, i, f, out: true });
@@ -608,7 +663,7 @@ async function buildSheetPdf() {
       let iy = y;
       for (const { im, h } of imgs) { const w = h * im.width / im.height; ctx.drawImage(im, X, iy, w, h); ctx.strokeStyle = manyReads(st) ? '#E8B451' : '#DADDE6'; ctx.strokeRect(X, iy, w, h); iy += h + 6; }
       if (word) { ctx.fillStyle = '#151922'; ctx.font = '11px ' + FONT; let wy = (imgs.length ? iy : y) + 13; for (const ln of wrapText(ctx, !f.wscore || wty.length ? (wty.length ? 'Word file, typed: ' + wty.map(g => '“' + g.text + '”').join(' · ') : imgs.length ? '' : 'Word file') : 'Word rubric: ' + f.wscore.crits.map((c, k) => c + ' ' + (f.wscore.per[k] == null ? '–' : fmtNum(f.wscore.per[k]))).join(' · '), maxW).slice(0, 4)) { ctx.fillText(ln, X, wy); wy += 14; } }
-      else if (!imgs.length) { ctx.fillStyle = '#8A90A0'; ctx.font = 'italic 11px ' + FONT; ctx.fillText(f ? (app ? 'No score stamp on this paper' : 'No typed grade found') : rows[ri].nograde ? 'No grade yet' : 'Nothing turned in', X, y + 13); }
+      else if (!imgs.length) { ctx.fillStyle = '#8A90A0'; ctx.font = 'italic 11px ' + FONT; ctx.fillText(f ? (app ? 'No score stamp on this paper' : 'No typed grade found') : rows[ri].nograde ? 'No grade yet' : rows[ri].none ? 'Nothing turned in' : 'No marks on this paper', X, y + 13); }
       y += rh; ctx.strokeStyle = '#ECEEF3'; ctx.beginPath(); ctx.moveTo(M, y - 5); ctx.lineTo(PW - M, y - 5); ctx.stroke();
       ri++;
     }
@@ -685,7 +740,7 @@ function labelCovers(items, cover) {
 // src/app/claude.js
 async function autoCovers(page, vp, rx, xf, opts) {
   const out = [];
-  if (!rx || !nameFindOn()) return out;
+  if (!rx || !(nameFindOn() || (opts && opts.find))) return out;
   const tc = await page.getTextContent();
   const cover = (it, from, n, tall) => {
     const tx = pdfjsLib.Util.transform(vp.transform, it.transform), fh = Math.hypot(tx[2], tx[3]) || 10, run = Math.hypot(tx[0], tx[1]) || 1;
@@ -1427,14 +1482,14 @@ function fbData(st, d) {
   if (cnt && !g.status && st.grade.status === 'late') g.status = 'late';
   const rubricOf = old ? old.rubric || [] : st.grade.rubric;
   const rows = rub ? setup.criteria.map((name, i) => { const v = rubricOf[i]; return v == null ? null : { name, v, ...(rowTop(setup, i) !== ROW_TOP ? { top: rowTop(setup, i) } : {}), text: ((setup.levels && setup.levels[i] && setup.levels[i][Math.floor(v)]) || '').trim() }; }).filter(Boolean) : [];
-  const notes = [];
+  const notes = [], clean = xNoNames() ? (rx => s => scrub(s, rx))(coverRx(st)) : s => s;   // No names: none in her own words either
   d.pages.forEach(([path, p], k) => {
     const f = fileByPath(st, path); if (!f) return;
     const all = (f.marks[p] || []).concat((f.kami && f.kami[p] && f.kami[p].notes) || []).filter(m => m.t === 'note' && (m.text || '').trim());
     const numbered = all.filter(n => n.hl).sort((a, b) => a.ay - b.ay || a.ax - b.ax);   // the numbers the page itself shows
-    for (const n of [...all].sort((a, b) => a.ay - b.ay || a.ax - b.ax)) notes.push({ n: numbered.indexOf(n) + 1, text: n.text.trim(), color: n.color, page: k });
+    for (const n of [...all].sort((a, b) => a.ay - b.ay || a.ax - b.ax)) notes.push({ n: numbered.indexOf(n) + 1, text: clean(n.text.trim()), color: n.color, page: k });
   });
-  const comment = ((old ? old.comment : st.grade.comment) || '').trim(), scored = g.total != null && !g.partial && !ibSetup();   // an MYP task goes back with its levels, no total
+  const comment = clean(((old ? old.comment : st.grade.comment) || '').trim()), scored = g.total != null && !g.partial && !ibSetup();   // an MYP task goes back with its levels, no total
   const trySay = old ? tr(tryName(tn)) : cnt ? tr('Retake') + (cnt.tryNow && cnt.pct !== g.pct ? ' · ' + tr('counts as') + ' ' + fmtPct(cnt.pct) : '') : '';
   if (!scored && !rows.length && !comment && !notes.length) return null;
   const rn = rosterNames(), who = xNoNames() ? '#' + rosterNum(st) : rn.get(st) || st.key;   // the paper goes back to its student, so it carries their name even while she marks with names hidden; with No names, their number
@@ -1550,7 +1605,7 @@ function fbPages(blocks, top, bottom) {
   return pages;
 }
 // src/feedback.js
-async function fbAddPages(out, data, W, H, dpi, more) {
+async function fbAddPages(out, data, W, H, dpi, more, alone) {
   if (!(W >= 400 && H >= 500 && W <= 1300 && H <= 1300) || W > H) { W = 612; H = 792; }
   const M = Math.max(44, Math.round(W * 0.095)), top = M, bottom = H - M - 22, UI = 'Inter, ' + FONT, scale = dpi / 72;
   const probe = document.createElement('canvas').getContext('2d');
@@ -1565,7 +1620,8 @@ async function fbAddPages(out, data, W, H, dpi, more) {
     const mine = fbPages(fbBlocks(ctx, data, W, M, pages.length), top, bottom)[i] || [];
     let y = top; for (const b of mine) { b.draw(y); y += b.h; }
     ctx.font = '10px ' + UI; ctx.fillStyle = FB_MUTED; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText(tr(i === pages.length - 1 && !more ? 'Your marked paper starts on the next page.' : 'Your feedback continues on the next page.'), M, H - M + 6);
+    const last = i === pages.length - 1 && !more;
+    if (!last || !alone) ctx.fillText(tr(last ? 'Your marked paper starts on the next page.' : 'Your feedback continues on the next page.'), M, H - M + 6);
     out.addPage([W, H]).drawImage(await out.embedJpg(await canvasJpg(c, 0.92)), { x: 0, y: 0, width: W, height: H });
     c.width = c.height = 0;
   }
@@ -1932,10 +1988,17 @@ function tnWrapRuns(ctx, x, face, w) {
   return lines.filter((l, i) => l.length || !i);
 }
 // src/typednotes.js
+function tnNoName(x, rx) {
+  if (!rx || scrub(x.s, rx) === x.s) return x;
+  const a = tnBits(x), b = []; let s = '', at = 0;
+  for (const m of x.s.matchAll(rx)) { if (!m[0]) continue; s += x.s.slice(at, m.index) + '[name]'; b.push(...a.slice(at, m.index), ...Array(6).fill(a[m.index])); at = m.index + m[0].length; }
+  return { ...x, s: s + x.s.slice(at), f: tnRuns(b.concat(a.slice(at))) };
+}
+// src/typednotes.js
 function tnBlocks(ctx, st, W, M) {
   // everything on the page is drawn to the body size: Standard 12 pt, and the headings, indents, spacing and marks with it
   const z = TN_SIZE[tnSizeOf()][0] / 12, zz = n => Math.round(n * z * 10) / 10;
-  const UI = 'Inter, ' + FONT, cw = W - 2 * M, L = tnMine(st, st.grade.tn.l || []).map(tnClean), out = [];
+  const UI = 'Inter, ' + FONT, cw = W - 2 * M, rx = xNoNames() ? coverRx(st) : null, L = tnMine(st, st.grade.tn.l || []).map(tnClean).map(x => tnNoName(x, rx)), out = [];
   const words = { p: tr('Strength'), n: tr('Next step'), q: tr('Question') };
   ctx.font = '600 ' + zz(11) + 'px ' + UI;
   const kinds = L.filter(x => words[x.k] && x.s.trim()), labW = kinds.length ? Math.min(Math.round(cw * 0.3), Math.max(...kinds.map(x => ctx.measureText(TN_K[x.k][1] + ' ' + words[x.k]).width)) + 14) : 0;
@@ -2031,7 +2094,7 @@ async function anchorDocPdf(st, d, cover) {
       const f = fileByPath(st, path);
       if (!js.has(path)) js.set(path, await pdfjsLib.getDocument({ data: (await viewBytes(f)).slice(), isEvalSupported: false }).promise);
       const v1 = vpRot(f, p, await js.get(path).getPage(p + 1), 1);
-      const r = await sharePage(st, f, js.get(path), p, Math.min(150 / 72, 8000 / Math.max(v1.width * 1.5, v1.height)), rx, shareOpts(st));
+      const r = await sharePage(st, f, js.get(path), p, Math.min(150 / 72, 8000 / Math.max(v1.width * 1.5, v1.height)), rx, nameless(st));
       out.addPage([r.W + r.side, r.H]).drawImage(await out.embedJpg(await canvasJpg(r.c, 0.88)), { x: 0, y: 0, width: r.W + r.side, height: r.H });
       r.c.width = r.c.height = 0;
     }
@@ -2399,5 +2462,5 @@ function ibBounds(c) {
 }
 // src/ib.js
 function ibGradeOf(v, bounds) { if (v == null || v === '' || isNaN(v)) return null; const b = bounds.find(r => +v >= r[0]); return b ? b[1] : null; }
-export { exportPlan, nameOut, xNoNames, rosterNum, outStem, flattenDoc, oneLeftOver, xOne, xNames, xEdit, xAll, xEarly, gotEarly, canvasJpg, exportWhy, fbOn, keyOn, asgName, fileSafe, outWord, scanAll, buildSheetPdf, parseGrade, foundLabel, manyReads, readsCount, disagreeNote, unopenable, wordFound, wordScore, gradeRows, tableHead, tableRow, gradesSummary, cellCopy, totalText, statusText, rowShown, scoreText, cellOut, csvCell, tsvLine, bandOf, ibSetup, meGrade, pctAvgText, setKey, keyRows, classStats, leftOutText, spreadBins, onThisScale, partNote, STATUS_LABEL, triesSay, anchorDocs, anchorDocPdf, anchorFile, anchorsHere, ANCHORS, anchorOf, anchorLabel, setAnchor, anchorCoverOn, wordPagesPdf, WP_MAX, scanFile, sheetRows, appScored, appShots, rowGraded, splitReads, readKey, readingDoubt, quietReads, paperScore, rivalReads, paperBytes, fileIn, sharePage, shareDocs, classCommon, nameFreeText, shareOpts, nameFindOn };
+export { exportPlan, nameOut, fbKey, newFolder, xNoNames, rosterNum, outStem, flattenDoc, oneLeftOver, xOne, xNames, xEdit, xAll, xEarly, gotEarly, canvasJpg, exportWhy, fbOn, keyOn, asgName, fileSafe, outWord, scanAll, buildSheetPdf, parseGrade, foundLabel, manyReads, readsCount, disagreeNote, unopenable, wordFound, wordScore, gradeRows, tableHead, tableRow, gradesSummary, cellCopy, totalText, statusText, rowShown, scoreText, cellOut, csvCell, tsvLine, bandOf, ibSetup, meGrade, pctAvgText, setKey, keyRows, classStats, leftOutText, spreadBins, onThisScale, partNote, STATUS_LABEL, triesSay, anchorDocs, anchorDocPdf, anchorFile, anchorsHere, ANCHORS, anchorOf, anchorLabel, setAnchor, anchorCoverOn, wordPagesPdf, WP_MAX, scanFile, sheetRows, appScored, appShots, rowGraded, splitReads, readKey, readingDoubt, quietReads, paperScore, rivalReads, paperBytes, fileIn, sharePage, shareDocs, classCommon, nameFreeText, shareOpts, nameFindOn };
 export { shareState, autoCovers, ownCovers, sameSpot, keptCovers, ensureCounts, paperKey, coverList, coverSig, scanP, scanClip, IB_TOP, ibCrit, isScoreMark, people, esc, num };

@@ -17,25 +17,56 @@ function madeFromWord(f) {
 const docAdded = (st, d) => d.pages.some(([path]) => { const f = fileByPath(st, path); return !!f && !!f.added && !madeFromWord(f); });
 // A file you moved to another student goes back in that student's folder.
 const outPath = (st, path) => batch.moved && batch.moved[path] === st.key && path.includes('/') ? st.key + path.slice(path.indexOf('/')) : path;
+const rawItem = (st, f, keepFolders) => { const fp = outPath(st, f.path); return { st, f, raw: true, path: (keepFolders ? fp : (fp.includes('/') ? st.key + ' - ' : '') + f.name).replace(/[\\:*?"<>|]+/g, '-') }; };
 function exportPlan(keepFolders, early = !xEarly()) {
   const out = [];
-  for (const st of batch.students) for (const f of st.files.filter(rawOut)) {
-    const fp = outPath(st, f.path), dir = fp.includes('/') ? fp.slice(0, fp.lastIndexOf('/') + 1) : '';
-    out.push({ st, f, raw: true, path: (keepFolders ? fp : (dir ? st.key + ' - ' : '') + f.name).replace(/[\\:*?"<>|]+/g, '-') });
-  }
+  for (const st of batch.students) for (const f of st.files.filter(rawOut)) out.push(rawItem(st, f, keepFolders));
   for (const st of batch.students) for (const d of layoutOf(st)) {
-    if (xAll() ? !(docIn(st, d) || docAuto(st, d)) : (!docIn(st, d) || !(docMarked(st, d) || docAdded(st, d) || tnOut(st)))) continue;   // typed notes that go back are something to return
+    if (xAll() ? !(docIn(st, d) || docAuto(st, d)) : (!docIn(st, d) || !(docMarked(st, d) || docAdded(st, d) || tnOut(st) || quietDoc(st, d)))) continue;   // typed notes that go back, a score or a comment are something to return
     const first = outPath(st, d.pages[0][0]), dir = first.includes('/') ? first.slice(0, first.lastIndexOf('/') + 1) : '';
     let path = dir + d.name.replace(/\.(png|jpe?g|gif|webp|bmp|heic|heif|tiff?|avif)$/i, '.pdf');
     if (!/\.pdf$/i.test(path)) path += '.pdf';
     if (!keepFolders) path = (dir ? st.key + ' - ' : '') + path.split('/').pop();
     out.push({ st, d, path: path.replace(/[\\:*?"<>|]+/g, '-') });
   }
+  for (const st of batch.students) quietOut(st, out, keepFolders);
   if (!early) for (let i = out.length - 1; i >= 0; i--) if (gotEarly(out[i].st)) out.splice(i, 1);
   if (xOne()) oneEach(out);
+  wordPages(out);
   const used = new Set();
   for (const o of out) { let p = o.path, k = 2; while (used.has(p.toLowerCase())) p = o.path.replace(/(\.[^./]+)?$/, ' (' + k++ + ')$1'); used.add(p.toLowerCase()); o.path = p; }
   return out;
+}
+// Nobody she has graded is left out (files.js quietDoc adds a PDF or picture nothing is drawn on). A student with only a Word paper
+// gets that one, and a student with no paper to send (a talk, or a paper handed in on paper) gets the feedback page on its own.
+function quietOut(st, out, keepFolders) {
+  const n = saidTry(st); if (n < 0) return;
+  const mine = f => !!f && !f.virtual && tryOfFile(st, f) === n, on = d => d.pages.some(([path]) => mine(fileByPath(st, path)));
+  if (out.some(o => o.st === st && (o.d ? on(o.d) : wordCanPdf(o.f) && mine(o.f)))) return;
+  const w = st.files.find(f => wordCanPdf(f) && mine(f));
+  if (w) return void out.push(rawItem(st, w, keepFolders));
+  if (layoutOf(st).some(d => !docAuto(st, d) && !docIn(st, d) && on(d)) || out.some(o => o.st === st && o.d)) return;   // she left it out herself, or her rubric page carries it
+  const p = st.files.length ? outPath(st, st.files[0].path) : batch.students.some(s => s.files.some(f => f.path.includes('/'))) ? st.key + '/' : '';
+  const name = fileSafe(st.key + ' - ' + asgName()) + '.pdf';
+  out.push({ st, d: { name, pages: [], words: [] }, path: ((keepFolders ? p.slice(0, p.lastIndexOf('/') + 1) : '') + name).replace(/[\\:*?"<>|]+/g, '-') });
+}
+// Which file a feedback page belongs to: one for each student, and one for each try of a retake.
+const tryOut = o => tryOfFile(o.st, o.d ? (o.d.pages.length ? fileByPath(o.st, o.d.pages[0][0]) : (o.d.words || [])[0]) : o.f);
+const fbKey = o => o.st.key + '\n' + tryOut(o);
+// A Word file can't hold a feedback page, so a Word paper going back alone becomes pages, with that page (or typed notes) in front. It
+// stays a Word file when it already says it all: scored on a rubric inside it, and nothing more to say. With One PDF for each student
+// off, a Word file she edited still goes as itself too. With No names every Word paper becomes pages, so names in it can be covered.
+function wordPages(out) {
+  const bare = xNoNames();
+  for (const o of out.slice()) {
+    if (!o.raw || !wordCanPdf(o.f)) continue;
+    const st = o.st, n = tryOfFile(st, o.f), k = fbKey(o), w = wordScore(o.f);
+    const front = (fbOn() || tnOut(st)) && gradeSaid(st, n) && !out.some(x => x.st === st && x.d && fbKey(x) === k) &&
+      !(w && w.total != null && !n && !tnOut(st) && !(st.grade.comment || '').trim() && tryGrade(st).total === w.total);
+    if (!front && !bare) continue;
+    const it = { st, d: { name: o.f.name, pages: [], words: [o.f] }, one: true, path: o.path.replace(/\.[^./]+$/, '') + '.pdf' };
+    out.splice(out.indexOf(o), !bare && !xOne() && rawOut(o.f) ? 0 : 1, it);
+  }
 }
 // One PDF a student (gs.xone, on unless the teacher turns it off): every paper of theirs, and the feedback page in front, in one file to open.
 // Their own Word papers join it as pages (drawn the way Convert to PDF draws them, with the teacher's comments). A scored Word
@@ -47,7 +78,7 @@ function oneEach(out) {
   const groups = new Map();
   for (const o of out) {
     if (!canJoin(o)) continue;
-    const f = o.d ? fileByPath(o.st, o.d.pages[0][0]) : o.f, tn = tryOfFile(o.st, f), k = o.st.key + '\n' + tn;
+    const tn = tryOut(o), k = fbKey(o);
     if (!groups.has(k)) groups.set(k, { st: o.st, tn, list: [] });
     groups.get(k).list.push(o);
   }
@@ -116,7 +147,7 @@ function nameOut(items) {
 // fb: the feedback page goes in front (src/feedback.js), when there is anything for it to say.
 // tn: her typed notes go with this file when the assignment gives them back (typednotes.js): after the feedback page, or last without one.
 async function flattenDoc(st, d, dpi, edit, key, fb, tn) {
-  const bare = xNoNames(), rx = bare ? coverRx(st) : null, ro = bare ? (await classCommon(), shareOpts(st)) : null;
+  const bare = xNoNames(), rx = bare ? coverRx(st) : null, ro = bare ? (await classCommon(), nameless(st)) : null, alone = !d.pages.length && !(d.words || []).length;
   if (bare) edit = false;   // the original pages carry the name
   // a score stamp goes out saying the score as it is now
   syncScoreStamps(st);
@@ -136,12 +167,13 @@ async function flattenDoc(st, d, dpi, edit, key, fb, tn) {
   out.setCreator('Grading Studio'); out.setProducer('Grading Studio');
   if (bare) { out.setTitle(''); out.setAuthor(''); }
   try {
-    const said = fb ? fbData(st, d) : null, notes = !!tn && tnOut(st);
+    // no paper to send: the feedback page is the file, whatever the option says
+    const said = fb || alone ? fbData(st, d) : null, notes = !!tn && tnOut(st);
     // only Word papers: a Letter page
     let W0 = 612, H0 = 792;
     if ((said || notes) && d.pages.length) { const [p0, n0] = d.pages[0], { f: f0, js: j0 } = await src(p0), v0 = vpRot(f0, n0, await j0.getPage(n0 + 1), 1); W0 = v0.width; H0 = v0.height; }
-    if (said) await fbAddPages(out, said, W0, H0, dpi, notes);
-    if (said && notes) await tnAddPages(out, st, W0, H0, dpi, true);
+    if (said) await fbAddPages(out, said, W0, H0, dpi, notes, alone);
+    if (said && notes) await tnAddPages(out, st, W0, H0, dpi, !alone);
     for (const [path, p] of d.pages) {
       const { f, js, lib } = await src(path);
       if (bare) {   // the page as an assistant's copy draws it: her marks (names in them scrubbed), the lighting, and black boxes over names
@@ -181,8 +213,11 @@ async function flattenDoc(st, d, dpi, edit, key, fb, tn) {
       if (typeof wordSaves !== 'undefined') await Promise.all([...wordSaves].map(s => s()));
       d.left = [];
       for (const f of d.words) {
-        try { const wl = await PDFLib.PDFDocument.load(await wordPagesPdf(f)); for (const cp of await out.copyPages(wl, wl.getPageIndices())) out.addPage(cp); }
-        catch (er) { console.error(f.path, er); d.left.push(f); }
+        try {
+          const wb = await wordPagesPdf(f);
+          if (bare) await wordBare(out, st, f, wb, dpi, rx, ro);
+          else { const wl = await PDFLib.PDFDocument.load(wb); for (const cp of await out.copyPages(wl, wl.getPageIndices())) out.addPage(cp); }
+        } catch (er) { if (bare) throw er; console.error(f.path, er); d.left.push(f); }   // with No names the Word file itself never goes: the name is in it
       }
     }
     // The mark key: what each proofreading mark on this file means, on its own page(s) after the last one, the last page's size.
@@ -215,6 +250,29 @@ async function flattenDoc(st, d, dpi, edit, key, fb, tn) {
   const tail = new TextEncoder().encode('\n' + GS_TAIL + '\n'), all = new Uint8Array(bytes.length + tail.length);
   all.set(bytes); all.set(tail, bytes.length); return all;
 }
+// What covering needs for a file that promises no names: typed names are found on its pages even when she covers names herself
+// while marking (names.js nameFindOn), since nobody looks at these pages before they go.
+const nameless = st => ({ ...shareOpts(st), find: true });
+// A Word paper's pages with No names on: pictures with black boxes over the names, as its PDF pages have.
+async function wordBare(out, st, f, bytes, dpi, rx, ro) {
+  const js = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+  try {
+    for (let p = 0; p < js.numPages; p++) {
+      const r = await sharePage(st, f, js, p, dpi / 72, rx, ro);
+      out.addPage([r.W + r.side, r.H]).drawImage(await out.embedJpg(await canvasJpg(r.c, 0.88)), { x: 0, y: 0, width: r.W + r.side, height: r.H });
+      r.c.width = r.c.height = 0;
+    }
+  } finally { js.destroy(); }
+}
+// Saving into a folder always makes a new one in it ("Marked - Essay", then "Marked - Essay (2)"), so nothing already there is ever
+// written over: with the turned-in names kept, a file's path is the original paper's own.
+async function newFolder(dir, name) {
+  for (let k = 1; ; k++) {
+    const n = fileSafe(name) + (k > 1 ? ' (' + k + ')' : '');
+    try { await dir.getDirectoryHandle(n); }
+    catch (er) { if (er && er.name === 'NotFoundError') return dir.getDirectoryHandle(n, { create: true }); if (!er || er.name !== 'TypeMismatchError') throw er; }
+  }
+}
 async function openExport() {
   saveNow(); commitEditors(); wordScoresAll();
   if (batch.lineBusy) await batch.lineRun;
@@ -242,7 +300,7 @@ async function openExport() {
     (plan.length
       ? '<p class="xbig">' + plan.length + (plan.length === 1 ? ' file' : ' files') + ' ready</p>' +
         '<p class="xsub">From ' + nStu + (nStu === 1 ? ' student' : ' students') + ', in their own folders, ready to ' + (sysName() ? 'upload back on ' + esc(sysName()) : 'hand back') + '.' +
-          (skipped ? ' ' + skipped + ' ' + (skipped === 1 ? 'student has' : 'students have') + ' nothing marked, so they’re left out.' : '') +
+          (skipped ? ' ' + skipped + ' ' + (skipped === 1 ? 'student has' : 'students have') + ' no score, comment or marks, so they’re left out.' : '') +
           (nLeft ? ' ' + nLeft + (nLeft === 1 ? ' file you left out isn’t' : ' files you left out aren’t') + ' in it.' : '') + '</p>' +
         earlyBox +
         exportCheckHtml(exportCheck()) +
@@ -315,13 +373,13 @@ async function openExport() {
     const bar = box.querySelector('.prog'); bar.hidden = false;
     xBusy = true;
     const files = {}, failed = [];
-    let items = [];
+    let items = [], into = null;
     // One file that can't be made or written is noted for the end, and the rest carry on.
     const putOut = async (path, make, st) => {
       try {
         const bytes = await make();
         if (dir) {
-          const parts = path.split('/'); let h = dir;
+          const parts = path.split('/'); let h = await (into ||= newFolder(dir, 'Marked - ' + batch.name));
           for (const part of parts.slice(0, -1)) h = await h.getDirectoryHandle(part, { create: true });
           const w = await (await h.getFileHandle(parts[parts.length - 1], { create: true })).createWritable(); await w.write(bytes); await w.close();
         } else files[path] = [bytes, { level: 0 }];
@@ -341,8 +399,8 @@ async function openExport() {
       for (let i = 0; i < items.length; i++) {
         say('Baking in marks ' + (i + 1) + ' of ' + items.length + '…');
         bar.firstChild.style.width = (30 + 70 * i / items.length) + '%';
-        // one PDF a student carries its own feedback page, even a retake's earlier try
-        const fk = items[i].one ? items[i] : items[i].st;
+        // one feedback page a student, and a retake's earlier try has its own
+        const fk = fbKey(items[i]);
         if (await putOut(items[i].path, () => items[i].raw ? items[i].f.data : flattenDoc(items[i].st, items[i].d, dpi, editable, withKey, withFb && !fbGiven.has(fk) && !!fbGiven.add(fk), !tnGiven.has(items[i].st) && !!tnGiven.add(items[i].st)), items[i].st)) nOut++;
         if (items[i].one) for (const x of oneLeftOver(items[i])) if (await putOut(x.path, () => x.bytes, items[i].st)) nOut++;
       }
@@ -357,7 +415,7 @@ async function openExport() {
         say(done = 'Done. Saved to Google Drive in “' + fname + '”' + (saveToDrive.where !== 'next' ? ', in My Drive.' : batch.drive.kind === 'folder' ? ', inside the folder you opened.' : batch.drive.kind === 'zip' ? ', next to the ZIP you opened.' : ', next to the papers you opened.'), true);
       } else {
         if (!dir) saveBlob('Marked - ' + batch.name + '.zip', new Blob([fflate.zipSync(files)], { type: 'application/zip' }));
-        say(done = 'Done. ' + nOut + (nOut === 1 ? ' file' : ' files') + (dir ? ' saved into “' + dir.name + '”.' : ' in the ZIP.'), true);
+        say(done = 'Done. ' + nOut + (nOut === 1 ? ' file' : ' files') + (dir ? ' saved into “' + dir.name + '”, in the folder “' + ((await (into || Promise.resolve()).catch(() => null)) || dir).name + '”.' : ' in the ZIP.'), true);
       }
       if (nOut && (dir || Object.keys(files).length)) setReturned(nOut, done);
       exportReport(failed);
@@ -389,12 +447,12 @@ async function exportOne(st) {
   const b0 = batch, mine = () => nameOut(exportPlan(false, true).filter(o => o.st === st));
   let items = mine();
   // a typed grade alone counts as a mark
-  if (!items.length && (!scanned || scanP)) { say('Reading the paper first…'); await scanAll(); if (batch !== b0) return; items = mine(); }
+  if ((!items.length || st.files.some(f => viewable(f) && f.kami === undefined)) && (!scanned || scanP)) { say('Reading the paper first…'); await scanAll(); if (batch !== b0) return; items = mine(); }
   const who = anonOn() ? 'this paper' : st.key + '’s paper';
   if (!items.length) { renderGrade(); return toast('Nothing on ' + who + ' is marked yet. Mark it, then export.'); }
   xBusy = true; if (btn) btn.disabled = true;
   const files = {}, failed = [];
-  let fbGiven = false, tnGiven = false;
+  let tnGiven = false; const fbGiven = new Set();
   try {
     for (let i = 0; i < items.length; i++) {
       say(items.length > 1 ? 'Baking in marks ' + (i + 1) + ' of ' + items.length + '…' : 'Baking in marks…');
@@ -402,7 +460,7 @@ async function exportOne(st) {
       // her own download names each file for its student
       const base = o.path.split('/').pop(), name = xNoNames() || xNames() || base.includes(st.key) ? base : st.key + ' - ' + base;
       try {
-        files[name] = o.raw ? o.f.data : await flattenDoc(st, o.d, 150, xEdit(), keyOn(), fbOn() && (o.one || !fbGiven) && (fbGiven = true), !tnGiven && (tnGiven = true));
+        files[name] = o.raw ? o.f.data : await flattenDoc(st, o.d, 150, xEdit(), keyOn(), fbOn() && !fbGiven.has(fbKey(o)) && !!fbGiven.add(fbKey(o)), !tnGiven && (tnGiven = true));
         if (o.one) for (const x of oneLeftOver(o)) files[x.path.split('/').pop()] = x.bytes;
       }
       catch (er) { console.error(o.path, er); failed.push({ path: o.path, st, why: exportWhy(er, false) }); }
@@ -412,7 +470,7 @@ async function exportOne(st) {
     if (names.length === 1) await saveBlob(names[0], new Blob([files[names[0]]], { type: /\.pdf$/i.test(names[0]) ? 'application/pdf' : 'application/octet-stream' }));
     else { const z = {}; for (const n of names) z[n] = [files[n], { level: 0 }]; await saveBlob((xNoNames() ? fileSafe(rosterNum(st) + ' - ' + asgName()) : xNames() ? outStem(st) : st.key + ' - ' + batch.name) + '.zip', new Blob([fflate.zipSync(z)], { type: 'application/zip' })); }
     if (batch !== b0) return;
-    st.grade.sent = Date.now(); saveSoon();
+    if (!failed.length) { st.grade.sent = Date.now(); saveSoon(); }   // they don't have all of it yet
     toast(anonOn() ? (names.length === 1 ? 'Saved this student’s file.' : 'Saved ' + names.length + ' files for this student in one ZIP.') : names.length === 1 ? 'Saved “' + names[0] + '”.' : 'Saved ' + names.length + ' files for ' + (anonOn() ? 'this student' : st.key) + ' in one ZIP.', 5000);
     if (failed.length) sayDlg(failed.length + (failed.length === 1 ? ' file couldn’t' : ' files couldn’t') + ' be made: ' + failed.map(f => f.path.split('/').pop() + ' (' + f.why + ')').join(', ') + '. The rest downloaded.');
   } catch (er) { console.error(er); toast('Something went wrong: ' + (er.message || er), 6000); }
