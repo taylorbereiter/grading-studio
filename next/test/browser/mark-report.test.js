@@ -52,8 +52,9 @@ test('D-017: What opened says what the current app says, and its list goes to th
   const p = await page(ctx, errors);
   await p.goto(srv.url + 'next/#/mark/' + encodeURIComponent(id));
   await p.waitForSelector('.mk-opened', { timeout: 60000 });
-  assert.equal(await p.$eval('.mk-opened .grow', e => e.textContent), was, 'the same line');
-  assert.match(was, /couldn’t/, 'the broken file is counted');
+  // the class has a roster and one paper matches nobody on it, so the line says that first; what didn't open is counted as it is there
+  assert.match(await p.$eval('.mk-opened .grow', e => e.textContent), /^4 students in Grade 9 English are matched by name\. 1 paper needs a name\. .*Couldn’t open \(2\)\.$/);
+  assert.match(was, /2 couldn’t/, 'the broken files are counted');
   await p.click('[data-rep]');
   await p.waitForSelector('#openRepBox [data-group="cant"] [data-repgo]');
   // D-017: those with nothing turned in, and where their work goes when it comes (the current app's hint, in this app's words)

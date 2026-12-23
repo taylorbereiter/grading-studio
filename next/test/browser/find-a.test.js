@@ -84,7 +84,8 @@ test('A-009: a download kept in this browser that no card holds is found, and op
 test('A-011: Dark mode and Light mode switch the look in one press, back to the light look she had', async () => {
   const p = await fresh();
   await p.goto(srv.url + 'next/#/settings/display'); await shellUp(p);
-  await p.click('[data-shell-nav] [role=radio][aria-label="Ocean"]').catch(async () => { await p.evaluate(() => [...document.querySelectorAll('[data-shell-nav] [role=radio]')][2].click()); });
+  const ocean = () => [...document.querySelectorAll('main [role=radio], main input[type=radio]')].find(e => /Ocean/.test((e.getAttribute('aria-label') || '') + (e.closest('label') || e).textContent));
+  await p.waitForFunction(ocean); await (await p.evaluateHandle(ocean)).click();
   await p.waitForFunction(() => document.documentElement.dataset.look === 'ocean');
   await press(p, 'Dark mode'); await p.waitForFunction(() => document.documentElement.dataset.look === 'midnight', { timeout: 5000 });
   await press(p, 'Light mode'); await p.waitForFunction(() => document.documentElement.dataset.look === 'ocean', { timeout: 5000 });

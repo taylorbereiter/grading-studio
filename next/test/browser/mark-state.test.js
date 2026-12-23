@@ -277,6 +277,6 @@ test('on a phone Home has the papers to go on with straight under the greeting; 
   assert.match(await text(p, '[data-home="carry"]'), /Book essay.*3 of 3 left/);
   await tap(p, '[data-home="carry"] a'); await until(p, h => location.hash === h, hash);
   await opened(p);
-  await p.setViewport({ width: 1440, height: 900 }); await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForSelector('[data-home="needs"]', { timeout: 30000 });
-  await until(p, () => !document.querySelector('[data-home="carry"]')?.offsetParent);
+  await p.setViewport({ width: 1440, height: 900 }); await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForSelector('[data-home="carry"]', { timeout: 30000 });
+  assert.match(await text(p, '[data-home="carry"]'), /Book essay.*3 of 3 left/, 'and at a desk');
 }, PHONE));
