@@ -135,7 +135,8 @@ function TaughtSheet({ p, l, pre, who, save, onClose }) {
   const keep = () => {
     const s = slots[at0], o = had(s), x = { classId: s.classId, date: s.date, slide: Math.max(0, Math.min(n, +sl)), of: n, note: note.replace(/\s+/g, ' ').trim().slice(0, 300), at: Date.now() };
     if (o && o.agenda) x.agenda = o.agenda;
-    const c = copy(l); c.taught = [...(c.taught || []).filter(y => !(y.classId === s.classId && y.date === s.date) && !(pre.edit && y.classId === pre.edit.classId && y.date === pre.edit.date)), x].sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at);
+    const c = copy(l); c.taught = [...(c.taught || []).filter(y => !(y.classId === s.classId && y.date === s.date) && !(pre.edit && y.classId === pre.edit.classId && y.date === pre.edit.date)), ...(x.slide || x.note ? [x] : [])].sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at);   // neither place nor note: no record
+    if (!c.taught.length) delete c.taught;
     save(c); toast(t('rev.noted')); onClose();
   };
   return <Sheet open title={t('rev.where_title')} icon={<Icon name="check" />} onClose={onClose}

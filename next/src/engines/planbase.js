@@ -660,7 +660,7 @@ function normTaught(a) {
   const seen = new Map();
   for (const t of Array.isArray(a) ? a : []) {
     if (!t || typeof t !== 'object' || !/^\d{4}-\d\d-\d\d$/.test(t.date)) continue;
-    const of = Math.max(1, Math.round(+t.of) || Math.round(+t.slide) || 1), slide = t.slide === 0 ? 0 : Math.max(1, Math.min(of, Math.round(+t.slide) || 1));   // 0: a note was written, where the class got to wasn't
+    const of = Math.max(1, Math.round(+t.of) || Math.round(+t.slide) || 1), slide = t.slide === 0 && t.note ? 0 : Math.max(1, Math.min(of, Math.round(+t.slide) || 1));   // 0 beside a note: where the class got to wasn't said
     const o = { classId: typeof t.classId === 'string' ? t.classId : '', date: t.date, slide, of, note: String(t.note || '').replace(/\s+/g, ' ').trim().slice(0, 300), at: +t.at || 0 };
     if (Array.isArray(t.agenda) && Math.round(+t.agenda[1]) > 0) { const n = Math.round(+t.agenda[1]); o.agenda = [Math.max(0, Math.min(n, Math.round(+t.agenda[0]) || 0)), n]; }
     seen.set(o.classId + '|' + o.date, o);

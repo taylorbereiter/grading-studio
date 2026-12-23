@@ -35,7 +35,7 @@ async function foldNow() {
         if (!had || (had.at || 0) < +note.t) {
           const t = { classId, date, slide: note.slide, of: note.of, note: note.x, at: +note.t };
           if (had && had.agenda) t.agenda = had.agenda;
-          const says = !!(t.slide || t.note || t.agenda);   // a note emptied again, with no place chosen, is no record
+          const says = !!(t.slide || t.note);   // a note emptied again, with no place chosen, is no record
           taught = normTaught([...taught.filter(x => !matches(x)), ...(says ? [t] : [])]);
           changed ||= says || !!had;
         }

@@ -110,6 +110,12 @@ test('A note alone does not say the class finished: the place is asked for, and 
   await until(q, () => Object.values(JSON.parse(localStorage.getItem('gsp.taughtIn') || '{}').items || {}).every(x => x.f));
   await stored(q, 'L2', l => !l.taught, 'still no record');
   await done(q);
+  // the list's own Edit: the note taken out, the place still not chosen, is no record either (never "got to slide 1")
+  const e = await h.fresh(1440, { lessons: withL('L2', { taught: [note('A1', '2026-10-27', 'Fire drill', 0)] }) });
+  await h.open(e, 'lesson/L2'); await e.waitForSelector('[data-tg="0"] button'); await e.click('[data-tg="0"] button');
+  await until(e, () => document.querySelector('.pop [role="menuitem"]')); await e.evaluate(() => [...document.querySelectorAll('.pop [role="menuitem"]')].find(b => b.textContent.trim() === 'Edit').click());
+  await e.waitForSelector('dialog[open] input'); await e.focus('dialog[open] input'); await e.keyboard.down('Control'); await e.keyboard.press('a'); await e.keyboard.up('Control'); await e.keyboard.press('Backspace'); await e.click('[data-focus="taught-save"]');
+  await stored(e, 'L2', l => !l.taught, 'nothing said, no record'); await done(e);
   // a day with only a note doesn't hide where the class stopped the time before: Present begins there
   const r = await h.fresh(1440, { lessons: withL('L2', { taught: [note('A1', '2026-10-26', '', 3), note('A1', '2026-10-27', 'Fire drill', 0)] }) });
   await h.open(r, 'lesson/L2'); await r.waitForSelector(NOTE);
