@@ -152,7 +152,7 @@ test('Every button is inside the comment card and the Screenshot bar, in the lon
     await p.mouse.click(q.x, q.y); await p.waitForSelector('.mk-paper .pop [data-a=del]');
     assert.deepEqual(await lost(p, '.mk-paper .pop', 'button, textarea'), [], lang + ' card'); await p.keyboard.press('Escape');
     await p.click('[data-snip]'); await p.waitForSelector('[data-sniplayer] .snipbar'); await wait(100);
-    for (const w of [1440, 1024]) { await p.setViewport({ width: w, height: 800 }); await wait(150); assert.deepEqual(await lost(p, '.snipbar', 'button, input'), [], lang + ' Screenshot bar at ' + w); }
+    for (const w of [1440, 1024, 669, 390]) { await p.setViewport({ width: w, height: 800 }); await wait(150); assert.deepEqual(await lost(p, '.snipbar', 'button, input'), [], lang + ' Screenshot bar at ' + w); }
     await p.keyboard.press('Escape');
   });
 });

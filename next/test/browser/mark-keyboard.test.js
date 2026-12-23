@@ -152,7 +152,7 @@ const menuPick = async (p, opener, label) => { await p.waitForSelector(opener, {
   const ok = await p.evaluate(l => { const it = [...document.querySelectorAll('.pop [role^="menuitem"]')].find(e => (e.querySelector('b') || e).textContent.trim() === l); if (it) it.click(); return !!it; }, label);
   if (!ok) throw new Error('no menu item ' + label); };
 
-const menuOpen = async p => { const c = await p.$('.mk-paper canvas'), b = await c.boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height * 0.85, { button: 'right' }); await p.waitForSelector('.mk-menu'); await p.mouse.move(2, 2); };
+const menuOpen = async p => { const c = await p.$('.mk-paper canvas'), b = await c.boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height * 0.8, { button: 'right' }); await p.waitForSelector('.mk-menu'); await p.mouse.move(2, 2); };
 
 test('C-034 Ctrl (Cmd) and the scroll wheel or a trackpad pinch zoom the paper at the pointer', () => withCtx(async p => {
   assert.equal(await zoomSay(p), '100%');

@@ -829,16 +829,16 @@ button.mk-swrow{cursor:pointer}button.mk-swrow:hover,.mk-swrow.on{background:var
 .mk-snip{position:fixed;inset:0;z-index:2000;cursor:crosshair;background:rgba(20,25,40,.18);outline:0;touch-action:none;user-select:none}
 .mk-snip:has(.snipbox){background:transparent}
 .mk-snip .snipbox{position:fixed;border:2px solid var(--acc);border-radius:var(--r1);box-shadow:0 0 0 9999px rgba(20,25,40,.28);pointer-events:none}
-.mk-snip .snipbar{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(740px,calc(100vw - 32px));box-sizing:border-box;background:var(--sf);color:var(--ink);border-radius:var(--r3);box-shadow:var(--sh-f);padding:10px 12px;cursor:default;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.mk-snip .snipbar{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(620px,calc(100vw - 32px));box-sizing:border-box;background:var(--sf);color:var(--ink);border-radius:var(--r3);box-shadow:var(--sh-f);padding:10px 12px;cursor:default;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .mk-snip:has(.snipbox) .snipbar{opacity:.35;pointer-events:none}
-.mk-snip .snipt{display:flex;flex-direction:column;gap:2px;flex:1 1 240px;min-width:0}
+.mk-snip .snipt{display:flex;flex-direction:column;gap:2px;flex:1 1 200px;min-width:0}
 .mk-snip .snipt span{color:var(--ink2);font-size:var(--t2)}
-.mk-snip .snipacts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%}
-.mk-snip .snipmk{display:flex;align-items:center;gap:6px;font-size:var(--t2);color:var(--ink2);cursor:pointer;margin-right:4px}
+.mk-snip .snipmk{display:flex;align-items:center;gap:6px;font-size:var(--t2);color:var(--ink2);cursor:pointer}
 .mk-snip .snipmk input{accent-color:var(--acc);margin:0}
-.mk-snip .snipthen{display:flex;gap:2px;margin-right:6px}
+.mk-snip .snipthen{display:flex;flex-wrap:wrap;gap:2px}
 .mk-snip .snipthen .btn.on{background:var(--acc-soft);color:var(--acc-ink);box-shadow:0 0 0 1px var(--acc)}
 .mk-snip .snipnote{flex:1 0 100%;margin:0;font-size:var(--t3)}
+@media (max-width:480px){.mk-snip .snipthen{order:1}.mk-snip .snipnote{order:2}}
 /* The side pane (screens/mark.jsx SideBar): the paper becomes a grid and the file shown beside keeps its place in the page */
 .mk-paper.sp-right,.mk-paper.sp-left{display:grid;grid-template-columns:minmax(0,1fr) var(--sp-px);column-gap:16px;align-content:start;align-items:start}
 .mk-paper.sp-left{grid-template-columns:var(--sp-px) minmax(0,1fr)}

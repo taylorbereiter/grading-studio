@@ -60,12 +60,10 @@ function Layer({ paper }) {
   return <div ref={me} class="mk-snip" tabindex="-1" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { d.current = null; setR(null); }}>
     <div class="snipbar" role="dialog" aria-label={t('paper.snip_title')}>
       <div class="snipt"><b>{t('paper.snip_title')}</b><span>{t(paper ? 'paper.snip_drag_page' : 'paper.snip_drag')}</span></div>
-      <div class="snipacts">
-        <span class="snipthen" role="radiogroup" aria-label={t('paper.snip_then')}>{[['copy', 'paper.snip_copy'], ['ex', 'paper.snip_ex'], ['wl', 'paper.snip_wl']].map(([k, l]) => <button type="button" role="radio" class={'btn sm' + (then === k ? ' on' : '')} aria-checked={String(then === k)} onClick={() => setThen(k)} data-snipthen={k}>{t(l)}</button>)}</span>
-        {paper && <label class="snipmk"><input type="checkbox" checked={mk} onChange={marks} data-snipmk />{t('paper.snip_marks')}</label>}
-        <button type="button" class="btn sm" title={t('paper.snip_whole_tip')} onClick={() => whole()} data-snipall>{t('paper.snip_whole')}</button>
-        <button type="button" class="btn sm" title={t('paper.snip_esc')} onClick={stopSnip} data-snipx>{t('paper.snip_cancel')}</button>
-      </div>
+      <button type="button" class="btn sm" title={t('paper.snip_whole_tip')} onClick={() => whole()} data-snipall>{t('paper.snip_whole')}</button>
+      <button type="button" class="btn sm" title={t('paper.snip_esc')} onClick={stopSnip} data-snipx>{t('paper.snip_cancel')}</button>
+      <span class="snipthen" role="radiogroup" aria-label={t('paper.snip_then')}>{[['copy', 'paper.snip_copy'], ['ex', 'paper.snip_ex'], ['wl', 'paper.snip_wl']].map(([k, l]) => <button type="button" role="radio" class={'btn sm' + (then === k ? ' on' : '')} aria-checked={String(then === k)} onClick={() => setThen(k)} data-snipthen={k}>{t(l)}</button>)}</span>
+      {paper && <label class="snipmk"><input type="checkbox" checked={mk} onChange={marks} data-snipmk />{t('paper.snip_marks')}</label>}
       <p class="mute snipnote">{t(paper ? 'paper.snip_note_paper' : 'paper.snip_note')}</p>
     </div>
     {r && <div ref={box} class="snipbox" style={{ left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }} />}
