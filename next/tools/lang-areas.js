@@ -5,6 +5,16 @@
 const fs = require('fs'), path = require('path');
 const LANG = path.join(__dirname, '..', 'lang');
 const CODES = ['zh-Hant', 'zh-Hans', 'es', 'fr', 'de', 'pt-BR', 'ja', 'ko'];
+// Which areas a teacher's browser fetches together: each pack of a language is one chunk (next/build.js), because many small files
+// squeeze far worse than a few larger ones. An area goes with the screens that use it; a new one must be put in one of these.
+const PACKS = {
+  first: ['core', 'home', 'todo', 'focus', 'school', 'building'],
+  class: ['class', 'arrive', 'inout', 'pct'],
+  mark: ['mark', 'top', 'setup', 'paper', 'quick', 'reading', 'video', 'engine'],
+  plan: ['plan', 'calendar', 'lesson', 'edit', 'more', 'present', 'review', 'tools'],
+  settings: ['settings', 'prefs', 'saving'],
+  help: ['help'],
+};
 const SKIP = ['gallery.en.json'];   // the gallery page's own lines never ship
 // area -> its English lines
 function english() {
@@ -27,5 +37,5 @@ function writeLang(code, all) {
     fs.writeFileSync(path.join(d, area + '.json'), JSON.stringify(out, null, 1) + '\n');
   }
 }
-module.exports = { LANG, CODES, english, readLang, readAreas, writeLang };
+module.exports = { LANG, CODES, PACKS, english, readLang, readAreas, writeLang };
 if (require.main === module) for (const c of CODES) { const one = path.join(LANG, c + '.json'); writeLang(c, fs.existsSync(one) ? JSON.parse(fs.readFileSync(one, 'utf8')) : readLang(c)); if (fs.existsSync(one)) fs.unlinkSync(one); }

@@ -24,12 +24,12 @@ test('the new app keeps to its size budgets', () => {
   assert.ok(!first.has(heic[0].f), 'the first load does not bring the decoder');
   for (const x of outs) assert.ok(!(x.o.imports || []).some(i => i.kind === 'import-statement' && path.basename(i.path) === heic[0].f), x.f + ' loads the decoder at once');
   for (const x of outs) if (x !== heic[0]) assert.ok(gz(x.f) <= B.anyChunk, x.f + ' ' + gz(x.f) + ' > ' + B.anyChunk);
-  // Each language's lines, in files by area like the English (next/lang/<code>/<area>.json), each file a chunk of its own, loaded
+  // Each language's lines, in files by area like the English (next/lang/<code>/<area>.json), a few areas to a chunk, loaded
   // only for a teacher who chose that language and only with the screens that use that area.
   const CODES = ['zh-Hant', 'zh-Hans', 'es', 'fr', 'de', 'pt-BR', 'ja', 'ko'], codeOf = x => { for (const i of Object.keys(x.o.inputs)) { const m = /next\/lang\/([\w-]+)\/\w+\.json$/.exec(i); if (m) return m[1]; } return null; };
   const langs = outs.filter(codeOf);
   assert.deepEqual([...new Set(langs.map(codeOf))].sort(), [...CODES].sort(), 'every language has its files');
-  for (const x of langs) assert.equal(Object.keys(x.o.inputs).length, 1, x.f + ' holds one language file and nothing else');
+  for (const x of langs) { const c = codeOf(x); assert.ok(Object.keys(x.o.inputs).every(i => i.startsWith('next/lang/' + c + '/') || i.startsWith('gs-lang:gs-lang:' + c + '/')), x.f + ' holds one language and nothing else'); }
   // The total is what one teacher can download: the app and one language, the largest (Taylor, 19 Nov 2026).
   const shared = outs.filter(x => Object.keys(x.o.inputs).some(i => i === 'next/src/app/lang-load.js' || i === 'next/src/i18n/unpack-area.js'));
   const sharedBytes = shared.reduce((n, x) => n + gz(x.f), 0);
