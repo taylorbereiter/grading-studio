@@ -301,26 +301,69 @@ dialog.dlg:has(.mk-cc) footer .cc-hint{font-size:var(--t2);max-width:46%}
 .mk-ins details.who summary{cursor:pointer;font-weight:600;padding:4px 0}
 .mk-ins details.who ul{margin:4px 0 8px;padding-left:18px}
 .mk-ins .ok{color:var(--ok);margin:0}
-.mk-ret{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
-.mk-ret .rtmain{display:flex;flex-direction:column;gap:10px}
-.mk-ret .big{margin:0;font-weight:600}
+/* Return: four steps down one column, then what is used now and then */
+.mk-ret{max-width:860px;gap:0}
+.mk-ret>.oh{margin-bottom:12px}
+.mk-ret p{margin:0}
+.mk-ret .rtstep{padding:16px 20px;background:var(--s);border:1px solid var(--line);border-bottom:0}
+.mk-ret .rtstep:first-of-type{border-radius:var(--r3) var(--r3) 0 0}
+.mk-ret .rtstep:last-of-type{border-bottom:1px solid var(--line);border-radius:0 0 var(--r3) var(--r3)}
+.mk-ret .rtstep h3{display:flex;align-items:center;gap:10px;margin:0;font-size:var(--t3);font-weight:600}
+.mk-ret .rtn{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--acc-soft);color:var(--acc-ink);font-size:var(--t2)}
+.mk-ret .rtbody{display:flex;flex-direction:column;gap:10px;margin:8px 0 0 34px}
+.mk-ret .rtbody>p:empty{display:none}
+.mk-ret .ok{color:var(--ok);font-weight:500}
 .mk-ret .go{display:flex;gap:8px;flex-wrap:wrap}
-.mk-ret .rtdone{display:flex;align-items:center;gap:8px;margin:0}
-.mk-ret details.xopts{border-radius:var(--r2);box-shadow:0 0 0 1px var(--line);background:var(--s);padding:10px 14px;display:flex;flex-direction:column;gap:6px}
-.mk-ret details.xopts summary{cursor:pointer;font-weight:600}
-.mk-ret details.xopts .hint{margin:-2px 0 4px 28px}
-.mk-ret .sharp{display:flex;align-items:center;gap:10px}
-.mk-ret .rtside{display:flex;flex-direction:column;gap:12px}
-.mk-ret .sent{margin:0 0 8px;padding-left:18px;font-size:var(--t2)}
-.mk-ret .rtside .xfails{margin-top:12px}
-.mk-ret .rtside .xfails ul{margin:6px 0;padding-left:18px}
-.mk-ret .rtrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.mk-ret .rtrow:first-of-type{border-top:0}
+.mk-ret .rtdone{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.mk-ret summary{cursor:pointer;list-style:none;border-radius:var(--r1)}
+.mk-ret summary::-webkit-details-marker{display:none}
+.mk-ret summary>.i{flex:none;color:var(--mute);transition:transform var(--d1)}
+.mk-ret details[open]>summary>.i{transform:rotate(90deg)}
+.mk-ret details.xchk{border-radius:var(--r2);background:var(--warn-soft);padding:10px 14px}
+.mk-ret .xchk summary{display:flex;align-items:center;gap:6px}
+.mk-ret .xchk summary b{color:var(--warn)}
+.mk-ret .xchk ul{list-style:none;margin:0;padding:0}
+.mk-ret .xchk .ckrows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:4px 24px;padding:8px 0 2px 22px}
+.mk-ret .ckrows li>.link:first-child{margin-right:6px}
+.mk-ret .ckleft{margin:10px 0 2px 22px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--warn) 25%,transparent)}
+.mk-ret .ckleft p{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
+.mk-ret .ckleft ul{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px}
+.mk-ret .xopts summary{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.mk-ret .xopts summary>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mk-ret .xopts summary b{font-weight:500}
+.mk-ret .xopts summary .mute{font-size:var(--t2)}
+.mk-ret .xogrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 32px;margin-top:12px;padding-top:14px;border-top:1px solid var(--line)}
+.mk-ret .xocol{display:flex;flex-direction:column;gap:20px}
+.mk-ret fieldset{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:10px}
+.mk-ret legend{padding:0;margin-bottom:8px;font-weight:600}
+.mk-ret .xo{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.mk-ret .xo .hint{margin-left:28px}
+.mk-ret .foot{margin-top:14px;font-size:var(--t2)}
+.mk-ret .sharp{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mk-ret .rtways{margin-top:16px}
+.mk-ret .rtways summary{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;padding:8px 4px}
+.mk-ret .rtside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:8px;align-items:start}
+.mk-ret .rtside .card{margin:0}
+.mk-ret .rtside .card>*+*{margin-top:10px}
+.mk-ret #rtClaude{grid-column:1/-1}
+.mk-ret .onego{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.mk-ret .onego label{display:flex;flex-direction:column;gap:4px;flex:1 1 160px;min-width:0;font-size:var(--t2);color:var(--mute)}
+.mk-ret .onego select{width:100%;color:var(--ink)}
+.mk-ret .sent{padding-left:18px;font-size:var(--t2)}
+.mk-ret .xfails ul{margin:6px 0;padding-left:18px}
+.mk-ret .rtrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.mk-ret .rtrow:first-of-type{border-top:0}
 .mk-ret .rtrow>span{display:flex;flex-direction:column;gap:2px;min-width:0}
-.mk-ret .xchk summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.mk-ret .xchk .xshow{text-decoration:underline}
+@media (max-width:760px){
+  .mk-ret .rtstep{padding:14px}
+  .mk-ret .rtbody{margin-left:0}
+  .mk-ret .xogrid,.mk-ret .rtside{grid-template-columns:minmax(0,1fr)}
+  .mk-ret .xchk .ckrows,.mk-ret .ckleft{padding-left:0;margin-left:0}
+}
 @media (max-width:900px){
   .mk-outwrap{padding:16px}
   .mk-ins .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .mk-ins .charts,.mk-ret{grid-template-columns:minmax(0,1fr)}
+  .mk-ins .charts{grid-template-columns:minmax(0,1fr)}
 }
 
 /* A class's assignments (screens/class-work.jsx) */

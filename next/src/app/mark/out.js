@@ -182,7 +182,7 @@ export function plan() {
   const nLeft = b.students.reduce((a, st) => a + layoutOf(st).filter(d => !docAuto(st, d) && !docIn(st, d)).length, 0);
   // files that get a mark key page: those with a proofreading mark on them (the current Return box's hint)
   const nKey = list.filter(o => o.d && X.keyRows(o.d.pages.flatMap(([path, p]) => fileByPath(o.st, path).marks[p] || [])).length).length;
-  return { files: list.length, students: nStu, skipped, left: nLeft, early, nOut, nKey, example: list[0] ? X.nameOut([{ ...list[0] }])[0].path.split('/').pop() : '' };
+  return { files: list.length, students: nStu, skipped, folders: list.some(o => o.path.includes('/')), left: nLeft, early, nOut, nKey, example: list[0] ? X.nameOut([{ ...list[0] }])[0].path.split('/').pop() : '' };
 }
 // The things to look at before returning (src/grades.js exportCheck): scores not finished, no paper, a score that disagrees with the
 // paper, files with no marks, grades read off a paper to confirm. The same groups and order; each note is made into words by the
@@ -213,6 +213,11 @@ export function check() {
     for (const r of st.doubts || []) c.doubts.push({ i, name, said: X.foundLabel(r) });
   });
   return c;
+}
+// Of files with no marks (check().unmarked), the ones that aren't going back as the options stand. A paper scored without a mark on it does.
+export function staying(list) {
+  const going = new Set(X.exportPlan(true, true).flatMap(o => (o.d ? o.d.pages.map(([path]) => path).concat((o.d.words || []).map(f => f.path)) : [o.f.path]).map(path => o.st.key + '\n' + path)));
+  return list.filter(o => !going.has(state().batch.students[o.i].key + '\n' + o.file));
 }
 // A finished score, a rubric row or a comment: something to give back even with no paper.
 export const graded = st => saidTry(st) >= 0;

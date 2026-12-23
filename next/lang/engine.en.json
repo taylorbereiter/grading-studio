@@ -21,6 +21,8 @@
  "engine.paper_next": "Your marked paper starts on the next page.",
  "engine.feedback_next": "Your feedback continues on the next page.",
  "engine.notes_next": "The notes continue on the next page.",
+ "engine.more_next": "More comments on the next page.",
+ "engine.more_on": "More comments on page {n}",
  "engine.notes_from_teacher": "Notes from your teacher",
  "engine.strength": "Strength",
  "engine.next_step": "Next step",

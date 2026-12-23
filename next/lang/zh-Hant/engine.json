@@ -21,6 +21,8 @@
  "engine.paper_next": "批改後的作業從下一頁開始。",
  "engine.feedback_next": "回饋接續在下一頁。",
  "engine.notes_next": "筆記接續在下一頁。",
+ "engine.more_next": "更多評語在下一頁。",
+ "engine.more_on": "第 {n} 頁的其他評語",
  "engine.notes_from_teacher": "老師的筆記",
  "engine.strength": "優點",
  "engine.next_step": "下一步",

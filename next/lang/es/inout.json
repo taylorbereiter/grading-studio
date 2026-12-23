@@ -1,17 +1,21 @@
 {
+ "inout.r_s1": "Revisar",
+ "inout.r_s2": "Lo que recibe cada estudiante",
+ "inout.r_s3": "Obtener los archivos",
+ "inout.r_s4": "Devolverlos",
  "inout.r_ck_h": {
-  "one": "{n} cosa que revisar antes de devolverlos",
-  "other": "{n} cosas que revisar antes de devolverlos"
+  "one": "Conviene revisar a {n} estudiante",
+  "other": "Conviene revisar a {n} estudiantes"
  },
- "inout.r_ck_still": "(igual puede descargar)",
+ "inout.r_ck_still": {
+  "one": "Queda {n} estudiante por revisar. Puedes descargar igualmente.",
+  "other": "Quedan {n} estudiantes por revisar. Puedes descargar igualmente."
+ },
  "inout.r_ck_show": "Mostrar",
- "inout.r_ck_click": "Haga clic en un nombre para ir allí.",
- "inout.r_ck_ok": "Todo en orden: todos tienen nota, las notas coinciden con los trabajos y cada archivo está corregido.",
- "inout.r_ck_unfinished": "Notas sin terminar ({n})",
- "inout.r_ck_nopaper": "Sin trabajo ({n})",
- "inout.r_ck_disagree": "Notas que no coinciden con el trabajo ({n})",
- "inout.r_ck_unmarked": "Archivos sin correcciones ({n})",
- "inout.r_ck_doubts": "Notas por confirmar ({n})",
+ "inout.r_ck_ok": "Todos tienen nota y están listos.",
+ "inout.r_ck_nopaper": "Sin trabajo",
+ "inout.r_ck_unmarked": "No se devuelven, no tienen marcas ({n})",
+ "inout.r_ck_send": "Devolver estos también",
  "inout.r_ck_partial": "Parcial: {what}",
  "inout.r_ck_bad": "no se pudo abrir, así que no irá en la exportación",
  "inout.r_ck_many": "{n} notas encontradas en el trabajo",
@@ -21,8 +25,9 @@
  "inout.r_early_untick": "Desmarque para enviar los suyos otra vez con los de los demás.",
  "inout.r_early_again": "Los suyos van otra vez con los de los demás.",
  "inout.r_opts_say": "Opciones: {list}",
+ "inout.r_gets_one": "Un PDF para cada uno: {list}",
+ "inout.r_gets_each": "Cada trabajo en su propio archivo: {list}",
  "inout.r_on_none": "ninguna",
- "inout.r_on_one": "un PDF por estudiante",
  "inout.r_on_folders": "carpetas por estudiante",
  "inout.r_on_names": "archivos con el nombre del estudiante",
  "inout.r_on_nonames": "sin nombres, numerados por la lista",
@@ -30,8 +35,12 @@
  "inout.r_on_edit": "correcciones editables",
  "inout.r_on_key": "clave de marcas",
  "inout.r_on_fb": "página de comentarios",
+ "inout.r_on_paper": "trabajo corregido",
  "inout.r_on_all": "también archivos sin correcciones",
  "inout.r_on_sharp": "extra nítido",
+ "inout.r_g_file": "En cada archivo",
+ "inout.r_g_names": "Nombres de los archivos",
+ "inout.r_g_also": "Incluir también",
  "inout.r_key_none": "Ningún archivo tiene marcas de corrección todavía.",
  "inout.r_key_one": "El archivo lleva una.",
  "inout.r_key_all": "Los {n} archivos llevan una.",
@@ -45,6 +54,7 @@
   "other": "{n} archivos no están en esta exportación:"
  },
  "inout.r_fail_row": "{who}: {why}",
+ "inout.r_other": "Otras formas de usar estos trabajos",
  "inout.r_ai_h": "Preguntar a {ai}",
  "inout.r_ai_opt": "(opcional)",
  "inout.r_ai_papers": "Trabajos con los nombres tapados",
@@ -54,7 +64,6 @@
  "inout.r_ai_back": "Traer los comentarios de {ai}",
  "inout.r_ai_back_s": "Pegue una respuesta y va a cada estudiante",
  "inout.r_ai_back_b": "Pegar una respuesta",
- "inout.r_rs_h": "Volver a escanear",
  "inout.r_rs_n": {
   "one": "{n} página marcada para volver a escanear",
   "other": "{n} páginas marcadas para volver a escanear"

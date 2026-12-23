@@ -21,6 +21,8 @@
  "engine.paper_next": "채점된 제출물은 다음 페이지부터 시작됩니다.",
  "engine.feedback_next": "피드백은 다음 페이지에 이어집니다.",
  "engine.notes_next": "메모는 다음 페이지에 이어집니다.",
+ "engine.more_next": "코멘트가 다음 페이지에 이어집니다.",
+ "engine.more_on": "{n}쪽의 나머지 코멘트",
  "engine.notes_from_teacher": "선생님의 메모",
  "engine.strength": "잘한 점",
  "engine.next_step": "다음 단계",

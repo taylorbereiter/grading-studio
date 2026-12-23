@@ -156,6 +156,7 @@ const isScoreMark = m => (m.t === 'stamp' && m.k === 'score') || (m.t === 'text'
 // What a strong example leaves off with "The score" switched off: every score mark, and the criterion stickers too. (A criterion
 // sticker alone isn't a total, so isScoreMark leaves it out and the example still writes its own score caption.)
 const scoreOffHides = m => isScoreMark(m) || (m.t === 'stamp' && m.k === 'crit');
+// look.paged, for a file that goes back: the comments that don't fit beside the page are in over, for a page of their own.
 // look, for a strong example: { bare: leave her marks off, light: with the page's lighting, noScore: leave off every mark that says the score }.
 async function sharePage(st, f, js, p, scale, rx, opts, look, preview) {
   const page = await js.getPage(p + 1);
@@ -173,11 +174,11 @@ async function sharePage(st, f, js, p, scale, rx, opts, look, preview) {
     if (look && look.light) { const L = lightForPage(st, f, p); if (L) lightCanvas(ctx, Math.ceil(W * scale), c.height, L); }
     scanClip(ctx, f, p, W * scale, c.width, c.height);
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    drawMarks(ctx, marks, W, H, side, null);
+    const { over = [] } = drawMarks(ctx, marks, W, H, side, null, !!(look && look.paged)), nums = over.length ? numbered(marks.filter(m => m.t === 'note'), true) : [];
     const auto = keptCovers(await autoCovers(page, vp, rx, skewXf(f, p, vp), opts), f.path, p, W, H), covers = auto.concat(ownCovers(f.path, p, W, H));
     ctx.fillStyle = '#111';
     for (const r of covers) ctx.fillRect(r.x, r.y, r.w, r.h);
-    return { c, W, H, side, covers, gone: auto.gone };
+    return { c, W, H, side, covers, gone: auto.gone, over, nums };
   } catch (e) { c.width = c.height = 0; throw e; }
   finally { page.cleanup(); }
 }

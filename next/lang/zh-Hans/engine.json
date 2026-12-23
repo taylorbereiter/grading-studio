@@ -21,6 +21,8 @@
  "engine.paper_next": "批改后的作业从下一页开始。",
  "engine.feedback_next": "反馈接续在下一页。",
  "engine.notes_next": "笔记接续在下一页。",
+ "engine.more_next": "更多评语在下一页。",
+ "engine.more_on": "第 {n} 页的其他评语",
  "engine.notes_from_teacher": "老师的笔记",
  "engine.strength": "优点",
  "engine.next_step": "下一步",

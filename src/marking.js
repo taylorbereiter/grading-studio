@@ -76,7 +76,7 @@ function hitShape(m, x, y, slop, W) {
   if (m.t === 'pen') return strokeHit(m.pts, x, y, m.w * (hasPress(m.pts) ? PRESS_MAX : 1) / 2 + slop);
   if (m.pts) return strokeHit(m.pts, x, y, m.sw / 2 + slop);
   if (m.rects) return m.rects.some(r => inRect(r, x, y, slop));
-  if (m.t === 'text' && !(selected && selected.mark === m && !selected.fresh)) { const L = textLayout(m, W); return inRect({ x: m.x, y: m.y, w: Math.max(L.ink, 30), h: L.h }, x, y, slop); }   // the words, not the empty part of a wide box
+  if (m.t === 'text' && !(selected && selected.mark === m && !selected.fresh)) { const L = textLayout(m, W); return inRect({ x: m.x + L.ix, y: m.y, w: Math.max(L.ink, 30), h: L.h }, x, y, slop); }   // the words, not the empty part of a wide box
   return null;
 }
 

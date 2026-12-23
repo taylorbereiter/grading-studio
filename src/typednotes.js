@@ -581,10 +581,11 @@ function tnBlocks(ctx, st, W, M) {
   }
   return out;
 }
-async function tnAddPages(out, st, W, H, dpi, before) {
-  if (!(W >= 400 && H >= 500 && W <= 1300 && H <= 1300) || W > H) { W = 612; H = 792; }
-  const M = Math.max(40, Math.round(W * 0.088)), scale = dpi / 72, UI = 'Inter, ' + FONT;
-  const pages = fbPages(tnBlocks(document.createElement('canvas').getContext('2d'), st, W, M), M, H - M - 22);
+const tnBox = (W, H) => { if (!(W >= 400 && H >= 500 && W <= 1300 && H <= 1300) || W > H) { W = 612; H = 792; } return [W, H, Math.max(40, Math.round(W * 0.088))]; };
+const tnPagesOf = (st, W0, H0) => { const [W, H, M] = tnBox(W0, H0); return fbPages(tnBlocks(document.createElement('canvas').getContext('2d'), st, W, M), M, H - M - 22); };
+async function tnAddPages(out, st, W0, H0, dpi, before) {
+  const [W, H, M] = tnBox(W0, H0), scale = dpi / 72, UI = 'Inter, ' + FONT;
+  const pages = tnPagesOf(st, W0, H0);
   for (let i = 0; i < pages.length; i++) {
     const c = document.createElement('canvas'); c.width = Math.ceil(W * scale); c.height = Math.ceil(H * scale);
     const ctx = c.getContext('2d'); ctx.setTransform(scale, 0, 0, scale, 0, 0);

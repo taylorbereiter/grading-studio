@@ -20,6 +20,8 @@
  "engine.paper_next": "Votre copie corrigée commence à la page suivante.",
  "engine.feedback_next": "Vos commentaires continuent à la page suivante.",
  "engine.notes_next": "Les remarques continuent à la page suivante.",
+ "engine.more_next": "D’autres commentaires à la page suivante.",
+ "engine.more_on": "Autres commentaires sur la page {n}",
  "engine.notes_from_teacher": "Remarques de votre enseignant",
  "engine.strength": "Point fort",
  "engine.next_step": "Prochaine étape",

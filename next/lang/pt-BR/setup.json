@@ -325,8 +325,16 @@
   "other": "{n} arquivos prontos"
  },
  "setup.r_from": {
-  "one": "De {n} aluno, na própria pasta, pronto para devolver.",
-  "other": "De {n} alunos, cada um na própria pasta, prontos para devolver."
+  "one": "Para {n} aluno, na própria pasta.",
+  "other": "Para {n} alunos, uma pasta para cada um."
+ },
+ "setup.r_from_loose": {
+  "one": "Para {n} aluno, tudo em uma pasta.",
+  "other": "Para {n} alunos, tudo em uma pasta."
+ },
+ "setup.r_from_nn": {
+  "one": "Para {n} aluno, com número e sem nome.",
+  "other": "Para {n} alunos, com números e sem nomes."
  },
  "setup.r_skipped": {
   "one": "{n} aluno não tem nota, comentário nem marcas, então fica de fora: {names}.",
@@ -371,18 +379,17 @@
  "setup.r_wrong": "Algo deu errado: {why}",
  "setup.r_returned": "Devolvido {when}.",
  "setup.r_exported": {
-  "one": "Exportado {when} · {n} arquivo.",
-  "other": "Exportado {when} · {n} arquivos."
+  "one": "{n} arquivo salvo {when}.",
+  "other": "{n} arquivos salvos {when}."
  },
  "setup.r_mark": "Marcar como devolvido",
  "setup.r_unmark": "Marcar como não devolvido",
  "setup.r_once": "Quando os alunos receberem, marque como devolvido.",
  "setup.r_today": "hoje às {t}",
  "setup.r_on": "em {d}",
- "setup.r_options": "Opções",
  "setup.r_keep": "Manter pastas por aluno",
  "setup.r_one": "Um PDF por aluno",
- "setup.r_one_hint": "Todos os trabalhos em um arquivo, com a página de comentários primeiro. Trabalhos do Word também viram páginas. Uma rubrica do Word que você preencheu continua indo como arquivo do Word.",
+ "setup.r_one_hint": "Os trabalhos corrigidos em um arquivo, com a página de comentários primeiro. Trabalhos do Word também viram páginas. Uma rubrica do Word que você preencheu continua indo como arquivo do Word.",
  "setup.r_names": "Nomear cada arquivo por aluno e tarefa",
  "setup.r_names_like": "Como “{name}”. Avaliado quando tem nota, Comentários quando não tem.",
  "setup.r_names_off": "Os arquivos mantêm o nome com que foram entregues.",
@@ -401,8 +408,7 @@
  "setup.r_foot": "Seus arquivos originais não mudam. Um arquivo que você corrigiu em qualquer parte volta inteiro, com todas as páginas em ordem. Os comentários vão em uma margem à direita.",
  "setup.r_one_title": "Um aluno por vez",
  "setup.r_one_text": "Devolver agora o trabalho corrigido a um aluno, sem esperar os outros.",
- "setup.r_one_btn": "Exportar o trabalho de {name}",
- "setup.r_one_none": "Primeiro abra o trabalho de um aluno na aba Corrigir.",
+ "setup.r_one_btn": "Baixar este trabalho",
  "setup.r_one_nothing": "Nada no trabalho de {name} foi corrigido ainda. Corrija e depois exporte.",
  "setup.r_one_saved": "“{name}” salvo.",
  "setup.r_one_anon": "Arquivo de {name} salvo.",
@@ -410,7 +416,7 @@
   "one": "{n} arquivo deste aluno salvo em um ZIP.",
   "other": "{n} arquivos deste aluno salvos em um ZIP."
  },
- "setup.r_sent": "exportado {when}",
+ "setup.r_sent": "baixado {when}",
  "setup.r_more": {
   "one": "e mais {n}",
   "other": "e mais {n}"

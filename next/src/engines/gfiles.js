@@ -40,12 +40,13 @@ function turnMarks(marks, W, H, dir) {
     else if (m.t === 'check' || m.t === 'stamp') [m.x, m.y] = pt([m.x, m.y]);
     else if (m.t === 'note') { delete m.ly; [m.ax, m.ay] = pt([m.ax, m.ay]); if (m.hl) m.hl = box(m.hl); if (m.rects) m.rects = m.rects.map(box); }
     else if (m.t === 'text') {
-      const L = textLayout(m, W), [cx, cy] = pt([m.x + L.ink / 2, m.y + L.h / 2]);   // turns about the words, not the empty part of a wide box
+      const L = textLayout(m, W), [cx, cy] = pt([m.x + L.ix + L.ink / 2, m.y + L.h / 2]);   // turns about the words, not the empty part of a wide box
       const want = m.bwFull || m.bw;
       if (m.bw) m.bw = Math.min(want, H - 12);
       const L2 = textLayout({ ...m, x: 0 }, H);
       m.x = r1(cx - L2.ink / 2); m.y = r1(cy - L2.h / 2);
       if (m.bw) { m.bw = Math.min(m.bw, Math.max(Math.ceil(L2.ink) + 1, 24, H - m.x - 6)); if (m.bw < want) m.bwFull = want; else delete m.bwFull; }   // near the edge a box gives up its empty part, so the words needn't move
+      if (L2.rtl && m.bw) m.x = Math.max(0, r1(cx + L2.ink / 2 - m.bw));   // right-to-left words are at the box's right edge
       keepOnPage(m, H, W);
     }
   }
@@ -411,7 +412,7 @@ function skewMarks(marks, W, H, by) {
     else if (m.t === 'hl' || m.t === 'oval') { Object.assign(m, box(m)); if (m.rects) m.rects = m.rects.map(box); if (m.pts) m.pts = m.pts.map(pt); }
     else if (m.t === 'check' || m.t === 'stamp') [m.x, m.y] = pt([m.x, m.y]);
     else if (m.t === 'note') { [m.ax, m.ay] = pt([m.ax, m.ay]); if (m.hl) m.hl = box(m.hl); if (m.rects) m.rects = m.rects.map(box); }
-    else if (m.t === 'text') { const L = textLayout(m, W), [x, y] = pt([m.x + L.ink / 2, m.y + L.h / 2]); m.x = r1(x - L.ink / 2); m.y = r1(y - L.h / 2); keepOnPage(m, W, H); }
+    else if (m.t === 'text') { const L = textLayout(m, W), [x, y] = pt([m.x + L.ix + L.ink / 2, m.y + L.h / 2]); m.x = r1(x - L.ix - L.ink / 2); m.y = r1(y - L.h / 2); keepOnPage(m, W, H); }
   }
 }
 // src/scans.js

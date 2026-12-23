@@ -1,17 +1,21 @@
 {
+ "inout.r_s1": "Prüfen",
+ "inout.r_s2": "Was alle bekommen",
+ "inout.r_s3": "Dateien holen",
+ "inout.r_s4": "An die Lernenden zurückgeben",
  "inout.r_ck_h": {
-  "one": "{n} Punkt vor der Rückgabe ansehen",
-  "other": "{n} Punkte vor der Rückgabe ansehen"
+  "one": "{n} Person noch ansehen",
+  "other": "{n} Personen noch ansehen"
  },
- "inout.r_ck_still": "(Herunterladen geht trotzdem)",
+ "inout.r_ck_still": {
+  "one": "{n} Person ist noch anzusehen. Herunterladen geht trotzdem.",
+  "other": "{n} Personen sind noch anzusehen. Herunterladen geht trotzdem."
+ },
  "inout.r_ck_show": "Anzeigen",
- "inout.r_ck_click": "Auf einen Namen klicken, um dorthin zu gehen.",
- "inout.r_ck_ok": "Alles klar: Alle sind bewertet, die Punkte passen zu den Arbeiten, und jede Datei ist korrigiert.",
- "inout.r_ck_unfinished": "Bewertung nicht fertig ({n})",
- "inout.r_ck_nopaper": "Keine Arbeit ({n})",
- "inout.r_ck_disagree": "Punkte, die nicht zur Arbeit passen ({n})",
- "inout.r_ck_unmarked": "Dateien ohne Korrekturen ({n})",
- "inout.r_ck_doubts": "Noten zum Bestätigen ({n})",
+ "inout.r_ck_ok": "Alle sind bewertet und bereit.",
+ "inout.r_ck_nopaper": "Keine Arbeit",
+ "inout.r_ck_unmarked": "Gehen nicht zurück, keine Markierungen ({n})",
+ "inout.r_ck_send": "Auch diese zurückgeben",
  "inout.r_ck_partial": "Teilweise: {what}",
  "inout.r_ck_bad": "sie ließ sich nicht öffnen und ist deshalb nicht im Export",
  "inout.r_ck_many": "{n} Noten auf der Arbeit gefunden",
@@ -21,8 +25,9 @@
  "inout.r_early_untick": "Haken entfernen, um ihre mit allen anderen noch einmal zu schicken.",
  "inout.r_early_again": "Ihre gehen mit allen anderen noch einmal mit.",
  "inout.r_opts_say": "Optionen: {list}",
+ "inout.r_gets_one": "Je ein PDF: {list}",
+ "inout.r_gets_each": "Jede Arbeit in einer eigenen Datei: {list}",
  "inout.r_on_none": "keine",
- "inout.r_on_one": "ein PDF pro Person",
  "inout.r_on_folders": "Ordner pro Person",
  "inout.r_on_names": "Dateien nach Person benannt",
  "inout.r_on_nonames": "keine Namen, nach Klassenliste nummeriert",
@@ -30,8 +35,12 @@
  "inout.r_on_edit": "Korrekturen bleiben änderbar",
  "inout.r_on_key": "Zeichenerklärung",
  "inout.r_on_fb": "Rückmeldeseite",
+ "inout.r_on_paper": "korrigierte Arbeit",
  "inout.r_on_all": "auch Dateien ohne Korrekturen",
  "inout.r_on_sharp": "extra scharf",
+ "inout.r_g_file": "In jeder Datei",
+ "inout.r_g_names": "Dateinamen",
+ "inout.r_g_also": "Außerdem dazu",
  "inout.r_key_none": "Noch keine Datei hat Korrekturzeichen.",
  "inout.r_key_one": "Die Datei bekommt eine.",
  "inout.r_key_all": "Alle {n} Dateien bekommen eine.",
@@ -45,6 +54,7 @@
   "other": "{n} Dateien sind nicht in diesem Export:"
  },
  "inout.r_fail_row": "{who}: {why}",
+ "inout.r_other": "Diese Arbeiten anders nutzen",
  "inout.r_ai_h": "{ai} fragen",
  "inout.r_ai_opt": "(freiwillig)",
  "inout.r_ai_papers": "Arbeiten mit verdeckten Namen",
@@ -54,7 +64,6 @@
  "inout.r_ai_back": "Rückmeldung von {ai} zurückholen",
  "inout.r_ai_back_s": "Antwort einfügen, und sie geht an jede Person",
  "inout.r_ai_back_b": "Antwort einfügen",
- "inout.r_rs_h": "Neu scannen",
  "inout.r_rs_n": {
   "one": "{n} Seite ist zum Neuscannen markiert",
   "other": "{n} Seiten sind zum Neuscannen markiert"

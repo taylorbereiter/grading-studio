@@ -85,12 +85,13 @@ function turnMarks(marks, W, H, dir) {
     else if (m.t === 'check' || m.t === 'stamp') [m.x, m.y] = pt([m.x, m.y]);
     else if (m.t === 'note') { delete m.ly; [m.ax, m.ay] = pt([m.ax, m.ay]); if (m.hl) m.hl = box(m.hl); if (m.rects) m.rects = m.rects.map(box); }
     else if (m.t === 'text') {
-      const L = textLayout(m, W), [cx, cy] = pt([m.x + L.ink / 2, m.y + L.h / 2]);   // turns about the words, not the empty part of a wide box
+      const L = textLayout(m, W), [cx, cy] = pt([m.x + L.ix + L.ink / 2, m.y + L.h / 2]);   // turns about the words, not the empty part of a wide box
       const want = m.bwFull || m.bw;
       if (m.bw) m.bw = Math.min(want, H - 12);
       const L2 = textLayout({ ...m, x: 0 }, H);
       m.x = r1(cx - L2.ink / 2); m.y = r1(cy - L2.h / 2);
       if (m.bw) { m.bw = Math.min(m.bw, Math.max(Math.ceil(L2.ink) + 1, 24, H - m.x - 6)); if (m.bw < want) m.bwFull = want; else delete m.bwFull; }   // near the edge a box gives up its empty part, so the words needn't move
+      if (L2.rtl && m.bw) m.x = Math.max(0, r1(cx + L2.ink / 2 - m.bw));   // right-to-left words are at the box's right edge
       keepOnPage(m, H, W);
     }
   }
@@ -379,15 +380,15 @@ function editText(pg, m, isNew) {
   commitEditors();
   pg.editing = m; draw(pg);
   const ta = document.createElement('textarea');
-  ta.className = 'ed'; ta.value = m.text;
+  ta.className = 'ed'; ta.value = m.text; ta.dir = 'auto';
   const s = pg.s;
   const hd = document.createElement('div'); hd.className = 'edh'; hd.title = 'Drag to set where the text wraps';
   const bar = document.createElement('div'); bar.className = 'edbar';
   const fit = () => {
     const L = textLayout(m, pg.W);
-    Object.assign(ta.style, { left: m.x * s + 'px', top: m.y * s + 'px', fontSize: m.size * s + 'px', color: m.color, width: L.maxW * s + 'px' });
+    Object.assign(ta.style, { left: m.x * s + 'px', top: m.y * s + 'px', fontSize: m.size * s + 'px', color: m.color, width: L.edW * s + 'px' });
     ta.style.height = '0'; ta.style.height = Math.max(m.size * 1.3 * s, ta.scrollHeight) + 'px';
-    Object.assign(hd.style, { left: (m.x + L.maxW) * s + 'px', top: m.y * s + Math.min(ta.offsetHeight / 2, 18) + 'px' });
+    Object.assign(hd.style, { left: (m.x + L.edW) * s + 'px', top: m.y * s + Math.min(ta.offsetHeight / 2, 18) + 'px' });
     Object.assign(bar.style, { left: m.x * s + 'px', top: m.y * s + 'px' });
     bar.innerHTML = '<span class="edgrip" data-grip title="Drag to move this box">⠿ Move</span><button data-sz="-1" title="Smaller text">A−</button><b>' + m.size + '</b><button data-sz="1" title="Bigger text">A+</button>' +
       '<span style="width:1px;height:16px;background:rgba(255,255,255,.25);margin:0 3px"></span><button data-full class="' + (m.bw ? '' : 'on') + '" title="Wrap at the edge of the page">Page width</button>' +
@@ -434,7 +435,7 @@ function openNote(pg, m, isNew) {
   const s = pg.s;
   pop.innerHTML =
     '<div class="lbl">' + (isNew ? 'New comment' : 'Comment') + '</div>' +
-    '<textarea placeholder="Type a comment… Enter to finish, Shift Enter for a new line"></textarea>' +
+    '<textarea dir="auto" placeholder="Type a comment… Enter to finish, Shift Enter for a new line"></textarea>' +
     noteSwatches(m) +
     '<div class="lbl" data-bank>My saved comments</div><div class="chips"></div>' +
     '<div class="row"><button class="btn sm" data-a="star" title="Keep this comment so you can reuse it">☆ Save for reuse</button><span class="sp"></span>' +

@@ -1,17 +1,21 @@
 {
+ "inout.r_s1": "確認",
+ "inout.r_s2": "生徒が受け取るもの",
+ "inout.r_s3": "ファイルを受け取る",
+ "inout.r_s4": "生徒に返す",
  "inout.r_ck_h": {
-  "one": "返却の前に確認すること {n} 件",
-  "other": "返却の前に確認すること {n} 件"
+  "one": "確認が必要な生徒 {n} 人",
+  "other": "確認が必要な生徒 {n} 人"
  },
- "inout.r_ck_still": "（ダウンロードはできます）",
+ "inout.r_ck_still": {
+  "one": "確認が必要な生徒がまだ {n} 人います。このままダウンロードもできます。",
+  "other": "確認が必要な生徒がまだ {n} 人います。このままダウンロードもできます。"
+ },
  "inout.r_ck_show": "表示",
- "inout.r_ck_click": "名前をクリックするとそこへ移動します。",
- "inout.r_ck_ok": "問題なし：全員に点数があり、点数は答案と一致し、すべてのファイルが採点済みです。",
- "inout.r_ck_unfinished": "採点が終わっていない（{n}）",
- "inout.r_ck_nopaper": "答案なし（{n}）",
- "inout.r_ck_disagree": "答案と合わない点数（{n}）",
- "inout.r_ck_unmarked": "書き込みのないファイル（{n}）",
- "inout.r_ck_doubts": "確認する成績（{n}）",
+ "inout.r_ck_ok": "全員の採点が済み、返却できます。",
+ "inout.r_ck_nopaper": "答案なし",
+ "inout.r_ck_unmarked": "マークがないので返却されません（{n}）",
+ "inout.r_ck_send": "これらも返却する",
  "inout.r_ck_partial": "一部：{what}",
  "inout.r_ck_bad": "開けなかったため、書き出しに含まれません",
  "inout.r_ck_many": "答案に成績が {n} 個見つかりました",
@@ -21,8 +25,9 @@
  "inout.r_early_untick": "チェックを外すと、他の人の分と一緒にもう一度送ります。",
  "inout.r_early_again": "その人たちの分も他の人の分と一緒にもう一度送ります。",
  "inout.r_opts_say": "オプション：{list}",
+ "inout.r_gets_one": "1人につき1つのPDF：{list}",
+ "inout.r_gets_each": "答案ごとに1つのファイル：{list}",
  "inout.r_on_none": "なし",
- "inout.r_on_one": "生徒ごとに1つのPDF",
  "inout.r_on_folders": "生徒のフォルダー",
  "inout.r_on_names": "生徒名のファイル名",
  "inout.r_on_nonames": "名前なし、名簿順の番号",
@@ -30,8 +35,12 @@
  "inout.r_on_edit": "書き込みを後で編集可",
  "inout.r_on_key": "記号の説明",
  "inout.r_on_fb": "フィードバックページ",
+ "inout.r_on_paper": "採点済みの答案",
  "inout.r_on_all": "書き込みのないファイルも",
  "inout.r_on_sharp": "高画質",
+ "inout.r_g_file": "各ファイルの中身",
+ "inout.r_g_names": "ファイル名",
+ "inout.r_g_also": "ほかに入れるもの",
  "inout.r_key_none": "校正記号のあるファイルはまだありません。",
  "inout.r_key_one": "このファイルに付きます。",
  "inout.r_key_all": "{n} 個すべてのファイルに付きます。",
@@ -45,6 +54,7 @@
   "other": "この書き出しに含まれていないファイル {n} 個："
  },
  "inout.r_fail_row": "{who}：{why}",
+ "inout.r_other": "答案のほかの使い方",
  "inout.r_ai_h": "{ai} に頼む",
  "inout.r_ai_opt": "（任意）",
  "inout.r_ai_papers": "名前を隠した答案",
@@ -54,7 +64,6 @@
  "inout.r_ai_back": "{ai} のフィードバックを取り込む",
  "inout.r_ai_back_s": "返答を貼り付けると、生徒ごとに分けられます",
  "inout.r_ai_back_b": "返答を貼り付ける",
- "inout.r_rs_h": "再スキャン",
  "inout.r_rs_n": {
   "one": "再スキャンの印が付いたページ {n} 枚",
   "other": "再スキャンの印が付いたページ {n} 枚"

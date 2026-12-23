@@ -326,8 +326,16 @@
   "other": "ファイル {n} 件の準備完了"
  },
  "setup.r_from": {
-  "one": "{n} 人の生徒分、各自のフォルダに入り、返却できます。",
-  "other": "{n} 人の生徒分、各自のフォルダに入り、返却できます。"
+  "one": "{n} 人分、1人につき1つのフォルダ。",
+  "other": "{n} 人分、1人につき1つのフォルダ。"
+ },
+ "setup.r_from_loose": {
+  "one": "{n} 人分、すべて1つのフォルダ。",
+  "other": "{n} 人分、すべて1つのフォルダ。"
+ },
+ "setup.r_from_nn": {
+  "one": "{n} 人分、番号のみで名前なし。",
+  "other": "{n} 人分、番号のみで名前なし。"
  },
  "setup.r_skipped": {
   "one": "{n} 人は点数もコメントもマークもないので含まれません：{names}。",
@@ -372,18 +380,17 @@
  "setup.r_wrong": "問題が発生しました：{why}",
  "setup.r_returned": "{when}に返却しました。",
  "setup.r_exported": {
-  "one": "{when}に書き出し · {n} ファイル。",
-  "other": "{when}に書き出し · {n} ファイル。"
+  "one": "{when}に {n} ファイルを保存。",
+  "other": "{when}に {n} ファイルを保存。"
  },
  "setup.r_mark": "返却済みにする",
  "setup.r_unmark": "未返却にする",
  "setup.r_once": "生徒の手元に届いたら、返却済みにしてください。",
  "setup.r_today": "今日 {t}",
  "setup.r_on": "{d}",
- "setup.r_options": "オプション",
  "setup.r_keep": "生徒ごとのフォルダを保つ",
  "setup.r_one": "生徒ごとに1つのPDF",
- "setup.r_one_hint": "その生徒の答案をすべて1つのファイルに、フィードバックページを先頭にまとめます。Wordの答案もページになります。採点したWordのルーブリックはWordファイルのまま返ります。",
+ "setup.r_one_hint": "その生徒の採点済みの答案を1つのファイルに、フィードバックページを先頭にまとめます。Wordの答案もページになります。採点したWordのルーブリックはWordファイルのまま返ります。",
  "setup.r_names": "各ファイルに生徒名と課題名を付ける",
  "setup.r_names_like": "例：「{name}」。点数があれば「採点済み」、なければ「フィードバック」になります。",
  "setup.r_names_off": "ファイルは提出時の名前のままです。",
@@ -402,8 +409,7 @@
  "setup.r_foot": "元のファイルは変更されません。どこかに書き込んだファイルは、全ページを順番どおりに丸ごと返却します。所見は右側の余白に入ります。",
  "setup.r_one_title": "1人ずつ",
  "setup.r_one_text": "他の生徒を待たずに、1人に採点済みの答案を今すぐ返します。",
- "setup.r_one_btn": "{name} の答案を書き出す",
- "setup.r_one_none": "まず「採点」タブで生徒の提出物を開いてください。",
+ "setup.r_one_btn": "この答案をダウンロード",
  "setup.r_one_nothing": "{name} の提出物はまだ採点されていません。採点してから書き出してください。",
  "setup.r_one_saved": "「{name}」を保存しました。",
  "setup.r_one_anon": "{name} のファイルを保存しました。",
@@ -411,7 +417,7 @@
   "one": "この生徒の {n} ファイルを 1 つの ZIP に保存しました。",
   "other": "この生徒の {n} ファイルを 1 つの ZIP に保存しました。"
  },
- "setup.r_sent": "{when}に書き出し",
+ "setup.r_sent": "{when}にダウンロード",
  "setup.r_more": {
   "one": "ほか {n} 件",
   "other": "ほか {n} 件"

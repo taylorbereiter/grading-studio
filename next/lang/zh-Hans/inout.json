@@ -1,17 +1,21 @@
 {
+ "inout.r_s1": "检查",
+ "inout.r_s2": "每位学生会拿到什么",
+ "inout.r_s3": "获取文件",
+ "inout.r_s4": "发回给学生",
  "inout.r_ck_h": {
-  "one": "退回前有 {n} 件事要看一下",
-  "other": "退回前有 {n} 件事要看一下"
+  "one": "{n} 位学生需要看一下",
+  "other": "{n} 位学生需要看一下"
  },
- "inout.r_ck_still": "（仍然可以下载）",
+ "inout.r_ck_still": {
+  "one": "还有 {n} 位学生需要看一下。仍然可以下载。",
+  "other": "还有 {n} 位学生需要看一下。仍然可以下载。"
+ },
  "inout.r_ck_show": "显示",
- "inout.r_ck_click": "点一下名字即可前往。",
- "inout.r_ck_ok": "一切就绪：每个人都已评分，分数与作业一致，每个文件都已批改。",
- "inout.r_ck_unfinished": "尚未评完分（{n}）",
- "inout.r_ck_nopaper": "没有作业（{n}）",
- "inout.r_ck_disagree": "与作业上不一致的分数（{n}）",
- "inout.r_ck_unmarked": "没有批改的文件（{n}）",
- "inout.r_ck_doubts": "要确认的成绩（{n}）",
+ "inout.r_ck_ok": "每个人都已评分，可以发回。",
+ "inout.r_ck_nopaper": "没有作业",
+ "inout.r_ck_unmarked": "没有批改，不会发回（{n}）",
+ "inout.r_ck_send": "也一并发回",
  "inout.r_ck_partial": "部分：{what}",
  "inout.r_ck_bad": "无法打开，所以不会包含在导出中",
  "inout.r_ck_many": "作业上找到 {n} 个成绩",
@@ -21,8 +25,9 @@
  "inout.r_early_untick": "取消勾选，就会和其他人的一起再送一次。",
  "inout.r_early_again": "他们的会和其他人的一起再送一次。",
  "inout.r_opts_say": "选项：{list}",
+ "inout.r_gets_one": "每人一个 PDF：{list}",
+ "inout.r_gets_each": "每份作业各一个文件：{list}",
  "inout.r_on_none": "无",
- "inout.r_on_one": "每名学生一个 PDF",
  "inout.r_on_folders": "学生文件夹",
  "inout.r_on_names": "按学生命名文件",
  "inout.r_on_nonames": "不含姓名，按名单编号",
@@ -30,8 +35,12 @@
  "inout.r_on_edit": "批改可再修改",
  "inout.r_on_key": "批改符号说明",
  "inout.r_on_fb": "反馈页",
+ "inout.r_on_paper": "批改后的作业",
  "inout.r_on_all": "也包含没有批改的文件",
  "inout.r_on_sharp": "特别清晰",
+ "inout.r_g_file": "每个文件里",
+ "inout.r_g_names": "文件名",
+ "inout.r_g_also": "另外加入",
  "inout.r_key_none": "还没有文件有校对符号。",
  "inout.r_key_one": "这个文件会加上说明。",
  "inout.r_key_all": "全部 {n} 个文件都会加上说明。",
@@ -45,6 +54,7 @@
   "other": "这次导出少了 {n} 个文件："
  },
  "inout.r_fail_row": "{who}：{why}",
+ "inout.r_other": "这些作业的其他用法",
  "inout.r_ai_h": "问 {ai}",
  "inout.r_ai_opt": "（可选）",
  "inout.r_ai_papers": "遮住名字的作业",
@@ -54,7 +64,6 @@
  "inout.r_ai_back": "带回 {ai} 的反馈",
  "inout.r_ai_back_s": "粘贴回复，就会分给每名学生",
  "inout.r_ai_back_b": "粘贴回复",
- "inout.r_rs_h": "重新扫描",
  "inout.r_rs_n": {
   "one": "{n} 页标记为要重新扫描",
   "other": "{n} 页标记为要重新扫描"

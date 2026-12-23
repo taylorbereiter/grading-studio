@@ -21,6 +21,8 @@
  "engine.paper_next": "採点済みの提出物は次のページから始まります。",
  "engine.feedback_next": "フィードバックは次のページに続きます。",
  "engine.notes_next": "メモは次のページに続きます。",
+ "engine.more_next": "続きのコメントは次のページにあります。",
+ "engine.more_on": "{n} ページのコメントの続き",
  "engine.notes_from_teacher": "先生からのメモ",
  "engine.strength": "よい点",
  "engine.next_step": "次のステップ",
