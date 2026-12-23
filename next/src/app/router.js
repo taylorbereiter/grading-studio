@@ -195,6 +195,8 @@ export const PARTS = {
   pfolder: () => import('./plan/pfolder.jsx'),
   // her saved comments (students/comments.js), for the chips under the comment box
   cbank: () => import('../students/comments.js'),
+  // what keeps the marks from Google Drive, on the marking screen's top bar (saving/sync-chip.jsx)
+  syncchip: () => import('./saving/sync-chip.jsx'),
   // the calculator (mark/calc.jsx)
   calc: () => import('./mark/calc.jsx'),
   // the welcome a browser nobody has used yet opens on (screens/welcome.jsx); main.js asks for it here

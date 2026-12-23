@@ -188,8 +188,17 @@ async function lateFor(raw, assignment) {
 }
 
 // question(q): how the screen asks which rubric to use when the card and the saved work disagree (returns 'a', 'b' or null).
-// onStep(n, of): papers coming down from her Google Drive, the first time a download is opened on this device (src/app/drive.js dvPull).
 // onPaper(n, of): students' papers made ready to show.
+// onStep(n, of): papers coming down from her Google Drive, the first time a download is opened on this device (src/app/drive.js dvPull).
+// The page left with a download open (an iPhone going to Google's page to sign in, a reload): the first opening after it is on the
+// student she was on. The saved work names the student of the last change, and it isn't written again only for that.
+const AT = 'gsn.mark.at';
+let left = null;
+try { left = JSON.parse(sessionStorage.getItem(AT)); } catch {}
+window.addEventListener('pagehide', () => {
+  const { batch, cur } = state(), key = batch && batch === openHold() && batch.students[cur]?.key;
+  try { if (key) sessionStorage.setItem(AT, JSON.stringify([batch.id, key])); else if (!left) sessionStorage.removeItem(AT); } catch {}
+});
 export async function openKept(id, { question, onStep, onPaper } = {}) {
   let lib;
   try { lib = await begin(); }
@@ -211,6 +220,9 @@ export async function openKept(id, { question, onStep, onPaper } = {}) {
   if (r) noPapers(r.batch).catch(e => console.error(e));
   // work just carried over from an older copy says so once, as the download opens (carrySay)
   if (r && carriedNow === id) { r.carried = true; carriedNow = null; }
+  const at = r && left?.[0] === id ? r.batch.students.findIndex(st => st.key === left[1]) : -1;
+  if (r) left = null;
+  if (at >= 0) use({ cur: r.cur = at });
   if (r && zipBads.has(id)) r.batch.zipBad = zipBads.get(id);
   return r;
 }

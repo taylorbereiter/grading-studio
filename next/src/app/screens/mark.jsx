@@ -515,7 +515,8 @@ function CommentBox({ st, off, onInput, onLeave }) {
   const ta = useRef(null);
   const val = st.grade.comment || '';
   // Assigning a saved value also puts an untouched caret at the end. Leave the caret alone during input.
-  useLayoutEffect(() => { const v = st.grade.comment || ''; if (ta.current && ta.current.value !== v) ta.current.value = v; }, [st, val]);
+  useLayoutEffect(() => { const v = st.grade.comment || ''; const b = ta.current; if (!b || b.value === v) return;
+    const at = document.activeElement === b && b.selectionEnd < b.value.length && b.selectionEnd; b.value = v; if (at !== false) b.setSelectionRange(at, at); }, [st, val]);
   return <span class="dfield mk-cbox"><textarea ref={ta} class="mk-cmt" aria-label={t('mark.comment_for')} placeholder={t('mark.comment_for_ph')} disabled={off} data-raw
     onInput={e => onInput(e.currentTarget.value, e.dictated)} onBlur={onLeave} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur(); }} />{!off && <Mic target={() => ta.current} />}</span>;
 }
@@ -758,7 +759,7 @@ export default function MarkScreen({ route, classes }) {
       <h1 class="mk-title">{title.cls && <span class="dot" />}{title.cls && (solo || !w ? <b data-raw>{title.cls.name}</b> : <a href={href('class', title.cls.id, 'work')} tabindex="-1" data-raw>{title.cls.name}</a>)}<span data-raw class="asg">{title.name}</span></h1>
       {!solo && <Tabs label={t('mark.tabs')} value={tab} onChange={v => go('mark', id, v === 'mark' ? '' : v)}
         tabs={TABS.filter(k => k !== 'examples' || exN || tab === k).map(k => ({ id: k, label: TAB_LINE[k](), count: k === 'examples' && exN ? exN : null }))} />}
-      <LiveStatus />
+      <LiveStatus onClose={close} anon={anonOn()} />
       {w && <span class="mk-save mute" role="status" data-save={MK ? MK.M.saveLabel() : 'saved'}>{saveLine(MK ? MK.M.saveLabel() : 'saved')}</span>}
       {/* marked so far and the average (one button to Insights), Quick mark and Setup: one stop in the Tab order */}
       <Rove class="mk-acts" role="toolbar" aria-label={t('mark.cmd_this')}>

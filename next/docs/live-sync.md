@@ -35,6 +35,19 @@ by its own upload, so a later overwrite is visible on the next check.
 If a device goes away during such a race, its browser copy may be needed
 on its next connection to finish reconciliation.
 
+A request that says nothing for 20 seconds (longer for a file, by its
+size) is given up and counts as a failure. A phone that slept in the
+middle of a request can otherwise wait for it for good. Coming back to
+the app, coming back online and Sync now give up a request that has
+been quiet for a while, and skip our own wait after a failure. A pause
+Google asked for is always kept.
+
+On an iPhone or iPad a new sign-in key means leaving for Google's page.
+That happens as the app opens, at most once in 50 minutes, and at a
+press. A sync never does it while she marks. The address she left, the
+open download and the student are kept for the tab
+(`gs.gPlace`, `gsn.mark.at`), so she comes back to the same paper.
+
 ## The direct link
 
 Only a signed-in marking screen outside the sample loads the WebRTC
@@ -67,17 +80,44 @@ intersection of the two current vectors. Independent changes to a grade
 and a comment, or to different pages, can then be combined. Marks have
 no stable identity. On the same page we can combine distinct additions
 when both writers kept the entire original mark list as a prefix.
-Competing edits of an existing mark, incompatible grades and unknown
-ancestors go to the existing choice screen. Before accepting a choice
-the normal merge checks both copies again.
+Two rows of one rubric, one scored on each device, are combined when the
+rest of the score is as it was in the common copy. The same row scored
+twice, points or a status changed beside a row, competing edits of an
+existing mark, and unknown ancestors go to the choice screen. Before
+accepting a choice the normal merge checks both copies again.
+
+A question holds back only what it is about. This device keeps its own
+version, the file in Drive keeps the other's, and every other student
+goes on crossing. A question about a setting, or about a student while
+the rubric or the files differ too, holds that whole assignment: a score
+never goes up under rows it wasn't given on. A question about a card in
+the Library holds that card. Until every question is answered the sync
+doesn't count as finished (`gs.syncAt` stays).
 
 The receiver takes the ordinary save lock and reads the latest stored
-work. An unreadable record stops the write. A pending save, a stroke or
-an editor keeps the update waiting. A changed local copy forces a new
-decision. A structural change such as a replacement paper waits until
-the download closes. When ready, the receiver updates the existing
-student, rebases both undo stacks and redraws only the affected pages.
-The open viewer, position and zoom stay in place.
+work. An unreadable record stops the write. A pending save, a stroke, an
+editor, a menu or an open dialog keeps the update waiting. So does
+typing in the comment or the points, until two seconds after the last
+key; a caret left in a box holds nothing, and typing holds back only the
+student on the screen. A changed local copy forces a new decision.
+Hidden names, the lighting, a goal, the covers and marked as returned
+come to the open paper as they are. A structural change such as another
+rubric or a replacement paper, a change of class, and files left out
+wait until the download closes; what is scored here still goes up
+whenever both copies have the same rubric and files. When ready, the
+receiver updates the existing student, rebases both undo stacks and
+redraws only the affected pages. The open viewer, position and zoom stay
+in place.
+
+## When the sync has stopped
+
+One line in the marking screen's top bar says what keeps the marks from
+Drive (`app/saving/sync-chip.jsx`, loaded on its own): offline, signed
+out, a question, a paper to close, or Google not answering. It takes the
+receipt's place after three seconds of trouble and goes when a sync is
+done. It is a button when a press helps: it opens Google's sign-in or
+the choice, or closes the paper. A phone's Home shows the same line.
+Nothing else in the marking screen moves when it comes or goes.
 
 The marking screen registers its batch only after opening succeeds.
 Leaving stops delivery to that screen at once. Drive, the linked folder
@@ -90,8 +130,9 @@ or a deletion makes that copy stale.
 
 ## Reproducing the checks
 
-After `npm run next:build`, run `node --test next/test/browser/drive-live.test.js`.
-It uses two isolated browser stores, synthetic papers and an in-memory
+After `npm run next:build`, run `node --test next/test/browser/drive-live.test.js`
+and `node --test next/test/browser/sync-two-devices.test.js`.
+They use two isolated browser stores, synthetic papers and an in-memory
 Drive. The real-channel case uses Chromium's own loopback data channel.
 For a longer run, set `GS_MARK_BENCH=1` and run
 `node --test --test-name-pattern="marking latency|late join" next/test/browser/drive-live.test.js`.

@@ -1043,6 +1043,8 @@ function libFollow(m, rows, dev, now) {
 // Background sync cannot answer a grading question. Leave both copies alone
 // until the teacher chooses, then re-read them and check both values again.
 // A concurrent edit to a forgotten download still brings that work back.
+// asks: every question asked, answered or not. left: the ones still open, for a sync that holds back only those (libm and plan keep
+// this copy's own side of each); a sync that can't stops at asks.
 function driveMerge(A, B, lib, dev, now, choice) {
   const key = q => q.id + '|' + q.key, sig = q => hashOf([key(q), q.a, q.b, q.ta, q.tb]);
   const seen = new Set(choice ? choice.asks.map(sig) : []), asks = [], answers = {};
@@ -1062,9 +1064,9 @@ function driveMerge(A, B, lib, dev, now, choice) {
   const work = () => mergeStates(A, B, { dev, now, answers, linked: libLinked(libm.lib, libm.cards) });
   let plan = work();
   if (plan.asks.length) { collect(plan.asks); plan = work(); }
-  if (libm.asks.length || plan.asks.length) return { asks };
   libFollow(libm, plan.rows, dev, now);
-  return { libm, plan };
+  const left = { lib: libm.asks, work: plan.asks.filter(q => !q.gone) };
+  return { libm, plan, left, ...(left.lib.length || left.work.length ? { asks } : {}) };
 }
 // A card put back as the other copy has it, in a saved library: a question she hasn't answered leaves the other copy as it was.
 function libHold(text, held) {
@@ -1133,7 +1135,7 @@ function focusMerge(x, y) {
   // time added by hand: one list by id, and one taken off on either device stays off
   const gone = idsJoin(x.addGone, y.addGone, 200), by = new Map();
   for (const e of [...(Array.isArray(x.add) ? x.add : []), ...(Array.isArray(y.add) ? y.add : [])]) if (e && e.id && !gone.includes(e.id) && !by.has(e.id)) by.set(e.id, e);
-  if (by.size || Array.isArray(x.add)) out.add = [...by.values()];
+  if (by.size || Array.isArray(x.add) || Array.isArray(y.add)) out.add = [...by.values()];   // the same on both devices, or each writes its own over the other's
   if (gone.length) out.addGone = gone;
   if (Array.isArray(x.qd) || Array.isArray(y.qd)) out.qd = idsJoin(x.qd, y.qd, 50);
   return { out, toA: JSON.stringify(out) !== JSON.stringify(x) };
@@ -1221,4 +1223,4 @@ function snapKeep(list, now) {
   return keep;
 }
 
-export { syncListing, syncRevision, syncGrading, syncPlanner, driveMerge, folderDocument, checkDownloads, checkBackup, checkedDownload, checkArchive, removalStatus, hashOf, recHash, revsOf, stampData, workCounts, workVec, libPrev, stampLib, mergeLib, mergeWork, mergeStates, mergeLs, focusShared, planTimeMerge, taughtInMerge, vJoin, tabDiffers, tabMerge, mergePlan, libLinked, libFollow, libHold, snapKeep };
+export { syncListing, syncRevision, syncGrading, syncPlanner, driveMerge, folderDocument, checkDownloads, checkBackup, checkedDownload, checkArchive, removalStatus, hashOf, recHash, revsOf, stampData, workCounts, workVec, libPrev, stampLib, mergeLib, mergeWork, mergeStates, mergeLs, focusShared, planTimeMerge, taughtInMerge, vJoin, tabDiffers, tabMerge, mergePlan, metaFor, libLinked, libFollow, libHold, snapKeep };

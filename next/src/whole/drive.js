@@ -2,13 +2,15 @@
 // in on, through one hidden file in her own Drive (grading-studio-sync.json) and one for the Planner (grading-studio-plan.json).
 // Both sides use the same merge, student by student. An open paper can
 // also take an earlier copy over a direct link (live-work.js). If the
-// common copy cannot settle a disagreement, sync pauses for a choice.
+// common copy cannot settle a disagreement, the teacher is asked, and only
+// what the question is about waits for the answer.
 // What comes in is written through the two sides' own writes (students/write.js take*, planning/write.js takePlan, whole/carry.js),
 // each marked from: 'sync' so it isn't taken for news.
 import { G, GOK, gcid, gAuto, gLive, G_REDIRECT, gRedirect, SYNC_SCOPE, onGoogle, changed } from './google.js';
-import { gToken, gRenew, whoAmI } from './google-request.js';
+import { gToken, gRenew, whoAmI, dropQuiet, onQuiet } from './google-request.js';
 import { gsync, resetQuota } from './drive-quota.js';
 import { syncListing, syncRevision, syncGrading, syncPlanner } from '../engines/merge.js';
+import { paperShape } from '../engines/live-merge.js';
 import { localState, addedDates, applyRow } from './apply.js';
 import { takeLs } from './carry.js';
 import { carryLs } from './folder.js';
@@ -24,7 +26,7 @@ import { flushOpen, openWork, closingWork } from '../app/openwork.js';
 import { sampleOn } from '../app/sample.js';
 import { driveClock } from './drive-clock.js';
 import {
-  activePaper, liveScreen, planLive, applyLive, rememberLive, resetLive, deferLive, clearDeferred,
+  activePaper, liveScreen, planLive, applyLive, ownNews, rememberLive, resetLive, deferLive, clearDeferred,
   marking, direct, paperId, changePaper, afterClosing, startLive, pokeLive,
 } from './live-work.js';
 
@@ -32,7 +34,9 @@ const SYNC_NAME = 'grading-studio-sync.json';
 // A phone's screen (src/phone.js PHONE): it sends no papers and makes no copies of big lessons for itself.
 import { PHONE } from '../shared/phone.js'; export { PHONE };
 const engine = () => import('../engines/merge.js');
-export const S = { state: '', busy: null, again: false, file: null, libVer: 0, onDone: new Set(),
+// stop: what keeps the marks from Drive just now: 'offline', 'signin', 'not' (Google doesn't answer, or the sync failed), or ''. It
+// stays while the sync tries again, until a round is done (app/saving/sync-chip.jsx says it).
+export const S = { state: '', stop: '', busy: null, again: false, file: null, libVer: 0, onDone: new Set(),
   get polling() { return clock.polling(); },
 };
 const coord = (k, v) => { try { lsSet(k, JSON.stringify(v)); } catch (e) { if (e && e.name === 'ReadOnly') throw e; } };
@@ -41,7 +45,9 @@ export const paused = () => /^signin/.test(S.state || '');
 export function setPapersState(s) {
   if (!S.questions && (S.state === 'synced' || S.state.startsWith('papers_'))) setState(s ? 'papers_' + s : 'synced');
 }
-function setState(s) { S.state = s; changed(); }
+function setState(s) { S.state = s; if (/^(offline|signin|not)$/.test(s)) S.stop = s === 'not' && S.questions ? '' : s; changed(); }
+function going() { if (S.stop) { S.stop = ''; changed(); } }
+onQuiet(() => { if ((S.busy || checking) && !S.stop) { S.stop = 'not'; changed(); } });
 export const syncState = () => S.state;
 export const syncAt = () => +lsJson('gs.syncAt', 0) || 0;
 // a library save made here, not a merge's (so a save during a sync is merged in again rather than written over)
@@ -155,6 +161,10 @@ async function once(choice, check) {
   check();
   let rows = [], tomb = A.tomb;
   const deferred = new Set(), waiting = new Map();
+  // Still to be answered: about one student (id -> their keys), a card in the Library (id -> Drive's own), a whole assignment.
+  // held: the assignments that go up as Drive has them, or with only this device's newer records on top (ownNews).
+  let asks = [];
+  const students = {}, cards = {}, held = new Map();
   if (B) {
     B.edits = A.edits;   // Word edits stay on the computer they were made on
     await addedDates(A, B);
@@ -165,34 +175,45 @@ async function once(choice, check) {
     const before = A.work;
     A.work = Object.fromEntries(Object.entries(before).map(([id, w]) => [id, { ...w }]));
     const live = planLive(A, B);
-    const { libm, plan, asks } = M.driveMerge(A, B, libNow(), dev, now, choice && choice.email === G.email ? choice : null);
-    if (asks) {
-      S.questions = { email: G.email, asks }; setState('not');
-      return;
-    }
+    const { libm, plan, left } = M.driveMerge(A, B, libNow(), dev, now, choice && choice.email === G.email ? choice : null);
     rows = plan.rows; tomb = plan.tomb;
+    // Here each keeps its own version, and in Drive the other's, so every device goes on as it was. A question about a setting holds
+    // the whole assignment, and so does one about a student while the rubric or the files differ too: a score never goes up under
+    // rows it wasn't given on.
+    asks = [...left.lib, ...left.work];
+    if (asks.length) S.questions = { email: G.email, asks };
+    for (const q of left.lib) { cards[q.id] = q.there; if (q.part && q.batchId) held.set(q.batchId, got.work[q.batchId]); }
+    for (const q of left.work) {
+      const row = rows.find(r => r.id === q.id);
+      if (q.part || paperShape(row.work) !== paperShape(got.work[q.id])) held.set(q.id, got.work[q.id]);
+      else (students[q.id] ||= []).push(q.key);
+    }
     // Only a confirmed local commit can advance the checked revision.
     // A stroke or pending save puts the decision off, never the edit.
     const hold = activePaper(), open = hold?.id;
     const paper = rows.find(row => row.id === open);
     clearDeferred();
     if (live.joined) rows.find(row => row.id === live.id).toB = true;
-    if (paper && (paper.toA || paper.kind === 'gone')) {
+    // Papers just brought in have no work on either side, so there is nothing for the screen to take.
+    if (paper && !held.has(open) && (paper.work && paper.toA || paper.kind === 'gone')) {
       const applied = await applyLive(hold, paper, live, check);
       check();
       if (!applied) {
-        // Leave just this download as it is on BOTH devices. Continue
-        // with the rest of the library and Planner. Never advance the
-        // common copy or acknowledge an unfinished revision.
+        // Leave just this download as it is here, and what is new here on
+        // top of Drive's copy there. Continue with the rest of the library
+        // and Planner. Never advance the common copy or acknowledge an
+        // unfinished revision.
         deferred.add(open);
+        held.set(open, paper.work ? ownNews(before[open], live.there, paper.rows) : got.work[open]);
+        const about = paper.setIn?.length || paper.setBoth?.length ? null : paper.rows?.filter(r => r.pick === 'b').map(r => r.key);
         if (hold !== activePaper()) S.again = true;
-        else if (applied === false) deferLive(hold, () => syncNow(choice));
+        else if (applied === false) deferLive(hold, () => syncNow(choice), about);
         else afterClosing(() => syncNow(choice));
       }
     }
     const came = rows.filter(r => r.kind === 'new' || r.kind === 'gone' && r.onA || r.toA || (r.meta && JSON.stringify(r.meta) !== JSON.stringify(r.ma)));
     const expected = { ...A.tomb };
-    for (const row of came) if (row.id !== open && row.kind !== 'askGone') {
+    for (const row of came) if (row.id !== open && row.kind !== 'askGone' && !held.has(row.id)) {
       const gone = row.kind === 'gone', id = row.id;
       const stamp = gone && savedStamp(id);
       if (gone) row.tomb = tomb[id];
@@ -204,6 +225,7 @@ async function once(choice, check) {
       check();
       if (applied === false) {
         deferred.add(id);
+        held.set(id, got.work[id]);
         waiting.set(id, stamp);
       } else if (gone) expected[id] = tomb[id];
     }
@@ -229,18 +251,26 @@ async function once(choice, check) {
   }
   // What goes up: the merged copy. A row's own "papers" says where they are kept, so it stays on each device.
   const out = { app: 'Grading Studio sync', v: 1, t: now, lib: libNow(), work: {}, meta: {}, tomb, ls: carryLs() };
+  if (Object.keys(cards).length) out.lib = JSON.parse(M.libHold(JSON.stringify(out.lib), cards));
   const ids = new Set([...Object.keys(A.work), ...Object.keys(A.meta), ...rows.map(r => r.id)]);
   for (const id of ids) {
     if (tomb[id]) continue;
-    if (deferred.has(id)) {
-      if (got.work[id]) out.work[id] = got.work[id];
-      if (got.meta[id]) out.meta[id] = got.meta[id];
+    if (held.has(id)) {
+      const w = held.get(id), m = got.meta[id];
+      if (w) out.work[id] = w;
+      if (m) out.meta[id] = w && w !== got.work[id] ? M.metaFor(null, m, w, id) : m;
       continue;
     }
-    const row = rows.find(r => r.id === id), w = row ? row.work : A.work[id], m = row ? row.meta : A.meta[id];
+    const row = rows.find(r => r.id === id);
+    let w = row ? row.work : A.work[id], m = row ? row.meta : A.meta[id];
     // Taking a change in bumps the local work and list times. Do not echo
     // those times (or the open student) back and wake the other device.
     const there = got?.work[id], same = there && row && !row.toB && JSON.stringify(w?.gone) === JSON.stringify(there.gone);
+    if (students[id] && !same) {
+      w = { ...w, s: { ...w.s } };
+      for (const key of students[id]) if (there.s[key]) w.s[key] = there.s[key]; else delete w.s[key];
+      m = M.metaFor(row.ma, row.mb, w, id);
+    }
     if (w) out.work[id] = same ? there : w;
     if (m) {
       const { papers, size, ...rest } = m;
@@ -270,10 +300,15 @@ async function once(choice, check) {
   }
   check();
   elsewhere = waiting;
-  if (!deferred.has(paperId())) rememberLive(out);
+  if (!held.has(paperId())) rememberLive(out);
   startLive(enabled, liveEvents);  // this sync may itself have renewed the key
-  S.questions = null;
+  if (!asks.length) S.questions = null;
   if (!deferred.size && receipt === unconfirmed) unconfirmed = null;
+  if (asks.length) {
+    setState('not');
+    P.upSoon();
+    return false;
+  }
   if (deferred.size || clock.pending() || unconfirmed != null) {
     setState('saving');
     return false;
@@ -329,6 +364,7 @@ async function poll() {
     const { version: v, signal } = await checkFiles();
     const retry = await otherWindowChanged();
     if (started !== generation || !visible()) return;
+    if (!S.busy) going();
     if (signal !== undefined) {
       // The initial listing commonly contains our own offer. The link
       // is already searching then. Don't restart it on that first sight.
@@ -343,7 +379,7 @@ async function poll() {
     else if (v !== checked && v !== parked || unconfirmed != null || retry) { clock.activity(); syncNow(); }
     else clock.watch();
   } catch (e) {
-    if (started !== generation) return;
+    if (started !== generation || e.why === 'dropped') return;   // whoever dropped it syncs next
     if (e.missing && e.missing === S.file) { S.file = null; syncNow(); }
     else failed(e);
   }
@@ -373,11 +409,14 @@ export function syncNow(choice) {
           if (complete === false) parked = S.file?.ver;
           else { checked = S.file?.ver; parked = undefined; }
           clock.success();
+          going();
         }
         return;
       } catch (e) {
         if (started !== generation) return;
         if (e.missing && e.missing === S.file && tries < 5) { S.file = null; continue; }
+        // a request that had gone quiet was given up: this round starts again, so two never run at once
+        if (e.why === 'dropped') { S.again = false; continue; }
         // the other device saved first: merge again with what it saved, a little later each time, and stop after a few tries
         if (e && e.status === 412 && tries < 5) { await new Promise(r => setTimeout(r, 500 * 2 ** tries + Math.random() * 500)); continue; }
         failed(e); return;
@@ -386,7 +425,17 @@ export function syncNow(choice) {
   })().finally(() => { S.busy = null; if (S.again) { S.again = false; syncNow(); } });
   return S.busy;
 }
-export function syncSoon() { if (!G.email || sampleOn()) return; if (!clock.waiting() && !paused()) setState('saving'); clock.save(); }
+// A press on Sync now, and coming back: nothing old is waited for. On an iPhone with no key left the press goes to Google first.
+export function pressSync(choice) {
+  dropQuiet(); clock.hurry();
+  return G_REDIRECT && G.email && !gLive() && navigator.onLine !== false && !sampleOn() ? gToken(true) : syncNow(choice);
+}
+export function syncSoon() {
+  if (!G.email || sampleOn()) return;
+  if (navigator.onLine === false) setState('offline');
+  else if (!clock.waiting() && !paused()) setState('saving');
+  clock.save();
+}
 export async function signIn() {
   if (sampleOn()) return 'sample';
   if (!gcid()) return 'setup';
@@ -407,7 +456,7 @@ export function resetSync() {
   elsewhere.clear();
   resetLive();
   S.questions = S.file = PF.file = null;
-  S.state = '';
+  S.state = S.stop = '';
 }
 const planVer = async () => syncRevision((await (await gsync('files/' + PF.file.id + '?fields=id,version')).json()).version);
 async function planRead() {
@@ -515,7 +564,7 @@ export function startDrive() {
   if (started || typeof window === 'undefined') return; started = true;
   const back = () => {
     if (!visible()) return;
-    clock.activity();
+    clock.activity(); dropQuiet(); clock.hurry();
     if (gAuto() && !G_REDIRECT && G.token && G.exp - Date.now() < 15 * 60000 && !back.busy) { back.busy = true; gRenew().catch(() => {}).finally(() => { back.busy = false; syncNow(); }); return; }
     syncNow();
   };
@@ -545,7 +594,7 @@ export function startDrive() {
       if (Date.now() - last > 50 * 60000) { try { sessionStorage.setItem('gs.gQuiet', String(Date.now())); } catch {} return gRedirect(SYNC_SCOPE, true); }
       return setState('signin');
     }
-    gToken(false).then(() => { changed(); syncNow(); }).catch(() => setState('signin'));
+    gToken(false).then(() => { changed(); syncNow(); }).catch(failed);
   }, 400);
   // Back from signing in on Google's page with no account kept yet: finish signing in.
   if (GOK && G_REDIRECT && G.token && !G.email) setTimeout(() => whoAmI().then(() => syncNow()).catch(e => console.error(e)), 400);

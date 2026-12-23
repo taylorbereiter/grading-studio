@@ -22015,9 +22015,9 @@ for (const w of Object.values(B.work)) if (libm.mapB[w.cls]) w.cls = libm.mapB[w
 const work = () => mergeStates(A, B, { dev, now, answers, linked: libLinked(libm.lib, libm.cards) });
 let plan = work();
 if (plan.asks.length) { collect(plan.asks); plan = work(); }
-if (libm.asks.length || plan.asks.length) return { asks };
 libFollow(libm, plan.rows, dev, now);
-return { libm, plan };
+const left = { lib: libm.asks, work: plan.asks.filter(q => !q.gone) };
+return { libm, plan, left, ...(left.lib.length || left.work.length ? { asks } : {}) };
 }
 function libHold(text, held) {
 const l = JSON.parse(text);
@@ -22075,7 +22075,7 @@ x = x && typeof x === 'object' ? x : {}; y = y && typeof y === 'object' ? y : {}
 const out = { ...x, days: daysMax(x.days, y.days) };
 const gone = idsJoin(x.addGone, y.addGone, 200), by = new Map();
 for (const e of [...(Array.isArray(x.add) ? x.add : []), ...(Array.isArray(y.add) ? y.add : [])]) if (e && e.id && !gone.includes(e.id) && !by.has(e.id)) by.set(e.id, e);
-if (by.size || Array.isArray(x.add)) out.add = [...by.values()];
+if (by.size || Array.isArray(x.add) || Array.isArray(y.add)) out.add = [...by.values()];
 if (gone.length) out.addGone = gone;
 if (Array.isArray(x.qd) || Array.isArray(y.qd)) out.qd = idsJoin(x.qd, y.qd, 50);
 return { out, toA: JSON.stringify(out) !== JSON.stringify(x) };

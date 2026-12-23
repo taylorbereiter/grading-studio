@@ -30,7 +30,8 @@ export function guardExit(save, flush) {
   };
   addEventListener('beforeunload', leave);
   addEventListener('pagehide', leave);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) try { save(true); } catch (err) { console.error(err); } });
+  // A phone can end an app it has put away without another word, so being hidden is the last sure moment. Nothing is asked then.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') try { save(true); } catch (err) { console.error(err); } });
 }
 // Saves everything waiting; true when nothing is left unsaved, so the window may reload.
 export async function saveBeforeReload() { for (const f of [...flushes]) { try { await f(); } catch (e) { console.error(e); } } return !bad.size; }

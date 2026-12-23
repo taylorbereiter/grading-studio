@@ -83,8 +83,23 @@ const score = g => {
   const { at, atR, comment, ...rest } = g || {};
   return { rubric: [], points: '', ...rest };
 };
+// Two rows of a rubric, one scored on each device, are both hers, and stay
+// on the rows she gave them. The same row scored twice is a question. So is
+// anything else that changed beside the rows (points, a mark like Late): it
+// was given with the rows as that device had them.
+function rows(base, a, b) {
+  const { rubric, ...rest } = score(base), { rubric: x, ...ra } = score(a), { rubric: y, ...rb } = score(b), out = [];
+  if (!same(rest, ra) || !same(rest, rb)) return conflict;
+  for (let i = 0; i < Math.max(rubric.length, x.length, y.length); i++) {
+    const v = choose(rubric[i] ?? null, x[i] ?? null, y[i] ?? null);
+    if (v === conflict) return conflict;
+    out.push(v);
+  }
+  return { rubric: out, ...rest };
+}
 function grade(base, a, b) {
-  const g = choose(score(base), score(a), score(b));
+  let g = choose(score(base), score(a), score(b));
+  if (g === conflict) g = rows(base, a, b);
   const comment = choose(base?.comment || '', a?.comment || '', b?.comment || '');
   if (g === conflict || comment === conflict) return conflict;
   const at = Math.max(a?.at || 0, b?.at || 0), atR = vJoin(a?.atR || {}, b?.atR || {});
