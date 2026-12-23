@@ -16,6 +16,7 @@ moves and nothing is converted: a teacher can go back and forth between the two 
 | next/src/shared/lock.js | one writer (below). Every write in idb.js and ls.js asks it first and refuses with ReadOnly |
 | next/src/shared/records.js | builds typed accessors, each checked against the registry and its side |
 | next/src/students/index.js | the grading side's typed accessors: work, papers, meta, edits, quick copies, added files, examples, videos, the library, rubrics… |
+| next/src/students/workrows.js | every download's saved marks for the gradebook, Home and To do, kept in memory until a save, another window or a sync touches them. Without the pen strokes, so for showing only: nothing that saves may start from one |
 | next/src/planning/index.js | the Planner side's: lessons, kv records, school files, school links, taught-in notes, planning time |
 | next/src/shared/device.js | the teacher's own words, the linked folder's handle, cached model files |
 | next/src/crossings.js | the only module holding both sides: named, read-only functions for what planning needs from grading |

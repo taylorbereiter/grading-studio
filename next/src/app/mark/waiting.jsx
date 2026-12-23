@@ -2,4 +2,4 @@
 import { h } from 'preact';
 import { Progress } from '../../ui/index.js';
 
-export const Waiting = ({ text, n, of }) => <div class="loading mk-wait" aria-busy="true" data-mkwait><p class="mute">{text}</p><Progress value={of ? n : null} max={of || 1} label={text} /></div>;
+export const Waiting = ({ text, n, of }) => <div class="loading mk-wait" aria-busy={of ? undefined : 'true'} data-mkwait><p class="mute" role="status">{text}</p><Progress value={of ? n : null} max={of || 1} label={text} /></div>;

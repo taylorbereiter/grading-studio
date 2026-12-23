@@ -7,7 +7,7 @@ const http = require('http'), fs = require('fs'), os = require('os'), path = req
 const { launch } = require('../../../test/helpers/chrome.js');
 const { plant, appReady, classPage, pick } = require('../../../test/helpers/app.js');
 const { STEADY } = require('../../../test/helpers/steady.js');
-const { bookSeed, holdWorkIndex } = require('./classseed.js');
+const { bookSeed } = require('./classseed.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const onDisk = require('./site-path');
@@ -596,13 +596,16 @@ test('B-065: tabbing to Class setup while Missing work is loading keeps focus an
     await p.goto(srv.url + 'next/#/class/c1/work');
     await p.waitForSelector('[id="tab-pin:missing"]');
     await p.waitForSelector('[data-class-setup]');
-    await holdWorkIndex(p);
+    // The class's tabs share one book, which this page has already, so what is left to wait for is the tab's own code.
+    const held = []; let holding = true;
+    p.on('request', r => { if (holding && /\/dist\/.*\.js/.test(r.url())) held.push(r); else r.continue(); });
+    await p.setRequestInterception(true);
     await p.click('[id="tab-pin:missing"]');
     await p.waitForSelector('main[data-route="class/c1/todo/missing"] [aria-busy="true"]');
     await p.keyboard.press('Tab');
     const setup = await p.waitForSelector('[data-class-setup]:focus', { timeout: 2000 });
     const top = await p.$eval('main', el => el.scrollTop);
-    await p.evaluate(() => window.releaseWorkIndex());
+    assert.ok(held.length, 'the tab is still loading'); holding = false; await Promise.all(held.map(r => r.continue()));
     await p.waitForSelector('main[data-route="class/c1/todo"] [data-mis]');
     const state = await setup.evaluate(el => ({
       setupFocused: document.activeElement === el,
