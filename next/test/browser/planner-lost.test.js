@@ -180,7 +180,7 @@ test('A day off on a planned day: the save says so and moves the lesson on; unti
   const off = (await p.$$('main .ttset .dlist'))[0];
   await (await off.$(':scope > div:last-child button')).click();
   const inputs = await (await off.$$('.drow')).pop().$$('input');
-  await inputs[0].type('10292026'); await inputs[1].type('Storm day');
+  await inputs[0].type('10292026'); await inputs[2].type('Storm day');
   await p.click('main [data-focus="save-timetable"]');
   await toastSays(p, /1 lesson is on a day its class no longer meets/);
   // left as it is: on the calendar, marked, in each view
@@ -206,7 +206,7 @@ test('The timetable’s save moves the lesson with one press, for a class that l
   const off = (await p.$$('main .ttset .dlist'))[0];
   await (await off.$(':scope > div:last-child button')).click();
   const inputs = await (await off.$$('.drow')).pop().$$('input');
-  await inputs[0].type('10292026'); await inputs[1].type('Storm day');
+  await inputs[0].type('10292026'); await inputs[2].type('Storm day');
   await p.click('main [data-focus="save-timetable"]');
   await toastPress(p, 'Move to the next free class');
   await stored(p, 'L3', l => l.slots[0].date === '2026-11-02', 'moved on');

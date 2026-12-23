@@ -27,7 +27,7 @@
 .filters .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
 .filters .wk{margin-left:auto}
 .cal{background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-r);overflow:hidden}
-.cal .cr{display:grid;grid-template-columns:200px repeat(var(--days),minmax(0,1fr));border-top:1px solid var(--line)}
+.cal .cr{display:grid;grid-template-columns:200px var(--dcols,repeat(var(--days),minmax(0,1fr)));border-top:1px solid var(--line)}
 .cal .cr.hd{border-top:0}
 .cal .dh{padding:12px 14px;color:var(--mute);font-size:var(--t2)}
 .cal .dh b{color:var(--ink);font-weight:600;margin-left:4px}
@@ -39,6 +39,11 @@
 .cal .cc.now,.cal .tcol.now{background:color-mix(in oklab,var(--acc-soft) 45%,transparent)}
 .cal .cc.off,.cal .tcol.off,.cal .dh.off{background:repeating-linear-gradient(135deg,var(--g50) 0 8px,var(--g100) 8px 16px)}
 .cal .ev .cc{min-height:0}
+/* work due says its name first, its class under it when there is no room beside it */
+.cal .due{flex-wrap:wrap;gap:2px 6px}.cal .due>span{flex:1 1 60%}
+/* a weekend day with only work due, a to-do or an event is a slim column: its words wrap */
+.cal .wkd :is(.due,.todo)>span,.cal .wkd .evc,.cal .wkd .due small{white-space:normal;overflow-wrap:anywhere}
+.cal .wkd .due small{flex:0 1 auto}
 .offl{font-size:var(--t1);color:var(--mute);font-weight:500}
 .lc{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--r2);background:color-mix(in oklab,var(--cc) 14%,var(--s));border-left:3px solid var(--cc);color:var(--ink);text-decoration:none;font:inherit;text-align:left;cursor:pointer;min-width:0}
 .lc b{font-weight:500;font-size:var(--t2);line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -68,12 +73,15 @@
 .evc{background:var(--g100);color:var(--ink2);font-weight:500}
 .evc.off{background:var(--g150)}
 .legend{display:flex;gap:16px;align-items:center;margin-top:12px;font-size:var(--t1);flex-wrap:wrap}
-.bytime .tgrid{position:relative;display:grid;grid-template-columns:200px repeat(var(--days),minmax(0,1fr));border-top:1px solid var(--line)}
+.bytime .tgrid{position:relative;display:grid;grid-template-columns:200px var(--dcols,repeat(var(--days),minmax(0,1fr)));border-top:1px solid var(--line)}
 .bytime .hours{position:relative}
 .bytime .hours span{position:absolute;right:12px;transform:translateY(-50%);font-size:var(--t1);color:var(--mute)}
 .bytime .tcol{position:relative;border-left:1px solid var(--line);background-image:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px 78px)}
-.bytime .tslot{position:absolute;left:4px;right:4px;display:flex}
+.bytime .tslot{position:absolute;left:4px;right:4px;display:flex;gap:3px}
 .bytime .tslot .lc{flex:1;overflow:hidden}
+/* two lessons on one period stand side by side, each with its title first */
+.bytime .lcw .lc.compact{flex-direction:column;align-items:stretch;justify-content:flex-start;padding:6px 4px}
+.bytime .lcw .lc.compact b{-webkit-line-clamp:3;overflow-wrap:anywhere}
 .nowline{position:absolute;left:0;right:0;height:2px;background:var(--acc);z-index:2}
 .nowline::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--acc)}
 .month .cr{grid-template-columns:repeat(var(--days),minmax(0,1fr))}
@@ -274,7 +282,11 @@
 /* settings: timetable */
 .ttset,.ttclasses{display:flex;flex-direction:column;gap:14px}
 .ccrow,.mrow,.drow{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
-.ccrow .dot.big{margin-bottom:12px}
+.ccrow{align-items:flex-start}
+.ccrow .dot.big{margin-top:34px}.ccrow>:last-child>button{margin-top:26px}
+.mrow+.mrow{margin-top:8px}
+.addmeet{margin-top:8px}
+.ttadd{display:flex;gap:8px;flex-wrap:wrap}
 .ccrow>.field,.drow>.field{flex:1;min-width:160px}
 .mrow>.field{min-width:110px}
 .ccsw{display:flex;gap:8px;margin:10px 0}
@@ -284,6 +296,9 @@
 .ccany:focus-within{outline:2px solid var(--acc);outline-offset:2px}
 .ccany input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 .dlist{display:flex;flex-direction:column;gap:8px}
+/* rows of buttons with no parent of their own to space them */
+.ufiles .row,.ushots .row,.ttset .card .row,.row.gap-s{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row.gap-s>.grow{flex:1}.sheet .row.gap-s{align-items:flex-end}.sheet .row.gap-s>.chip{margin-bottom:4px}.ufiles>.row{margin-bottom:6px}
 .savebar{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;padding:10px 0;background:var(--bg);border-top:1px solid var(--line)}
 /* present: the class's tools */
 .present.blank{background:#000}
@@ -523,23 +538,23 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 @media (max-width:900px){dialog.sheet:has(.docwrap.with-beside){margin:auto;max-width:none}}
 
 /* Semester view and coming up without a lesson (plan/semester.jsx) */
-.calendar .ahead { display: grid; gap: var(--s2); margin-bottom: var(--s4); }
-.calendar .ahh { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s3); }
+.calendar .ahead { display: grid; gap: var(--sp2); margin-bottom: var(--s4); padding: var(--s4); }
+.calendar .ahh { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp2) var(--s3); }
 .calendar .ahh h2 { font-size: 1rem; margin: 0; }
 .calendar .ahh .pace { margin-left: auto; color: var(--mute); font-size: .875rem; }
-.calendar .nwk { display: inline-flex; align-items: center; gap: var(--s2); font-size: .875rem; color: var(--mute); }
+.calendar .nwk { display: inline-flex; align-items: center; gap: var(--sp2); font-size: .875rem; color: var(--mute); }
 .calendar .nwk.all { color: var(--ok); }
 .calendar .nwk .dots, .calendar .sem .dots { display: inline-flex; gap: 3px; align-items: center; margin-left: 6px; }
 .calendar .nwk .dots i, .calendar .sem .dots i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--g300); }
 .calendar .nwk .dots i.pl { background: color-mix(in srgb, var(--acc) 35%, transparent); border-color: var(--acc); }
 .calendar .nwk .dots i.on, .calendar .sem .dots i.on { background: var(--acc); border-color: var(--acc); }
 .calendar .gaps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
-.calendar .gaps li { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.calendar .gaps li { display: flex; align-items: center; gap: var(--sp2); padding: var(--s1) 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .calendar .gaps .dot, .calendar .sem .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cc); display: inline-block; flex: none; }
-.calendar .semh { display: flex; margin-bottom: var(--s2); }
+.calendar .semh { display: flex; margin-bottom: var(--sp2); }
 .calendar .sem { display: grid; grid-template-columns: minmax(7rem, 9rem) repeat(var(--cols), minmax(9rem, 1fr)); border: 1px solid var(--line); border-radius: var(--r2); overflow: auto; }
 .calendar .sem .sr { display: contents; }
-.calendar .sem .sr > * { padding: var(--s2); border-bottom: 1px solid var(--line); min-width: 0; }
+.calendar .sem .sr > * { padding: var(--sp2); border-bottom: 1px solid var(--line); min-width: 0; }
 .calendar .sem .hd > * { font-weight: 600; background: var(--g100); display: flex; align-items: center; gap: var(--s1); position: sticky; top: 0; z-index: 1; }
 .calendar .sem .wkc { display: flex; flex-direction: column; gap: 2px; }
 .calendar .sem .wkc small { color: var(--mute); }
@@ -552,6 +567,8 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 .calendar .sem .now > * { background: color-mix(in srgb, var(--acc) 12%, transparent); }
 .calendar .sem .past > * { opacity: .7; }
 @media (max-width: 640px) { .calendar .ahh .pace { margin-left: 0; } }
+/* a short period runs out of room from the bottom: the title is the last to go */
+.bytime .lcw .lc>b{flex:none}
 /* A week fits on a small tablet. Narrower windows pan the timetable itself, with
    the class or time still visible. A month has no row-heading column. */
 @media (max-width:1023px){
@@ -560,8 +577,11 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
   .calnav .datejump{min-width:0;max-width:100%}
   .calendar .cal{overflow-x:auto}
   .calendar .cal:not(.month){scroll-padding-inline-start:92px}
-  .calendar .cal .cr,.bytime .tgrid{min-width:calc(92px + 108px * var(--days));grid-template-columns:92px repeat(var(--days),minmax(0,1fr))}
+  .calendar .cal .cr,.bytime .tgrid{min-width:calc(92px + 108px * var(--full));grid-template-columns:92px var(--dcols,repeat(var(--days),minmax(0,1fr)))}
   .calendar .month .cr{min-width:calc(118px * var(--days));grid-template-columns:repeat(var(--days),minmax(0,1fr))}
+  .cal .wkd .due .i{display:none}
+  /* with its weekends on, a month still fits an unfolded phone: Saturday and Sunday give up the room */
+  .calendar .month.full .cr{min-width:632px;grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,.7fr))}
   .calendar .cal:not(.month) .cr>:first-child,.bytime .hours{position:sticky;left:0;background:var(--s);z-index:1}
   .cal .dh,.cal .rh{padding:9px 6px}.cal .rh,.cal .cc,.cal .md,.cal .tcol{overflow-wrap:anywhere}
   .cal .rh{font-size:var(--t2)}.cal .rh .dot{margin-right:4px}

@@ -42,6 +42,7 @@
  "plan.not_saved": "Não foi possível salvar essa mudança. Seu trabalho continua como estava.",
  "plan.plan_this": "Planejar esta aula",
  "plan.moved": "Movida para {day}",
+ "plan.move_to": "Mover para outro dia…",
  "plan.move_next": "Mover para o próximo horário livre",
  "plan.moved_n": {
   "one": "{n} aula movida",
@@ -67,7 +68,9 @@
  "plan.n_of_ready": "{n} de {of} aulas prontas ou dadas",
  "plan.class_help": "Cada turma, cada aula. Abra uma aula ou planeje um horário vazio com um clique.",
  "plan.time_help": "A semana pelo relógio. Arraste uma aula para outro horário da turma dela.",
+ "plan.time_touch": "A semana pelo relógio. Abra o menu de uma aula para movê-la.",
  "plan.month_help": "O mês. Clique duas vezes em um dia para abrir a semana dele.",
+ "plan.month_touch": "O mês. Toque em um dia para abrir a semana dele.",
  "plan.prev_week": "Semana anterior",
  "plan.next_week": "Próxima semana",
  "plan.prev_month": "Mês anterior",
@@ -218,6 +221,10 @@
  "plan.course": "Curso",
  "plan.course_hint": "Turmas do mesmo curso compartilham aulas.",
  "plan.remove_class": "Remover turma",
+ "plan.remove_class_n": {
+  "one": "{name} tem {n} aula. Ela continua em “{all}”, em “{none}”.",
+  "other": "{name} tem {n} aulas. Elas continuam em “{all}”, em “{none}”."
+ },
  "plan.class_colour": "Cor da turma",
  "plan.colour_n": "Cor {n}",
  "plan.meets": "Quando tem aula",
@@ -234,6 +241,7 @@
   "other": "{n} aulas estão em dias em que a turma não tem mais aula. Elas continuam no calendário."
  },
  "plan.add_class": "Adicionar uma turma",
+ "plan.add_named": "Adicionar {name}",
  "plan.semester": "Semestre",
  "plan.sem_start": "Começa",
  "plan.sem_end": "Termina",
@@ -362,6 +370,7 @@
  "plan.delete_unit_sure": "Excluir a unidade e os arquivos dela?",
  "plan.unit_name": "Nome da unidade",
  "plan.unit_starts": "Começa",
+ "plan.unit_overlap": "{title} vai até {day}",
  "plan.unit_weeks": "Semanas",
  "plan.week_fewer": "Uma semana a menos",
  "plan.week_more": "Uma semana a mais",

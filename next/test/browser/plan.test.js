@@ -320,7 +320,7 @@ test('Settings > Timetable: a class renamed and recoloured, a meeting and a day 
   await (await dayOff.$(':scope > div:last-child button')).click();
   const rows = await dayOff.$$('.drow');
   const inputs = await rows[1].$$('input');
-  await inputs[0].type('12252026'); await inputs[1].type('Winter break');
+  await inputs[0].type('12252026'); await inputs[2].type('Winter break');
   // A made-up school template: only the two layouts the slides go in
   const fflate = require('fflate'), L = n => fflate.strToU8('<p:sldLayout><p:cSld name="' + n + '"></p:cSld></p:sldLayout>');
   const tpl = path.join(require('os').tmpdir(), 'gs-plan-tpl-' + process.pid + '.pptx');

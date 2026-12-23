@@ -17,7 +17,7 @@ import { startFocus } from '../focus/bus.js';
 import { linkOf } from '../plan/classlink.js';
 import '../plan/cal-lines.js';
 import { nameKey } from '../../planning/plan.js';
-import { classOf, lessonsOn, stateOf, arrived, STATE_LINE, periods, strays, nextFree, dayOff, eventsOn, newLesson, moveLesson, lessonAt, mondayOf, shownDays, hasLesson, today, plus, at, iso, mins } from '../plan/lessons.js';
+import { classOf, lessonsOn, stateOf, arrived, STATE_LINE, periods, strays, nextFree, dayOff, eventsOn, newLesson, lessonAt, mondayOf, weekDays, shownDays, hasLesson, weekendEvent, today, plus, at, iso, mins } from '../plan/lessons.js';
 
 const VIEWS = ['class', 'time', 'month', 'semester'];
 // calendar/all and calendar/loose open every lesson in a list (all, or those on no class or day) over the last view.
@@ -63,6 +63,7 @@ const keep = (k, v) => { try { if (v === undefined) return JSON.parse(sessionSto
 
 export { saveFailed } from '../plan/save.js';
 import { saveFailed } from '../plan/save.js';
+import { moveSaid } from '../plan/move.js';
 import { printWeek } from '../plan/print.js';
 import { planCtx } from '../plan/ctx-on.js';
 import '../plan/lines.js';
@@ -88,8 +89,9 @@ function LessonCard({ l, c, m, day, compact, onDrag, p, onTool, ai, links }) {
   const items = [...(next ? [{ id: 'next', label: t('plan.move_next'), sub: date(at(next), { weekday: 'short', day: 'numeric', month: 'short' }), icon: 'arrow', onSelect: () => calx(M => M.moveOn(p, [{ l, classId: c.id, date: day }])) }, { sep: true }] : []),
     { id: 'present', label: t('plan.present'), icon: 'play', onSelect: () => go('lesson', l.id, 'present', c.id, day) },
     { id: 'edit', label: t('plan.edit_lesson'), icon: 'pen', onSelect: () => go(...lessonAt(l, c.id, day, 'edit')) },
+    { id: 'move', label: t('plan.move_to'), icon: 'cal', onSelect: () => onTool({ name: 'move', l, slot: { classId: c.id, date: day } }) },
     { id: 'dl', label: t('plan.download_slides'), icon: 'download', onSelect: () => calx(M => M.download(p, l)) },
-    { id: 'copy', label: t('plan.copy_to'), icon: 'copy', onSelect: () => onTool({ name: 'copy', l }) },
+    { id: 'copy', label: t('plan.copy_to'), icon: 'copy', onSelect: () => onTool({ name: 'copy', l, slot: { classId: c.id, date: day } }) },
     ...(c.gone ? [] : [linkItem(c, url, onTool)]),
     { id: 'note', label: t('cal.card_note', { name: ai }), icon: 'comment', onSelect: () => box('note') }, { id: 'box', label: t('cal.card_add', { name: ai }), icon: 'assist', onSelect: () => box('add') },
     { sep: true }, { id: 'del', label: t('plan.delete_lesson'), icon: 'trash', onSelect: () => calx(M => M.remove(l)) }];
@@ -133,16 +135,12 @@ function TodoChip({ x }) { return <span class={'todo' + (x.done ? ' done' : '')}
 function useDrop(p, dragging) {
   return (c, day) => ({
     onDragOver: e => { if (dragging === c.id) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } },
-    onDrop: async e => {
+    onDrop: e => {
       e.preventDefault();
       let d; try { d = JSON.parse(e.dataTransfer.getData('text/x-gs-lesson')); } catch { return; }
       if (!d || d.classId !== c.id || d.date === day) return;
       const l = p.lessons.find(x => x.id === d.id); if (!l) return;
-      const from = { classId: d.classId, date: d.date }, to = { classId: c.id, date: day };
-      try {
-        if (!await moveLesson(l, from, to)) return toast(t('plan.already_there'));
-        toast(t('plan.moved', { day: date(at(day), { weekday: 'long', day: 'numeric', month: 'short' }) }), { undo: () => moveLesson(l, to, from, true).catch(saveFailed) });
-      } catch (err) { saveFailed(err); }
+      moveSaid(l, { classId: d.classId, date: d.date }, { classId: c.id, date: day });
     },
   });
 }
@@ -152,18 +150,18 @@ function ByClass({ p, days, dayInfo, shown, workIdx, clsIdx, layers, dragging, s
   const classes = p.setup.classes.filter(c => shown(c.id));
   // lessons of a class no longer on the timetable, in a row of their own
   const gone = dayInfo.some(x => x.strays.some(r => r.c.gone)) ? [{ id: '', name: t('plan.no_class'), gone: true }] : [];
-  return <div class="cal byclass" role="table" aria-label={t('plan.by_class')} style={{ '--days': days.length }}>
+  return <div class="cal byclass" role="table" aria-label={t('plan.by_class')} style={colsOf(dayInfo)}>
     <div class="cr hd" role="row"><span role="columnheader" />{dayInfo.map(({ d, off, dt }) => <span role="columnheader" class={'dh' + (d === now ? ' now' : '') + (off ? ' off' : '')}><span data-raw>{date(dt, { weekday: 'short' })}</span> <b class="num">{dt.getDate()}</b></span>)}</div>
-    {eventRow(p, days, layers, workIdx)}
+    {eventRow(p, dayInfo, layers, workIdx)}
     {[...classes, ...gone].map(c => {
       const ck = nameKey(c.name);
       return <div class="cr" role="row">
         <span role="rowheader" class="rh"><span class="dot" style={{ '--cc': toneOf(c.color) }} /><b data-raw>{c.name}</b>{links.get(c.id) && <Icon name="link" size="xs" />}</span>
-        {dayInfo.map(({ d, off, ms, strays: st }) => {
+        {dayInfo.map(({ d, off, slim, ms, strays: st }) => {
           const mine = ms.filter(x => x.c.id === c.id), lost = st.filter(r => c.gone ? r.c.gone : r.c.id === c.id);
           const dayDue = layers.work ? workIdx.dueByDay.get(d) : null;
           const dues = dayDue ? dayDue.filter(x => x._nk === ck) : [];
-          return <span role="cell" class={'cc' + (d === now ? ' now' : '') + (off ? ' off' : '') + (dragging === c.id && mine.length ? ' can' : '')} {...(mine.length ? drop(c, d) : {})}>
+          return <span role="cell" class={'cc' + (d === now ? ' now' : '') + (off ? ' off' : '') + (slim ? ' wkd' : '') + (dragging === c.id && mine.length ? ' can' : '')} {...(mine.length ? drop(c, d) : {})}>
             {off && c === classes[0] ? <span class="offl" data-raw>{off.label || t('plan.day_off')}</span> : null}
             {layers.lessons && mine.map(x => { const ls = lessonsOn(p, c.id, d); return ls.length ? ls.map(l => <LessonCard l={l} c={c} m={x.m} day={d} onDrag={setDragging} p={p} onTool={onTool} ai={ai} links={links} />) : d >= now ? <PlanIt p={p} c={c} m={x.m} day={d} busy={busy} setBusy={setBusy} onTool={onTool} ai={ai} links={links} /> : null; })}
             {layers.lessons && lost.flatMap(r => r.lessons.map(l => <LessonCard l={l} c={r.c} day={d} onDrag={setDragging} p={p} onTool={onTool} ai={ai} links={links} />))}
@@ -174,12 +172,14 @@ function ByClass({ p, days, dayInfo, shown, workIdx, clsIdx, layers, dragging, s
     })}
   </div>;
 }
+// The week's columns: a weekend day with nothing but work due, a to-do or an event is a slim one.
+const colsOf = dayInfo => ({ '--days': dayInfo.length, '--full': dayInfo.filter(x => !x.slim).length, ...(dayInfo.some(x => x.slim) ? { '--dcols': dayInfo.map(x => 'minmax(0,' + (x.slim ? .75 : 1) + 'fr)').join(' ') } : {}) });
 // Events, days off and to-dos across the top of a week.
-function eventRow(p, days, layers, workIdx) {
-  const any = days.some(d => eventsOn(p, d).length || (layers.todos && (workIdx.todoByDay.get(d) || []).length));
+function eventRow(p, dayInfo, layers, workIdx) {
+  const any = dayInfo.some(({ d }) => eventsOn(p, d).length || (layers.todos && (workIdx.todoByDay.get(d) || []).length));
   if (!any) return null;
   return <div class="cr ev" role="row"><span role="rowheader" class="rh mute">{t('plan.all_day')}</span>
-    {days.map(d => <span role="cell" class="cc">{eventsOn(p, d).map(e => <span class="evc" data-raw>{e.label || e.title || ''}</span>)}{layers.todos && (workIdx.todoByDay.get(d) || []).map(x => <TodoChip x={x} />)}</span>)}
+    {dayInfo.map(({ d, slim }) => <span role="cell" class={'cc' + (slim ? ' wkd' : '')}>{eventsOn(p, d).map(e => <span class="evc" data-raw>{e.label || e.title || ''}</span>)}{layers.todos && (workIdx.todoByDay.get(d) || []).map(x => <TodoChip x={x} />)}</span>)}
   </div>;
 }
 
@@ -193,10 +193,10 @@ function ByTime({ p, days, dayInfo, shown, workIdx, clsIdx, layers, dragging, se
   useEffect(() => { const iv = setInterval(() => setNowTick(Date.now()), 60000); return () => clearInterval(iv); }, []);
   const nowD = new Date(nowTick), nowM = nowD.getHours() * 60 + nowD.getMinutes();
   const anyDue = layers.work && days.some(d => workIdx.dueByDay.has(d)), lost = layers.lessons ? dayInfo.map(x => x.strays.filter(r => shown(r.c.id))) : [];
-  return <div class="cal bytime" style={{ '--days': days.length }}>
+  return <div class="cal bytime" style={colsOf(dayInfo)}>
     <div class="cr hd"><span />{dayInfo.map(({ d, off, dt }) => <span class={'dh' + (d === now ? ' now' : '') + (off ? ' off' : '')}><span data-raw>{date(dt, { weekday: 'short' })}</span> <b class="num">{dt.getDate()}</b></span>)}</div>
-    {eventRow(p, days, layers, workIdx) || null}
-    {anyDue && <div class="cr ev"><span class="rh mute">{t('plan.work_due')}</span>{days.map(d => <span class="cc">{(workIdx.dueByDay.get(d) || []).map(x => <DueChip x={x} clsIdx={clsIdx} />)}</span>)}</div>}
+    {eventRow(p, dayInfo, layers, workIdx)}
+    {anyDue && <div class="cr ev"><span class="rh mute">{t('plan.work_due')}</span>{dayInfo.map(({ d, slim }) => <span class={'cc' + (slim ? ' wkd' : '')}>{(workIdx.dueByDay.get(d) || []).map(x => <DueChip x={x} clsIdx={clsIdx} />)}</span>)}</div>}
     {lost.some(x => x.length) && <div class="cr ev"><span class="rh mute">{t('plan.no_class_day')}</span>{lost.map((x, i) => <span class="cc">{x.flatMap(r => r.lessons.map(l => <LessonCard l={l} c={r.c} day={days[i]} compact onDrag={setDragging} p={p} onTool={onTool} ai={ai} links={links} />))}</span>)}</div>}
     <div class="tgrid" style={{ height: (to - from) * px + 'px' }}>
       <div class="hours">{hours.map(m => <span style={{ top: (m - from) * px + 'px' }} data-raw>{clock(String(Math.floor(m / 60)) + ':00')}</span>)}</div>
@@ -214,11 +214,17 @@ function ByTime({ p, days, dayInfo, shown, workIdx, clsIdx, layers, dragging, se
   </div>;
 }
 
-function Month({ p, anchor, shown, workIdx, clsIdx, layers, weekends, setView, setAnchor, busy, setBusy, onTool, ai, links }) {
+// The Mondays of the weeks a month shows.
+function monthWeeks(p, anchor) {
+  const first = at(anchor.slice(0, 8) + '01'), month = first.getMonth(), weeks = [];
+  for (let w = mondayOf(p, iso(first)); at(w).getMonth() === month || at(w) < first || weeks.length === 0; w = plus(w, 7)) { weeks.push(w); if (weeks.length > 6) break; }
+  return weeks;
+}
+// Pressed with a finger, as on a phone: no dragging and no double-click there.
+const touch = () => matchMedia('(pointer:coarse)').matches;
+function Month({ p, anchor, weeks, shown, workIdx, clsIdx, layers, full, setView, setAnchor, busy, setBusy, onTool, ai, links }) {
   const first = at(anchor.slice(0, 8) + '01'), now = today();
-  const start = mondayOf(p, iso(first)), month = first.getMonth();
-  const weeks = []; for (let w = start; at(w).getMonth() === month || at(w) < first || weeks.length === 0; w = plus(w, 7)) { weeks.push(w); if (weeks.length > 6) break; }
-  const full = weekends || (layers.lessons && weeks.some(w => hasLesson(p, plus(w, 5)) || hasLesson(p, plus(w, 6))));   // a lesson on a weekend is never left out
+  const start = weeks[0], month = first.getMonth();
   const offs = full ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4];
   const lastDay = plus(weeks[weeks.length - 1], 6), w0At = at(weeks[0]);
   const units = (p.units || []).filter(u => u && u.start && unitsShown(u, clsIdx, shown)).filter(u => { const end = unitEndOf(p, u); return u.start <= lastDay && end >= weeks[0]; });
@@ -227,7 +233,7 @@ function Month({ p, anchor, shown, workIdx, clsIdx, layers, weekends, setView, s
       {units.map(u => { const end = unitEndOf(p, u), uSt = at(u.start), uEn = at(end), a = Math.max(0, (uSt - w0At) / 864e5), b = Math.min(weeks.length * 7, (uEn - w0At) / 864e5 + 1), span = weeks.length * 7;
         return <div class="ub"><span class="un" data-raw>{u.course}</span><span class="ut"><span class="ubar" style={{ left: (a / span * 100) + '%', width: ((b - a) / span * 100) + '%', '--cc': courseTone(clsIdx, u.course) }}><b data-raw>{u.title}</b> <small data-raw>{date(uSt, { day: 'numeric', month: 'short' })} – {date(uEn, { day: 'numeric', month: 'short' })}</small></span></span></div>; })}
     </section>}
-    <div class="cal month" role="grid" aria-labelledby="cal-title" style={{ '--days': offs.length }}>
+    <div class={'cal month' + (offs.length > 5 ? ' full' : '')} role="grid" aria-labelledby="cal-title" style={{ '--days': offs.length }}>
       <div class="cr hd" role="row">{offs.map(i => <span role="columnheader" class="dh" data-raw>{date(at(plus(start, i)), { weekday: 'short' })}</span>)}</div>
       {weeks.map(w => <div class="cr" role="row">{offs.map(i => {
         const d = plus(w, i), dt = at(d), off = dayOff(p, d), ms = off ? [] : periods(p, d).filter(x => shown(x.c.id)), out = dt.getMonth() !== month;
@@ -242,7 +248,8 @@ function Month({ p, anchor, shown, workIdx, clsIdx, layers, weekends, setView, s
         if (layers.work) for (const x of (workIdx.dueByDay.get(d) || [])) items.push(<DueChip x={x} clsIdx={clsIdx} />);
         if (layers.todos) for (const x of (workIdx.todoByDay.get(d) || [])) items.push(<TodoChip x={x} />);
         const more = items.length > 4 ? items.length - 3 : 0;
-        return <div role="gridcell" class={'md' + (d === now ? ' now' : '') + (out ? ' out' : '')} onDblClick={() => { setAnchor(d); setView('class'); }}>
+        return <div role="gridcell" class={'md' + (d === now ? ' now' : '') + (out ? ' out' : '')} onDblClick={() => { setAnchor(d); setView('class'); }}
+          onClick={e => { if (touch() && !e.target.closest('a,button')) { setAnchor(d); setView('class'); } }}>
           <span class="mdn num">{dt.getDate()}</span>
           {(more ? items.slice(0, 3) : items)}
           {more > 0 && <button type="button" class="link more" onClick={() => { setAnchor(d); setView('class'); }}>{t('plan.n_more', { n: more })}</button>}
@@ -279,9 +286,9 @@ export default function Calendar({ route }) {
   const [anchor, setAnchor] = useState(() => keep('at') || today());
   const [hidden, setHidden] = useState(() => keep('hide') || []);
   const [layers, setLayers] = useState(() => ({ lessons: true, work: true, todos: true, ...(keep('layers') || {}) }));
-  const [weekends, setWeekends] = useState(() => !!keep('weekends'));
+  const [weekends, setWeekends] = useState(() => keep('weekends'));   // null: not chosen, so on when a weekend has something on it
   const [dragging, setDragging] = useState(null), [busy, setBusy] = useState(false), [tool, setTool] = useState(null), [bes, setBes] = useState(false);
-  const Sem = usePart('sem', true), Cal = usePart('cal', !!tool), Tools = usePart('tools', !!tool && tool.name === 'import'), X = usePart('calx', !!tool && ['copy', 'link', 'unit', 'all'].includes(tool.name)), Bs = usePart('beside', bes);
+  const Sem = usePart('sem', true), Cal = usePart('cal', !!tool), Tools = usePart('tools', !!tool && tool.name === 'import'), X = usePart('calx', !!tool && ['copy', 'move', 'link', 'unit', 'all'].includes(tool.name)), Bs = usePart('beside', bes);
   const work = useMemo(() => { try { return workForCalendar(); } catch (e) { console.error(e); return { due: [], todos: [] }; } }, [p]);
   const workIdx = useMemo(() => indexWork(work), [work]);
   const clsIdx = useMemo(() => indexClasses(p && p.setup && p.setup.classes), [p]);
@@ -314,10 +321,14 @@ export default function Calendar({ route }) {
     <EmptyState icon="cal" title={t('home.no_timetable')} text={t('cal.no_timetable_text')} action={<><a class="btn pri" href={href('settings', 'timetable')} data-type-classes>{t('cal.type_classes')}</a>
       <Button onClick={() => PARTS.setupFile().then(m => m.loadSetupFile())} data-load-setup>{t('cal.setup_load')}</Button>
       <Button onClick={() => PARTS.calx().then(m => m.newLoose(p))} data-loose>{t('cal.new_loose')}</Button></>} /></div>;
-  const mon = mondayOf(p, anchor), days = shownDays(p, mon);
-  const dayInfo = days.map(d => { const off = dayOff(p, d); return { d, off, dt: at(d), ms: periods(p, d), strays: strays(p, d) }; });
-  const move = n => setAnchor(stepped(view, anchor, n));
-  const shown = id => !hidden.includes(String(id));
+  const shown = id => !hidden.includes(String(id)), move = n => setAnchor(stepped(view, anchor, n));
+  // What a weekend day would show: work due (by class, only that of a class on show), a to-do, an event of its own.
+  const onEnd = d => (layers.work && (workIdx.dueByDay.get(d) || []).some(x => { const c = clsIdx.byNameKey.get(x._nk); return view !== 'class' || (c && shown(c.id)); }))
+    || (layers.todos && workIdx.todoByDay.has(d)) || weekendEvent(p, d);
+  const mon = mondayOf(p, anchor), days = shownDays(p, mon, onEnd), meet = weekDays(p, mon);
+  const dayInfo = days.map(d => { const off = dayOff(p, d); return { d, off, dt: at(d), slim: !meet.includes(d) && !hasLesson(p, d), ms: periods(p, d), strays: strays(p, d) }; });
+  // The month's weekends: as the teacher chose, or else on when there is something on one. A lesson there is never left out.
+  const weeks = view === 'month' ? monthWeeks(p, anchor) : [], ends = weeks.flatMap(w => [plus(w, 5), plus(w, 6)]), onLesson = layers.lessons && ends.some(d => hasLesson(p, d)), full = onLesson || (weekends ?? ends.some(onEnd));
   const flip = id => { const n = shown(id) ? [...hidden, String(id)] : hidden.filter(x => x !== String(id)); setHidden(n); keep('hide', n); };
   const layer = k => { const n = { ...layers, [k]: !layers[k] }; setLayers(n); keep('layers', n); };
   const title = view === 'semester' ? t('cal.sem') : view === 'month' ? date(at(anchor), { month: 'long', year: 'numeric' })
@@ -331,7 +342,7 @@ export default function Calendar({ route }) {
   const units = view === 'month' ? [] : weekUnits(p, mon, shown), E = engine(p);
   return <div class={'page calendar' + (bes ? ' with-beside' : '')} data-view={view} onContextMenu={e => planCtx(e, { p, where: view === 'semester' ? { k: 'sem' } : view === 'month' ? { k: 'planner' } : { k: 'week', v: mon } })}>
     <header class="ph calh">
-      <div><h1 id="cal-title" data-raw>{title}</h1><p class="mute">{t(view === 'semester' ? 'cal.sem_help' : view === 'month' ? 'plan.month_help' : view === 'time' ? 'plan.time_help' : 'plan.class_help')}</p></div>
+      <div><h1 id="cal-title" data-raw>{title}</h1><p class="mute">{t(view === 'semester' ? 'cal.sem_help' : view === 'month' ? (touch() ? 'plan.month_touch' : 'plan.month_help') : view === 'time' ? (touch() ? 'plan.time_touch' : 'plan.time_help') : 'plan.class_help')}</p></div>
       <div class="calnav">
         <Segmented label={t('plan.view')} value={view} onChange={setView} options={[{ value: 'class', label: t('plan.by_class') }, { value: 'time', label: t('plan.by_time') }, { value: 'month', label: t('plan.month') }, { value: 'semester', label: t('cal.sem') }]} />
         {view !== 'semester' && <span class="pn"><IconButton icon="chl" label={t(view === 'month' ? 'plan.prev_month' : 'plan.prev_week')} onClick={() => move(-1)} data-focus="cal-prev" />
@@ -350,12 +361,12 @@ export default function Calendar({ route }) {
       <Chip on={layers.lessons} icon="slides" onClick={() => layer('lessons')}>{t('plan.lessons')}</Chip>
       <Chip on={layers.work} icon="asg" onClick={() => layer('work')}>{t('plan.work_due')}</Chip>
       <Chip on={layers.todos} icon="todo" onClick={() => layer('todos')}>{t('plan.todos')}</Chip>
-      {view === 'month' && <span class="wk"><Switch label={t('plan.weekends')} checked={weekends} onChange={v => { setWeekends(v); keep('weekends', v); }} /></span>}
+      {view === 'month' && <span class="wk"><Switch label={t('plan.weekends')} checked={full} disabled={onLesson} onChange={v => { setWeekends(v); keep('weekends', v); }} /></span>}
     </div>}
     {(view === 'class' || view === 'time') && <WeekUnits clsIdx={clsIdx} list={units} />}
     {view === 'class' && <ByClass {...props} />}
     {view === 'time' && <ByTime {...props} />}
-    {view === 'month' && <Month {...props} anchor={anchor} weekends={weekends} setView={setView} setAnchor={setAnchor} />}
+    {view === 'month' && <Month {...props} anchor={anchor} weeks={weeks} full={full} setView={setView} setAnchor={setAnchor} />}
     {(view === 'class' || view === 'time') && <div class="legend"><State s="ready" /><State s="draft" /><State s="none" /><span class="due plain"><Icon name="flag" size="xs" />{t('plan.due_legend')}</span>
       <span class="grow" />{Sem && <Sem.NextWeekLine p={p} />}<span class="mute">{thisWeek || counted.length ? t('plan.n_of_ready', { n: done, of: counted.length }) : ''}</span>
       <Menu label={t('plan.week_menu')} items={[{ id: 'week', label: t('plan.week_with', { name: ai }), icon: 'assist', onSelect: () => setTool({ name: 'week' }) },
@@ -374,7 +385,8 @@ export default function Calendar({ route }) {
     {tool && tool.name === 'lib' && Cal && <Cal.FromLibrary p={p} c={tool.c} d={tool.day} onClose={close} />}
     {tool && tool.name === 'week' && Cal && <Cal.WeekAssist p={p} mon={mondayOf(p, anchor)} onClose={close} />}
     {tool && tool.name === 'all' && X && <X.AllLessons p={p} loose={tool.loose} onClose={() => { close(); if (list === 'all' || list === 'loose') go('calendar', keep('view') || 'class'); }} />}
-    {tool && tool.name === 'copy' && X && <X.CopyTo p={p} l={tool.l} onClose={close} />}
+    {tool && tool.name === 'copy' && X && <X.CopyTo p={p} l={tool.l} slot={tool.slot} onClose={close} />}
+    {tool && tool.name === 'move' && X && <X.MoveTo p={p} l={tool.l} slot={tool.slot} onClose={close} />}
     {tool && tool.name === 'link' && X && <X.LinkDialog p={p} c={tool.c} onClose={close} />}
     {tool && tool.name === 'unit' && X && <X.UnitSheet p={p} unit={tool.u} courses={[...new Set(p.setup.classes.map(c => c.course || c.name))]} onClose={close} />}
     {bes && Bs && <Bs.default p={p} week={mon} onClose={() => setBes(false)} />}

@@ -50,6 +50,7 @@
  "plan.not_saved": "変更を保存できませんでした。変更前の内容はそのまま残っています。",
  "plan.plan_this": "この授業を計画",
  "plan.moved": "{day} に移動しました",
+ "plan.move_to": "別の日に移す…",
  "plan.move_next": "次の空いている時限に移す",
  "plan.moved_n": {
   "one": "{n} 回の授業を移動しました",
@@ -75,7 +76,9 @@
  "plan.n_of_ready": "{of} 回中 {n} 回の授業が準備済みまたは実施済み",
  "plan.class_help": "すべてのクラスのすべての授業。授業を開くか、空いている時限をワンクリックで計画できます。",
  "plan.time_help": "時間ごとの 1 週間。授業をドラッグして、同じクラスの別の時限に移せます。",
+ "plan.time_touch": "時間ごとの 1 週間。授業のメニューを開くと移動できます。",
  "plan.month_help": "1 か月の表示。日付をダブルクリックするとその週を開きます。",
+ "plan.month_touch": "1 か月の表示。日付をタップするとその週を開きます。",
  "plan.prev_week": "前の週",
  "plan.next_week": "来週",
  "plan.prev_month": "前の月",
@@ -226,6 +229,10 @@
  "plan.course": "コース",
  "plan.course_hint": "同じコースのクラスは授業を共有します。",
  "plan.remove_class": "クラスを外す",
+ "plan.remove_class_n": {
+  "one": "{name} には {n} 件の授業があります。「{all}」の「{none}」に残ります。",
+  "other": "{name} には {n} 件の授業があります。「{all}」の「{none}」に残ります。"
+ },
  "plan.class_colour": "クラスの色",
  "plan.colour_n": "色 {n}",
  "plan.meets": "授業の曜日・時間",
@@ -242,6 +249,7 @@
   "other": "クラスの授業がなくなった日に {n} 回の授業があります。カレンダーには残ります。"
  },
  "plan.add_class": "クラスを追加",
+ "plan.add_named": "{name} を追加",
  "plan.semester": "学期",
  "plan.sem_start": "開始",
  "plan.sem_end": "終了",
@@ -370,6 +378,7 @@
  "plan.delete_unit_sure": "単元とそのファイルを削除しますか？",
  "plan.unit_name": "単元名",
  "plan.unit_starts": "開始",
+ "plan.unit_overlap": "{title} は {day} まで続きます",
  "plan.unit_weeks": "週数",
  "plan.week_fewer": "1 週減らす",
  "plan.week_more": "1 週増やす",

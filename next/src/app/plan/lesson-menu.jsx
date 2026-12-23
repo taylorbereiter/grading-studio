@@ -10,6 +10,7 @@ import { engine } from '../../planning/engine.js';
 import { saveVersion, saveLesson, deleteLesson } from '../../planning/write.js';
 import { lessonVersions } from '../../planning/plan.js';
 import { usePart } from '../parts.js';
+import { movedLesson } from './lessons.js';
 import { saveFailed } from './save.js';
 import { printLesson } from './print.js';
 import './lines.js';
@@ -43,13 +44,16 @@ function Versions({ p, l, onClose, save }) {
   </Sheet>;
 }
 
-export function LessonMenu({ p, l, save, onTool = () => {}, extra = [] }) {
-  const E = engine(p), [vers, setVers] = useState(false), [copying, setCopying] = useState(false), X = usePart('calx', copying);   // Copy to: the Calendar card's own (plan/card-menu.jsx)
-  const items = [...extra,
+export function LessonMenu({ p, l, save, slot, onSlot, onTool = () => {}, extra = [] }) {
+  const E = engine(p), [vers, setVers] = useState(false), [tool, setTool] = useState(''), X = usePart('calx', !!tool);   // Move and Copy to: the Calendar card's own (plan/card-menu.jsx)
+  // the class and day the page is about, or the first the lesson is on
+  const slots = l.slots || [], on = (slot && slots.find(s => s.classId === slot.classId && s.date === slot.date)) || slots[0];
+  const move = async (from, to, back) => { const s = await save(n => movedLesson(n, from, to, back)); if (s) onSlot(to); return s || false; };
+  const items = [...(on ? [{ id: 'move', label: t('plan.move_to'), sub: ((p.setup && p.setup.classes || []).find(c => c.id === on.classId) || {}).name, icon: 'cal', onSelect: () => setTool('move') }] : []), ...extra,
     { id: 'copy', label: t('plan.copy_text'), icon: 'copy', onSelect: async () => toast(await copyText(E.lessonText(copy(l))) ? t('plan.copied') : t('plan.copy_failed')) },
     { id: 'file', label: t('plan.save_file'), icon: 'download', onSelect: () => saveAs(E.fileBase(l) + '.lesson.json', new Blob([JSON.stringify(E.lessonForFile(copy(l), null), null, 2)], { type: 'application/json' })) },
     { id: 'print', label: t('plan.print_plan'), icon: 'file', onSelect: () => printLesson(p, l) },
-    { id: 'copyto', label: t('plan.copy_to'), icon: 'copy', onSelect: () => setCopying(true) },
+    { id: 'copyto', label: t('plan.copy_to'), icon: 'copy', onSelect: () => setTool('copy') },
     { id: 'versions', label: t('plan.versions'), icon: 'copy', onSelect: () => setVers(true) },
     { id: 'variant', label: t('plan.make_variant'), icon: 'copy', onSelect: () => onTool('variant') },
     { sep: true },
@@ -68,7 +72,8 @@ export function LessonMenu({ p, l, save, onTool = () => {}, extra = [] }) {
   ];
   return <>
     <Menu label={t('plan.lesson_menu')} items={items} trigger={pr => <IconButton icon="dots" label={t('plan.lesson_menu')} {...pr} data-focus="lesson-menu" />} />
-    {copying && X && <X.CopyTo p={p} l={l} onClose={() => setCopying(false)} />}
+    {tool === 'copy' && X && <X.CopyTo p={p} l={l} slot={on} onClose={() => setTool('')} />}
+    {tool === 'move' && X && on && <X.MoveTo p={p} l={l} slot={on} move={move} onClose={() => setTool('')} />}
     {vers && <Versions p={p} l={l} save={save} onClose={() => setVers(false)} />}
   </>;
 }

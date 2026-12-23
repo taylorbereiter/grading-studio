@@ -12,7 +12,7 @@ import { usePlan } from '../plan.js';
 import { toneOf, classTone } from '../colors.js';
 import { timetableClass } from '../../planning/plan.js';
 import { engine } from '../../planning/engine.js';
-import { lessonsOn, stateOf, arrived, STATE_LINE, periods, strays, today, plus, at, mondayOf, shownDays, newLesson, lessonAt } from '../plan/lessons.js';
+import { lessonsOn, stateOf, arrived, STATE_LINE, periods, strays, today, plus, at, mondayOf, shownDays, nextUnitStart, newLesson, lessonAt } from '../plan/lessons.js';
 import { saveFailed } from '../plan/save.js';
 import '../plan/rev-lines.js';
 import Later from './later.jsx';
@@ -55,12 +55,12 @@ function CourseLine({ p, c, lib }) {
   const [busy, setBusy] = useState(false), [editing, setEditing] = useState(null);
   const Unit = usePart('unit', !!u), [bes, setBes] = useState(false), Bs = usePart('beside', bes);
   const courses = [...new Set((p.setup.classes || []).map(x => x.course || x.name).filter(Boolean))];
-  const newUnit = () => setEditing(E.normUnit({ course, start: plus(units.length ? E.unitEnd(units[units.length - 1]) : mon, 7), title: t('plan.new_unit'), weeks: Array.from({ length: 6 }, () => ({})) }));
+  const newUnit = () => setEditing(E.normUnit({ course, start: nextUnitStart(p, course), title: t('plan.new_unit'), weeks: Array.from({ length: 6 }, () => ({})) }));
   // A unit from its unit plan's screenshots (src/planner/units.js: new unit, screenshots, the assistant fills the weeks): made at once,
   // then the screenshots are added and the assistant asked from beside its weeks.
   const fromShots = async () => {
     if (busy) return; setBusy(true);
-    try { const n = E.normUnit({ course, start: plus(units.length ? E.unitEnd(units[units.length - 1]) : mon, 7), title: t('plan.new_unit'), weeks: Array.from({ length: 6 }, () => ({})) });
+    try { const n = E.normUnit({ course, start: nextUnitStart(p, course), title: t('plan.new_unit'), weeks: Array.from({ length: 6 }, () => ({})) });
       const M = await PARTS.unit(); await M.saveUnit(p, n); setPick(n.id); keep('unit:' + c.id, n.id); toast(t('plan.unit_made_shots')); }
     catch (e) { saveFailed(e); } finally { setBusy(false); }
   };
@@ -90,7 +90,7 @@ function CourseLine({ p, c, lib }) {
             trigger={q => <IconButton icon="dots" size="sm" label={t('rev.unit_menu')} {...q} data-focus="unit-menu" />} /></div>
         <ol class="weeks">{weeks.map(w => {
           const rows = weekRows(p, c, w.mon), met = rows.filter(r => r.m), past = plus(w.mon, 6) < now, cur = w.mon === mon;
-          const taught = met.filter(r => r.lessons.some(l => stateOf(l, c.id, r.day) === 'taught')).length, ready = met.filter(r => r.lessons.some(l => stateOf(l, c.id, r.day) === 'ready')).length;
+          const taught = met.filter(r => r.lessons.some(l => stateOf(l, c.id, r.day) === 'taught')).length, ready = met.filter(r => r.lessons.some(l => stateOf(l, c.id, r.day) !== 'draft')).length;   // one taught already was ready, as the planning pace counts it
           const folded = fold && past;
           return <li class={'wk' + (cur ? ' cur' : '') + (past ? ' past' : '')}>
             <div class="wkh"><span class="wd mute" data-raw>{date(at(w.mon), { day: 'numeric', month: 'short' })}</span>

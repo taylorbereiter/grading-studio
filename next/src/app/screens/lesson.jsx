@@ -9,7 +9,7 @@ import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef, useCallback } from 'preact/hooks';
 import { Segmented, Button, IconButton, Icon, EmptyState, Switch, Menu, toast } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
-import { href, go, from, current, replaceHere } from '../router.js';
+import { href, go, from, current, parse, replaceHere } from '../router.js';
 import { usePlan } from '../plan.js';
 import { toneOf } from '../colors.js';
 import { assistant } from '../../services/assistant.js';
@@ -198,8 +198,16 @@ function Side({ p, l, slot, per, onSave, onDownload, onAssistant, onTool, Sd, fa
   </aside>;
 }
 
-export default function LessonPage({ route }) {
-  const p = usePlan();
+// Where the arrow at the top goes, named: the class's own name only for its class page.
+const PLACES = { mark: 'plan.assignments', time: 'nav.time', home: 'nav.home', calendar: 'nav.calendar', todo: 'nav.todo', library: 'nav.library', school: 'nav.school', settings: 'nav.settings', help: 'nav.help', more: 'nav.more' };
+function placeOf(path, classes) {
+  const r = parse(path), c = r.chunk === 'class' && (classes || []).find(k => (k.id || '-') === r.params.id);
+  return c && !c.loose ? <span data-raw>{c.name}</span> : t(PLACES[r.chunk === 'mark' || r.chunk === 'time' ? r.chunk : r.nav] || 'nav.classes');
+}
+
+export default function LessonPage({ route, classes }) {
+  const p = usePlan(), back = useRef('calendar');
+  if (from && !/^(lesson|plan)\//.test(from)) back.current = from;   // kept from view to view of the lesson; plan/… only opens one
   const [l, save] = useLesson(p, route.params.id);
   const [cur, setCur] = useState(0), [presenting, setPresenting] = useState(false), [asking, setAsking] = useState(false), [redo, setRedo] = useState(null);
   const [tool, setTool] = useState(null), [beside, setBeside] = useState(false);
@@ -248,7 +256,7 @@ export default function LessonPage({ route }) {
     const offs = [
       register({ id: 'slide-next', keys: ['arrowright', 'pagedown'], label: 'plan.next_slide', when: () => view === 'slides' && !presenting, run: () => step(1) }),
       register({ id: 'slide-prev', keys: ['arrowleft', 'pageup'], label: 'plan.prev_slide', when: () => view === 'slides' && !presenting, run: () => step(-1) }),
-      register({ id: 'present', keys: 'f5', label: 'plan.present', run: () => setPresenting(true) }),
+      register({ id: 'present', keys: 'f5', label: 'plan.present', inInputs: true, run: () => setPresenting(true) }),
       // E opens the editor, and from the editor goes back to the lesson (a box on the slide that has the keyboard takes the letter)
       register({ id: 'lesson-edit', keys: 'e', label: 'plan.edit_lesson', when: () => !presenting, run: editing }),
       addCommand({ id: 'lesson-present', label: () => t('plan.present_this'), group: t('cmd.group_do'), icon: 'play', run: () => setPresenting(true) }),
@@ -271,10 +279,10 @@ export default function LessonPage({ route }) {
   const n = l.slides.length;
   return <div class={'page lessonpage' + (beside ? ' with-beside' : '')} data-view={view} onContextMenu={onContext} onDragOver={e => Sd?.pageOver(e)} onDrop={e => Sd?.pageDrop(e, p, l, save, Tools)}>
     <header class="lh">
-      <div class="crumbs"><a class="link" href={from && !/^lesson\//.test(from) ? '#/' + from : href('calendar')} data-focus="lesson-back"><Icon name="back" size="sm" />{per ? <><span class="dot" style={{ '--cc': toneOf(per.c.color) }} /><span data-raw>{per.c.name}</span></> : t('nav.calendar')}</a></div>
+      <div class="crumbs"><a class="link" href={'#/' + back.current} data-focus="lesson-back"><Icon name="back" size="sm" />{placeOf(back.current, classes)}</a></div>
       <Segmented label={t('plan.lesson_view')} value={view} onChange={setView} options={[{ value: 'lesson', label: t('plan.lesson') }, { value: 'slides', label: t('plan.slides') }, { value: 'edit', label: t('common.edit') }]} />
       <IconButton icon="book" label={t('plan.beside')} state={beside ? 'on' : undefined} aria-pressed={String(beside)} onClick={() => setBeside(!beside)} data-focus="beside" />
-      <LessonMenu p={p} l={l} save={save} onTool={onTool} extra={Sd?.slotItems(p, l, save) || []} />
+      <LessonMenu p={p} l={l} save={save} slot={slot} onSlot={s => day && showSlot(s)} onTool={onTool} extra={Sd?.slotItems(p, l, save) || []} />
     </header>
     {per && slot && <p class="mute when"><span class="dot" style={{ '--cc': toneOf(per.c.color) }} /><span data-raw>{per.c.name}</span> <span data-raw>{date(at(slot.date), { weekday: 'short', day: 'numeric', month: 'short' })}{per.m ? ', ' + (per.m.label ? per.m.label + ', ' : '') + clock(per.m.start) : ''}</span></p>}
     <h1 class="lt" data-raw>{l.title || t('plan.untitled')}</h1>

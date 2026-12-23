@@ -50,6 +50,7 @@
  "plan.not_saved": "这次修改无法保存。你原来的内容还在。",
  "plan.plan_this": "为这节课备课",
  "plan.moved": "已移到 {day}",
+ "plan.move_to": "移到另一天…",
  "plan.move_next": "移到下一个空课时",
  "plan.moved_n": {
   "one": "已移动 {n} 节课",
@@ -75,7 +76,9 @@
  "plan.n_of_ready": "{n}/{of} 节课已备好或已上",
  "plan.class_help": "每个班级、每节课。打开一节课，或点一下就给空着的课时备课。",
  "plan.time_help": "按时间排列的一周。把课拖到同一班级的另一个课时。",
+ "plan.time_touch": "按时间排列的一周。打开课的菜单即可移动它。",
  "plan.month_help": "整个月。双击某一天可打开那一周。",
+ "plan.month_touch": "整个月。点一下某一天可打开那一周。",
  "plan.prev_week": "上一周",
  "plan.next_week": "下周",
  "plan.prev_month": "上个月",
@@ -226,6 +229,10 @@
  "plan.course": "课程",
  "plan.course_hint": "同一门课的不同班级共用课。",
  "plan.remove_class": "移除班级",
+ "plan.remove_class_n": {
+  "one": "{name} 有 {n} 节课，会留在“{all}”的“{none}”里。",
+  "other": "{name} 有 {n} 节课，会留在“{all}”的“{none}”里。"
+ },
  "plan.class_colour": "班级颜色",
  "plan.colour_n": "颜色 {n}",
  "plan.meets": "上课时间",
@@ -242,6 +249,7 @@
   "other": "有 {n} 节课落在班级已不上课的日子，仍会留在日历上。"
  },
  "plan.add_class": "添加班级",
+ "plan.add_named": "添加 {name}",
  "plan.semester": "学期",
  "plan.sem_start": "开始",
  "plan.sem_end": "结束",
@@ -370,6 +378,7 @@
  "plan.delete_unit_sure": "删除它和它的文件吗？",
  "plan.unit_name": "单元名称",
  "plan.unit_starts": "开始",
+ "plan.unit_overlap": "{title} 到 {day} 才结束",
  "plan.unit_weeks": "周数",
  "plan.week_fewer": "少一周",
  "plan.week_more": "多一周",

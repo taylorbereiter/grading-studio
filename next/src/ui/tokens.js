@@ -12,8 +12,8 @@ export { LOOKS, DEFAULT_LOOK };
 export const SCALE = {
   // type: six sizes, no more
   t1: '12px', t2: '13px', t3: '14px', t4: '16px', t5: '22px', t6: '30px',
-  // space (4 px steps)
-  s1: '4px', s2: '8px', s3: '12px', s4: '16px', s5: '24px', s6: '32px', s7: '48px',
+  // space (4 px steps); the second is sp2, as --s2 is each look's second surface colour
+  s1: '4px', sp2: '8px', s3: '12px', s4: '16px', s5: '24px', s6: '32px', s7: '48px',
   // radius
   r1: '6px', r2: '8px', r3: '12px', r4: '14px', rf: '999px',
   // control heights

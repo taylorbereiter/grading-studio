@@ -50,6 +50,7 @@
  "plan.not_saved": "That change couldn’t be saved. Your work as it was is still there.",
  "plan.plan_this": "Plan this lesson",
  "plan.moved": "Moved to {day}",
+ "plan.move_to": "Move to another day…",
  "plan.move_next": "Move to the next free class",
  "plan.moved_n": {
   "one": "Moved {n} lesson",
@@ -75,7 +76,9 @@
  "plan.n_of_ready": "{n} of {of} lessons ready or taught",
  "plan.class_help": "Every class, every lesson. Open a lesson, or plan an empty period in one press.",
  "plan.time_help": "The week by the clock. Drag a lesson to another of its class’s periods.",
+ "plan.time_touch": "The week by the clock. Open a lesson’s menu to move it.",
  "plan.month_help": "The month. Double-click a day to open its week.",
+ "plan.month_touch": "The month. Press a day to open its week.",
  "plan.prev_week": "Previous week",
  "plan.next_week": "Next week",
  "plan.prev_month": "Previous month",
@@ -226,6 +229,10 @@
  "plan.course": "Course",
  "plan.course_hint": "Sections of one course share lessons.",
  "plan.remove_class": "Remove class",
+ "plan.remove_class_n": {
+  "one": "{name} has {n} lesson. It stays in “{all}” under “{none}”.",
+  "other": "{name} has {n} lessons. They stay in “{all}” under “{none}”."
+ },
  "plan.class_colour": "Class colour",
  "plan.colour_n": "Colour {n}",
  "plan.meets": "When it meets",
@@ -242,6 +249,7 @@
   "other": "{n} lessons are on days their class no longer meets. They stay on the calendar."
  },
  "plan.add_class": "Add a class",
+ "plan.add_named": "Add {name}",
  "plan.semester": "Semester",
  "plan.sem_start": "Starts",
  "plan.sem_end": "Ends",
@@ -370,6 +378,7 @@
  "plan.delete_unit_sure": "Delete it and its files?",
  "plan.unit_name": "Unit name",
  "plan.unit_starts": "Starts",
+ "plan.unit_overlap": "{title} runs until {day}",
  "plan.unit_weeks": "Weeks",
  "plan.week_fewer": "One week fewer",
  "plan.week_more": "One week more",

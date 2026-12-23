@@ -50,6 +50,7 @@
  "plan.not_saved": "Cette modification n’a pas pu être enregistrée. Votre travail est toujours là, tel qu’il était.",
  "plan.plan_this": "Préparer cette leçon",
  "plan.moved": "Déplacée au {day}",
+ "plan.move_to": "Déplacer à un autre jour…",
  "plan.move_next": "Déplacer au prochain créneau libre",
  "plan.moved_n": {
   "one": "{n} leçon déplacée",
@@ -75,7 +76,9 @@
  "plan.n_of_ready": "{n} leçons sur {of} prêtes ou faites",
  "plan.class_help": "Chaque classe, chaque leçon. Ouvrez une leçon, ou préparez un créneau vide en un clic.",
  "plan.time_help": "La semaine heure par heure. Faites glisser une leçon vers un autre créneau de sa classe.",
+ "plan.time_touch": "La semaine heure par heure. Ouvrez le menu d’une leçon pour la déplacer.",
  "plan.month_help": "Le mois. Double-cliquez sur un jour pour ouvrir sa semaine.",
+ "plan.month_touch": "Le mois. Touchez un jour pour ouvrir sa semaine.",
  "plan.prev_week": "Semaine précédente",
  "plan.next_week": "La semaine prochaine",
  "plan.prev_month": "Mois précédent",
@@ -221,6 +224,10 @@
  "plan.course": "Cours",
  "plan.course_hint": "Les groupes d’un même cours partagent leurs leçons.",
  "plan.remove_class": "Retirer la classe",
+ "plan.remove_class_n": {
+  "one": "{name} a {n} leçon. Elle reste dans « {all} », sous « {none} ».",
+  "other": "{name} a {n} leçons. Elles restent dans « {all} », sous « {none} »."
+ },
  "plan.class_colour": "Couleur de la classe",
  "plan.colour_n": "Couleur {n}",
  "plan.meets": "Horaires",
@@ -237,6 +244,7 @@
   "other": "{n} leçons tombent des jours où leur classe n’a plus cours. Elles restent dans le calendrier."
  },
  "plan.add_class": "Ajouter une classe",
+ "plan.add_named": "Ajouter {name}",
  "plan.semester": "Semestre",
  "plan.sem_start": "Début",
  "plan.sem_end": "Fin",
@@ -365,6 +373,7 @@
  "plan.delete_unit_sure": "La supprimer avec ses fichiers ?",
  "plan.unit_name": "Nom de la séquence",
  "plan.unit_starts": "Début",
+ "plan.unit_overlap": "{title} dure jusqu’au {day}",
  "plan.unit_weeks": "Semaines",
  "plan.week_fewer": "Une semaine de moins",
  "plan.week_more": "Une semaine de plus",

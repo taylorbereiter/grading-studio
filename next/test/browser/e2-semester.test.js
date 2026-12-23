@@ -35,7 +35,7 @@ test('E2-010 E2-046 E2-047 E2-045 E2-094: a Semester view beside the week and mo
   await p.click('[data-focus="save-unit"]');
   await until(p, () => !document.querySelector('dialog.sheet[open]'));
   let u; for (let k = 0; k < 40 && !u; k++) { u = ((await h.kvInDb(p, 'units')) || []).find(x => !['U1', 'U2', 'U3'].includes(x.id)); if (!u) await new Promise(r => setTimeout(r, 100)); }
-  assert.ok(u, 'a new unit'); assert.equal(u.start, '2026-10-26');
+  assert.ok(u, 'a new unit'); assert.equal(u.start, '2026-11-16', 'the week after the course’s last unit, not on top of the unit on now');
   // Go to: Semester, from the command bar
   await h.open(p, 'home');
   await p.keyboard.down('Control'); await p.keyboard.press('k'); await p.keyboard.up('Control');

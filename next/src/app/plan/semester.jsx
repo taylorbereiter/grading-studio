@@ -4,6 +4,7 @@
 // session on a new lesson, or a lesson she has), next week's lessons planned, and her planning pace. Reads the plan; stores
 // nothing itself (Plan it makes a lesson through planning/write.js, like an empty period does).
 import { h, Fragment } from 'preact';
+import { useState } from 'preact/hooks';
 import { Button, Icon, Menu, IconButton } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { go } from '../router.js';
@@ -13,7 +14,7 @@ import { engine } from '../../planning/engine.js';
 import { saveFailed } from './save.js';
 import './cal-lines.js';
 import './lines.js';
-import { lessonsOn, periods, dayOff, eventsOn, newLesson, lessonAt, mondayOf, weekDays, today, plus, at, mins } from './lessons.js';
+import { lessonsOn, periods, dayOff, eventsOn, newLesson, lessonAt, mondayOf, weekDays, nextUnitStart, today, plus, at, mins } from './lessons.js';
 
 const UNIT_COLORS = ['#1F6FB2', '#7B3FC4', '#B71E42', '#0E7C66', '#B35C00', '#3D5A80', '#8E3B8A', '#2F6B2F'];
 const raw = s => <span data-raw>{s}</span>;
@@ -42,11 +43,13 @@ const schoolWeek = (p, m) => { const s = p.setup && p.setup.semStart; if (!s) re
 const unitColor = (p, u) => u.color || UNIT_COLORS[Math.max(0, (p.units || []).filter(x => x.course === u.course).sort((a, b) => a.start.localeCompare(b.start)).indexOf(u)) % UNIT_COLORS.length];
 const meetings = (p, course, m) => { const ids = new Set(course.classes.map(c => String(c.id))); return weekDays(p, m).flatMap(d => periods(p, d).filter(x => ids.has(String(x.c.id))).map(x => ({ ...x, d }))); };
 
-// Each meeting from now to two weeks ahead with no lesson, soonest first; one already over today is left out.
+// The semester's last day. A Monday is how a setup file and the previous Planner keep "the last week", so that week counts to its end.
+export function lastDay(p) { const e = (p.setup && p.setup.semEnd) || ''; return e && at(e).getDay() === 1 ? plus(e, 6) : e; }
+// Each meeting from now to two weeks ahead with no lesson, soonest first, inside the semester; one already over today is left out.
 export function gaps(p, now = new Date()) {
-  const out = [], d0 = today(), hm = now.getHours() * 60 + now.getMinutes();
+  const out = [], d0 = today(), hm = now.getHours() * 60 + now.getMinutes(), s = (p.setup && p.setup.semStart) || '', e = lastDay(p);
   for (let i = 0; i < 14; i++) {
-    const d = plus(d0, i); if (dayOff(p, d)) continue;
+    const d = plus(d0, i); if (e && d > e) break; if (d < s || dayOff(p, d)) continue;
     for (const x of periods(p, d)) { if (d === d0 && x.m && x.m.end && mins(x.m.end) <= hm) continue; if (!lessonsOn(p, x.c.id, d).length) out.push({ c: x.c, m: x.m, d }); }
   }
   return out;
@@ -81,10 +84,11 @@ export function NextWeekLine({ p }) {
 }
 
 function Ahead({ p, onTool }) {
-  const gs = gaps(p), pc = pace(p), d0 = today(), when = d => d === d0 ? t('plan.today') : d === plus(d0, 1) ? t('cal.tomorrow') : date(at(d), { weekday: 'short', day: 'numeric', month: 'short' });
+  const gs = gaps(p), pc = pace(p), d0 = today(), end = lastDay(p), over = !!end && d0 > end, when = d => d === d0 ? t('plan.today') : d === plus(d0, 1) ? t('cal.tomorrow') : date(at(d), { weekday: 'short', day: 'numeric', month: 'short' });
   const plan = async (c, d) => { try { const l = await newLesson(p, c.id, d); go(...lessonAt(l, c.id, d, 'edit')); } catch (e) { saveFailed(e); } };
+  if (over && !pc) return null;   // the semester has ended: nothing is coming up
   return <section class="card ahead" aria-labelledby="h-ahead">
-    <div class="ahh"><h2 id="h-ahead">{t('cal.ahead')}</h2><span class="mute">{gs.length ? t('cal.ahead_n', { n: gs.length }) : t('cal.ahead_none')}</span>
+    <div class="ahh"><h2 id="h-ahead">{t('cal.ahead')}</h2><span class="mute">{over ? '' : gs.length ? t('cal.ahead_n', { n: gs.length }) : t('cal.ahead_none')}</span>
       {pc && <span class="pace" title={t('cal.pace_title')} data-pace={Math.round(pc.s)}>{t('cal.pace', { time: paceTime(pc.s), n: pc.n })}</span>}</div>
     <NextWeekLine p={p} />
     {gs.length > 0 && <ul class="gaps">{gs.slice(0, 4).map(g => <li style={{ '--cc': toneOf(g.c.color) }} data-gap={g.c.id + '|' + g.d}><span class="dot" />
@@ -99,14 +103,16 @@ function Ahead({ p, onTool }) {
 
 export function Semester({ p, onOpen, onTool }) {
   const cs = courses(p), weeks = semesterMondays(p), now = mondayOf(p, today()), E = engine(p);
+  // The weeks gone by are folded, so this week comes first; when every week is gone by they stay.
+  const past = weeks.filter(m => now > m).length, [all, setAll] = useState(false), fold = past > 0 && past < weeks.length;
   const range = m => { const ds = weekDays(p, m); return md(ds[0]) + '–' + md(ds[ds.length - 1]); };
   return <>
     <Ahead p={p} onTool={onTool} />
-    <div class="semh"><span class="grow" />
-      <Button icon="plus" onClick={() => onTool({ name: 'unit', u: E.normUnit({ course: (cs[0] || {}).course || '', start: now, title: t('plan.new_unit'), weeks: Array.from({ length: 6 }, () => ({})) }) })} data-sem-new>{t('plan.new_unit')}</Button></div>
+    <div class="semh">{fold && <button type="button" class="link" aria-expanded={String(all)} onClick={() => setAll(!all)} data-sem-past>{t(all ? 'plan.fold_past' : 'plan.show_past')} <span data-raw>({past})</span></button>}<span class="grow" />
+      <Button icon="plus" onClick={() => { const course = (cs[0] || {}).course || ''; onTool({ name: 'unit', u: E.normUnit({ course, start: nextUnitStart(p, course), title: t('plan.new_unit'), weeks: Array.from({ length: 6 }, () => ({})) }) }); }} data-sem-new>{t('plan.new_unit')}</Button></div>
     <div class="sem" role="table" aria-label={t('cal.sem')} style={{ '--cols': Math.max(1, cs.length) }}>
       <div class="sr hd" role="row"><span role="columnheader">{t('cal.sem_week')}</span>{cs.map(c => <span role="columnheader" style={{ '--cc': c.color ? toneOf(c.color) : 'var(--g500)' }}><i class="dot" />{raw(c.course)}</span>)}</div>
-      {weeks.map(m => { const sw = schoolWeek(p, m), ds = weekDays(p, m), off = ds.map(d => dayOff(p, d)).filter(Boolean), ev = [...new Set(ds.flatMap(d => eventsOn(p, d)).map(e => e.label))];
+      {weeks.slice(fold && !all ? past : 0).map(m => { const sw = schoolWeek(p, m), ds = weekDays(p, m), off = ds.map(d => dayOff(p, d)).filter(Boolean), ev = [...new Set(ds.flatMap(d => eventsOn(p, d)).map(e => e.label))];
         return <div class={'sr' + (m === now ? ' now' : '') + (m < now ? ' past' : '')} role="row" data-wk={m}>
           <span role="rowheader" class="wkc"><button type="button" class="link" onClick={() => onOpen(m)} aria-label={t('cal.open_week', { range: range(m) })} data-open-week={m}><b>{sw ? t('plan.week_n', { n: sw }) : raw(range(m))}</b></button>
             {sw ? <small data-raw>{range(m)}</small> : null}{off.map(o => <small class="off" data-raw>{md(o.date)} {o.label}</small>)}{ev.map(e => <small class="ev">{raw(e)}</small>)}</span>

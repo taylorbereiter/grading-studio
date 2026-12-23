@@ -80,6 +80,12 @@ export function nextFree(p, classId, day, taken = new Set()) {
   }
   return null;
 }
+// Every day the class meets from today on, through the next 120 days: what a lesson can move to.
+export function nextPeriods(p, classId) {
+  const out = [], now = today();
+  for (let i = 0; i <= 120; i++) { const r = periods(p, plus(now, i)).find(x => x.c.id === classId); if (r) out.push(r); }
+  return out;
+}
 export const dayOff = (p, day) => idxOf(p)?.o.get(day) || null;
 export function eventsOn(p, day) {
   const x = idxOf(p); if (!x) return [];
@@ -113,12 +119,11 @@ export function agendaDay(slides, from, to) {
 }
 // A lesson moved from one period of a class to another (the week view's drag), on the lesson as it is stored now: its slot changes,
 // and the agenda slide's day once no class has it on the old one (with back, an undo, whoever is on it). null: it is already there.
-export function moveLesson(l, from, to, back) {
-  return changeLesson(l.id, cur => {
-    const slots = (cur.slots || []).map(s => (s.classId === from.classId && s.date === from.date ? { classId: to.classId, date: to.date } : s));
-    if (slots.some((s, i) => slots.findIndex(x => x.classId === s.classId && x.date === s.date) !== i)) return;
-    return { ...cur, slots, slides: !back && slots.some(s => s.date === from.date) ? cur.slides : agendaDay(cur.slides || [], [from.date], to.date) };
-  });
+export const moveLesson = (l, from, to, back) => changeLesson(l.id, cur => movedLesson(cur, from, to, back));
+export function movedLesson(cur, from, to, back) {
+  const slots = (cur.slots || []).map(s => (s.classId === from.classId && s.date === from.date ? { classId: to.classId, date: to.date } : s));
+  if (slots.some((s, i) => slots.findIndex(x => x.classId === s.classId && x.date === s.date) !== i)) return;
+  return { ...cur, slots, slides: !back && slots.some(s => s.date === from.date) ? cur.slides : agendaDay(cur.slides || [], [from.date], to.date) };
 }
 // A lesson's address for one class and day: named only when it is on more than one, so the page opens for the one pressed.
 export const lessonAt = (l, classId, day, view) => ((l.slots || []).length > 1 && classId && day ? ['lesson', l.id, view || 'lesson', classId, day] : ['lesson', l.id, view || '']);
@@ -126,8 +131,18 @@ export const lessonAt = (l, classId, day, view) => ((l.slots || []).length > 1 &
 export function mondayOf(p, day) { return iso(engine(p).mondayOf(at(day))); }
 export function weekDays(p, mon) { return engine(p).plWeekOffs().map(i => plus(mon, i)); }
 export const hasLesson = (p, day) => !!idxOf(p)?.on.has(day);
-// The same, with a weekend day too when a lesson is on it.
-export function shownDays(p, mon) {
+// The same, with a weekend day too when a lesson is on it, or something else the calendar shows (busy).
+export function shownDays(p, mon, busy) {
   const days = weekDays(p, mon);
-  return [-1, 0, 1, 2, 3, 4, 5, 6].map(i => plus(mon, i)).filter(d => days.includes(d) || (hasLesson(p, d) && mondayOf(p, d) === mon));
+  return [-1, 0, 1, 2, 3, 4, 5, 6].map(i => plus(mon, i)).filter(d => days.includes(d) || ((hasLesson(p, d) || (busy && busy(d))) && mondayOf(p, d) === mon));
+}
+// An event of the weekend's own; one that runs on over it shows on the days beside it.
+export function weekendEvent(p, day) {
+  const sat = plus(day, at(day).getDay() === 6 ? 0 : -1);
+  return eventsOn(p, day).some(e => e.date >= sat && (e.to || e.date) <= plus(sat, 1));
+}
+// The Monday a course's new unit starts: the week after its last unit ends, never a week gone by.
+export function nextUnitStart(p, course) {
+  const E = engine(p), now = mondayOf(p, today()), end = (p.units || []).filter(u => u && u.course === course && u.start && Array.isArray(u.weeks)).map(u => plus(E.unitEnd(u), 7)).sort().pop();
+  return end > now ? end : now;
 }
