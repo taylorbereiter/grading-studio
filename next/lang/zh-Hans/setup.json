@@ -480,6 +480,7 @@
  "setup.op_click": "点姓名即可前往。",
  "setup.op_cant": "无法打开（{n}）",
  "setup.op_nothing": "未提交（{n}）",
+ "setup.op_zip_who": "这里没有这些学生的文件，但可能在那个 ZIP 里：",
  "setup.op_odd": "看起来有异常（{n}）",
  "setup.op_files": {
   "one": "{n} 个文件",

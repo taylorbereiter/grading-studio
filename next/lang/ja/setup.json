@@ -480,6 +480,7 @@
  "setup.op_click": "名前をクリックするとそこへ移動します。",
  "setup.op_cant": "開けない（{n}）",
  "setup.op_nothing": "提出なし（{n}）",
+ "setup.op_zip_who": "次の生徒の提出物はここにありませんが、その ZIP の中にあるかもしれません：",
  "setup.op_odd": "要確認（{n}）",
  "setup.op_files": {
   "one": "{n} ファイル",

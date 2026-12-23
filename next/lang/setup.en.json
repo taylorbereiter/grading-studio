@@ -480,6 +480,7 @@
  "setup.op_click": "Click a name to go there.",
  "setup.op_cant": "Couldn’t open ({n})",
  "setup.op_nothing": "Nothing turned in ({n})",
+ "setup.op_zip_who": "No papers here from these students, but theirs may be in that ZIP:",
  "setup.op_odd": "Looks odd ({n})",
  "setup.op_files": {
   "one": "{n} file",

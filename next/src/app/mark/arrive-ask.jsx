@@ -11,9 +11,9 @@ export function useArrive() {
   return [{ sort: box('ArriveBox'), more: box('MoreBox') }, a && <a.Box ask={a.ask} />];
 }
 // Papers to add to an assignment's own (bringIn's { add, list }): they wait for its marking screen, which opens Bring in files on them.
-export const addAfter = r => PARTS.bringin().then(B => { B.addAfter(r.add, r.list); return r.add; });
+export const addAfter = r => PARTS.bringin().then(B => { B.addAfter(r.add, r.list); arrived(r); return r.add; });
 const box = fn => PARTS.arrive().then(fn).catch(e => console.error(e));
 // Once they are in: how many students got their papers, or what a ZIP could not give up.
-export const arrived = r => { if (r && (r.sorted || r.lost)) box(B => B.said(r)); };
+export const arrived = r => { if (r && (r.sorted || r.lost || r.bad)) box(B => B.said(r)); };
 // A ZIP that would not open, said in words that help. True when that was the trouble.
 export const zipTrouble = e => { if (e && e.zip) { box(B => B.zipSaid(e.zip)); return true; } return false; };

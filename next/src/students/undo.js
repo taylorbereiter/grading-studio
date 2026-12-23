@@ -39,18 +39,20 @@ const sig = l => JSON.stringify(l, (k, v) => (SKIP.has(k) ? undefined : v));
 let joinT = 0, joinT0 = 0, run = null;
 const LIB_TOP = ['v', 'gone'];   // the save counter, and the deleted list: what was deleted stays deleted, as before
 // alone: a step of its own (a unit added, renamed, moved or deleted), never joined to the saves just before it
-export async function libraryChange(label, change, alone) {
+// also: { undo, redo } for what changed with it on the screen (the open papers linked to a card), run once the library is saved each way;
+// the step is kept even when the library itself came out the same
+export async function libraryChange(label, change, alone, also) {
   const before = library.json(null);
   const after = await saveLibrary(change);
-  if (!before || sig(before) === sig(after)) return after;
+  if (!before || (!also && sig(before) === sig(after))) return after;
   const t = Date.now(), session = alone?.dictation ? alone : null;
   const join = session ? run?.session === session : !alone && !run?.session && t - joinT < 1000 && t - joinT0 < 3000;
   if (!join) { joinT0 = t; run = { before, session }; }
-  joinT = t;
+  joinT = also ? 0 : t;
   // only what this step changed goes back (or forward): a change saved since from anywhere else stays (H-004). Saves joined into
   // one step share one record, so its patch runs from before the first of them.
   const g = run; g.back = patch(after, g.before, LIB_TOP); g.fwd = patch(g.before, after, LIB_TOP);
-  undo.record({ label, group: session || (alone ? undefined : 'library:' + joinT0), undo: () => saveLibrary(l => apply(l, g.back)), redo: () => saveLibrary(l => apply(l, g.fwd)) });
+  undo.record({ label, group: session || (alone ? undefined : 'library:' + joinT0), undo: async () => { await saveLibrary(l => apply(l, g.back)); if (also) await also.undo(); }, redo: async () => { await saveLibrary(l => apply(l, g.fwd)); if (also) await also.redo(); } });
   return after;
 }
 export const libraryForget = () => undo.forget();

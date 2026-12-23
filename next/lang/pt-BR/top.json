@@ -59,6 +59,9 @@
  "top.st_link": "Vincular",
  "top.st_saves": "Vincular salva “{folder}” como outra grafia desse aluno, e os próximos downloads com esse nome vão para ele sozinhos.",
  "top.st_add": "Adicione alunos à lista de {cls} para vincular esta pasta a um deles.",
- "top.st_none": "Este download não tem lista, então esta pasta não pode ser vinculada a um aluno.",
- "top.st_linked": "“{folder}” agora está vinculado a {name}"
+ "top.st_linked": "“{folder}” agora está vinculado a {name}",
+ "top.su_cls": "Turma: {name}",
+ "top.su_cls_none": "Escolher a turma…",
+ "top.su_cls_say": "Todos da lista dela aparecem aqui. Se os trabalhos estão em uma atividade, ela também vai para essa turma.",
+ "top.st_which": "De qual turma são estes trabalhos?"
 }

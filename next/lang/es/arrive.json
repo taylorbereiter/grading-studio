@@ -62,5 +62,9 @@
  "arrive.more_what": "Añádelos y los trabajos, las marcas y las notas de todos se quedan donde están.",
  "arrive.more_else": "O usa solo estos. Los trabajos que hay ahora se quedan en Inicio, con sus marcas.",
  "arrive.more_add": "Añadirlos",
- "arrive.more_over": "Usar solo estos"
+ "arrive.more_over": "Usar solo estos",
+ "arrive.ln_say": "Estos trabajos no están vinculados a una tarea, así que sus notas no cuentan en el libro de calificaciones.",
+ "arrive.ln_go": "Vincular a una tarea…",
+ "arrive.ln_none": "Ninguna tarea de esta clase espera trabajos.",
+ "arrive.ln_done": "Vinculado a {name}"
 }

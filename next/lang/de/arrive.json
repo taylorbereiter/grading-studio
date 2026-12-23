@@ -62,5 +62,9 @@
  "arrive.more_what": "Fügen Sie sie hinzu, dann bleiben alle Arbeiten, Korrekturen und Bewertungen, wo sie sind.",
  "arrive.more_else": "Oder nehmen Sie stattdessen nur diese. Die jetzigen Arbeiten bleiben mit ihren Korrekturen auf der Startseite.",
  "arrive.more_add": "Hinzufügen",
- "arrive.more_over": "Nur diese nehmen"
+ "arrive.more_over": "Nur diese nehmen",
+ "arrive.ln_say": "Diese Arbeiten sind keiner Aufgabe zugeordnet, daher zählen ihre Noten nicht im Notenbuch.",
+ "arrive.ln_go": "Einer Aufgabe zuordnen…",
+ "arrive.ln_none": "In dieser Klasse wartet keine Aufgabe auf Arbeiten.",
+ "arrive.ln_done": "{name} zugeordnet"
 }
