@@ -183,6 +183,17 @@ test('Add scores: a click beside it does nothing once something is typed; Escape
   await done();
 });
 
+test('A message still up never covers the question in a small box: it stays at the bottom of the window', async () => {
+  const { p, done } = await open('grades');
+  // with the movement and the toasts on, which the other tests hide (steady.js): a held animation was the cause
+  await p.evaluate(() => { for (const e of document.querySelectorAll('style')) if (/\.toast\{display:none/.test(e.textContent)) e.remove(); });
+  await add(p); await p.focus('dialog[open] [data-add-v]'); await p.keyboard.type('17.3'); await p.keyboard.press('Enter'); await toastSays(p, /Rounded to 17\.5/);
+  await p.keyboard.press('Escape'); await p.waitForSelector('[data-add-keep]');
+  const [box, msg] = await p.evaluate(async () => { const d = document.querySelector('dialog.dlg[open]'), of = e => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }; await Promise.all(d.getAnimations().map(a => a.finished)); return [of(d), of(d.querySelector('.toasts .toast'))]; });
+  assert.ok(msg.top >= box.bottom, JSON.stringify([box, msg])); assert.ok(msg.bottom > 820, 'at the bottom of the window');
+  await p.click('[data-add-drop]'); await done();
+});
+
 test('Add scores boxes: Enter and the arrows go down and up with the score selected; m, e, l and 18+2 are read; a wrong one holds Save', async () => {
   const { p, done } = await open('grades');
   await add(p); await p.type('dialog[open] input[data-add-name]', 'Quiz 7');
@@ -257,4 +268,27 @@ test('On a phone the same: late is late, a score over the total is said, and Mak
   await put(1, 'late'); await saved(p, 'i4', 'Bram Sample', 15, 'late');
   await put(0, '80'); await saved(p, 'i4', 'Aria Testwell', 80); await toastSays(p, /Aria Testwell has 80 out of 20\./); await toastPress(p, 'Make it 80%'); await saved(p, 'i4', 'Aria Testwell', 16);
   await done();
+});
+
+test('Add scores: IDs with scores beside them go to the students with those IDs, whatever the order, and an ID is never a score', async () => {
+  const { p, done } = await open('grades', c => { c.info = { 'Aria Testwell': { id: '20260001' }, 'Cleo Fixture': { id: '20260003' } }; });
+  await add(p); await p.type('dialog[open] input[data-add-name]', 'Quiz 8');
+  await paste(p, '[data-add-paste]', '20260003\t15\n20260009\t9\n20260001\t18\n'); await p.waitForSelector('[data-add-note]');
+  assert.deepEqual(await boxes(p), ['18', '', '15', '', '', '']); assert.match(await note(p), /^Read 2 of 3\..*20260009/);
+  await p.keyboard.press('Escape'); await p.waitForSelector('[data-add-drop]'); await p.click('[data-add-drop]'); await done();
+});
+
+test('Add a class from a list file: names, IDs and emails come in right, with nothing logged', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-roster-')), f = path.join(dir, 'list.csv');
+  fs.writeFileSync(f, '﻿No.,Name,Class,Student ID,Email\r\n1,"Testwell, Aria",10A,20260001,aria@example.com\r\n2,"Sample, Bram",10A,20260002,bram@example.com\r\n');
+  const { p, done } = await open('people');
+  await p.goto(srv.url + 'next/#/class/new');
+  await p.waitForSelector('dialog[open] [data-roster-names]'); await setInput(p, 'dialog[open] [data-roster-name]', '10A Invented');
+  await (await p.$('[data-roster-input]')).uploadFile(f); await p.waitForSelector('[data-roster-said]');
+  assert.equal(await names(p), 'Aria Testwell\nBram Sample');
+  await p.click('dialog[open] [data-roster-save]'); await p.waitForFunction(() => JSON.parse(localStorage.getItem('gs.lib')).classes.some(c => c.name === '10A Invented'));
+  const c = (await libOf(p)).classes.find(c => c.name === '10A Invented');
+  assert.deepEqual(c.names, ['Aria Testwell', 'Bram Sample']);
+  assert.deepEqual(c.info, { 'Aria Testwell': { id: '20260001', email: 'aria@example.com' }, 'Bram Sample': { id: '20260002', email: 'bram@example.com' } });
+  fs.rmSync(dir, { recursive: true, force: true }); await done();
 });

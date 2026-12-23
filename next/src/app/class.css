@@ -116,6 +116,9 @@
 .cp-cadd{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
 .cp-add{display:grid;gap:14px}
 .cp-addgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;align-items:end}
+/* the types take two places, and go onto a second line where there is only one: the last ones ran under Due and could not be pressed */
+.cp-addgrid>.cp-fld{min-width:0}.cp-addgrid .seg{flex-wrap:wrap;height:auto;max-width:100%}
+@media (min-width:1024px){.cp-addgrid>.types{grid-column:span 2}}
 .cp-so{display:flex;gap:8px;align-items:center}
 .cp-max{width:90px}
 .cp-xcall{display:flex;gap:8px;align-items:center;flex-wrap:wrap}

@@ -56,7 +56,7 @@ export function useModal(open, onClose, { initial, stay } = {}) {
     // only this dialog's own: a file picker inside it closed without a file sends cancel too, and that one bubbles
     onCancel: e => { if (e.target !== e.currentTarget) return; e.preventDefault(); onClose && onClose(); },
     // a second Escape with nothing pressed in between closes it without asking (the browser's rule); shown again, then the owner decides
-    onClose: e => { const d = ref.current; if (e.target !== d || !open || !d.isConnected || d.open) return; d.showModal(); onClose && onClose(); },
+    onClose: e => { const d = ref.current; if (e.target !== d || !open || !d.isConnected || d.open) return; d.showModal(); if (!stack.includes(d)) stack.push(d); moved(); onClose && onClose(); },
     onKeyDown: e => trapTab(e, ref.current),
     onClick: e => { if (e.target === ref.current && !stay) { const r = ref.current.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose && onClose(); } },
   };

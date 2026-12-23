@@ -11,7 +11,7 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
 let M;
 before(async () => {
   const out = path.join(dir, 'mod.mjs');
-  await esbuild.build({ stdin: { contents: `export { readScores } from './app/class/scorepaste.js'; export * from './students/rename.js'; export { nowNamed } from './students/now-named.js'; export * as B from './engines/gbook.js'; export { wasRounded, overMax, maxOf } from './app/class/typing.js';`, resolveDir: SRC, loader: 'js' },
+  await esbuild.build({ stdin: { contents: `export { readScores } from './app/class/scorepaste.js'; export * from './students/rename.js'; export { nowNamed } from './students/now-named.js'; export * as B from './engines/gbook.js'; export * as G from './engines/merge.js'; export { wasRounded, overMax, maxOf } from './app/class/typing.js';`, resolveDir: SRC, loader: 'js' },
     outfile: out, bundle: true, format: 'esm', platform: 'node', jsxFactory: 'h', jsxFragment: 'Fragment', mainFields: ['module', 'main'],
     loader: { '.json': 'json', '.webp': 'dataurl', '.woff2': 'dataurl', '.css': 'empty' },
     define: { __GS_LANGS_JSON__: '"[]"', __GS_DATA_V__: '1', __GS_APP_VERSION__: '"test"', __GS_GCID__: '""', __GS_MOVE__: 'null', __GS_CSS_MAP_JSON__: '"{}"' } });
@@ -32,6 +32,11 @@ test('a pasted column keeps its blank rows: every score stays on its own row', (
   assert.deepEqual(read('\n16\n15\n14\n13\n').s, { 'Bram Sample': '16', 'Cleo Fixture': '15', 'Dov Madeup': '14', 'Esme Placeholder': '13' });
   assert.equal(read('\n16\n15\n14\n13\n\n').rows, 6);
   assert.equal(read('18\r\n17\r\n').rows, 2, 'one fewer is said by the count');
+  // no score for the first student is no heading either: the rest stay on their own rows
+  for (const w of ['absent', 'n/a', 'Not submitted']) assert.deepEqual(read(w + '\n17\n16\n15\n14\n13').s, { 'Bram Sample': '17', 'Cleo Fixture': '16', 'Dov Madeup': '15', 'Esme Placeholder': '14', 'Finn Example': '13' }, w);
+  assert.deepEqual(read('Withdrawn\n17\nWithdrawn\n15').s, { 'Bram Sample': '17', 'Dov Madeup': '15' });
+  // a column of IDs is never read as the scores
+  const ids = read('20260001\t18\n20260002\t\n20260003\t15'); assert.deepEqual([ids.s, ids.left.length], [{}, 3]);
   assert.equal(read('Score\n18\n17\n16\n15\n14\n13').s['Finn Example'], '13', 'a heading is not a student');
 });
 test('a pasted list is read line by line: a heading, a blank, a name not on the roster and a status never spoil the rest', () => {
@@ -68,6 +73,10 @@ test('a class list: names already there stay exactly as written, a new "Last, Fi
   assert.deepEqual(P('Student Name,Student ID,Email\n"Testwell, Aria",20260001,aria@example.com\n"Sample, Bram",20260002,bram@example.com'),
     [{ name: 'Aria Testwell', id: '20260001', email: 'aria@example.com' }, { name: 'Bram Sample', id: '20260002', email: 'bram@example.com' }]);
   assert.deepEqual(N('Last Name,First Name,ID\nTestwell,Aria,20260001'), ['Aria Testwell']);
+  // a place in the list, a class or a homeroom beside the name is not part of it, and not an ID
+  assert.deepEqual(P('No.\tName\tClass\tStudent ID\n1\tTestwell, Aria\t10A\t20260001\n2\tBram Sample\t10A\t'), [{ name: 'Aria Testwell', id: '20260001', email: '' }, { name: 'Bram Sample', id: '', email: '' }]);
+  assert.deepEqual(P('No.,Name\n1,Aria Testwell'), [{ name: 'Aria Testwell', id: '', email: '' }]);
+  assert.deepEqual(N('Name,ID\nTestwell, Aria,20260001'), ['Aria Testwell'], 'a comma the file did not quote');
   const odd = ['Elsewhere, Nia', 'Stand-in Omar', 'Pretend  Hal', 'Aria Testwell (Ari)', 'Nguyen Tan, Ivy, B'];
   assert.deepEqual(N(odd.join('\n'), odd), odd);
   assert.deepEqual(N('Testwell, Aria\n"Sample, Bram",20260002', NAMES), ['Aria Testwell', 'Bram Sample']);
@@ -79,6 +88,7 @@ test('who is who: the same ID or the same words is sure; a corrected name is ask
   assert.deepEqual(W(at(1, 'Bram Samplewell')).ask.map(x => x.slice(0, 2)), [['Bram Sample', 'Bram Samplewell']]);
   assert.deepEqual([...W(at(1, 'Sample, Bram')).sure], [['Bram Sample', 'Sample, Bram']]);
   assert.deepEqual([...W(at(1, { name: 'Bo Other', id: '20260002' }), { 'Bram Sample': { id: '20260002' } }).sure], [['Bram Sample', 'Bo Other']]);
+  assert.deepEqual(W(at(1, { name: 'Bo Other', id: '2' }), { 'Bram Sample': { id: '2' } }).sure, new Map(), 'a place in the list is not an ID');
   assert.deepEqual(W(NAMES.slice(1)), { sure: new Map(), ask: [] }, 'one taken off');
   assert.deepEqual(W([...NAMES, 'Nia Elsewhere']), { sure: new Map(), ask: [] }, 'one added');
   assert.equal(W(['Gus Invented', 'Hal Pretend', 'Ivy Notreal', 'Jo Nobody', 'Kit Unreal', 'Lou Mockup']).ask.length, 0, 'a whole new list');
@@ -104,4 +114,22 @@ test('a renamed student takes everything kept under the name, and nobody else is
   assert.equal(M.nowNamed(k, 'Bram Sample'), NEW);
   // two names swapped by a correction never land on each other
   const l2 = mk(); M.renameStudents(l2, l2.classes[0], new Map([['Bram Sample', 'Aria Testwell']])); assert.deepEqual(l2, mk(), 'never onto a student who is there');
+});
+
+test('a name corrected on one device survives a sync with the other: the scores stay with the new name', () => {
+  const G = M.G, copy = x => JSON.parse(JSON.stringify(x)), NEW = 'Bram Samplewell', val = (l, n) => (l.classes[0].units[0].items[0].typed.s[n] || {}).v;
+  const edit = (l, dev, now, fn) => { const o = copy(l), prev = G.libPrev(o); fn(o); G.stampLib(o, prev, dev, now); return o; };
+  const start = edit({ classes: [], loose: { id: '', units: [] } }, 'lap', 1000, l => l.classes.push({ id: 'c1', name: 'Grade 9 English', names: ['Aria Testwell', 'Bram Sample'], info: { 'Bram Sample': { note: 'Front row' } },
+    units: [{ id: 'u', name: 'Unit 1', items: [{ id: 'i', name: 'Quiz', type: 'ic', typed: { max: 20, s: { 'Aria Testwell': { v: 18, t: 900 }, 'Bram Sample': { v: 15, t: 900 } } } }] }] }));
+  const lap = edit(start, 'lap', Date.now(), l => M.renameStudents(l, l.classes[0], new Map([['Bram Sample', NEW]])));
+  for (const [a, b] of [[lap, start], [start, lap]]) {
+    const m = G.mergeLib(a, b), k = m.lib.classes[0];
+    assert.equal(m.asks.length, 0); assert.deepEqual(k.names, ['Aria Testwell', NEW]); assert.equal(val(m.lib, NEW), 15); assert.equal(val(m.lib, 'Bram Sample'), undefined); assert.equal(k.info[NEW].note, 'Front row');
+  }
+  // the other device typed another student's score meanwhile: both changes are kept
+  const ph = edit(start, 'ph', Date.now() + 5, l => { l.classes[0].units[0].items[0].typed.s['Aria Testwell'] = { v: 19, t: Date.now() + 5 }; });
+  for (const [a, b] of [[lap, ph], [ph, lap]]) { const m = G.mergeLib(a, b); assert.equal(m.asks.length, 0); assert.deepEqual([val(m.lib, 'Aria Testwell'), val(m.lib, NEW)], [19, 15]); }
+  // it typed this very student's: asked about, never settled without her
+  const ph2 = edit(start, 'ph', Date.now() + 5, l => { l.classes[0].units[0].items[0].typed.s['Bram Sample'] = { v: 17, t: Date.now() + 5 }; });
+  for (const [a, b] of [[lap, ph2], [ph2, lap]]) { const m = G.mergeLib(a, b); assert.equal(m.asks.length, 1); assert.equal(m.asks[0].student, 'Bram Sample'); assert.equal(val(m.lib, NEW), 15); }
 });

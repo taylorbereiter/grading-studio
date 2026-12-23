@@ -28,14 +28,15 @@ function like(a, b) {
 }
 
 // What an edited list says about who is who. was: the names before; rows: the list now ({ name, id }); info: the class's details.
-// sure: the same student without asking (the same ID, or the same words in another order). ask: [old, new] to ask about: a name
-// close to one that went (with true), or a different name on the same line. More than three of the last is a new list, not corrections.
+// sure: the same student without asking (the same words in another order, or the same ID; one under 4 digits may only be a place in
+// a list). ask: [old, new] to ask about: a name close to one that went (with true), or a different name on the same line. More than
+// three of the last is a new list, not corrections.
 export function whoIsWho(was, rows, info = {}) {
   const now = rows.map(r => r.name), gone = new Set(was.filter(n => !now.includes(n))), came = new Set(now.filter(n => !was.includes(n)));
   const sure = new Map(), ask = [], take = (a, b, to) => { gone.delete(a); came.delete(b); if (to) sure.set(a, b); else ask.push([a, b, true]); };
   const only = (list, f) => { const h = [...list].filter(f); return h.length === 1 ? h[0] : null; };
   const idOf = n => digits((rows.find(r => r.name === n) || {}).id);
-  for (const a of [...gone]) { const d = digits((info[a] || {}).id), b = d && only(came, n => idOf(n) === d); if (b) take(a, b, true); }
+  for (const a of [...gone]) { const d = digits((info[a] || {}).id), b = d.length > 3 && only(came, n => idOf(n) === d); if (b) take(a, b, true); }
   for (const a of [...gone]) { const k = bag(a), b = k && only(came, n => bag(n) === k); if (b && only(gone, n => bag(n) === k)) take(a, b, true); }
   // the place of a name between the names that stayed: the third new line after Aria is the third old line after Aria
   const spots = list => { const m = new Map(); let after = '', k = 0; for (const n of list) if (gone.has(n) || came.has(n)) m.set(n, after + '\n' + k++); else { after = n; k = 0; } return m; };

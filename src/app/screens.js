@@ -460,18 +460,22 @@ const EMAIL_RX = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 function parseRosterRows(text, was) {
   const out = [], have = new Set(was || []), commas = [...have].some(n => /,/.test(n)), pick = (list, d) => list.find(n => have.has(n)) || d;
   const turn = n => { const m = n.match(/^([^,]+),\s*([^,]+)$/); if (!m || /^(jr|sr|i{2,3}|iv)\.?$/i.test(m[2])) return n; const a = m[1].trim(), b = m[2].trim(), c = a + ', ' + b, f = b + ' ' + a; return pick([n, c, a + ' ' + b, f], commas ? c : f); };
-  let head = null;
+  let head = null, idAt = -1, wide = 0, notId = [];
   for (const line of text.split(/\r?\n/)) {
     if (have.has(line.trim())) { out.push({ name: line.trim(), id: '', email: '' }); continue; }
     const tab = /\t/.test(line), parts = line.split(tab ? /\t/ : /,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c => c.trim().replace(/^"|"$/g, '').trim()), all = parts.filter(Boolean);
-    const cells = all.filter(c => !/^\d[\d\s-]*$/.test(c) && !EMAIL_RX.test(c));
-    // a header row; first and last names in columns of their own are read by their headings, whichever comes first
-    if (all.some(c => /^(e-?mail( address)?|student id|student number|id)$/i.test(c)) || (cells.length && /^((first|last|given|family)( name)?|surname|name|students?|student name)(\s*,\s*(first|last|given|family)( name)?)?$/i.test(cells[0]))) {
-      const f = parts.findIndex(c => /^(first|given)( name)?$/i.test(c)), l = parts.findIndex(c => /^((last|family)( name)?|surname)$/i.test(c)); head = f >= 0 && l >= 0 ? [f, l] : null; continue;
+    const num = c => /^\d[\d\s-]*$/.test(c), cells = all.filter(c => !num(c) && !EMAIL_RX.test(c)), at = rx => parts.findIndex(c => rx.test(c));
+    // a header row; names are read by their headings (first and last in columns of their own, whichever comes first), and so is the ID
+    if (all.some(c => /^(e-?mail( address)?|student id|student number|id|(full |student )?name)$/i.test(c)) || (cells.length && /^((first|last|given|family)( name)?|surname|name|students?|student name)(\s*,\s*(first|last|given|family)( name)?)?$/i.test(cells[0]))) {
+      const f = at(/^(first|given)( name)?$/i), l = at(/^((last|family)( name)?|surname)$/i), n = at(/^((full |student )?name|students?)$/i);
+      head = f >= 0 && l >= 0 ? [f, l] : n >= 0 ? [n] : []; idAt = at(/^(student )?(id|number)$/i); wide = parts.length;
+      notId = parts.map(c => /^(no\.?|nr\.?|#|row|order|grade|year|class|section|homeroom)$/i.test(c)); continue;
     }
     if (!cells.length) continue;
-    const id = all.find(c => /^\d[\d\s-]*$/.test(c)), email = all.find(c => EMAIL_RX.test(c)), [a, b] = cells;
-    const name = head && head.some(i => parts[i]) ? head.map(i => parts[i]).filter(Boolean).join(' ')
+    // under headings, a number in another column ("No.", 1 to 30) isn't an ID
+    const own = head && parts.length === wide, got = own && head.map(i => parts[i]).filter(Boolean), [a, b] = cells;
+    const id = own && idAt >= 0 ? (num(parts[idAt]) ? parts[idAt] : '') : parts.find((c, i) => num(c) && !(own && notId[i])), email = all.find(c => EMAIL_RX.test(c));
+    const name = got && got.length > 1 ? pick([got.join(' '), got[1] + ' ' + got[0]], got.join(' ')) : got && got.length ? turn(got[0])
       : have.has(a) || !b ? turn(a) : /,/.test(a) ? turn(a) : !tab && /^[^,"]+,\s+\S/.test(line.trim()) && !/\d/.test(b) ? turn(a + ', ' + b) : pick([a + ' ' + b, b + ' ' + a, a + ', ' + b, b + ', ' + a], a + ' ' + b);
     out.push({ name, id: id ? id.replace(/\s+/g, '') : '', email: email || '' });
   }
