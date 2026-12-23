@@ -47,7 +47,7 @@ export function editText(pg, m, isNew) {
     reposition?.();
   };
   pg.wrap.append(ta, hd, bar); fit(); reposition = input.place?.(ta, pg, m); ta.focus({ preventScroll: input.touch });
-  if (!isNew) K.snap(pg);
+  const step = isNew ? null : K.stepOf(pg.file, pg.idx), was = JSON.stringify(m);   // as it was: a step only if something changes
   ta.addEventListener('input', fit);
   hd.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation(); hd.setPointerCapture(e.pointerId);
@@ -71,11 +71,14 @@ export function editText(pg, m, isNew) {
   const me = { fit, commit() {
     m.text = ta.value.replace(/\s+$/, '');
     ta.remove(); hd.remove(); bar.remove(); pg.editing = null;
-    K.keepOnPage(m, pg.W, pg.H);
+    const same = step && JSON.stringify(m) === was;
+    if (step && !same) K.pushUndo(step);
+    if (!same) K.keepOnPage(m, pg.W, pg.H);
     const st = state();
     if (!m.text) { const a = pg.marks(), i = a.indexOf(m); if (i >= 0) a.splice(i, 1); if (isNew) st.undoStack.pop(); if (st.selected && st.selected.mark === m) use({ selected: null }); }
     else if (st.pages.includes(pg)) use({ selected: { page: pg, mark: m, fresh: true } });   // it keeps its handles; until she clicks it, keys and swatches leave it alone
-    K.changed(pg); st.renderTools();
+    if (same) K.redrawAll(); else K.changed(pg);   // opened and closed as it was: nothing to save, and Redo stays
+    st.renderTools();
   } };
   use({ activeEditor: me });
   ta.addEventListener('blur', () => setTimeout(() => { if (state().activeEditor === me && document.activeElement !== ta) K.commitEditors(); }, 0));

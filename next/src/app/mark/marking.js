@@ -334,7 +334,7 @@ export function nudge(dx, dy, repeat) {
   const sel = picked(); if (!sel) return;
   const pg = sel.page;
   if (!repeat || !nudging) { K.snap(pg); nudging = true; }
-  K.moveMark(sel.mark, dx, dy); if (sel.mark.t === 'text') K.keepOnPage(sel.mark, pg.W, pg.H);
+  K.moveMark(sel.mark, dx, dy); K.keepInside(pg, sel.mark);
   K.changed(pg); tell();
 }
 export const nudgeDone = () => { nudging = false; };

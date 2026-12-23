@@ -255,7 +255,7 @@ document.addEventListener('keydown', e => {
     const d = e.shiftKey ? 10 : 1, dx = e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, dy = e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0;
     const pg = selected.page;
     if (!e.repeat || !nudging) { snap(pg); nudging = true; }
-    moveMark(selected.mark, dx, dy); if (selected.mark.t === 'text') keepOnPage(selected.mark, pg.W, pg.H);
+    moveMark(selected.mark, dx, dy); keepInside(pg, selected.mark);
     changed(pg); return;
   }
   if (curMedia && curMedia.isConnected) {

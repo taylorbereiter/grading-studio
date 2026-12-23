@@ -293,7 +293,7 @@ const GRADING = [
     // marking a page as the current app does (src/app/paper.js bindPage, src/marking.js, src/stamps.js): the pen, highlighter,
     // shapes, checks, eraser, moving and resizing marks, undo and redo; and saveNow, which builds the record to save
     'bindPage', 'undo', 'redo', 'snap', 'changed', 'pushUndo', 'gradeSnap', 'fieldSnap', 'commitEditors', 'stepSize', 'saveNow', 'placeStamp', 'redrawAll',
-    'hitMark', 'moveMark', 'keepOnPage', 'deleteSelected', 'gripDrag', 'r1', 'clamp',
+    'hitMark', 'moveMark', 'keepOnPage', 'keepInside', 'deleteSelected', 'gripDrag', 'r1', 'clamp',
     'turnMarks', 'stepOf', 'reshape', 'thumbCache', 'setRot',
     // the right-click menu's marks (src/stamps.js openStampMenu; the menu itself is the new screen's)
     'circleWord', 'highlightWord', 'textBoxHere',
