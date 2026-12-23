@@ -594,18 +594,21 @@ test('B-065: tabbing to Class setup while Missing work is loading keeps focus an
     lib.me = { ...lib.me, tabs: ['missing'] };
     seed.ls['gs.lib'] = JSON.stringify(lib);
     await p.goto(srv.url + 'blank'); await plant(p, seed);
+    // The class's tabs share one book, which this page has already, so what is left to wait for is the tab's own code (class/todo.jsx),
+    // held back from the start, whenever the page asks for it.
+    const outs = Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'dist/meta.json'), 'utf8')).outputs), code = path.basename(outs.find(([, o]) => o.entryPoint === 'next/src/app/class/todo.jsx')[0]);
+    const held = []; let holding = true;
+    p.on('request', r => { if (holding && r.url().includes(code)) held.push(r); else r.continue(); });
+    await p.setRequestInterception(true);
     await p.goto(srv.url + 'next/#/class/c1/work');
     await p.waitForSelector('[id="tab-pin:missing"]');
     await p.waitForSelector('[data-class-setup]');
-    // The class's tabs share one book, which this page has already, so what is left to wait for is the tab's own code.
-    const held = []; let holding = true;
-    p.on('request', r => { if (holding && /\/dist\/.*\.js/.test(r.url())) held.push(r); else r.continue(); });
-    await p.setRequestInterception(true);
     await p.click('[id="tab-pin:missing"]');
     await p.waitForSelector('main[data-route="class/c1/todo/missing"] [aria-busy="true"]');
     await p.keyboard.press('Tab');
     const setup = await p.waitForSelector('[data-class-setup]:focus', { timeout: 2000 });
     const top = await p.$eval('main', el => el.scrollTop);
+    for (let i = 0; i < 100 && !held.length; i++) await new Promise(r => setTimeout(r, 50));
     assert.ok(held.length, 'the tab is still loading'); holding = false; await Promise.all(held.map(r => r.continue()));
     await p.waitForSelector('main[data-route="class/c1/todo"] [data-mis]');
     const state = await setup.evaluate(el => ({
