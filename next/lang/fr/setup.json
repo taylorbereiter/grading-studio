@@ -1148,7 +1148,7 @@
  },
  "setup.w_back_on": "Rendu le {d}",
  "setup.w_brought": "Copies importées le {d}",
- "setup.w_kept_not": "Les copies ne sont pas gardées dans ce navigateur",
+ "setup.w_kept_not": "copies absentes de ce navigateur",
  "setup.w_grades": "Notes",
  "setup.w_insights": "Analyse",
  "setup.w_return": "Rendre",
@@ -1299,5 +1299,6 @@
   "one": "1 fichier n’a pas été ajouté : {names}",
   "other": "{n} fichiers n’ont pas été ajoutés : {names}"
  },
- "setup.w_late_add": "Ajouter des copies en retard…"
+ "setup.w_late_add": "Ajouter des copies en retard…",
+ "setup.w_bring_back": "Réimporter les copies"
 }

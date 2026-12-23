@@ -1166,7 +1166,7 @@
  },
  "setup.w_back_on": "Devuelto {d}",
  "setup.w_brought": "Trabajos traídos {d}",
- "setup.w_kept_not": "Los trabajos no se guardan en este navegador",
+ "setup.w_kept_not": "los trabajos no están en este navegador",
  "setup.w_grades": "Notas",
  "setup.w_insights": "Análisis",
  "setup.w_return": "Devolver",
@@ -1317,5 +1317,6 @@
   "one": "No se añadió 1 archivo: {names}",
   "other": "No se añadieron {n} archivos: {names}"
  },
- "setup.w_late_add": "Añadir trabajos entregados tarde…"
+ "setup.w_late_add": "Añadir trabajos entregados tarde…",
+ "setup.w_bring_back": "Volver a traer los trabajos"
 }

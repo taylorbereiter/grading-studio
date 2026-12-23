@@ -57,9 +57,14 @@ function standing(lib, kept, it) {
   if (!m) return { key: it.typed ? 'setup.s_typed' : 'setup.s_none', cls: '' };
   const s = stateOf(lib, kept, m), back = !!backOf(m), began = s.done || (!s.fm && m.partial);
   if (!s.of) return { key: 'setup.s_none', cls: '', m };
+  // scored, and the papers can't be opened from here: how far it got, and that they are elsewhere (src/app/screens.js "papers not kept"),
+  // not "Ready to return" beside a button to bring papers in
+  if (!back && s.done && !canOpen(m)) return { say: t(s.fm ? 'setup.w_fb' : 'setup.w_scored', { done: s.done, of: s.of }) + ' · ' + t('setup.w_kept_not'), cls: '', m, s };
   if (!s.left) return { key: back ? 'setup.s_returned' : 'setup.s_ready', cls: back ? 'ret' : 'ok', m, s };
   return { key: began ? (s.fm ? 'setup.s_feedback' : 'setup.s_scoring') : 'setup.s_started_not', cls: began ? 'on' : '', m, s };
 }
+// papers brought in before, and not in this browser now
+const bringSay = st => (st.s && st.s.of ? 'setup.w_bring_back' : 'setup.w_bring');
 // A row's details (the current app's card: keptSay, the early-returned chip and its Open): how many are scored, partial, missing or
 // excused, who got theirs early, when the papers came in and went back, and the way to each marking step.
 const day = ms => date(new Date(ms), { day: 'numeric', month: 'short' });
@@ -271,14 +276,14 @@ export default function ClassWork({ classId, sub }) {
                 : <button type="button" class="wname" onClick={e => { const b = e.currentTarget.closest('.wrow').querySelector('[data-bring-for]'); if (b) b.click(); }} data-wname={it.id}><b data-raw>{it.name}</b></button>}
               {it.typed && it.type !== 'xc' && <span class="tag" data-wtyped>{t('mark.cw_typed')}</span>}</span>{L && <L.AlsoIn lib={lib} it={it} />}
               <small class="mute">{[kindOf(lib, it.type), it.due && t('setup.w_due', { d: date(new Date(it.due + 'T12:00'), { day: 'numeric', month: 'short' }) }), tm && tm.A.asgTime(tm.E, it.id)].filter(Boolean).join(' · ')}</small></div>
-            <span class={'wst ' + st.cls}>{t(st.key)}{st.s && st.s.left ? ' · ' + t('home.left_of', { left: st.s.left, of: st.s.of }) : ''}
+            <span class={'wst ' + st.cls}>{st.say || t(st.key)}{!st.say && st.s && st.s.left ? ' · ' + t('home.left_of', { left: st.s.left, of: st.s.of }) : ''}
               {/* some got theirs early, one at a time */}
               {st.s && st.m.sent > 0 && st.m.sent < st.s.of && !backOf(st.m) && <span class="wearly" title={t('setup.w_early_tip')} data-wearly>{t('setup.w_early', { sent: st.m.sent, of: st.s.of })}</span>}</span>
             {open ? <span class="wopen"><a class="btn sm" href={href('mark', st.m.id)}>{t('setup.w_open')}</a>
               {/* a newer copy of the papers: her work comes over (mark/carry.js) */}
               <Menu label={t('setup.w_again')} trigger={b => <IconButton {...b} icon="dots" size="sm" label={t('setup.w_again')} disabled={busy === it.id} data-again-for={it.id} />}
                 items={[{ label: t('setup.w_late_add'), icon: 'plus', onSelect: () => lateFor(it) }, { label: t('setup.w_again_files'), icon: 'file', onSelect: () => pick(it, files) }, ...folderItem(it, t('setup.w_again_folder')), ...driveItem(it), { label: t('setup.w_scan'), icon: 'image', onSelect: () => pick(it, scan) }, ...driveScan(it), { label: t('setup.mr_menu'), icon: 'people', onSelect: () => matchFor(it) }, ...noPapers(it), edit(it), quiz(it), more(it), ...itemSteps(it, u), ...links(it), forget(it, st.m)]} /></span>
-              : <span class="wopen"><Menu label={t('setup.w_bring')} trigger={b => <Button {...b} size="sm" icon="upload" disabled={busy === it.id} data-bring-for={it.id}>{t('setup.w_bring')}</Button>}
+              : <span class="wopen"><Menu label={t(bringSay(st))} trigger={b => <Button {...b} size="sm" icon="upload" disabled={busy === it.id} data-bring-for={it.id}>{t(bringSay(st))}</Button>}
                 items={[{ label: t('setup.w_files'), icon: 'file', onSelect: () => pick(it, files) }, ...folderItem(it, t('setup.w_folder')), ...driveItem(it), { label: t('setup.w_scan'), icon: 'image', onSelect: () => pick(it, scan) }, ...driveScan(it), { label: t('setup.mr_menu'), icon: 'people', onSelect: () => matchFor(it) }, rubricIn(it), ...noPapers(it)]} />
               <Menu label={t('setup.u_item_more', { name: it.name })} trigger={b => <IconButton {...b} icon="dots" size="sm" label={t('setup.u_item_more', { name: it.name })} data-more-for={it.id} />} items={[edit(it), quiz(it), ...quizScan(it), more(it), ...itemSteps(it, u), ...links(it)]} /></span>}
             {shown.has(it.id) && <Details it={it} st={st} />}

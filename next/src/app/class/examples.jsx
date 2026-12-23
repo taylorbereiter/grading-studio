@@ -13,6 +13,7 @@ import { prefs } from '../../students/prefs.js';
 import { keepExample, dropExample } from '../../students/write.js';
 import { onSaved } from '../../shared/saved.js';
 import { exampleWork } from '../openwork.js';
+import { nowNamed } from '../../students/now-named.js';
 import './lines.js';
 
 const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
@@ -100,8 +101,8 @@ export default function Examples({ view: start, work }) {
 
 // Whose work it is, as a link to the student's card when the class and the name are still here (src/watch.js wlHere).
 function WhoLink({ c, n }) {
-  const cl = ((library.json(null) || {}).classes || []).find(k => String(k.id) === String(c)), i = cl ? cl.names.indexOf(n) : -1;
-  return i >= 0 ? <a class="link" href={href('class', cl.id, 'people', i + 1)} data-exwhoc data-raw>{n}</a> : <span data-raw>{n}</span>;
+  const cl = ((library.json(null) || {}).classes || []).find(k => String(k.id) === String(c)), i = cl ? cl.names.indexOf(nowNamed(cl, n)) : -1;
+  return i >= 0 ? <a class="link" href={href('class', cl.id, 'people', i + 1)} data-exwhoc data-raw>{cl.names[i]}</a> : <span data-raw>{n}</span>;
 }
 // Copy picture (exCopy): the first picture as a PNG; the first time, what a picture pasted into a lesson does.
 const canCopy = () => !!(navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem !== 'undefined');
@@ -273,10 +274,10 @@ async function sheet(list, name) {
 // Whose work the strong examples are, class by class (src/watch.js wlWhoHtml): who the teacher goes to most, and who has none yet.
 function Whose({ live, watch, cname }) {
   const lib = library.json(null) || {}, by = new Map();
-  for (const r of live) if (r.who && r.who.c) { const k = String(r.who.c); if (!by.has(k)) by.set(k, new Map()); const m = by.get(k); m.set(r.who.n, (m.get(r.who.n) || 0) + 1); }
+  for (const r of live) if (r.who && r.who.c) { const k = String(r.who.c); if (!by.has(k)) by.set(k, new Map()); const m = by.get(k), n = nowNamed((lib.classes || []).find(c => String(c.id) === k), r.who.n); m.set(n, (m.get(n) || 0) + 1); }
   const cls = (lib.classes || []).filter(c => by.has(String(c.id)) || watch.some(r => r.who && String(r.who.c) === String(c.id)));
   if (!cls.length) return <EmptyState icon="people" title={t('class.ex_who_none')} text={t('class.ex_who_none_say')} />;
-  return <div class="exwhoall" data-exwho>{cls.map(c => { const m = by.get(String(c.id)) || new Map(), rows = c.names.map(n => ({ n, k: m.get(n) || 0, w: watch.filter(r => r.who && String(r.who.c) === String(c.id) && r.who.n === n).length })).sort((a, b) => b.k - a.k || natural(a.n, b.n));
+  return <div class="exwhoall" data-exwho>{cls.map(c => { const m = by.get(String(c.id)) || new Map(), rows = c.names.map(n => ({ n, k: m.get(n) || 0, w: watch.filter(r => r.who && String(r.who.c) === String(c.id) && nowNamed(c, r.who.n) === n).length })).sort((a, b) => b.k - a.k || natural(a.n, b.n));
     const none = rows.filter(x => !x.k).length;
     return <section class="exgroup"><h3 data-raw>{c.name}</h3><p class="mute small">{t('class.ex_who_none_n', { n: none, of: c.names.length })}</p>
       <table class="cp-tab exwhot"><thead><tr><th>{t('class.student')}</th><th class="num">{t('class.ex_strong')}</th><th class="num">{t('class.ex_watchlist')}</th></tr></thead>

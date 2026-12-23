@@ -790,7 +790,7 @@ test('B-903: the Assignments tab she lands on shows the counts filled in at load
   await p.goto(srv.url + 'blank'); await p.goto(srv.url + 'next/#/class/c1/work');
   await p.waitForSelector(`[data-item="${it.id}"]`, { timeout: 60000 });
   await p.waitForFunction((id, now) => document.querySelector(`[data-item="${id}"]`).textContent === now, { timeout: 10000 }, it.id, now);
-  assert.match(now, /4 of 6 left/);
+  assert.match(now, /2 of 6 feedback complete · papers not in this browser/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

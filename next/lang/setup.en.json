@@ -1167,7 +1167,7 @@
  },
  "setup.w_back_on": "Returned {d}",
  "setup.w_brought": "Papers brought in {d}",
- "setup.w_kept_not": "The papers aren’t kept in this browser",
+ "setup.w_kept_not": "papers not in this browser",
  "setup.w_grades": "Grades",
  "setup.w_insights": "Insights",
  "setup.w_return": "Return",
@@ -1318,5 +1318,6 @@
   "one": "1 file wasn’t added: {names}",
   "other": "{n} files weren’t added: {names}"
  },
- "setup.w_late_add": "Add late papers…"
+ "setup.w_late_add": "Add late papers…",
+ "setup.w_bring_back": "Bring the papers back"
 }

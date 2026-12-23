@@ -1160,7 +1160,7 @@
  },
  "setup.w_back_on": "Zurückgegeben am {d}",
  "setup.w_brought": "Arbeiten übernommen am {d}",
- "setup.w_kept_not": "Die Arbeiten werden nicht in diesem Browser gespeichert",
+ "setup.w_kept_not": "Arbeiten nicht in diesem Browser",
  "setup.w_grades": "Noten",
  "setup.w_insights": "Auswertung",
  "setup.w_return": "Zurückgeben",
@@ -1311,5 +1311,6 @@
   "one": "1 Datei wurde nicht hinzugefügt: {names}",
   "other": "{n} Dateien wurden nicht hinzugefügt: {names}"
  },
- "setup.w_late_add": "Verspätete Arbeiten hinzufügen…"
+ "setup.w_late_add": "Verspätete Arbeiten hinzufügen…",
+ "setup.w_bring_back": "Arbeiten wieder hinzufügen"
 }

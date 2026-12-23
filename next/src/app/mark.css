@@ -384,7 +384,6 @@ dialog.dlg:has(.mk-cc) footer .cc-hint{font-size:var(--t2);max-width:46%}
 .classwork .wst.on{color:var(--acc-ink)}
 .classwork .wst.ok{color:var(--ok)}
 .classwork .hint{margin:0;font-size:var(--t2)}
-@media (max-width:700px){.classwork .wrow{grid-template-columns:minmax(0,1fr) auto}.classwork .wst{grid-column:1}}
 /* a Word paper (src/app.html .docx, .dpage, .wnote): the page stays white paper in every theme, as a PDF page does */
 .mk-paper .wordwrap{margin:0 auto 14px}
 .docx .fhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:1040px;margin:0 auto 8px}
@@ -462,11 +461,14 @@ dialog.dlg:has(.mk-cc) footer .cc-hint{font-size:var(--t2);max-width:46%}
 .mk-pttext{width:100%;box-sizing:border-box;height:220px;margin:10px 0 0}
 .carrytag{font-size:var(--t1);font-weight:600;color:var(--warn);background:var(--warn-soft);border-radius:var(--rf);padding:2px 8px}.mk-carry ul{margin:0;padding-left:18px}.mk-carry li{overflow-wrap:anywhere}.mk-carry h3{font-size:var(--t2);margin:12px 0 2px}.mk-row .bang{color:var(--warn);font-weight:700;margin-left:4px}
 .classwork .wopen{display:inline-flex;gap:4px;align-items:center}
-.classwork .wnm{display:flex;align-items:center;gap:4px;margin-left:-6px}
+.classwork .wnm{display:flex;align-items:center;gap:4px;margin-left:-6px}.classwork .wnm .btn.icon{flex:none}
 .classwork .wn small{margin-left:26px}
 .classwork .wearly{margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--acc-soft);color:var(--acc-ink)}
 .classwork .wdet{grid-column:1/-1;display:grid;gap:8px;padding:4px 0 2px 26px}
 .classwork .wdet p{margin:0}
+/* a narrow row: the name across it with the row's own menu at its end, then where the papers stand and the one button */
+@media (max-width:700px){.classwork .wrow{grid-template-columns:minmax(0,1fr) auto auto;gap:6px 0}.classwork .wn{grid-area:1/1/2/3}.classwork .wst{grid-area:2/1;white-space:normal}
+  .classwork .wopen{display:contents}.classwork .wopen>:first-child{grid-area:2/2/3/4;justify-self:end}.classwork .wopen>:last-child{grid-area:1/3;align-self:start}}
 .classwork .wbar{display:block;height:6px;max-width:320px;border-radius:3px;background:var(--line);overflow:hidden}
 .classwork .wbar i{display:block;height:100%;background:var(--acc)}
 .classwork .wgo{display:flex;flex-wrap:wrap;gap:6px}
@@ -1175,7 +1177,7 @@ dialog.dlg.mk-qr{width:min(880px,calc(100vw - 32px))}
 .mk-pv .pv-drv{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .classwork .wname{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:none;cursor:pointer;text-align:left}
 .classwork .wname:hover b{text-decoration:underline}
-.classwork .wnm .tag{margin-left:6px;font-size:10.5px;color:var(--mute);background:var(--g100);border-radius:var(--rf);padding:1px 6px}
+.classwork .wnm .tag{white-space:nowrap;margin-left:6px;font-size:10.5px;color:var(--mute);background:var(--g100);border-radius:var(--rf);padding:1px 6px}
 /* the zoom's percent goes back to 100%; the highlight's widths; the highlight colours in the right-click menu; a score pointed at */
 .mk-z0{border:0;background:none;color:inherit;font:inherit;min-width:44px;padding:4px 6px;border-radius:var(--r2);cursor:pointer}
 .mk-z0:hover{background:var(--acc-soft)}
@@ -1430,6 +1432,10 @@ html.still .pdflk-play{animation:none}
   .markscreen.nor .mk-body{grid-template-rows:minmax(0,1fr)}
   .mk-top .tabs .tab{padding:0 7px;font-size:var(--t2)}
   .mk-acts{max-width:54%}
+  /* a quiz has Quick mark here too: its picture alone, and Setup's word alone, so both stay on the screen */
+  .mk-acts:has([data-quicktop]){max-width:58%}
+  .mk-acts [data-quicktop]{font-size:0;gap:0;padding-inline:9px}
+  .mk-acts [data-quicktop]~[data-setupopen] svg,.mk-acts [data-quicktop]~* [data-setupopen] svg{display:none}
   .mk-prog [data-fulltop]{display:none}
   .mk-side{border-top:1px solid var(--line);border-left:none}
   .mk-side .foot{padding-block:4px}

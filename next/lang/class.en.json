@@ -136,7 +136,7 @@
  "class.new_term": "Term {n}",
  "class.new_unit_1": "Unit 1 (new)",
  "class.new_unit_typed": "A new unit: Typed in",
- "class.not_a_score": "That isn’t a score, so the cell was left as it was.",
+ "class.not_a_score": "That isn’t a score, so nothing changed. Type 18, 18+2, m for missing, e for excused or l for late.",
  "class.out_of_l": "Out of",
  "class.over": "Let a grade go over 100%",
  "class.paste_bad": {
@@ -150,7 +150,6 @@
   "one": "One score pasted.",
   "other": "{n} scores pasted."
  },
- "class.pasted_check": "Pasted. Check them below.",
  "class.pct_grade": "Percent of the grade",
  "class.percent": "Percent",
  "class.points": "points",
@@ -545,7 +544,6 @@
  "class.ph_no_scores": "no scores yet",
  "class.ph_out_of": "Out of how many points? Leave it empty to type percents.",
  "class.ph_go": "Start",
- "class.ph_max": "Out of {n}",
  "class.ph_done": "{n} of {of} done",
  "class.ph_tap_fb": "Tap a student when their feedback is complete",
  "class.ph_saved": "Saved as you type",
@@ -1484,5 +1482,41 @@
  "class.ph_notkept": "The papers for this one aren’t kept in this browser. Open them on your computer.",
  "class.ph_elsewhere": "{name} opens on your computer.",
  "class.ph_page": "Page {n}",
- "class.ph_cant": "This paper couldn’t be shown."
+ "class.ph_cant": "This paper couldn’t be shown.",
+ "class.rn_q": "Is {now} the same student as {was}?",
+ "class.rn_say": "If so, everything kept for {was} (scores, notes, attendance, seat) moves to the new name.",
+ "class.rn_same": "Same student",
+ "class.rn_diff": "A different student",
+ "class.roster_saved": "Roster saved.",
+ "class.roster_read": {
+  "one": "Read {n} student. Student IDs: {ids}. Emails: {mails}.",
+  "other": "Read {n} students. Student IDs: {ids}. Emails: {mails}."
+ },
+ "class.no_names": "No names were found in that file, so the list was left as it was.",
+ "class.paste_read": "Read {n} of {total}.",
+ "class.paste_none": "No score read for {names}, so nothing changed for them.",
+ "class.paste_count": "{n} scores for {total} students. Check the last few.",
+ "class.close_q": {
+  "one": "Keep the {n} score you typed?",
+  "other": "Keep the {n} scores you typed?"
+ },
+ "class.keep_typing": "Keep typing",
+ "class.throw_away": "Throw away",
+ "class.over_max": "{name} has {n} out of {max}.",
+ "class.make_pct": "Make it {n}%",
+ "class.rounded": "Rounded to {n}. Scores go in half points.",
+ "class.rounded_n": {
+  "one": "{n} score was rounded to the nearest half point.",
+  "other": "{n} scores were rounded to the nearest half point."
+ },
+ "class.fm_kept": "Formative work is feedback only. The scores are kept, but don’t count.",
+ "class.outside_n": {
+  "one": "“{name}” isn’t in any term, so it doesn’t count yet.",
+  "other": "{n} assignments aren’t in any term, so they don’t count yet."
+ },
+ "class.count_in_term": "Count in {term}",
+ "class.from_paper": "This score comes from the marked paper.",
+ "class.open_papers": "Open the papers",
+ "class.move_say": "Their scores stay with {name}, and come back if you move them back.",
+ "class.move_bring": "Bring their typed scores for assignments both classes have"
 }

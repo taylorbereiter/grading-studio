@@ -1167,7 +1167,7 @@
  },
  "setup.w_back_on": "{d} 已发回",
  "setup.w_brought": "{d} 导入的作业",
- "setup.w_kept_not": "作业没有保存在这个浏览器中",
+ "setup.w_kept_not": "作业不在这个浏览器中",
  "setup.w_grades": "成绩",
  "setup.w_insights": "分析",
  "setup.w_return": "发回",
@@ -1318,5 +1318,6 @@
   "one": "{n} 个文件没有添加：{names}",
   "other": "{n} 个文件没有添加：{names}"
  },
- "setup.w_late_add": "添加迟交的作业…"
+ "setup.w_late_add": "添加迟交的作业…",
+ "setup.w_bring_back": "重新导入作业"
 }

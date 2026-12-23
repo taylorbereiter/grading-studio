@@ -252,7 +252,7 @@ test('Edit lesson beside Present opens the editor and reads Done there; E does t
 
 test('a lesson just made from a class page or the calendar opens in the editor, its empty slide saying what to click; one with slides opens on the Lesson view', async () => {
   const p = await fresh(1366);
-  await K.open(p, 'class/c1');
+  await K.open(p, 'class/c1/course');
   await p.click('main [data-plan="A1|2026-11-02"]');
   await p.waitForFunction(() => /^#\/lesson\/(?!L\d\/)[^/]+\/edit\/A1\/2026-11-02$/.test(location.hash), { timeout: 10000 });
   await p.waitForSelector(ON + ' .ls-ed[data-k="title"][role="button"]', { timeout: 10000 });

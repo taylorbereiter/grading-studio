@@ -136,7 +136,7 @@
  "class.new_term": "第 {n} 学期",
  "class.new_unit_1": "单元 1（添加）",
  "class.new_unit_typed": "新单元：手动输入",
- "class.not_a_score": "这不是分数，所以单元格保持不变。",
+ "class.not_a_score": "这不是分数，所以没有更改。请输入 18、18+2、m（缺交）、e（免交）或 l（迟交）。",
  "class.out_of_l": "满分",
  "class.over": "允许成绩超过 100%",
  "class.paste_bad": {
@@ -150,7 +150,6 @@
   "one": "已粘贴一个分数。",
   "other": "已粘贴 {n} 个分数。"
  },
- "class.pasted_check": "已粘贴。请在下方检查。",
  "class.pct_grade": "占成绩的百分比",
  "class.percent": "百分比",
  "class.points": "分",
@@ -543,7 +542,6 @@
  "class.ph_no_scores": "还没有分数",
  "class.ph_out_of": "满分多少分？留空则输入百分比。",
  "class.ph_go": "开始",
- "class.ph_max": "满分 {n}",
  "class.ph_done": "已完成 {n}/{of}",
  "class.ph_tap_fb": "学生的反馈完成后，点一下该学生",
  "class.ph_saved": "输入时自动保存",
@@ -1482,5 +1480,41 @@
  "class.ph_notkept": "这份作业的文件没有保存在这个浏览器里。请在电脑上打开。",
  "class.ph_elsewhere": "{name} 请在电脑上打开。",
  "class.ph_page": "第 {n} 页",
- "class.ph_cant": "无法显示这份作业。"
+ "class.ph_cant": "无法显示这份作业。",
+ "class.rn_q": "{now} 和 {was} 是同一名学生吗？",
+ "class.rn_say": "如果是，{was} 的所有记录（分数、备注、出勤、座位）都会移到新名字下。",
+ "class.rn_same": "同一名学生",
+ "class.rn_diff": "不同的学生",
+ "class.roster_saved": "名单已保存。",
+ "class.roster_read": {
+  "one": "已读取 {n} 名学生。学号：{ids}。邮箱：{mails}。",
+  "other": "已读取 {n} 名学生。学号：{ids}。邮箱：{mails}。"
+ },
+ "class.no_names": "文件中找不到名字，所以名单保持不变。",
+ "class.paste_read": "已读取 {n}/{total}。",
+ "class.paste_none": "读不到 {names} 的分数，所以他们的分数没有变动。",
+ "class.paste_count": "{n} 个分数，{total} 名学生。请检查最后几个。",
+ "class.close_q": {
+  "one": "要保留你输入的 {n} 个分数吗？",
+  "other": "要保留你输入的 {n} 个分数吗？"
+ },
+ "class.keep_typing": "继续输入",
+ "class.throw_away": "丢弃",
+ "class.over_max": "{name} 得了 {n} 分，满分是 {max}。",
+ "class.make_pct": "改为 {n}%",
+ "class.rounded": "已取整为 {n}。分数以半分为单位。",
+ "class.rounded_n": {
+  "one": "{n} 个分数已取整到最接近的半分。",
+  "other": "{n} 个分数已取整到最接近的半分。"
+ },
+ "class.fm_kept": "形成性作业只给反馈。分数会保留，但不计入成绩。",
+ "class.outside_n": {
+  "one": "“{name}”不在任何学期内，所以还不计分。",
+  "other": "{n} 份作业不在任何学期内，所以还不计分。"
+ },
+ "class.count_in_term": "计入{term}",
+ "class.from_paper": "这个分数来自已评分的作业。",
+ "class.open_papers": "打开作业",
+ "class.move_say": "分数会留在 {name}，移回来时就会恢复。",
+ "class.move_bring": "带上两个班级共有作业中手动输入的分数"
 }

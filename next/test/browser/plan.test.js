@@ -47,7 +47,7 @@ const open = async (p, hash, keys) => {
   await new Promise(r => setTimeout(r, 300));
 };
 const lessonInDb = (p, id) => p.evaluate(id => new Promise((res, rej) => { const r = indexedDB.open('gs-lessons'); r.onsuccess = () => { const q = r.result.transaction('lessons').objectStore('lessons').get(id); q.onsuccess = () => { r.result.close(); res(q.result || null); }; q.onerror = () => rej(q.error); }; r.onerror = () => rej(r.error); }), id);
-const SCREENS = ['calendar/class', 'calendar/time', 'calendar/month', 'calendar/semester', 'class/c1', 'lesson/L2', 'lesson/L2/slides', 'lesson/L2/edit', 'library', 'library/past', 'library/units', 'library/rubrics'];
+const SCREENS = ['calendar/class', 'calendar/time', 'calendar/month', 'calendar/semester', 'class/c1/course', 'lesson/L2', 'lesson/L2/slides', 'lesson/L2/edit', 'library', 'library/past', 'library/units', 'library/rubrics'];
 
 test('the planning screens show the made-up week: lessons in their classes, the units, and today', async () => {
   const p = await fresh();
@@ -57,7 +57,7 @@ test('the planning screens show the made-up week: lessons in their classes, the 
   assert.ok(await p.$('main [data-plan="A2|2026-10-28"]'), 'an empty period offers to plan a lesson');
   await open(p, 'calendar/month');
   assert.ok((await p.$eval('main', m => m.textContent)).includes('Unit 2: Poetry'), 'the month shows the unit under way');
-  await open(p, 'class/c1');
+  await open(p, 'class/c1/course');
   const line = await p.$eval('main', m => m.textContent);
   assert.ok(line.includes('Unit 2: Poetry') && line.includes('Reading a poem aloud'), 'the Course line shows this unit and its lessons');
   await open(p, 'lesson/L2');
@@ -67,7 +67,7 @@ test('the planning screens show the made-up week: lessons in their classes, the 
 
 test('a lesson planned in the new app is one the current Planner opens as its own, with the same slides and classes', async () => {
   const p = await fresh();
-  await open(p, 'class/c1');
+  await open(p, 'class/c1/course');
   await p.click('main [data-plan="A1|2026-11-02"]');
   // a lesson just made opens in the editor, as the class pressed (it goes to the section beside it too; it opened on the Lesson view before the Edit lesson change)
   await p.waitForFunction(() => /^#\/lesson\/(?!L\d\/)[^/]+\/edit\/A1\/2026-11-02$/.test(location.hash), { timeout: 10000 });
@@ -482,7 +482,7 @@ test('a lesson’s materials and links, its versions, and deleting it with undo,
 
 test('Course line: a unit renamed with its weeks pasted, a new unit made and then deleted, kept as the current Planner keeps units', async () => {
   const p = await fresh();
-  await open(p, 'class/c1');
+  await open(p, 'class/c1/course');
   const units = () => p.evaluate(() => new Promise(res => { const r = indexedDB.open('gs-lessons'); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get('units'); q.onsuccess = () => { r.result.close(); res(q.result); }; }; }));
   const sheetReady = async sel => { await p.waitForSelector(sel); await p.waitForFunction(() => document.activeElement && document.activeElement.closest('.sheet')); await new Promise(r => setTimeout(r, 200)); };
   await p.click('main [data-focus="edit-unit"]');
@@ -560,7 +560,7 @@ test('a lesson on no class or day shows beside the Course line and goes on the c
   const id = await p.evaluate(() => location.hash.split('/')[2]);
   for (let k = 0; k < 30 && !(await lessonInDb(p, id)); k++) await new Promise(r => setTimeout(r, 150));
   assert.deepEqual((await lessonInDb(p, id)).slots, []);
-  await open(p, 'class/c1');
+  await open(p, 'class/c1/course');
   assert.ok((await p.$$eval('main .loose a', a => a.map(x => x.getAttribute('href')))).includes('#/lesson/' + id), 'listed as not on the calendar');
   await open(p, 'lesson/' + id);
   await p.waitForSelector('main [data-focus="add-slot"]'); await p.click('main [data-focus="add-slot"]');

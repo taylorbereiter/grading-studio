@@ -1167,7 +1167,7 @@
  },
  "setup.w_back_on": "{d} に返却済み",
  "setup.w_brought": "{d} に取り込んだ提出物",
- "setup.w_kept_not": "提出物はこのブラウザーに保存されていません",
+ "setup.w_kept_not": "提出物はこのブラウザーにありません",
  "setup.w_grades": "成績",
  "setup.w_insights": "分析",
  "setup.w_return": "返却",
@@ -1318,5 +1318,6 @@
   "one": "{n}件のファイルは追加されませんでした: {names}",
   "other": "{n}件のファイルは追加されませんでした: {names}"
  },
- "setup.w_late_add": "遅れて出た提出物を追加…"
+ "setup.w_late_add": "遅れて出た提出物を追加…",
+ "setup.w_bring_back": "提出物をもう一度取り込む"
 }

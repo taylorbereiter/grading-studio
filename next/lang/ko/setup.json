@@ -1167,7 +1167,7 @@
  },
  "setup.w_back_on": "{d}에 돌려줌",
  "setup.w_brought": "{d}에 가져온 제출물",
- "setup.w_kept_not": "제출물이 이 브라우저에 저장되어 있지 않아요",
+ "setup.w_kept_not": "제출물이 이 브라우저에 없어요",
  "setup.w_grades": "성적",
  "setup.w_insights": "분석",
  "setup.w_return": "돌려주기",
@@ -1318,5 +1318,6 @@
   "one": "파일 {n}개는 추가하지 않았어요: {names}",
   "other": "파일 {n}개는 추가하지 않았어요: {names}"
  },
- "setup.w_late_add": "늦게 낸 제출물 추가…"
+ "setup.w_late_add": "늦게 낸 제출물 추가…",
+ "setup.w_bring_back": "제출물 다시 가져오기"
 }

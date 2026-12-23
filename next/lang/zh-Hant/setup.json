@@ -1167,7 +1167,7 @@
  },
  "setup.w_back_on": "{d} 已發還",
  "setup.w_brought": "{d} 匯入的作業",
- "setup.w_kept_not": "作業沒有存在這個瀏覽器中",
+ "setup.w_kept_not": "作業不在這個瀏覽器中",
  "setup.w_grades": "成績",
  "setup.w_insights": "分析",
  "setup.w_return": "發還",
@@ -1318,5 +1318,6 @@
   "one": "{n} 個檔案沒有加入：{names}",
   "other": "{n} 個檔案沒有加入：{names}"
  },
- "setup.w_late_add": "加入遲交的作業…"
+ "setup.w_late_add": "加入遲交的作業…",
+ "setup.w_bring_back": "重新匯入作業"
 }

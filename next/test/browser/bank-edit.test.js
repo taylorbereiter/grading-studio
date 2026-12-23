@@ -112,7 +112,7 @@ test('the bank: a new rubric (rows, 0 to 6, what a score means, steps of 5, a un
   await p.waitForSelector('.toast button'); await undoToast(p);
   assert.ok(await until(async () => byName(await bank(p), 'School percent scale')), 'Undo brings it back');
   // the unit's own section on the Course line shows what is saved for it
-  await open(p, 'class/c1');
+  await open(p, 'class/c1/course');
   await p.waitForSelector('.ubank', { timeout: 8000 });
   assert.match(await p.$eval('.ubank', e => e.textContent), /Book cover/);
   assert.deepEqual(p.errors, []); await p.ctx.close();

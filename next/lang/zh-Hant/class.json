@@ -136,7 +136,7 @@
  "class.new_term": "第 {n} 學期",
  "class.new_unit_1": "單元 1（新增）",
  "class.new_unit_typed": "新單元：手動輸入",
- "class.not_a_score": "這不是分數，所以儲存格保持原樣。",
+ "class.not_a_score": "這不是分數，所以沒有變更。請輸入 18、18+2、m（缺交）、e（免交）或 l（遲交）。",
  "class.out_of_l": "滿分",
  "class.over": "允許成績超過 100%",
  "class.paste_bad": {
@@ -150,7 +150,6 @@
   "one": "已貼上一個分數。",
   "other": "已貼上 {n} 個分數。"
  },
- "class.pasted_check": "已貼上。請在下方檢查。",
  "class.pct_grade": "占成績的百分比",
  "class.percent": "百分比",
  "class.points": "分",
@@ -543,7 +542,6 @@
  "class.ph_no_scores": "還沒有分數",
  "class.ph_out_of": "滿分幾分？留空則輸入百分比。",
  "class.ph_go": "開始",
- "class.ph_max": "滿分 {n}",
  "class.ph_done": "已完成 {n}/{of}",
  "class.ph_tap_fb": "學生的回饋完成後，點一下學生",
  "class.ph_saved": "輸入時自動儲存",
@@ -1482,5 +1480,41 @@
  "class.ph_notkept": "這份作業的檔案沒有儲存在這個瀏覽器裡。請在電腦上開啟。",
  "class.ph_elsewhere": "{name} 請在電腦上開啟。",
  "class.ph_page": "第 {n} 頁",
- "class.ph_cant": "無法顯示這份作業。"
+ "class.ph_cant": "無法顯示這份作業。",
+ "class.rn_q": "{now} 和 {was} 是同一位學生嗎？",
+ "class.rn_say": "如果是，{was} 的所有紀錄（分數、備註、出席、座位）都會移到新名字下。",
+ "class.rn_same": "同一位學生",
+ "class.rn_diff": "不同的學生",
+ "class.roster_saved": "名單已儲存。",
+ "class.roster_read": {
+  "one": "已讀取 {n} 位學生。學號：{ids}。電子郵件：{mails}。",
+  "other": "已讀取 {n} 位學生。學號：{ids}。電子郵件：{mails}。"
+ },
+ "class.no_names": "檔案中找不到名字，所以名單保持原樣。",
+ "class.paste_read": "已讀取 {n}/{total}。",
+ "class.paste_none": "讀不到 {names} 的分數，所以他們的分數沒有變動。",
+ "class.paste_count": "{n} 個分數，{total} 位學生。請檢查最後幾個。",
+ "class.close_q": {
+  "one": "要保留你輸入的 {n} 個分數嗎？",
+  "other": "要保留你輸入的 {n} 個分數嗎？"
+ },
+ "class.keep_typing": "繼續輸入",
+ "class.throw_away": "捨棄",
+ "class.over_max": "{name} 得到 {n} 分，滿分是 {max}。",
+ "class.make_pct": "改為 {n}%",
+ "class.rounded": "已取整為 {n}。分數以半分為單位。",
+ "class.rounded_n": {
+  "one": "{n} 個分數已取整到最接近的半分。",
+  "other": "{n} 個分數已取整到最接近的半分。"
+ },
+ "class.fm_kept": "形成性作業只給回饋。分數會保留，但不計入成績。",
+ "class.outside_n": {
+  "one": "「{name}」不在任何學期內，所以還不計分。",
+  "other": "{n} 份作業不在任何學期內，所以還不計分。"
+ },
+ "class.count_in_term": "計入{term}",
+ "class.from_paper": "這個分數來自已評分的作業。",
+ "class.open_papers": "開啟作業",
+ "class.move_say": "分數會留在 {name}，移回來時就會恢復。",
+ "class.move_bring": "帶上兩個班級共有作業中手動輸入的分數"
 }

@@ -136,7 +136,7 @@
  "class.new_term": "Período {n}",
  "class.new_unit_1": "Unidade 1 (nova)",
  "class.new_unit_typed": "Uma unidade nova: Notas digitadas",
- "class.not_a_score": "Isso não é uma nota, então a célula ficou como estava.",
+ "class.not_a_score": "Isso não é uma nota, então nada mudou. Digite 18, 18+2, m (não entregue), e (dispensado) ou l (atrasado).",
  "class.out_of_l": "De",
  "class.over": "Permitir nota acima de 100%",
  "class.paste_bad": {
@@ -150,7 +150,6 @@
   "one": "{n} nota colada.",
   "other": "{n} notas coladas."
  },
- "class.pasted_check": "Colado. Confira abaixo.",
  "class.pct_grade": "Porcentagem da nota",
  "class.percent": "Porcentagem",
  "class.points": "pontos",
@@ -544,7 +543,6 @@
  "class.ph_no_scores": "ainda sem notas",
  "class.ph_out_of": "De quantos pontos? Deixe vazio para digitar porcentagens.",
  "class.ph_go": "Começar",
- "class.ph_max": "De {n}",
  "class.ph_done": "{n} de {of} feitos",
  "class.ph_tap_fb": "Toque em um aluno quando os comentários dele estiverem completos",
  "class.ph_saved": "Salvo enquanto você digita",
@@ -1481,5 +1479,41 @@
  "class.ph_notkept": "Os trabalhos desta tarefa não estão guardados neste navegador. Abra-os no seu computador.",
  "class.ph_elsewhere": "{name} abre no seu computador.",
  "class.ph_page": "Página {n}",
- "class.ph_cant": "Não foi possível mostrar este trabalho."
+ "class.ph_cant": "Não foi possível mostrar este trabalho.",
+ "class.rn_q": "{now} é a mesma pessoa que {was}?",
+ "class.rn_say": "Se for, tudo o que está guardado de {was} (notas, observações, presença, lugar) passa para o novo nome.",
+ "class.rn_same": "É a mesma",
+ "class.rn_diff": "É outra pessoa",
+ "class.roster_saved": "Lista salva.",
+ "class.roster_read": {
+  "one": "{n} aluno lido. IDs: {ids}. E-mails: {mails}.",
+  "other": "{n} alunos lidos. IDs: {ids}. E-mails: {mails}."
+ },
+ "class.no_names": "Nenhum nome foi encontrado nesse arquivo, então a lista ficou como estava.",
+ "class.paste_read": "Lidos {n} de {total}.",
+ "class.paste_none": "Nenhuma nota lida para {names}, então nada mudou para eles.",
+ "class.paste_count": "{n} notas para {total} alunos. Confira as últimas.",
+ "class.close_q": {
+  "one": "Manter {n} nota que você digitou?",
+  "other": "Manter as {n} notas que você digitou?"
+ },
+ "class.keep_typing": "Continuar digitando",
+ "class.throw_away": "Descartar",
+ "class.over_max": "{name} tem {n} de {max}.",
+ "class.make_pct": "Mudar para {n}%",
+ "class.rounded": "Arredondado para {n}. As notas vão de meio em meio ponto.",
+ "class.rounded_n": {
+  "one": "{n} nota foi arredondada para o meio ponto mais próximo.",
+  "other": "{n} notas foram arredondadas para o meio ponto mais próximo."
+ },
+ "class.fm_kept": "Trabalho formativo é só para comentários. As notas são mantidas, mas não contam.",
+ "class.outside_n": {
+  "one": "“{name}” não está em nenhum período, então ainda não conta.",
+  "other": "{n} atividades não estão em nenhum período, então ainda não contam."
+ },
+ "class.count_in_term": "Contar em {term}",
+ "class.from_paper": "Esta nota vem do trabalho corrigido.",
+ "class.open_papers": "Abrir os trabalhos",
+ "class.move_say": "As notas ficam em {name} e voltam se você mover o aluno de volta.",
+ "class.move_bring": "Levar as notas digitadas das atividades que as duas turmas têm"
 }

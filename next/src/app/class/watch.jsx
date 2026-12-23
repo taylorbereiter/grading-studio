@@ -11,9 +11,10 @@ import { saveWatchCodes } from '../../students/write.js';
 import { copyText } from '../../services/clipboard.js';
 import { assistant } from '../../services/assistant.js';
 import { useExamples, exLabel, exTags, picUrl, Show, CoverDialog } from './examples.jsx';
+import { nowNamed } from '../../students/now-named.js';
 import './lines.js';
 
-const wlKey = (c, n) => c + '\n' + n;
+const wlKey = (c, n) => c + '\n' + nowNamed(classOf(c), n);
 const ABC = 'ACDEFGHJKMNPQRTUVWXY34679';
 const classOf = id => ((library.json(null) || {}).classes || []).find(c => String(c.id) === String(id));
 const day = v => date(new Date(v), { day: 'numeric', month: 'short', year: 'numeric' });
@@ -26,6 +27,8 @@ export function wlOf(all, cid, name) {
 function codesFor(list) {
   const key = { ...(watchCodes.json({}) || {}) }, used = new Set(Object.values(key)), out = new Map(); let added = false;
   for (const r of list) { if (!r.who) continue; const k = wlKey(r.who.c, r.who.n);
+    // a student whose name was corrected keeps the code they had, so a second file sent never shows them as someone new
+    if (!key[k]) { const had = ((((classOf(r.who.c) || {}).info || {})[k.split('\n')[1]] || {}).other || []).map(o => key[r.who.c + '\n' + o]).find(Boolean); if (had) { key[k] = had; added = true; } }
     if (!key[k]) { let c; do { c = 'S-' + Array.from(crypto.getRandomValues(new Uint8Array(4)), b => ABC[b % ABC.length]).join(''); } while (used.has(c)); used.add(c); key[k] = c; added = true; }
     out.set(k, key[k]); }
   if (added) saveWatchCodes(key);

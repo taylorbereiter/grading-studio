@@ -8,7 +8,7 @@ import { useState, useEffect } from 'preact/hooks';
 import { Button, IconButton, Dialog, TextInput, Menu, Switch, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { go, PARTS } from '../router.js';
-import { useBook, classBook, fullLibrary } from './data.js';
+import { useBook, classBook, fullLibrary, handoff } from './data.js';
 import { classIn, classLink, setClassLink, linkUrl, change } from '../../students/book.js';
 import { ME_OLD } from '../screens/settings-me.js';   // a library from before she was asked keeps the first teacher's words
 import './lines.js';
@@ -72,7 +72,7 @@ export function ClassSetup({ classId }) {
     { label: t('class.kt_menu'), icon: 'menu', onSelect: () => setBox({ k: 'tabs' }) },
     ...(all.length > 1 ? [{ sep: true }, { label: t('class.c_up'), icon: 'chu', disabled: at <= 0, onSelect: () => place(-1) }, { label: t('class.c_down'), icon: 'chd', disabled: at < 0 || at >= all.length - 1, onSelect: () => place(1) }] : []),
   ];
-  const C = box && box.C, k = box && box.k, shut = () => { setBox(null); if (k === 'imp' && ((classIn(fullLibrary(), classId) || {}).names || []).length) go('class', classId, 'grades'); };
+  const C = box && box.C, k = box && box.k, shut = got => { setBox(null); if (k === 'imp' && got && got.id) Object.assign(handoff, { added: got, cls: classId }); if (k === 'imp' && ((classIn(fullLibrary(), classId) || {}).names || []).length) go('class', classId, 'grades'); };
   return <>
     <Menu label={t('class.cs_title')} items={items} trigger={m => <Button {...m} size="sm" icon="settings" iconEnd="chd" data-class-setup>{t('class.cs_title')}</Button>} />
     {k === 'link' && <LinkDialog c={c} sys={sys} url="" onClose={() => setBox(null)} />}

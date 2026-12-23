@@ -136,7 +136,7 @@
  "class.new_term": "{n}학기",
  "class.new_unit_1": "단원 1 (새로 만들기)",
  "class.new_unit_typed": "새 단원: 직접 입력",
- "class.not_a_score": "점수가 아니어서 셀을 그대로 두었어요.",
+ "class.not_a_score": "점수가 아니어서 바꾸지 않았어요. 18, 18+2, m(미제출), e(면제), l(지각)처럼 입력하세요.",
  "class.out_of_l": "만점",
  "class.over": "성적이 100%를 넘을 수 있게 하기",
  "class.paste_bad": {
@@ -150,7 +150,6 @@
   "one": "점수 1개를 붙여 넣었어요.",
   "other": "점수 {n}개를 붙여 넣었어요."
  },
- "class.pasted_check": "붙여 넣었습니다. 아래에서 확인하세요.",
  "class.pct_grade": "성적에서 차지하는 비율",
  "class.percent": "백분율",
  "class.points": "점",
@@ -543,7 +542,6 @@
  "class.ph_no_scores": "아직 점수 없음",
  "class.ph_out_of": "몇 점 만점인가요? 비워 두면 백분율로 입력해요.",
  "class.ph_go": "시작",
- "class.ph_max": "{n}점 만점",
  "class.ph_done": "{of}명 중 {n}명 완료",
  "class.ph_tap_fb": "피드백을 마친 학생을 누르세요",
  "class.ph_saved": "입력하면 바로 저장돼요",
@@ -1482,5 +1480,41 @@
  "class.ph_notkept": "이 과제의 답안은 이 브라우저에 보관되어 있지 않습니다. 컴퓨터에서 여세요.",
  "class.ph_elsewhere": "{name}은(는) 컴퓨터에서 열립니다.",
  "class.ph_page": "{n}쪽",
- "class.ph_cant": "이 과제를 표시할 수 없습니다."
+ "class.ph_cant": "이 과제를 표시할 수 없습니다.",
+ "class.rn_q": "{now} 학생이 {was} 학생과 같은 학생인가요?",
+ "class.rn_say": "같다면 {was} 학생의 기록(점수, 메모, 출석, 좌석)이 모두 새 이름으로 옮겨져요.",
+ "class.rn_same": "같은 학생",
+ "class.rn_diff": "다른 학생",
+ "class.roster_saved": "명단을 저장했어요.",
+ "class.roster_read": {
+  "one": "학생 {n}명을 읽었어요. 학생 ID: {ids}. 이메일: {mails}.",
+  "other": "학생 {n}명을 읽었어요. 학생 ID: {ids}. 이메일: {mails}."
+ },
+ "class.no_names": "파일에서 이름을 찾지 못해 명단을 그대로 두었어요.",
+ "class.paste_read": "{total}개 중 {n}개를 읽었어요.",
+ "class.paste_none": "{names}의 점수는 읽지 못해 바꾸지 않았어요.",
+ "class.paste_count": "학생 {total}명에 점수가 {n}개예요. 마지막 몇 개를 확인하세요.",
+ "class.close_q": {
+  "one": "입력한 점수 {n}개를 남길까요?",
+  "other": "입력한 점수 {n}개를 남길까요?"
+ },
+ "class.keep_typing": "계속 입력",
+ "class.throw_away": "버리기",
+ "class.over_max": "{name}: {max}점 만점에 {n}점이에요.",
+ "class.make_pct": "{n}%로 바꾸기",
+ "class.rounded": "{n}(으)로 반올림했어요. 점수는 0.5점 단위예요.",
+ "class.rounded_n": {
+  "one": "점수 {n}개를 0.5점 단위로 반올림했어요.",
+  "other": "점수 {n}개를 0.5점 단위로 반올림했어요."
+ },
+ "class.fm_kept": "형성 평가는 피드백용이에요. 점수는 남지만 성적에는 들어가지 않아요.",
+ "class.outside_n": {
+  "one": "‘{name}’은(는) 어느 학기에도 없어 아직 성적에 반영되지 않습니다.",
+  "other": "과제 {n}개가 어느 학기에도 없어 아직 성적에 반영되지 않습니다."
+ },
+ "class.count_in_term": "{term}에 반영",
+ "class.from_paper": "이 점수는 채점한 제출물에서 온 거예요.",
+ "class.open_papers": "제출물 열기",
+ "class.move_say": "점수는 {name}에 남고, 다시 옮기면 돌아와요.",
+ "class.move_bring": "두 학급에 모두 있는 과제의 입력한 점수도 옮기기"
 }

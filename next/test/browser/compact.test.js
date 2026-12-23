@@ -327,7 +327,7 @@ test('Grades switches layout when idle and preserves an open score in both direc
   const p = await phone();
   try {
     await h.open(p, 'class/c1/grades');
-    const col = '[data-ph-col="i9"]';
+    const col = '[data-ph-col="i4"]';   // in the term now, as the list is
     await reach(p, col);
     await p.tap(col);
     await p.waitForSelector('[data-ph-in]');

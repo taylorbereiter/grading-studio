@@ -167,7 +167,7 @@ test('the week planned with the assistant: one self-contained message for the em
 
 test('a unit: a summative file added, the weeks filled from the assistant’s reply, and a unit made to fill from screenshots', async () => {
   const p = await fresh(); await clip(p);
-  await open(p, 'class/c1');
+  await open(p, 'class/c1/course');
   await p.waitForSelector('[data-focus="unit-add-file"]', { timeout: 8000 });
   const f = path.join(require('os').tmpdir(), 'Summative task ' + process.pid + '.txt'); fs.writeFileSync(f, 'Write a poem of your own.');
   const [fc] = await Promise.all([p.waitForFileChooser(), p.click('[data-focus="unit-add-file"]')]); await fc.accept([f]);

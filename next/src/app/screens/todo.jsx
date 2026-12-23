@@ -124,7 +124,7 @@ function autoSub(r, cls) {
   return cn;
 }
 const autoBtn = r => r.kind === 'mark' ? [r.began || r.fm ? 'todo.b_continue' : 'todo.b_start', href('mark', r.open)] : r.kind === 'back' ? ['todo.b_return', href('mark', r.open, 'return')]
-  : r.kind === 'plan' ? ['todo.b_plan', href('class', r.pid)] : ['todo.b_see_who', href('class', r.classId, 'todo')];
+  : r.kind === 'plan' ? ['todo.b_plan', href('class', r.pid, 'course')] : ['todo.b_see_who', href('class', r.classId, 'todo')];
 
 // Ticking: her line is done (or not after all); the app's line is hidden until the work changes.
 async function tick(r) {
@@ -253,7 +253,7 @@ function Pane({ ctx, r, close }) {
       <option value="">{t('todo.nothing')}</option>
       {items.length > 0 && <optgroup label={t('todo.assignments')}>{items.map(i => <option value={'a:' + i.id}>{i.name}</option>)}</optgroup>}
       {c.names.length > 0 && <optgroup label={t('todo.students')}>{c.names.map((n, i) => <option value={'s:' + i}>{n}</option>)}</optgroup>}</select>
-      {si >= 0 ? <a class="link" href={href('class', c.id, 'people', si + 1)}>{t('todo.open_their')}</a> : a ? <a class="link" href={href('class', c.id)}>{t('todo.open_class')}</a> : null}</div></div>}
+      {si >= 0 ? <a class="link" href={href('class', c.id, 'people', si + 1)}>{t('todo.open_their')}</a> : a ? <a class="link" href={href('class', c.id, 'work')}>{t('todo.open_class')}</a> : null}</div></div>}
     {<div class="tdf"><label class="tdlab" for="td-ppl">{t('todo.people')}</label><div class="tdv">
       {mine.map(p => <span class="chip" data-td-person={p.id}><Icon name="user" size="xs" />{raw(p.name)}
         {p.email && <a class="link" href={'mailto:' + encodeURIComponent(p.email).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(it.x)} title={t('todo.write_to', { email: p.email })}>{t('todo.email')}</a>}

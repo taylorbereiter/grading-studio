@@ -92,16 +92,27 @@ const classById = id => lib.classes.find(c => c.id === id);
 // src/app/screens.js
 const EMAIL_RX = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 // src/app/screens.js
-function parseRosterRows(text) {
-  const out = [];
+function parseRosterRows(text, was) {
+  const out = [], have = new Set(was || []), commas = [...have].some(n => /,/.test(n)), pick = (list, d) => list.find(n => have.has(n)) || d;
+  const turn = n => { const m = n.match(/^([^,]+),\s*([^,]+)$/); if (!m || /^(jr|sr|i{2,3}|iv)\.?$/i.test(m[2])) return n; const a = m[1].trim(), b = m[2].trim(), c = a + ', ' + b, f = b + ' ' + a; return pick([n, c, a + ' ' + b, f], commas ? c : f); };
+  let head = null, idAt = -1, wide = 0, notId = [];
   for (const line of text.split(/\r?\n/)) {
-    const all = line.split(/\t|,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c => c.replace(/^"|"$/g, '').trim()).filter(Boolean);
-    // a header row
-    if (all.some(c => /^(e-?mail( address)?|student id|student number|id)$/i.test(c))) continue;
-    const cells = all.filter(c => !/^\d[\d\s-]*$/.test(c) && !EMAIL_RX.test(c));
-    if (!cells.length || /^(name|student|students|first|last|first name|last name|student name)$/i.test(cells[0])) continue;
-    const id = all.find(c => /^\d[\d\s-]*$/.test(c)), email = all.find(c => EMAIL_RX.test(c));
-    out.push({ name: cells.slice(0, 2).join(cells.length > 1 && !/,/.test(cells[0]) ? ' ' : ', '), id: id ? id.replace(/\s+/g, '') : '', email: email || '' });
+    if (have.has(line.trim())) { out.push({ name: line.trim(), id: '', email: '' }); continue; }
+    const tab = /\t/.test(line), parts = line.split(tab ? /\t/ : /,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c => c.trim().replace(/^"|"$/g, '').trim()), all = parts.filter(Boolean);
+    const num = c => /^\d[\d\s-]*$/.test(c), cells = all.filter(c => !num(c) && !EMAIL_RX.test(c)), at = rx => parts.findIndex(c => rx.test(c));
+    // a header row; names are read by their headings (first and last in columns of their own, whichever comes first), and so is the ID
+    if (all.some(c => /^(e-?mail( address)?|student id|student number|id|(full |student )?name)$/i.test(c)) || (cells.length && /^((first|last|given|family)( name)?|surname|name|students?|student name)(\s*,\s*(first|last|given|family)( name)?)?$/i.test(cells[0]))) {
+      const f = at(/^(first|given)( name)?$/i), l = at(/^((last|family)( name)?|surname)$/i), n = at(/^((full |student )?name|students?)$/i);
+      head = f >= 0 && l >= 0 ? [f, l] : n >= 0 ? [n] : []; idAt = at(/^(student )?(id|number)$/i); wide = parts.length;
+      notId = parts.map(c => /^(no\.?|nr\.?|#|row|order|grade|year|class|section|homeroom)$/i.test(c)); continue;
+    }
+    if (!cells.length) continue;
+    // under headings, a number in another column ("No.", 1 to 30) isn't an ID
+    const own = head && parts.length === wide, got = own && head.map(i => parts[i]).filter(Boolean), [a, b] = cells;
+    const id = own && idAt >= 0 ? (num(parts[idAt]) ? parts[idAt] : '') : parts.find((c, i) => num(c) && !(own && notId[i])), email = all.find(c => EMAIL_RX.test(c));
+    const name = got && got.length > 1 ? pick([got.join(' '), got[1] + ' ' + got[0]], got.join(' ')) : got && got.length ? turn(got[0])
+      : have.has(a) || !b ? turn(a) : /,/.test(a) ? turn(a) : !tab && /^[^,"]+,\s+\S/.test(line.trim()) && !/\d/.test(b) ? turn(a + ', ' + b) : pick([a + ' ' + b, b + ' ' + a, a + ', ' + b, b + ', ' + a], a + ' ' + b);
+    out.push({ name, id: id ? id.replace(/\s+/g, '') : '', email: email || '' });
   }
   return out;
 }
@@ -298,7 +309,10 @@ function bkTabs(cols) {
   return out;
 }
 // src/book.js
-function bkTermNow(terms) { const t = isoDay(Date.now()), x = terms.find(y => y.start <= t && t <= y.end); return x ? x.id : terms.length ? terms[terms.length - 1].id : ''; }
+function bkTermNow(terms) {
+  const t = isoDay(Date.now()), by = terms.filter(y => y.start && y.start <= t).sort((a, b) => a.start.localeCompare(b.start)), x = terms.find(y => y.start <= t && t <= y.end) || by[by.length - 1] || terms[0];
+  return x ? x.id : '';
+}
 // src/book.js
 function bkGroups(cols) {
   const g = bkCats().map(([t, , s]) => ({ t, s, cols: cols.filter(x => x.type === t) })).filter(x => x.cols.length);
@@ -345,6 +359,9 @@ function bkParse(t, r, col) {
     return Object.keys(l).length ? { l, st: '' } : null;
   }
   if (st) return { v: null, st };
+  // "late" marks the score already there late; "18 late" is a score handed in late
+  if (/^l(ate)?$/.test(t)) { if (r.v == null || r.v === '') return undefined; const { t: at, ...was } = r; return { ...was, st: 'late' }; }
+  const lt = t.match(/^(.*[\d%])\s*l(ate)?$/); if (lt) { t = lt[1]; r = { ...r, st: 'late' }; }
   let xc = 0, mc = 0; const mx = t.match(/\s*\+\s*(\d+(?:[.,]\d+)?)$/); if (mx) { xc = hp(mx[1].replace(',', '.')); t = t.slice(0, mx.index).trim(); }   // "8 + 1": extra credit on top
   const mm = t.match(/\s+[-\u2212\u2013]\s*(\d+(?:[.,]\d+)?)$/); if (mm) { mc = hp(mm[1].replace(',', '.')); t = t.slice(0, mm.index).trim(); }   // "8 - 1": minus credit taken off
   const late = r.st === 'late' ? 'late' : '', max = col.typed ? col.typed.max : col.d ? bkColMax(col) : null, add = o => ({ ...o, ...(xc > 0 ? { xc } : {}), ...(mc > 0 ? { mc } : {}) });
