@@ -4,12 +4,14 @@ import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import { PARTS } from '../router.js';
 
-// [sort, the box while it is open]: sort goes to mark/open.js bringIn.
+// [{ sort, more }, the box while it is open]: the two questions go to mark/open.js bringIn.
 export function useArrive() {
   const [a, setA] = useState(null);
-  const sort = q => PARTS.arrive().then(B => new Promise(done => setA({ B, ask: { ...q, done: v => { setA(null); done(v); } } })));
-  return [sort, a && <a.B.ArriveBox ask={a.ask} />];
+  const box = w => q => PARTS.arrive().then(B => new Promise(done => setA({ Box: B[w], ask: { ...q, done: v => { setA(null); done(v); } } })));
+  return [{ sort: box('ArriveBox'), more: box('MoreBox') }, a && <a.Box ask={a.ask} />];
 }
+// Papers to add to an assignment's own (bringIn's { add, list }): they wait for its marking screen, which opens Bring in files on them.
+export const addAfter = r => PARTS.bringin().then(B => { B.addAfter(r.add, r.list); return r.add; });
 const box = fn => PARTS.arrive().then(fn).catch(e => console.error(e));
 // Once they are in: how many students got their papers, or what a ZIP could not give up.
 export const arrived = r => { if (r && (r.sorted || r.lost)) box(B => B.said(r)); };

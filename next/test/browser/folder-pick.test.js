@@ -131,7 +131,9 @@ for (const flat of [false, true]) {
 test('Home keeps the picked folder name as the download name without a card', async t => {
   const { p, ctx, errors } = await open('home', home, withCard(pair));
   t.after(() => ctx.close());
-  assert.deepEqual(await pick(p, papers, home), { name: 'Folder', students: pair.map((n, i) => [n, [papers[i]]]) });
+  // Home asks which of the class's assignments they are for; here, none yet
+  const none = async () => { await p.waitForSelector('[data-arcard]'); await p.select('[data-arcard]', ''); await p.click('[data-argo]'); };
+  assert.deepEqual(await pick(p, papers, home, none), { name: 'Folder', students: pair.map((n, i) => [n, [papers[i]]]) });
   assert.deepEqual(errors, []);
 });
 
@@ -146,17 +148,16 @@ const kept = async (p, store, id) => {
 };
 for (const forget of [false, true]) {
   test('repair an old folder import via ' + (forget ? 'Forget these papers' : 'A newer copy'), async t => {
-    const { p, ctx, errors } = await open('class/c1/work', card, withCard(pair));
+    // No names on the class yet, so an extra wrapper recreates exactly the paths the buggy picker saved (with names, mark/arrive.js sorts them).
+    const { p, ctx, errors } = await open('class/c1/work', card, withCard([]));
     t.after(() => ctx.close());
-    // An extra wrapper recreates exactly the paths the buggy picker saved.
     const wrong = papers.map(path => 'Folder/' + path);
     const bad = await pick(p, wrong);
     assert.deepEqual(bad.students.filter(([, files]) => files.length), [['Folder', wrong.slice().sort()]]);
     if (await p.$('[data-repx]')) await p.click('[data-repx]');
-    await p.click('[data-st="2"]');
-    await p.waitForFunction(() => window.__mark.state().cur === 2 && window.__mark.ready);
+    await p.waitForFunction(() => window.__mark.state().cur === 0 && window.__mark.ready);
     const old = await p.evaluate(() => {
-      const b = window.__mark.state().batch, st = b.students[2];
+      const b = window.__mark.state().batch, st = b.students[0];
       st.files[0].marks[0] = [{ t: 'stamp', k: 'sp', x: 420, y: 300, size: 16, color: '#D7263D' }];
       return b.id;
     });
@@ -166,6 +167,8 @@ for (const forget of [false, true]) {
     const saved = (await kept(p, 'work', old)).s.Folder;
     assert.equal(saved.g.comment, 'Test feedback');
     assert.equal(saved.f[wrong.slice().sort()[0]][0].length, 1);
+    await p.goto(srv.url + 'blank');
+    await p.evaluate(names => { const l = JSON.parse(localStorage['gs.lib']); l.classes[0].names = names; localStorage['gs.lib'] = JSON.stringify(l); }, pair);
     await workPage(p, again);
     if (forget) {
       await menu(p, again, 'Forget these papers');

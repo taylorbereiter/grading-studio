@@ -48,5 +48,19 @@
  "arrive.lost": {
   "one": "{n} arquivo do ZIP não pôde ser descompactado aqui. Descompacte-o no seu computador e traga a pasta para tê-lo.",
   "other": "{n} arquivos do ZIP não puderam ser descompactados aqui. Descompacte-o no seu computador e traga a pasta para tê-los."
- }
+ },
+ "arrive.other_cls": "Parecem trabalhos de {other}, não de {cls}. Se a turma estiver errada, cancele e traga-os por lá.",
+ "arrive.t_more": "{name} já tem trabalhos",
+ "arrive.more_have": {
+  "one": "1 aluno",
+  "other": "{n} alunos"
+ },
+ "arrive.more_n": {
+  "one": "Isto é de 1 aluno, e {name} tem trabalhos de {have}.",
+  "other": "Isto é de {n} alunos, e {name} tem trabalhos de {have}."
+ },
+ "arrive.more_what": "Adicione-os, e os trabalhos, as marcas e as notas de todos ficam onde estão.",
+ "arrive.more_else": "Ou use só estes. Os trabalhos que estão lá agora ficam no Início, com suas marcas.",
+ "arrive.more_add": "Adicionar",
+ "arrive.more_over": "Usar só estes"
 }

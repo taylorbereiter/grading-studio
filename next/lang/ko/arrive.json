@@ -48,5 +48,19 @@
  "arrive.lost": {
   "one": "ZIP 안의 파일 {n}개를 여기서 풀지 못했어요. 컴퓨터에서 압축을 푼 다음 폴더를 가져오세요.",
   "other": "ZIP 안의 파일 {n}개를 여기서 풀지 못했어요. 컴퓨터에서 압축을 푼 다음 폴더를 가져오세요."
- }
+ },
+ "arrive.other_cls": "{cls}이 아니라 {other}의 제출물 같아요. 다른 반 것이라면 취소하고 그 반에서 가져오세요.",
+ "arrive.t_more": "{name}에 이미 제출물이 있어요",
+ "arrive.more_have": {
+  "one": "학생 {n}명",
+  "other": "학생 {n}명"
+ },
+ "arrive.more_n": {
+  "one": "학생 {n}명의 제출물이에요. {name}에는 {have}의 제출물이 있어요.",
+  "other": "학생 {n}명의 제출물이에요. {name}에는 {have}의 제출물이 있어요."
+ },
+ "arrive.more_what": "추가하면 모두의 제출물, 표시, 점수가 그대로 남아요.",
+ "arrive.more_else": "이것만 사용할 수도 있어요. 지금 있는 제출물은 표시와 함께 홈에 남아요.",
+ "arrive.more_add": "추가하기",
+ "arrive.more_over": "이것만 사용"
 }

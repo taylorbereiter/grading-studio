@@ -300,6 +300,22 @@ test('A-005: Find has Convert to PDF pages while there are Word papers; it opens
   await p.waitForFunction(i => window.__mark.state().cur === i, { timeout: 30000 }, i);
   await p.waitForSelector('.dlg [data-ok]', { timeout: 30000 });
   assert.match(await p.$eval('dialog[open]', d => d.textContent), /Convert to PDF pages/);
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+  // A second visit: the command once moved the marking behind the screen, and the next score went to a student who was not shown
+  const findRows = async () => { await p.evaluate(() => document.activeElement && document.activeElement.blur()); await p.keyboard.down('Control'); await p.keyboard.press('k'); await p.keyboard.up('Control'); await p.waitForSelector('dialog.cmd[open]'); await p.keyboard.type('convert word');
+    await new Promise(r => setTimeout(r, 300)); return p.$$eval('dialog.cmd[open] [role="option"]', l => l.map(o => o.textContent)); };
+  const other = i ? 0 : 1; await p.click('[data-st="' + other + '"]'); await p.waitForFunction(k => window.__mark.state().cur === k && window.__mark.ready, {}, other);
+  await p.evaluate(() => window.__mark.saved());
+  await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForFunction(() => !document.querySelector('.markscreen') && document.querySelector('.main h1, .main h2'), { timeout: 30000 });
+  assert.ok(!(await findRows()).some(x => x.includes('Convert to PDF pages')), 'not offered with no papers on screen');
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+  await p.evaluate(id => { location.hash = '#/mark/' + encodeURIComponent(id); }, id);
+  await p.waitForFunction(() => document.querySelector('.markscreen') && window.__mark.ready && window.__mark.read, { timeout: 60000 });
+  await p.click('[data-st="' + other + '"]'); await p.waitForFunction(k => window.__mark.state().cur === k && window.__mark.ready, {}, other);
+  assert.ok((await findRows()).some(x => x.includes('Convert to PDF pages')));
+  await p.evaluate(() => [...document.querySelectorAll('dialog.cmd[open] [role="option"]')].find(o => o.textContent.includes('Convert to PDF pages')).click());
+  await p.waitForSelector('.dlg [data-ok]', { timeout: 30000 });
+  assert.deepEqual(await p.evaluate(() => [window.__mark.state().cur, +document.querySelector('.mk-row[aria-current="true"], .mk-row.on, .mk-row[aria-selected="true"]').dataset.st]), [i, i], 'the student shown is the one being marked');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

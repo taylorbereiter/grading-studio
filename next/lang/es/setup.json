@@ -1308,5 +1308,14 @@
  "setup.w_dfolder": "Una carpeta de Google Drive…",
  "setup.w_dfolder_sub": "No se leen las carpetas que contiene. Un ZIP de la carpeta lo trae todo de una vez.",
  "setup.w_dfolder_pick": "Elige la carpeta, o ábrela y selecciona sus trabajos",
- "setup.w_dscan": "Un escaneo de Google Drive…"
+ "setup.w_dscan": "Un escaneo de Google Drive…",
+ "setup.bf_out": {
+  "one": "1 archivo aún no tiene estudiante, así que no se añadirá.",
+  "other": "{n} archivos aún no tienen estudiante, así que no se añadirán."
+ },
+ "setup.bf_left": {
+  "one": "No se añadió 1 archivo: {names}",
+  "other": "No se añadieron {n} archivos: {names}"
+ },
+ "setup.w_late_add": "Añadir trabajos entregados tarde…"
 }

@@ -48,5 +48,19 @@
  "arrive.lost": {
   "one": "1 file in the ZIP couldn’t be unpacked here. Unzip it on your computer and bring in the folder to get it.",
   "other": "{n} files in the ZIP couldn’t be unpacked here. Unzip it on your computer and bring in the folder to get them."
- }
+ },
+ "arrive.other_cls": "These look like {other}’s papers, not {cls}’s. If they’re for the wrong class, cancel and bring them in there.",
+ "arrive.t_more": "{name} already has papers",
+ "arrive.more_have": {
+  "one": "1 student",
+  "other": "{n} students"
+ },
+ "arrive.more_n": {
+  "one": "This is from 1 student, and {name} has papers from {have}.",
+  "other": "These are from {n} students, and {name} has papers from {have}."
+ },
+ "arrive.more_what": "Add them, and everyone’s papers, marks and scores stay where they are.",
+ "arrive.more_else": "Or use only these instead. The papers there now stay on Home, with their marks.",
+ "arrive.more_add": "Add them",
+ "arrive.more_over": "Use only these"
 }

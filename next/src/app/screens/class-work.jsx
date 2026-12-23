@@ -21,7 +21,7 @@ import '../mark/lines.js';
 import '../mark/setup-lines.js';
 import { useSaving } from '../../services/saving.js';
 import { dropOf, oneFolder, canUploadFolder } from '../dropped.js';
-import { useArrive, arrived, zipTrouble } from '../mark/arrive-ask.jsx';
+import { useArrive, addAfter, arrived, zipTrouble } from '../mark/arrive-ask.jsx';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const lc = (label, fn) => PARTS.gradeUndo().then(U => U.libraryChange(t(label), fn, true)).catch(e => { console.error(e); toast(t('mark.cannot')); });
@@ -133,8 +133,8 @@ export default function ClassWork({ classId, sub }) {
   if (!c) return <EmptyState icon="inbox" title={t('setup.w_none')} />;
   // list: picked or dropped files, or entries made already (matched to a roster: each path "Name/file", and the class they matched)
   // pv: the videos and partners of an assignment with no papers, made once the pages open (StartNotes, D-022)
-  const [sort, sortBox] = useArrive();
-  const bring = async (it, list, cls, pv) => {
+  const [asks, sortBox] = useArrive();
+  const bring = async (it, list, cls, pv, from) => {
     if (busy) return;
     if (!list.length) return toast(t('setup.w_nothing'));   // an empty folder
     setBusy(it ? it.id : 'match');
@@ -143,8 +143,9 @@ export default function ClassWork({ classId, sub }) {
       // a newer copy of a download she has worked on: asked whether her marks and scores come over, when it isn't plainly the same one
       const carry = e => new Promise(done => setAsk({ e, done: v => { setAsk(null); done(v); } }));
       const drive = fromDrive.current; fromDrive.current = null;
-      const got = list[0].file ? { list, label: '' } : picked(list);
-      const r = await O.bringIn(got.list, { assignment: it, label: it ? it.name : got.label, cls, carry, drive, sort });
+      const got = list[0].file ? { list, label: from || '' } : picked(list);
+      const r = await O.bringIn(got.list, { assignment: it, label: it ? it.name : got.label, from: got.label, cls, carry, drive, ...asks });
+      if (r && r.add) return go('mark', await addAfter(r));
       if (r && cls) (await PARTS.bringin()).classAfter(r.batch.id, cls.id);
       if (r && pv) (await PARTS.bringin()).partnersAfter(r.batch.id, pv);
       if (r && r.changed) toast(t('setup.c_changed_toast', { n: r.changed }), { ms: 7000 });
@@ -168,6 +169,9 @@ export default function ClassWork({ classId, sub }) {
   const [match, setMatch] = useState(null);
   // first: files or a whole folder (folder names often carry the student's name); it null: no assignment, a new download named as Home names one
   const matchFor = it => PARTS.bringin().then(B => setMatch({ B, it, ask: true }), e => console.error(e));
+  // Add late papers…: picked, then added to the papers the assignment has, in Bring in files on its marking screen
+  const [late, setLate] = useState(null);
+  const lateFor = it => PARTS.bringin().then(B => setLate({ B, it }), e => console.error(e));
   const units = c.units;
   const named = async v => {
     const was = name; setName(null); if (!v) return;
@@ -216,6 +220,7 @@ export default function ClassWork({ classId, sub }) {
     {L && <L.LinkedHead lib={lib} classId={classId} />}
     {c === lib.loose && c.units.some(u => u.items.length) && <p class="mute" data-loose-say>{t('mark.cw_loose_say')}</p>}
     {match && match.ask && <match.B.FilesOrFolder kind="match" onClose={() => setMatch(m => (m && m.ask ? null : m))} onPick={list => setMatch({ ...match, ask: false, list })} />}
+    {late && <late.B.FilesOrFolder kind="bring" noScan onClose={() => setLate(null)} onPick={list => { late.B.addAfter(late.it.batchId, list); go('mark', late.it.batchId); }} />}
     {match && !match.ask && <match.B.MatchRoster list={match.list} lib={lib} classId={classId} onClose={() => setMatch(null)} onGo={(entries, cls) => bring(match.it, entries, cls)} />}
     {ask && <Dialog open title={t('setup.c_ask_t')} onClose={() => ask.done(false)}
       actions={<><Button onClick={() => ask.done(false)} data-fresh>{t('setup.c_fresh')}</Button><Button variant="primary" onClick={() => ask.done(true)} data-carry>{t('setup.c_bring')}</Button></>}>
@@ -260,7 +265,7 @@ export default function ClassWork({ classId, sub }) {
         {!!u.items.length && <ul class="wlist">{u.items.map(it => { const st = standing(lib, kept, it), open = st.m && canOpen(st.m);
           return <li class="wrow" data-item={it.id} draggable="true" onDragStart={e => { if (e.target.closest && e.target.closest('a,button')) return; e.dataTransfer.setData(CARD, it.id); e.dataTransfer.effectAllowed = 'move'; }}
             onDragOver={e => { if (dragging(e, UNIT)) return; e.preventDefault(); e.currentTarget.classList.add('over'); }} onDragLeave={e => e.currentTarget.classList.remove('over')}
-            onDrop={e => { if (dragging(e, UNIT)) return; e.currentTarget.classList.remove('over'); e.preventDefault(); e.stopPropagation(); if (dragging(e, CARD)) dropCard(e.dataTransfer.getData(CARD), u.id, it.id); else { const d = dropOf(e.dataTransfer); d.then(g => bring(it, g.list), er => { console.error(er); toast(t('setup.w_failed')); }); } }}>
+            onDrop={e => { if (dragging(e, UNIT)) return; e.currentTarget.classList.remove('over'); e.preventDefault(); e.stopPropagation(); if (dragging(e, CARD)) dropCard(e.dataTransfer.getData(CARD), u.id, it.id); else { const d = dropOf(e.dataTransfer); d.then(g => bring(it, g.list, null, null, g.label), er => { console.error(er); toast(t('setup.w_failed')); }); } }}>
             <div class="wn"><span class="wnm"><IconButton icon={shown.has(it.id) ? 'chd' : 'chr'} size="sm" label={t('setup.w_more', { name: it.name })} aria-expanded={shown.has(it.id) ? 'true' : 'false'} onClick={() => flip(it.id)} data-wmore={it.id} />{open ? <a class="wname" href={href('mark', st.m.id)} data-wname={it.id}><b data-raw>{it.name}</b></a>
                 : it.typed && !it.batchId ? <a class="wname" href={href('class', classId, 'grades', 'type-' + it.id)} data-wname={it.id}><b data-raw>{it.name}</b></a>
                 : <button type="button" class="wname" onClick={e => { const b = e.currentTarget.closest('.wrow').querySelector('[data-bring-for]'); if (b) b.click(); }} data-wname={it.id}><b data-raw>{it.name}</b></button>}
@@ -272,7 +277,7 @@ export default function ClassWork({ classId, sub }) {
             {open ? <span class="wopen"><a class="btn sm" href={href('mark', st.m.id)}>{t('setup.w_open')}</a>
               {/* a newer copy of the papers: her work comes over (mark/carry.js) */}
               <Menu label={t('setup.w_again')} trigger={b => <IconButton {...b} icon="dots" size="sm" label={t('setup.w_again')} disabled={busy === it.id} data-again-for={it.id} />}
-                items={[{ label: t('setup.w_again_files'), icon: 'file', onSelect: () => pick(it, files) }, ...folderItem(it, t('setup.w_again_folder')), ...driveItem(it), { label: t('setup.w_scan'), icon: 'image', onSelect: () => pick(it, scan) }, ...driveScan(it), { label: t('setup.mr_menu'), icon: 'people', onSelect: () => matchFor(it) }, ...noPapers(it), edit(it), quiz(it), more(it), ...itemSteps(it, u), ...links(it), forget(it, st.m)]} /></span>
+                items={[{ label: t('setup.w_late_add'), icon: 'plus', onSelect: () => lateFor(it) }, { label: t('setup.w_again_files'), icon: 'file', onSelect: () => pick(it, files) }, ...folderItem(it, t('setup.w_again_folder')), ...driveItem(it), { label: t('setup.w_scan'), icon: 'image', onSelect: () => pick(it, scan) }, ...driveScan(it), { label: t('setup.mr_menu'), icon: 'people', onSelect: () => matchFor(it) }, ...noPapers(it), edit(it), quiz(it), more(it), ...itemSteps(it, u), ...links(it), forget(it, st.m)]} /></span>
               : <span class="wopen"><Menu label={t('setup.w_bring')} trigger={b => <Button {...b} size="sm" icon="upload" disabled={busy === it.id} data-bring-for={it.id}>{t('setup.w_bring')}</Button>}
                 items={[{ label: t('setup.w_files'), icon: 'file', onSelect: () => pick(it, files) }, ...folderItem(it, t('setup.w_folder')), ...driveItem(it), { label: t('setup.w_scan'), icon: 'image', onSelect: () => pick(it, scan) }, ...driveScan(it), { label: t('setup.mr_menu'), icon: 'people', onSelect: () => matchFor(it) }, rubricIn(it), ...noPapers(it)]} />
               <Menu label={t('setup.u_item_more', { name: it.name })} trigger={b => <IconButton {...b} icon="dots" size="sm" label={t('setup.u_item_more', { name: it.name })} data-more-for={it.id} />} items={[edit(it), quiz(it), ...quizScan(it), more(it), ...itemSteps(it, u), ...links(it)]} /></span>}

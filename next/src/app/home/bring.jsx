@@ -10,20 +10,21 @@ import { go, PARTS } from '../router.js';
 import '../mark/lines.js';
 import '../mark/setup-lines.js';
 import '../mark/inout-lines.js';
-import { useArrive, arrived, zipTrouble } from '../mark/arrive-ask.jsx';
+import { useArrive, addAfter, arrived, zipTrouble } from '../mark/arrive-ask.jsx';
 
 // Nothing was in what was dropped or picked (an empty folder).
 export const nothing = () => toast(t('setup.w_nothing'));
 // job: { got: { list, label }, cls, drive }. onEnd runs once it is opened, or could not be.
 export function Bring({ job, onEnd }) {
-  const [ask, setAsk] = useState(null), [sort, sortBox] = useArrive();
+  const [ask, setAsk] = useState(null), [asks, sortBox] = useArrive();
   useEffect(() => {
     (async () => {
       const { got, cls, drive } = job;
       try {
         const O = await PARTS.bring();
         const carry = x => new Promise(done => setAsk({ e: x, done: v => { setAsk(null); done(v); } }));
-        const r = await O.bringIn(got.list, { label: got.label, cls, carry, drive, sort });
+        const r = await O.bringIn(got.list, { label: got.label, from: got.label, cls, carry, drive, ...asks });
+        if (r && r.add) return go('mark', await addAfter(r));
         if (r && cls) (await PARTS.bringin()).classAfter(r.batch.id, cls.id);
         if (r && r.changed) toast(t('setup.c_changed_toast', { n: r.changed }), { ms: 7000 });
         arrived(r);

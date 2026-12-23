@@ -123,6 +123,8 @@ export const PARTS = {
   homeg: () => import('./home/google.jsx'),
   homedrop: () => import('./home/drop.jsx'),
   homebring: () => import('./home/bring.jsx'),
+  // papers dropped on a class page or To do
+  pagedrop: () => import('./home/page-drop.jsx'),
   folderfix: () => import('./home/folderfix.jsx'),
   // a class's People and Grades tabs (app/class/), each with the gradebook's engine
   people: () => import('./class/people.jsx'),

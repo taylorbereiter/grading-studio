@@ -109,15 +109,35 @@ async function srcRead(raw) {
   const rx = list.length >= 2 && [SRC_CANVAS, SRC_MOODLE].find(x => list.every(r => x.test(r.path)));
   const gcl = rx ? null : srcClassroom(list);
   if (!rx && !gcl) return;
-  const id = batchIdOf(raw);   // as it would have opened before: with work saved that way, it stays that way
-  if (store.get(id, null) || keptMeta.has(id) || await kget('work', id)) return;
-  if (gcl) { srcWho = gcl; return; }
-  const ids = new Map();   // two students whose names read the same are told apart by their number
-  for (const r of list) { const m = rx.exec(r.path), n = m[1].trim(); if (!ids.has(n)) ids.set(n, new Set()); ids.get(n).add(m[2]); }
-  if (ids.size < 2) return;   // one name for every file is a naming habit (IMG_2026_1110_…), not a class
-  const who = new Map();
-  for (const r of raw) { const m = rx.exec(r.path); if (m) who.set(r.path, ids.get(m[1].trim()).size > 1 ? m[1].trim() + ' ' + m[2] : m[1].trim()); }
+  const id = batchIdOf(raw), work = newestWork(store.get(id, null), await kget('work', id));   // as it would have opened before
+  let who = gcl;
+  if (rx) {
+    const ids = new Map();   // two students whose names read the same are told apart by their number
+    for (const r of list) { const m = rx.exec(r.path), n = m[1].trim(); if (!ids.has(n)) ids.set(n, new Set()); ids.get(n).add(m[2]); }
+    if (ids.size < 2) return;   // one name for every file is a naming habit (IMG_2026_1110_…), not a class
+    who = new Map();
+    for (const r of raw) { const m = rx.exec(r.path); if (m) who.set(r.path, ids.get(m[1].trim()).size > 1 ? m[1].trim() + ' ' + m[2] : m[1].trim()); }
+  }
+  if (work || keptMeta.has(id)) {
+    // Already here. Under the plain file names only: it stays that way. With one file each the two ways of naming give the same
+    // download, so its work can be under the site's names, or, from before that was so, some under each: srcJoin puts those together.
+    const under = f => list.some(r => srcWorked(work && work.s && work.s[f(r.path)]));
+    if (under(plainStudent) && !under(p => who.get(p))) return;
+    srcWho = who; if (batchIdOf(raw) !== id) srcWho = new Map();
+    return;
+  }
   srcWho = who;
+}
+// src/app/open.js
+const srcWorked = r => !!r && (gradeHasWork(r.g || {}) || ['f', 'h', 'tr', 'r', 'sk', 'e'].some(k => Object.values(r[k] || {}).some(v => v && (typeof v !== 'object' || (Array.isArray(v) ? v : Object.values(v)).some(x => !Array.isArray(x) || x.length)))));
+// src/app/open.js
+function srcJoin(data) {
+  if (!data || !data.s || !srcWho.size) return data;
+  const to = new Map(); for (const [path, k] of srcWho) { const p = plainStudent(path); if (p !== k && data.s[p] && !srcWorked(data.s[k])) to.set(p, k); }
+  if (!to.size) return data;
+  const s = {}; for (const [k, r] of Object.entries(data.s)) if (!to.has(k)) s[k] = r; for (const [p, k] of to) if (!s[k] || srcWorked(data.s[p])) s[k] = data.s[p];
+  const g = l => l && l.map(x => (x && Array.isArray(x.k) ? { ...x, k: x.k.map(k => to.get(k) || k), ...(x.p && { p: Object.fromEntries(Object.entries(x.p).map(([k, v]) => [to.get(k) || k, v])) }) } : x));
+  return { ...data, s, groups: g(data.groups), groupsOwn: g(data.groupsOwn), ...(data.moved && { moved: Object.fromEntries(Object.entries(data.moved).map(([f, k]) => [f, to.get(k) || k])) }) };
 }
 // src/app/open.js
 function batchIdOf(raw) {
@@ -209,7 +229,7 @@ function hash(s) {
 }
 // src/app/keep.js
 function restore() {
-  const data = newestWork(store.get(batch.id, null), batch.keptWork);
+  const data = srcJoin(newestWork(store.get(batch.id, null), batch.keptWork));
   if (!data) return;
   if (data.carry) batch.carry = data.carry;
   if (data.setup && data.setup.spot) setup.spot = data.setup.spot;
@@ -870,4 +890,4 @@ function ibStampText(st) { return ibTaskLevels(st).filter(x => x[1] != null).map
 // src/phone.js
 const ph = { cols: null, ver: -1, busy: null, lib: null, later: false };
 export { paperGet, srcRead, spellLikeSaved, groupRaw, houseFile, makeFile, batchIdOf, revsBase, restore, rosterSort, loadAdded, loadEdits, applyRubricPage, rubricMissing, loadRefs, photoTurns, natural, newestWork, cardOfKept, findItem, holders, rubricsDiffer, workScored, rubricFitting, junk, unzipInto, zipLost, qmkFor, revsOf, partHashes, batchClass, compareFiles, compareNames, matchLevel, mapBoxes, mapLit, mapPaths, rubricNamed, sameBytes, nfc, carryRoster, lostPages, studentOf, hasGsTail, underId, REF_KEY, isNotes };
-export { GS_TAIL, syncScoreStamps, boxKey, hasSheet, stampSoon, tryOfFile, canvasJpg, groupFileOf, groupOwn, hash, realType, moveFileNow, setRot, setSkew, goneNow, gradeHasWork, pv, ibStampText };
+export { SRC_CANVAS, GS_TAIL, syncScoreStamps, boxKey, hasSheet, stampSoon, tryOfFile, canvasJpg, groupFileOf, groupOwn, SRC_MOODLE, hash, realType, moveFileNow, setRot, setSkew, goneNow, gradeHasWork, pv, ibStampText };

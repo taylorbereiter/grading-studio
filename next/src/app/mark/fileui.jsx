@@ -34,6 +34,7 @@ import { lightApply } from './light.jsx';
 import { use } from '../../engines/gcore.js';
 import { rotOf, skewOf, lightLive } from '../../engines/gdraw.js';
 import { scanAsks } from '../../engines/gfiles.js';
+import { sortGuess } from '../../engines/greport.js';
 import { dropOf } from '../dropped.js';
 import { fileLabel, fileTag } from './anonfile.js';
 
@@ -44,16 +45,20 @@ export const rescanCount = () => C.rescans().length;
 export const rescanList = () => C.rescans();
 // sp: the side pane's control (screens/mark.jsx Paper), for Show beside in a file's ⋯
 let spRef = null;
-export function wire(m, open, sp) { spRef = sp || null; C.wire(m, open); use({ lightPagesChanged: lightApply }); dropWire(); wordFind(open); impFind(); }
+// openNow: how the marking screen that is open now shows a student. Find's commands outlast one visit, so they ask for it as they run:
+// the first visit's own would move the marking to another student behind the screen, and the next score would be saved to them.
+let openNow = null;
+export function wire(m, open, sp) { spRef = sp || null; openNow = open; C.wire(m, open); use({ lightPagesChanged: lightApply }); dropWire(); wordFind(); impFind(); }
+export function unwire() { openNow = null; spRef = null; }
 // Find: Convert Word papers to PDF pages (src/shell.js findRows), while the assignment has Word papers: the one on screen, else the
 // first, is opened and its Convert to PDF pages asked, as the current app's openWordPdf (A-005)
-const wordsHere = () => { const bb = state().batch; return bb ? bb.students.flatMap(st => st.files.filter(C.canPdf).map(f => ({ st, f }))) : []; };
+const wordsHere = () => { const bb = openNow && state().batch; return bb ? bb.students.flatMap(st => st.files.filter(C.canPdf).map(f => ({ st, f }))) : []; };
 let wordCmd = null;
-function wordFind(open) {
+function wordFind() {
   if (wordCmd) return;
   wordCmd = addCommand({ id: 'asg-wordpdf', label: () => t('setup.f_pdf_t'), also: t('setup.f_pdf_all', { n: '' }), group: t('mark.cmd_this'), icon: 'file', when: () => wordsHere().length > 0,
     run: () => { const s = state(), w = wordsHere(), x = w.find(y => y.st === s.batch.students[s.cur]) || w[0]; if (!x) return;
-      wordAsk = x.f.path; open(s.batch.students.indexOf(x.st)); for (const a of [...askers]) a(); } });
+      wordAsk = x.f.path; openNow(s.batch.students.indexOf(x.st)); for (const a of [...askers]) a(); } });
 }
 // The ask waits for that Word paper, however long it takes to open: taken by it as it comes on screen, or at once if it is there
 // (a poll for it gave up after 6 s on a slow machine, and the command did nothing)
@@ -68,7 +73,7 @@ function impFind() {
   if (impCmd) return;
   const shut = () => { if (impHost) { render(null, impHost); impHost.remove(); impHost = null; } };
   impCmd = addCommand({ id: 'asg-imported', label: () => t('setup.i_title'), group: t('mark.cmd_this'), icon: 'file',
-    when: () => { const bb = state().batch; return !!bb && bb.students.some(st => st.files.some(f => f.kind === 'pdf' && !f.virtual)); },
+    when: () => { const bb = openNow && state().batch; return !!bb && bb.students.some(st => st.files.some(f => f.kind === 'pdf' && !f.virtual)); },
     run: () => { shut(); impHost = document.body.appendChild(document.createElement('div')); render(<Imported onClose={shut} />, impHost); } });
 }
 // Files dropped on the marking screen (src/app/wiring.js dragover/drop, A-098 A-101): on a student's name they are added to that
@@ -211,6 +216,9 @@ function MoveTo({ st, path, f, onClose }) {
 // Bring back, on the header of a paper she left out.
 export function BackIn({ st, d }) { return <Button size="sm" variant="quiet" onClick={() => C.setIn(st, d, true)} data-inout={anonOn() ? fileTag(st, d.file || d.pages[0][0]) : d.name}>{t('setup.f_back')}</Button>; }
 
+// One file dropped on the paper that says another student's name goes to Bring in files, to be checked, not onto this student.
+const someoneElse = (e, st) => { if (!e || isZip(e)) return false; const g = sortGuess(e.path); return g.i >= 0 && g.sure && state().batch.students[g.i] !== st; };
+
 // Under the paper: Add a file…, and the files taken off this student, each with Bring back.
 export function FilesFoot({ st, name }) {
   const [, again] = useState(0), [paste, setPaste] = useState(false), [arr, setArr] = useState(false), gone = (st.gone || []).filter(g => !g.virtual), op = C.outPages(st);
@@ -247,7 +255,9 @@ export function FilesFoot({ st, name }) {
     { label: t('inout.ad_class'), icon: 'folder', onSelect: () => PARTS.bringin().then(B => setBring({ B, ask: true }), e => console.error(e)) }];
   if (drive) items.splice(1, 0, { label: t('file.from_drive_pick'), icon: 'drive', onSelect: drive });
   // a file dropped on the paper adds to this student, several at once go to Bring in files (src/app/wiring.js drop; A-098)
-  useEffect(() => { dropHere = (list, target) => (!target && list.length > 1 ? PARTS.bringin().then(B => B.bringFiles(list, o => setBring({ B, ...o }))) : addList(list.map(e => e.file), target || st)); return () => { dropHere = null; }; });
+  useEffect(() => { dropHere = (list, target) => (!target && (list.length > 1 || someoneElse(list[0], st)) ? PARTS.bringin().then(B => B.bringFiles(list, o => setBring({ B, ...o }))) : addList(list.map(e => e.file), target || st)); return () => { dropHere = null; }; });
+  // late papers brought to this assignment's card: the box opens on them with the first paper (change.js takeAdd)
+  useEffect(() => { const l = C.takeAdd(); if (l) PARTS.bringin().then(B => B.bringFiles(l, o => setBring({ B, ...o })), e => console.error(e)); }, []);
   const none = !st.files.length;
   return <div class={'mk-ffoot' + (none ? ' none' : '')}>
     {/* nothing turned in yet (src/app/student.js nofile): what she can do, Add their file… first, and the other ways in the Add menu */}

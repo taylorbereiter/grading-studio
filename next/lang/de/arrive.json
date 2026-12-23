@@ -48,5 +48,19 @@
  "arrive.lost": {
   "one": "{n} Datei in der ZIP-Datei konnte hier nicht entpackt werden. Entpacken Sie sie auf Ihrem Computer und holen Sie den Ordner herein.",
   "other": "{n} Dateien in der ZIP-Datei konnten hier nicht entpackt werden. Entpacken Sie sie auf Ihrem Computer und holen Sie den Ordner herein."
- }
+ },
+ "arrive.other_cls": "Das sieht nach Arbeiten aus {other} aus, nicht aus {cls}. Wenn es die falsche Klasse ist, brechen Sie ab und holen Sie sie dort herein.",
+ "arrive.t_more": "{name} hat schon Arbeiten",
+ "arrive.more_have": {
+  "one": "1 Person",
+  "other": "{n} Personen"
+ },
+ "arrive.more_n": {
+  "one": "Das ist von 1 Person, und {name} hat Arbeiten von {have}.",
+  "other": "Das ist von {n} Personen, und {name} hat Arbeiten von {have}."
+ },
+ "arrive.more_what": "Fügen Sie sie hinzu, dann bleiben alle Arbeiten, Korrekturen und Bewertungen, wo sie sind.",
+ "arrive.more_else": "Oder nehmen Sie stattdessen nur diese. Die jetzigen Arbeiten bleiben mit ihren Korrekturen auf der Startseite.",
+ "arrive.more_add": "Hinzufügen",
+ "arrive.more_over": "Nur diese nehmen"
 }

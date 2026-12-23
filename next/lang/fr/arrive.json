@@ -48,5 +48,19 @@
  "arrive.lost": {
   "one": "{n} fichier du ZIP n’a pas pu être décompressé ici. Décompressez-le sur votre ordinateur et importez le dossier pour l’avoir.",
   "other": "{n} fichiers du ZIP n’ont pas pu être décompressés ici. Décompressez-le sur votre ordinateur et importez le dossier pour les avoir."
- }
+ },
+ "arrive.other_cls": "On dirait les copies de {other}, pas de {cls}. Si ce n’est pas la bonne classe, annulez et importez-les là-bas.",
+ "arrive.t_more": "{name} a déjà des copies",
+ "arrive.more_have": {
+  "one": "1 élève",
+  "other": "{n} élèves"
+ },
+ "arrive.more_n": {
+  "one": "Ceci vient de 1 élève, et {name} a les copies de {have}.",
+  "other": "Ceci vient de {n} élèves, et {name} a les copies de {have}."
+ },
+ "arrive.more_what": "Ajoutez-les : les copies, les annotations et les notes de tout le monde restent en place.",
+ "arrive.more_else": "Ou ne gardez que celles-ci. Les copies actuelles restent sur l’accueil, avec leurs annotations.",
+ "arrive.more_add": "Les ajouter",
+ "arrive.more_over": "N’utiliser que celles-ci"
 }

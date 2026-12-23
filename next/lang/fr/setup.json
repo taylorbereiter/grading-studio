@@ -1290,5 +1290,14 @@
  "setup.w_dfolder": "Un dossier de Google Drive…",
  "setup.w_dfolder_sub": "Les dossiers qu’il contient ne sont pas lus. Un ZIP du dossier apporte tout d’un coup.",
  "setup.w_dfolder_pick": "Choisissez le dossier, ou ouvrez-le et sélectionnez ses copies",
- "setup.w_dscan": "Un scan de Google Drive…"
+ "setup.w_dscan": "Un scan de Google Drive…",
+ "setup.bf_out": {
+  "one": "1 fichier n’a pas encore d’élève et ne sera pas ajouté.",
+  "other": "{n} fichiers n’ont pas encore d’élève et ne seront pas ajoutés."
+ },
+ "setup.bf_left": {
+  "one": "1 fichier n’a pas été ajouté : {names}",
+  "other": "{n} fichiers n’ont pas été ajoutés : {names}"
+ },
+ "setup.w_late_add": "Ajouter des copies en retard…"
 }

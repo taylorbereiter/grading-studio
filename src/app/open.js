@@ -185,7 +185,8 @@ function groupRaw(raw) {
 //   Moodle   Jane Doe_12345_assignsubmission_file_/Essay.pdf, or loose: Jane Doe_12345_assignsubmission_file_Essay.pdf
 // When every file in a download is named one of those ways, and they name more than one student, each student's files are put together under their name. The files keep
 // the paths they came with, so the export hands back the same names. A download already worked on before this was known keeps the
-// students it had: srcRead leaves it alone.
+// students it had: srcRead leaves it alone. One worked on since then keeps the school site's names each time it opens: only work saved
+// under the plain file names counts as from before.
 const SRC_CANVAS = /^([^_\/A-Z\s]*[^_\/A-Z\s\d][^_\/A-Z\s]*)_(?:LATE_|late_)?(\d{3,})_(\d{3,})_[^\/]+$/, SRC_MOODLE = /^([^\/]+?)_(\d+)_assignsubmission_[a-z]+_(?:\/.+|[^\/]*)$/i;
 // Google Classroom names the copy it makes for each student "Jane Doe - Essay template", all in the assignment's one Drive folder. When loose
 // files are named that way, with more than one student and the same titles coming up again and again, each student's files are put together
@@ -206,15 +207,36 @@ async function srcRead(raw) {
   const rx = list.length >= 2 && [SRC_CANVAS, SRC_MOODLE].find(x => list.every(r => x.test(r.path)));
   const gcl = rx ? null : srcClassroom(list);
   if (!rx && !gcl) return;
-  const id = batchIdOf(raw);   // as it would have opened before: with work saved that way, it stays that way
-  if (store.get(id, null) || keptMeta.has(id) || await kget('work', id)) return;
-  if (gcl) { srcWho = gcl; return; }
-  const ids = new Map();   // two students whose names read the same are told apart by their number
-  for (const r of list) { const m = rx.exec(r.path), n = m[1].trim(); if (!ids.has(n)) ids.set(n, new Set()); ids.get(n).add(m[2]); }
-  if (ids.size < 2) return;   // one name for every file is a naming habit (IMG_2026_1110_…), not a class
-  const who = new Map();
-  for (const r of raw) { const m = rx.exec(r.path); if (m) who.set(r.path, ids.get(m[1].trim()).size > 1 ? m[1].trim() + ' ' + m[2] : m[1].trim()); }
+  const id = batchIdOf(raw), work = newestWork(store.get(id, null), await kget('work', id));   // as it would have opened before
+  let who = gcl;
+  if (rx) {
+    const ids = new Map();   // two students whose names read the same are told apart by their number
+    for (const r of list) { const m = rx.exec(r.path), n = m[1].trim(); if (!ids.has(n)) ids.set(n, new Set()); ids.get(n).add(m[2]); }
+    if (ids.size < 2) return;   // one name for every file is a naming habit (IMG_2026_1110_…), not a class
+    who = new Map();
+    for (const r of raw) { const m = rx.exec(r.path); if (m) who.set(r.path, ids.get(m[1].trim()).size > 1 ? m[1].trim() + ' ' + m[2] : m[1].trim()); }
+  }
+  if (work || keptMeta.has(id)) {
+    // Already here. Under the plain file names only: it stays that way. With one file each the two ways of naming give the same
+    // download, so its work can be under the site's names, or, from before that was so, some under each: srcJoin puts those together.
+    const under = f => list.some(r => srcWorked(work && work.s && work.s[f(r.path)]));
+    if (under(plainStudent) && !under(p => who.get(p))) return;
+    srcWho = who; if (batchIdOf(raw) !== id) srcWho = new Map();
+    return;
+  }
   srcWho = who;
+}
+// Whether one student's saved row has anything a teacher did in it.
+const srcWorked = r => !!r && (gradeHasWork(r.g || {}) || ['f', 'h', 'tr', 'r', 'sk', 'e'].some(k => Object.values(r[k] || {}).some(v => v && (typeof v !== 'object' || (Array.isArray(v) ? v : Object.values(v)).some(x => !Array.isArray(x) || x.length)))));
+// A school site's download worked on under both kinds of name (its names the first day, the plain file names after a refresh): each
+// student's work saved under the plain name goes with the student, unless there is work under both.
+function srcJoin(data) {
+  if (!data || !data.s || !srcWho.size) return data;
+  const to = new Map(); for (const [path, k] of srcWho) { const p = plainStudent(path); if (p !== k && data.s[p] && !srcWorked(data.s[k])) to.set(p, k); }
+  if (!to.size) return data;
+  const s = {}; for (const [k, r] of Object.entries(data.s)) if (!to.has(k)) s[k] = r; for (const [p, k] of to) if (!s[k] || srcWorked(data.s[p])) s[k] = data.s[p];
+  const g = l => l && l.map(x => (x && Array.isArray(x.k) ? { ...x, k: x.k.map(k => to.get(k) || k), ...(x.p && { p: Object.fromEntries(Object.entries(x.p).map(([k, v]) => [to.get(k) || k, v])) }) } : x));
+  return { ...data, s, groups: g(data.groups), groupsOwn: g(data.groupsOwn), ...(data.moved && { moved: Object.fromEntries(Object.entries(data.moved).map(([f, k]) => [f, to.get(k) || k])) }) };
 }
 // A download is known by its file names and sizes, which is how the same one is found again.
 function batchIdOf(raw) {

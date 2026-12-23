@@ -1309,5 +1309,14 @@
  "setup.w_dfolder": "Google Drive의 폴더…",
  "setup.w_dfolder_sub": "안에 있는 폴더는 읽지 않습니다. 폴더를 ZIP으로 만들면 한 번에 모두 가져옵니다.",
  "setup.w_dfolder_pick": "폴더를 고르거나, 열어서 안의 과제를 선택하세요",
- "setup.w_dscan": "Google Drive의 스캔 파일…"
+ "setup.w_dscan": "Google Drive의 스캔 파일…",
+ "setup.bf_out": {
+  "one": "파일 {n}개는 아직 학생이 정해지지 않아 추가되지 않아요.",
+  "other": "파일 {n}개는 아직 학생이 정해지지 않아 추가되지 않아요."
+ },
+ "setup.bf_left": {
+  "one": "파일 {n}개는 추가하지 않았어요: {names}",
+  "other": "파일 {n}개는 추가하지 않았어요: {names}"
+ },
+ "setup.w_late_add": "늦게 낸 제출물 추가…"
 }

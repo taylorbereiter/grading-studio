@@ -122,6 +122,8 @@ async function find(p, text) {
   await p.waitForFunction(t => [...document.querySelectorAll('dialog.cmd[open] [role=option]')].some(o => o.textContent.trim().startsWith(t)), { timeout: 15000 }, text);
 }
 const run = (p, text) => p.evaluate(t => [...document.querySelectorAll('dialog.cmd[open] [role=option]')].find(o => o.textContent.trim().startsWith(t)).click(), text);
+// Papers on no assignment ask which of the class's they are for (mark/arrive-box.jsx): none yet
+const noAsg = async p => { await p.waitForSelector('[data-arcard]', { timeout: 30000 }); await p.select('[data-arcard]', ''); await p.click('[data-argo]'); };
 test("D3: Find's Open student work, Open a folder of papers and Split a scan open their pickers on Home, with or without a class", async () => {
   const ctx = await browser.createBrowserContext(), errors = [];
   const p = await page(ctx, errors);
@@ -134,6 +136,7 @@ test("D3: Find's Open student work, Open a folder of papers and Split a scan ope
   assert.equal(await p.evaluate(() => location.hash), '#/home');
   assert.ok(c1.isMultiple(), 'the files picker');
   await c1.accept([zip]);
+  await noAsg(p);
   await marking(p);
   assert.equal((await studentsOf(p)).length, 4);
   await find(p, 'Split a scan');
@@ -257,6 +260,7 @@ test('D11: files matched to a roster with no assignment are named as Home names 
   await ch.accept([f]);
   await p.waitForSelector('[data-mrgo]:not([disabled])', { timeout: 30000 });
   await p.click('[data-mrgo]');
+  await noAsg(p);
   await marking(p);
   assert.equal(await p.evaluate(() => window.__mark.state().batch.name), 'Your download');
   assert.deepEqual(errors, []);

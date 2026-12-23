@@ -9,7 +9,7 @@
  "help.sec_private": "Privacy",
  "help.open_work_q": "How do I open a set of papers?",
  "help.open_work_a1": "Download the class’s submissions from your school’s system as a ZIP, then open the assignment on the class’s Course line and press **Bring papers in**, or drop the ZIP on it. A folder, loose PDFs, Word files and photos work the same way.",
- "help.open_work_a2": "**Bring papers in** also opens a folder, a scan of the whole class, or files to match to a roster.",
+ "help.open_work_a2": "**Bring papers in** also opens a folder, a scan of the whole class, or files to match to a roster. However the folder is set up, each paper goes to its student by name, and you’re asked about any that can’t be placed. For a late one, choose **Add late papers…** in the assignment’s menu.",
  "help.open_work_a3": "The papers are kept in this browser, so the set is waiting on Home and in To do the next time you open the app.",
  "help.open_work_w": "start begin import upload zip download submissions drop folder",
  "help.open_work_go": "Go to Home",

@@ -10,7 +10,7 @@ import { quick, work, carryNo } from '../../students/index.js';
 import { saveSetting, carryExtras, carryEdits, markNewer } from '../../students/write.js';
 import { kdo, idbDo } from '../../engines/gstore.js';
 
-const hasWork = d => !!d && !!d.s && Object.keys(d.s).length > 0;
+export const hasWork = d => !!d && !!d.s && Object.keys(d.s).length > 0;
 const b = () => state().batch;
 
 // Every download with saved work, newest copy of each, newest first (earlierWork).

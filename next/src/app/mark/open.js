@@ -8,9 +8,9 @@ import { meGrade, useLib } from '../../engines/gways.js';
 import { useStore } from '../../engines/gstore.js';
 import { prefs } from '../../students/prefs.js';
 import { library, gradingSetup, meta } from '../../students/index.js';
-import { keepPapers, saveLibrary, saveWork, bringBack } from '../../students/write.js';
+import { keepPapers, saveLibrary, saveWork, bringBack, markNewer } from '../../students/write.js';
 import * as K from './carry.js';
-import { plan, place, likelySet, likelyClass } from './arrive.js';
+import { plan, place, likelySet, likelyClass, whoIs, person } from './arrive.js';
 import { PARTS } from '../router.js';
 import { flushOpen, openHold, UnsavedPaper } from '../openwork.js';
 import { saving } from '../../services/saving.js';
@@ -54,21 +54,37 @@ async function begin() {
   return lib;
 }
 // The files of a download as intake reads them: ZIPs opened (a ZIP inside a student's folder opens inside that folder), junk left out.
-async function rawOf(entries, label) {
+// fresh: papers being brought in, not read back. Several ZIPs with names of their own, or a ZIP beside other files, are often one per
+// student, so what was in each stays together under the ZIP's name (r.zip says which); the parts of one big download don't need it.
+async function rawOf(entries, label, fresh, from) {
   const raw = [], bad = [], lost = E.zipLost();   // bad: ZIPs that would not open
+  const own = p => tidyLabel(p.split('/').pop().replace(/\.zip$/i, '')), tops = entries.filter(e => !e.path.includes('/') && !E.junk(e.path) && !E.houseFile(e.path)), zips = tops.filter(e => /\.zip$/i.test(e.path));
+  const apart = fresh && zips.length > 0 && (zips.length < tops.length || new Set(zips.map(e => own(e.path).toLowerCase())).size > 1);
   for (const e of entries) {
     if (E.junk(e.path)) continue;
     if (/\.zip$/i.test(e.path)) {
       const data = e.data || new Uint8Array(await e.file.arrayBuffer());
       const dir = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/') + 1) : '';
-      try { E.unzipInto(data, dir, raw, dir ? 1 : 0); } catch (er) { console.warn(er); if (dir) raw.push({ path: e.path, data }); else bad.push(e.path); continue; }
-      if (!label && !dir) label = e.path.split('/').pop().replace(/\.zip$/i, '');
+      const at = raw.length;
+      try { E.unzipInto(data, dir, raw, dir ? 1 : 0); if (apart && !dir) for (const r of raw.slice(at)) { r.zip = own(e.path); r.path = r.zip + '/' + r.path; } } catch (er) { console.warn(er); if (dir) raw.push({ path: e.path, data }); else bad.push(e.path); continue; }
+      if (!label && !dir && !apart) label = own(e.path);
       continue;
     }
     raw.push({ path: e.path, file: e.file, data: e.data });
   }
-  return { raw, label, bad, lost: E.zipLost() - lost };
+  if (fresh) apartPaths(raw);
+  // from: the one folder or ZIP they came in, by its own name
+  return { raw, label: fresh && label ? tidyLabel(label) : label, bad, lost: E.zipLost() - lost, from: from ? tidyLabel(from) : tops.length === 1 && zips.length ? own(zips[0].path) : '' };
 }
+// No two files with one path: the second would open, and be saved, as the first.
+function apartPaths(raw) {
+  const used = new Set();
+  for (const r of raw) { const was = r.path; let n = 2; while (used.has(r.path.toLowerCase())) r.path = was.replace(/(\.[^./]+)?$/, ' (' + n++ + ')$1'); used.add(r.path.toLowerCase()); }
+}
+// The same files with each ZIP's name taken back off: how they came in before, and how a ZIP of student folders is best read.
+const unzipped = (raw, one) => { const l = raw.map(r => (r.zip && (!one || one(r.zip)) ? { ...r, path: r.path.slice(r.zip.length + 1) } : { ...r })); apartPaths(l); return l; };
+// A download's name without what Google Drive and the browser add to it: "Essay-20261223T081500Z-3-001", "Essay (1)".
+const tidyLabel = s => s.replace(/-\d{8}T\d{6}Z(-\d+)*$/, '').replace(/\s*\(\d+\)$/, '').trim() || s;
 // Each student's files, and the list of what is kept in this browser (every file, the house files too).
 async function studentsOf(raw) {
   await E.srcRead(raw);
@@ -95,17 +111,23 @@ async function studentsOf(raw) {
 
 // The papers under the students of the class they are for (mark/arrive.js), whatever folders they came in. Left just as they are when
 // their folders are the students already, when the class has no names, or when this download or an older copy of it was marked that
-// way before: its saved marks are under those names. Brought in on no assignment (Home), the class is the one whose roster names them, and the
-// teacher is asked which of its assignments they are for. Returns { card } once they are placed, or null when the teacher stopped.
+// way before: its saved marks are under those names. One brought in before with nothing marked yet is sorted afresh (old: its id).
+// Brought in on no assignment (Home), the class is the one whose roster names them, and the teacher is asked which of its assignments
+// they are for. Returns { card } once they are placed, or null when the teacher stopped.
 async function sortOut(got, { lib, assignment, cls, sort }) {
-  const at = assignment && E.findItem(assignment.id), all = got.raw;
-  await E.srcRead(all); await E.spellLikeSaved(all);
-  const id = E.batchIdOf(all);
-  if (state().keptMeta.has(id) || prefs.get(id, null) || await kget('work', id)) return {};
-  const c = cls || (at ? at.c : likelyClass(all.filter(r => !E.houseFile(r.path)).map(r => r.path), lib.classes));
-  if (!c || !(c.names || []).length) return {};
+  const at = assignment && E.findItem(assignment.id), marked = async l => { await E.srcRead(l); await E.spellLikeSaved(l); const id = E.batchIdOf(l); return K.hasWork(E.newestWork(prefs.get(id, null), await kget('work', id))) ? '' : id; };
+  if (got.raw.some(r => r.zip)) { const flat = unzipped(got.raw); if (!await marked(flat)) { got.raw = flat; return {}; } }
+  const all = got.raw, id = await marked(all);
+  if (!id) return {};
+  const old = state().keptMeta.has(id) ? id : null, papers = all.filter(r => !E.houseFile(r.path));
+  // One student's own folder, opened to what is in it: their name is the folder's, and it goes back on
+  const whose = k => (k.names && k.names.length ? whoIs(got.from, k.names.map(n => person(n, k.info && k.info[n]))).sure : false);
+  const mine = got.from && (cls || at ? [cls || at.c] : lib.classes).filter(whose), solo = !!mine && mine.length > 0 && !lib.classes.some(k => (k.names || []).length && plan(papers.map(r => r.path), k.names, k.info).found > 1);
+  if (solo) for (const r of all) r.path = got.from + '/' + r.path;
+  const c = cls || (at ? at.c : solo ? (mine.length === 1 ? mine[0] : null) : likelyClass(papers.map(r => r.path), lib.classes));
+  if (!c || !(c.names || []).length) { loosen(got); return { old }; }
   // what Windows leaves beside papers (desktop.ini) is nobody's: it goes with the first file of its folder, or not at all
-  const raw = all.filter(r => !E.houseFile(r.path)), p = plan(raw.map(r => r.path), c.names, c.info);
+  const raw = papers, p = plan(raw.map(r => r.path), c.names, c.info);
   let to = p.groups.map(g => (g.i < 0 ? (g.folder ? g.label : null) : c.names[g.i])), only = null;
   await Promise.all(all.filter(r => !r.data && r.file).map(async r => { r.data = new Uint8Array(await r.file.arrayBuffer()); }));
   const named = p.found ? place(raw, p, to) : [], was = await K.namedAs(id, [all, named], assignment);
@@ -113,18 +135,39 @@ async function sortOut(got, { lib, assignment, cls, sort }) {
   const stay = p.asIs && was !== named;
   // the class's assignments still waiting for papers, the newest first (an older copy knows its own)
   const cards = assignment || !sort || was ? [] : (c.units || []).flatMap(u => u.items).filter(x => !x.batchId && !x.typed).reverse().map(x => ({ id: x.id, name: x.name }));
-  if (stay && !cards.length) return {};
+  if (!p.found) loosen(got);
+  if (stay && !cards.length) return { old };
+  // for this class's assignment, but another class's roster is the one that knows them
+  const theirs = assignment && likelyClass(raw.map(r => r.path), lib.classes), other = theirs && theirs !== c && plan(raw.map(r => r.path), theirs.names, theirs.info).found > p.found ? theirs.name : '';
+  if (other) to = p.groups.map((g, k) => (g.sure || !g.folder ? to[k] : g.label));   // one shared word with someone here is no sign at all then
   const pick = p.sets.length ? likelySet(p.sets, assignment ? assignment.name : got.label) : -1;
   let card = null;
-  if (cards.length || p.sets.length || p.groups.some(g => !g.sure)) {
-    const near = cards.length ? likelySet(cards, got.label) : -1;
-    const said = sort ? await sort({ plan: p, cls: c, title: assignment ? assignment.name : '', pick, to, cards, card: near < 0 ? '' : cards[near].id }) : { to, only: pick < 0 ? null : new Set(p.sets[pick].files) };
+  if (cards.length || other || p.sets.length || p.groups.some(g => !g.sure)) {
+    const near = cards.length ? likelySet(cards, got.from || got.label) : -1;
+    const said = sort ? await sort({ plan: p, cls: c, title: assignment ? assignment.name : '', pick, to, cards, card: near < 0 ? '' : cards[near].id, other }) : { to, only: pick < 0 ? null : new Set(p.sets[pick].files) };
     if (!said) return null;
     ({ to, only, card } = said);
   }
-  if (stay) return { card };
+  if (stay) return { card, old };
   got.raw = place(raw, p, to, only); got.sorted = { n: got.raw.length, students: new Set(got.raw.map(r => r.path.split('/')[0])).size };
-  return got.raw.length ? { card } : null;
+  return got.raw.length ? { card, old } : null;
+}
+// Nobody's roster to sort by: a ZIP that holds only folders is a part of the class, so its folders are the students, not the ZIP.
+function loosen(got) { if (got.raw.some(r => r.zip)) got.raw = unzipped(got.raw, z => got.raw.every(r => r.zip !== z || r.path.slice(z.length + 1).includes('/'))); }
+
+// Papers for an assignment that has papers already: a late one or two dropped on its card, or the whole class downloaded again. When a
+// good part of the students there now are not in what came in, the teacher is asked whether to add these to them or start again.
+// Returns { name, n (students in these), have, missing }, or null when there is nothing to ask.
+async function lateFor(raw, assignment) {
+  const id = assignment.batchId; if (!id || E.batchIdOf(raw) === id) return null;
+  const rec = await E.paperGet(id).catch(e => { console.error(e); return null; }), work = rec && rec.entries ? null : E.newestWork(prefs.get(id, null), await kget('work', id));
+  if (!work && !(rec && rec.entries)) return null;   // the papers are on another device: the students she has marked there say who is in it
+  const at = E.findItem(assignment.id), c = at && at.c, plain = l => l.filter(p => !E.houseFile(p)), was = work ? Object.keys(work.s || {}).map(k => k + '/') : plain(rec.entries.map(e => e.path)), now = plain(raw.map(r => r.path));
+  const top = p => E.nfc(p.includes('/') ? p.split('/')[0] : p.replace(/\.[^.]+$/, ''));
+  // the same student however each copy names them: by the roster where it knows them, else by the folder or file name
+  const who = paths => { const out = new Set(), left = new Set(paths.map((_, k) => k)), p = c && (c.names || []).length ? plan(paths, c.names, c.info) : { groups: [] }; for (const g of p.groups) if (g.sure) { out.add(g.i); for (const k of g.files) left.delete(k); } for (const k of left) out.add(top(paths[k])); return out; };
+  const a = who(was), b = who(now), missing = [...a].filter(x => !b.has(x)).length;
+  return missing && (missing >= 3 || missing * 3 >= a.size) ? { name: assignment.name, n: b.size, have: a.size, missing } : null;
 }
 
 // question(q): how the screen asks which rubric to use when the card and the saved work disagree (returns 'a', 'b' or null).
@@ -160,16 +203,23 @@ export class NothingIn extends Error { constructor(take, zip) { super('Nothing f
 // Papers brought in (src/app/open.js intake, not from the kept list): the same steps, then the papers are kept in this browser and,
 // for an assignment card, the card is linked to them (assignment.batchId), each through students/write.js. entries: [{ path, file|data }].
 // A newer copy of a download already worked on brings that work over (mark/carry.js); carry(e) asks when it isn't plainly the same one.
-// cls: the class they are for, when no assignment says it. sort(ask): shows what could not be settled by name (mark/arrive-box.jsx) and
+// from: the folder they came in, by name. cls: the class they are for, when no assignment says it. sort(ask): shows what could not be settled by name (mark/arrive-box.jsx) and
 // answers { to, only }, or null to stop; without it, what is sure is placed and the rest comes in as it stands.
-export async function bringIn(entries, { label, assignment, cls, question, carry, drive, sort } = {}) {
+// more(q): these leave out students the assignment has papers from (lateFor): 'add' puts them with those papers, which returns
+// { add, list } for the marking screen to open and place them, 'over' starts again with these, and null stops.
+export async function bringIn(entries, { label, from, assignment, cls, question, carry, drive, sort, more } = {}) {
   const lib = await begin();
   if (entries.length === 1 && /\.gswork$/i.test(entries[0].path)) throw new NothingIn(true);
-  const got = await rawOf(entries, label);
+  const got = await rawOf(entries, label, true, from);
   if (!got.raw.length) throw new NothingIn(false, got.bad.length ? 'bad' : got.lost ? 'packed' : '');
   const put = await sortOut(got, { lib, assignment, cls, sort });
   if (!put) return null;
   if (put.card) assignment = (E.findItem(put.card) || {}).it;
+  const late = more && assignment && await lateFor(got.raw, (E.findItem(assignment.id) || {}).it || assignment);
+  if (late) {
+    const said = await more(late); if (!said) return null;
+    if (said === 'add') return { add: ((E.findItem(assignment.id) || {}).it || assignment).batchId, list: got.raw.filter(r => !E.houseFile(r.path)).map(r => ({ path: r.path, file: r.file || new File([r.data], r.path.split('/').pop()) })) };
+  }
   const { students, keepList } = await studentsOf(got.raw);
   if (!students.length) throw new NothingIn();
   const id = E.batchIdOf(got.raw);
@@ -186,6 +236,8 @@ export async function bringIn(entries, { label, assignment, cls, question, carry
   // a download she forgot, brought in again: kept, and saved straight away so it stays (src/folder.js folderPapers)
   const back = bringBack(id);
   await keepPapers(b, got.label, keepList);
+  // the same papers from before they were sorted, with nothing marked on them: the older copy of these
+  if (put.old && put.old !== id) { const m = state().keptMeta.get(put.old); if (m) m.newer = id; await markNewer(put.old, id).catch(e => console.error(e)); }
   if (back && !earlier && !drive && !sameSize.length && !(b.fresh && b.keptWork && b.keptWork.scan)) await saveWork(id, d => { d.s = d.s || {}; }, { fresh: true });
   // the carried work is this download's first saved work, so it is there when the papers open for marking
   if (earlier) { const kw = b.keptWork; await saveWork(id, d => { for (const k of Object.keys(kw)) if (k !== 't' && kw[k] !== undefined) d[k] = kw[k]; }, { fresh: true }); carriedNow = id; }

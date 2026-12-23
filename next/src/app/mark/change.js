@@ -550,12 +550,15 @@ export function scanAct(pg, a) {
 }
 export const rescans = () => F.scanRescans();
 // The split hands over what goes with the download once it opens: { id, wide (the whole scan's lighting), cls (the class she picked) },
-// or StartNotes its videos and partners (pv: { groups, own }, D-022).
-let fromSplit = null;
+// StartNotes its videos and partners (pv: { groups, own }, D-022), or late papers to put with an assignment's own (add: [{ path, file }]),
+// which Bring in files opens on as soon as the first paper shows (mark/fileui.jsx FilesFoot takes them).
+let fromSplit = null, addNow = null;
+export const takeAdd = () => { const l = addNow; addNow = null; return l; };
 export const afterSplit = p => { fromSplit = p; };
 export function takeSplit() {
   const bb = b(); if (!bb || !fromSplit || fromSplit.id !== bb.id) return false;
-  const { wide, cls, lit, pv } = fromSplit; fromSplit = null;
+  const { wide, cls, lit, pv, add } = fromSplit; fromSplit = null;
+  if (add) { addNow = add; return true; }
   if (pv) partnersApply(pv.groups, pv.own).catch(e => console.error(e));
   if (wide) { bb.light = { ...(bb.light || {}), '*': { ...wide } }; bb.lightOpt = { ...D.lightOpts(), on: true }; }
   F.scanHintsAll();

@@ -48,5 +48,19 @@
  "arrive.lost": {
   "one": "ZIP 里有 {n} 个文件无法在这里解压。请在电脑上解压，再导入文件夹就能得到。",
   "other": "ZIP 里有 {n} 个文件无法在这里解压。请在电脑上解压，再导入文件夹就能得到。"
- }
+ },
+ "arrive.other_cls": "这些看起来是{other}的作业，不是{cls}的。如果班级不对，请取消，然后在那个班级导入。",
+ "arrive.t_more": "{name}已经有作业了",
+ "arrive.more_have": {
+  "one": "{n} 名学生",
+  "other": "{n} 名学生"
+ },
+ "arrive.more_n": {
+  "one": "这里有 {n} 名学生的作业，而{name}已有{have}的作业。",
+  "other": "这里有 {n} 名学生的作业，而{name}已有{have}的作业。"
+ },
+ "arrive.more_what": "添加进去，所有人的作业、批注和分数都保持不变。",
+ "arrive.more_else": "也可以只用这些。现有的作业会连同批注留在首页。",
+ "arrive.more_add": "添加进去",
+ "arrive.more_over": "只用这些"
 }

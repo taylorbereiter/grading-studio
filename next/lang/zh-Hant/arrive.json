@@ -48,5 +48,19 @@
  "arrive.lost": {
   "one": "ZIP 裡有 {n} 個檔案無法在這裡解壓縮。請在電腦上解壓縮，再匯入資料夾就能取得。",
   "other": "ZIP 裡有 {n} 個檔案無法在這裡解壓縮。請在電腦上解壓縮，再匯入資料夾就能取得。"
- }
+ },
+ "arrive.other_cls": "這些看起來是{other}的作業，不是{cls}的。如果班級不對，請取消，再到那個班級匯入。",
+ "arrive.t_more": "{name}已經有作業了",
+ "arrive.more_have": {
+  "one": "{n} 位學生",
+  "other": "{n} 位學生"
+ },
+ "arrive.more_n": {
+  "one": "這裡有 {n} 位學生的作業，而{name}已有{have}的作業。",
+  "other": "這裡有 {n} 位學生的作業，而{name}已有{have}的作業。"
+ },
+ "arrive.more_what": "加進去，所有人的作業、批註和分數都保持不變。",
+ "arrive.more_else": "也可以只用這些。現有的作業會連同批註留在首頁。",
+ "arrive.more_add": "加進去",
+ "arrive.more_over": "只用這些"
 }
