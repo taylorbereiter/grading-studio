@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="../icons/icon-192.png"><link rel="apple-touch-icon" href="../icons/icon-192.png"><meta name="theme-color" content="#FFFFFF"><script>try{var gsLangV={"zh-Hant":"8840f061","zh-Hans":"21d1d1c8","es":"f7ac4b15","fr":"d38a40a6","de":"8ae1764f","pt-BR":"6313791a","ja":"ac707ee0","ko":"361bca95"},gsL=JSON.parse(localStorage.getItem("gs.lang"));if(typeof gsL==="string"&&Object.prototype.hasOwnProperty.call(gsLangV,gsL))document.write('<script src="lang/'+gsL+'.js?'+gsLangV[gsL]+'"><\/script>')}catch(e){}</script><script>(function () {
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="../icons/icon-192.png"><link rel="apple-touch-icon" href="../icons/icon-192.png"><meta name="theme-color" content="#FFFFFF"><script>try{var gsLangV={"zh-Hant":"f94da12f","zh-Hans":"bf2221ee","es":"040fc2c8","fr":"07dd5ba9","de":"d4fb03ad","pt-BR":"ac994282","ja":"ad7030fd","ko":"ccb20dbd"},gsL=JSON.parse(localStorage.getItem("gs.lang"));if(typeof gsL==="string"&&Object.prototype.hasOwnProperty.call(gsLangV,gsL))document.write('<script src="lang/'+gsL+'.js?'+gsLangV[gsL]+'"><\/script>')}catch(e){}</script><script>(function () {
   try {
     var HOME = ["https://taylorbereiter.github.io/grading-studio/"], NS = 'gradingstudio-app-v1', AT = 'https://abacus.jasoncameron.dev/hit/' + NS + '/';
     if (navigator.webdriver || !HOME.some(function (a) { return a && location.href.indexOf(a) === 0; })) return;
@@ -5772,10 +5772,10 @@ return [/^\d+$/.test(m[1]) ? langFill(F.rowavg, m, P) : F.rowavgE, ...(m[2] ? [l
 ['partw', /^Partial: (\d+) of (\d+) rows scored$/], ['partq', /^Partial: (\d+) of (\d+) questions marked in Quick mark$/], ['isgrade', /^Is “(.+)” the grade\?$/], ['nreads', /^(\d+) grades found on the paper$/],
 ['yspaper', /^Your score is ([\d.,]+%?), the paper says (.+)$/], ['yswr', /^Your score is ([\d.,]+), the Word rubric says ([\d.,]+)$/], ['likename', /^Like “(.+)”\. Graded when it has a score, Feedback when it doesn’t\.$/],
 ['rowless', /^(\d+) scores? read from the paper ha(?:s|ve) no rows, so (?:it isn’t|they aren’t) here\.$/],
-['skipn', /^(\d+) students? ha(?:s|ve) nothing marked, so they’re left out\.$/],
+['skipn', /^(\d+) students? ha(?:s|ve) no score, comment or marks, so they’re left out\.$/],
 ['grpn', /^(.+) \((\d+)\)$/, (m, F, P) => { const h = trPiece(m[1], P); return h == null ? null : h + ' (' + m[2] + ')'; }],
 ['fewdrift', /^(?:Only (\d+) papers? ha(?:s|ve)|No papers have) a time to go by so far\. It takes at least (\d+) before this will say anything about getting harder or softer\. Any pattern in fewer is mostly chance\.$/, (m, F, P) => (m[1] ? langFill(F.fewdrift, m, P) : F.nodrift) + ' ' + langFill(F.driftmin, [0, m[2]], P)],
-['nfready', /^(\d+) files? ready$/], ['fromn', /^From (\d+) students?, in their own folders, ready to (?:upload back on (.+?)|hand back)\.(?: (\d+) students? ha(?:s|ve) nothing marked, so they’re left out\.)?$/,
+['nfready', /^(\d+) files? ready$/], ['fromn', /^From (\d+) students?, in their own folders, ready to (?:upload back on (.+?)|hand back)\.(?: (\d+) students? ha(?:s|ve) no score, comment or marks, so they’re left out\.)?$/,
 (m, F, P) => langFill(m[2] ? F.fromsys : F.fromhb, [0, m[1], m[2]], P) + (m[3] ? ' ' + langFill(F.skipn, [0, m[3]], P) : '')],
 ['nthings', /^(\d+) things? to look at before you return these$/], ['lvmeans', /^What (\d+(?:\.5)?) means on this row$/], ['inall', /^Out of ([\d.,]+) in all\.$/],
 ['stepsof', /^Steps of (\d+) \((.+)\)$/], ['expnow', /^Export (.+)’s paper now$/], ['expone', /^Export (.+)’s paper$/],
@@ -7168,7 +7168,12 @@ return { path, name, kind, data: kind === 'pdf' || kind === 'img' ? pdf : data, 
 }
 const GS_TAIL = '%GradingStudio-editable';
 const hasGsTail = d => !!d && d.length > 64 && new TextDecoder().decode(d.subarray(d.length - 64)).includes(GS_TAIL);
-const hasAttached = d => !!d && d.length > 64 && new TextDecoder('latin1').decode(d).includes('/EmbeddedFile');
+const ATTACHED = [...'/EmbeddedFile'].map(c => c.charCodeAt(0));
+function hasAttached(d) {
+if (!d || d.length <= 64) return false;
+for (let i = d.indexOf(ATTACHED[0]); i >= 0; i = d.indexOf(ATTACHED[0], i + 1)) if (ATTACHED.every((c, k) => d[i + k] === c)) return true;
+return false;
+}
 const gsExportLike = d => hasGsTail(d) || hasAttached(d);
 const markFits = m => !!m && typeof m === 'object' && ['pen', 'hl', 'text', 'check', 'oval', 'note', 'stamp'].includes(m.t) && (m.t !== 'stamp' || (typeof m.k === 'string' && isFinite(m.x) && isFinite(m.y))) && (m.t !== 'pen' || Array.isArray(m.pts)) && (m.t !== 'text' || typeof m.text === 'string') && (m.t !== 'note' || (typeof m.text === 'string' && /^#[0-9a-f]{6}$/i.test(m.color))) && (m.t !== 'hl' || Array.isArray(m.pts) || Array.isArray(m.rects) || m.x != null);
 async function unpackExport(data) {
@@ -7572,7 +7577,20 @@ if (d.file && st.inc && st.inc[d.file] != null) return st.inc[d.file];
 if (docAdded(st, d)) return true;
 const read = d.pages.every(([path]) => { const f = fileByPath(st, path); return f && f.kami !== undefined; });
 if (!read) return true;
-return docMarked(st, d) || tnOut(st) || !batchHasMarks();
+return docMarked(st, d) || tnOut(st) || !batchHasMarks() || quietDoc(st, d);
+}
+function gradeSaid(st, tn) {
+const g = tn ? (st.grade.tries || [])[tn - 1] : st.grade; if (!g) return false;
+if (String(g.comment || '').trim() || (setup.mode === 'rubric' && setup.criteria.some((_, i) => (g.rubric || [])[i] != null))) return true;
+if (tn) return g.total != null;
+const r = noScore(st) ? null : tryGrade(st);
+return tnOut(st) || (!!r && r.total != null && !r.partial);
+}
+const saidTry = st => { const n = (st.grade.tries || []).length; return gradeSaid(st, 0) ? 0 : n && gradeSaid(st, n) ? n : -1; };
+function quietDoc(st, d) {
+const n = saidTry(st); if (n < 0) return false;
+const first = x => x.pages[0] || [], own = layoutOf(st).filter(x => (docAuto(st, x) || docIn(st, x)) && x.pages.some(([path]) => { const f = fileByPath(st, path); return f && !f.virtual; }) && tryOfFile(st, fileByPath(st, first(x)[0])) === n);
+return !!own.length && first(own[0])[0] === first(d)[0] && first(own[0])[1] === first(d)[1] && !own.some(x => docMarked(st, x) || docAdded(st, x) || tnOut(st));
 }
 const docAuto = (st, d) => d.out == null && !(d.file && st.inc && st.inc[d.file] != null);
 function setDocIn(st, d, on) {
@@ -9400,25 +9418,50 @@ return Object.keys(batch.removed).some(k => { const r = batch.removed[k]; if (r.
 }
 const docAdded = (st, d) => d.pages.some(([path]) => { const f = fileByPath(st, path); return !!f && !!f.added && !madeFromWord(f); });
 const outPath = (st, path) => batch.moved && batch.moved[path] === st.key && path.includes('/') ? st.key + path.slice(path.indexOf('/')) : path;
+const rawItem = (st, f, keepFolders) => { const fp = outPath(st, f.path); return { st, f, raw: true, path: (keepFolders ? fp : (fp.includes('/') ? st.key + ' - ' : '') + f.name).replace(/[\\:*?"<>|]+/g, '-') }; };
 function exportPlan(keepFolders, early = !xEarly()) {
 const out = [];
-for (const st of batch.students) for (const f of st.files.filter(rawOut)) {
-const fp = outPath(st, f.path), dir = fp.includes('/') ? fp.slice(0, fp.lastIndexOf('/') + 1) : '';
-out.push({ st, f, raw: true, path: (keepFolders ? fp : (dir ? st.key + ' - ' : '') + f.name).replace(/[\\:*?"<>|]+/g, '-') });
-}
+for (const st of batch.students) for (const f of st.files.filter(rawOut)) out.push(rawItem(st, f, keepFolders));
 for (const st of batch.students) for (const d of layoutOf(st)) {
-if (xAll() ? !(docIn(st, d) || docAuto(st, d)) : (!docIn(st, d) || !(docMarked(st, d) || docAdded(st, d) || tnOut(st)))) continue;
+if (xAll() ? !(docIn(st, d) || docAuto(st, d)) : (!docIn(st, d) || !(docMarked(st, d) || docAdded(st, d) || tnOut(st) || quietDoc(st, d)))) continue;
 const first = outPath(st, d.pages[0][0]), dir = first.includes('/') ? first.slice(0, first.lastIndexOf('/') + 1) : '';
 let path = dir + d.name.replace(/\.(png|jpe?g|gif|webp|bmp|heic|heif|tiff?|avif)$/i, '.pdf');
 if (!/\.pdf$/i.test(path)) path += '.pdf';
 if (!keepFolders) path = (dir ? st.key + ' - ' : '') + path.split('/').pop();
 out.push({ st, d, path: path.replace(/[\\:*?"<>|]+/g, '-') });
 }
+for (const st of batch.students) quietOut(st, out, keepFolders);
 if (!early) for (let i = out.length - 1; i >= 0; i--) if (gotEarly(out[i].st)) out.splice(i, 1);
 if (xOne()) oneEach(out);
+wordPages(out);
 const used = new Set();
 for (const o of out) { let p = o.path, k = 2; while (used.has(p.toLowerCase())) p = o.path.replace(/(\.[^./]+)?$/, ' (' + k++ + ')$1'); used.add(p.toLowerCase()); o.path = p; }
 return out;
+}
+function quietOut(st, out, keepFolders) {
+const n = saidTry(st); if (n < 0) return;
+const mine = f => !!f && !f.virtual && tryOfFile(st, f) === n, on = d => d.pages.some(([path]) => mine(fileByPath(st, path)));
+if (out.some(o => o.st === st && (o.d ? on(o.d) : wordCanPdf(o.f) && mine(o.f)))) return;
+const w = st.files.find(f => wordCanPdf(f) && mine(f));
+if (w) return void out.push(rawItem(st, w, keepFolders));
+if (layoutOf(st).some(d => !docAuto(st, d) && !docIn(st, d) && on(d)) || out.some(o => o.st === st && o.d)) return;
+const p = st.files.length ? outPath(st, st.files[0].path) : batch.students.some(s => s.files.some(f => f.path.includes('/'))) ? st.key + '/' : '';
+const name = fileSafe(st.key + ' - ' + asgName()) + '.pdf';
+out.push({ st, d: { name, pages: [], words: [] }, path: ((keepFolders ? p.slice(0, p.lastIndexOf('/') + 1) : '') + name).replace(/[\\:*?"<>|]+/g, '-') });
+}
+const tryOut = o => tryOfFile(o.st, o.d ? (o.d.pages.length ? fileByPath(o.st, o.d.pages[0][0]) : (o.d.words || [])[0]) : o.f);
+const fbKey = o => o.st.key + '\n' + tryOut(o);
+function wordPages(out) {
+const bare = xNoNames();
+for (const o of out.slice()) {
+if (!o.raw || !wordCanPdf(o.f)) continue;
+const st = o.st, n = tryOfFile(st, o.f), k = fbKey(o), w = wordScore(o.f);
+const front = (fbOn() || tnOut(st)) && gradeSaid(st, n) && !out.some(x => x.st === st && x.d && fbKey(x) === k) &&
+!(w && w.total != null && !n && !tnOut(st) && !(st.grade.comment || '').trim() && tryGrade(st).total === w.total);
+if (!front && !bare) continue;
+const it = { st, d: { name: o.f.name, pages: [], words: [o.f] }, one: true, path: o.path.replace(/\.[^./]+$/, '') + '.pdf' };
+out.splice(out.indexOf(o), !bare && !xOne() && rawOut(o.f) ? 0 : 1, it);
+}
 }
 const xOne = () => store.get('gs.xone', true) !== false;
 const canJoin = o => !!o.d || (o.raw && wordCanPdf(o.f));
@@ -9426,7 +9469,7 @@ function oneEach(out) {
 const groups = new Map();
 for (const o of out) {
 if (!canJoin(o)) continue;
-const f = o.d ? fileByPath(o.st, o.d.pages[0][0]) : o.f, tn = tryOfFile(o.st, f), k = o.st.key + '\n' + tn;
+const tn = tryOut(o), k = fbKey(o);
 if (!groups.has(k)) groups.set(k, { st: o.st, tn, list: [] });
 groups.get(k).list.push(o);
 }
@@ -9485,7 +9528,7 @@ for (const o of items) { let p = o.path, k = 2; while (used.has(p.toLowerCase())
 return items;
 }
 async function flattenDoc(st, d, dpi, edit, key, fb, tn) {
-const bare = xNoNames(), rx = bare ? coverRx(st) : null, ro = bare ? (await classCommon(), shareOpts(st)) : null;
+const bare = xNoNames(), rx = bare ? coverRx(st) : null, ro = bare ? (await classCommon(), nameless(st)) : null, alone = !d.pages.length && !(d.words || []).length;
 if (bare) edit = false;
 syncScoreStamps(st);
 await workerReady;
@@ -9502,11 +9545,11 @@ const out = await PDFLib.PDFDocument.create();
 out.setCreator('Grading Studio'); out.setProducer('Grading Studio');
 if (bare) { out.setTitle(''); out.setAuthor(''); }
 try {
-const said = fb ? fbData(st, d) : null, notes = !!tn && tnOut(st);
+const said = fb || alone ? fbData(st, d) : null, notes = !!tn && tnOut(st);
 let W0 = 612, H0 = 792;
 if ((said || notes) && d.pages.length) { const [p0, n0] = d.pages[0], { f: f0, js: j0 } = await src(p0), v0 = vpRot(f0, n0, await j0.getPage(n0 + 1), 1); W0 = v0.width; H0 = v0.height; }
-if (said) await fbAddPages(out, said, W0, H0, dpi, notes);
-if (said && notes) await tnAddPages(out, st, W0, H0, dpi, true);
+if (said) await fbAddPages(out, said, W0, H0, dpi, notes, alone);
+if (said && notes) await tnAddPages(out, st, W0, H0, dpi, !alone);
 for (const [path, p] of d.pages) {
 const { f, js, lib } = await src(path);
 if (bare) {
@@ -9542,8 +9585,11 @@ if (d.words && d.words.length) {
 if (typeof wordSaves !== 'undefined') await Promise.all([...wordSaves].map(s => s()));
 d.left = [];
 for (const f of d.words) {
-try { const wl = await PDFLib.PDFDocument.load(await wordPagesPdf(f)); for (const cp of await out.copyPages(wl, wl.getPageIndices())) out.addPage(cp); }
-catch (er) { console.error(f.path, er); d.left.push(f); }
+try {
+const wb = await wordPagesPdf(f);
+if (bare) await wordBare(out, st, f, wb, dpi, rx, ro);
+else { const wl = await PDFLib.PDFDocument.load(wb); for (const cp of await out.copyPages(wl, wl.getPageIndices())) out.addPage(cp); }
+} catch (er) { if (bare) throw er; console.error(f.path, er); d.left.push(f); }
 }
 }
 const rows = key ? keyRows(d.pages.flatMap(([path, p]) => fileByPath(st, path).marks[p] || [])) : [];
@@ -9573,6 +9619,24 @@ if (!edit || !d.pages.length) return bytes;
 const tail = new TextEncoder().encode('\n' + GS_TAIL + '\n'), all = new Uint8Array(bytes.length + tail.length);
 all.set(bytes); all.set(tail, bytes.length); return all;
 }
+const nameless = st => ({ ...shareOpts(st), find: true });
+async function wordBare(out, st, f, bytes, dpi, rx, ro) {
+const js = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
+try {
+for (let p = 0; p < js.numPages; p++) {
+const r = await sharePage(st, f, js, p, dpi / 72, rx, ro);
+out.addPage([r.W + r.side, r.H]).drawImage(await out.embedJpg(await canvasJpg(r.c, 0.88)), { x: 0, y: 0, width: r.W + r.side, height: r.H });
+r.c.width = r.c.height = 0;
+}
+} finally { js.destroy(); }
+}
+async function newFolder(dir, name) {
+for (let k = 1; ; k++) {
+const n = fileSafe(name) + (k > 1 ? ' (' + k + ')' : '');
+try { await dir.getDirectoryHandle(n); }
+catch (er) { if (er && er.name === 'NotFoundError') return dir.getDirectoryHandle(n, { create: true }); if (!er || er.name !== 'TypeMismatchError') throw er; }
+}
+}
 async function openExport() {
 saveNow(); commitEditors(); wordScoresAll();
 if (batch.lineBusy) await batch.lineRun;
@@ -9597,7 +9661,7 @@ openDlg('<div class="bh"><h2>Return marked files</h2><button class="icon" data-c
 (plan.length
 ? '<p class="xbig">' + plan.length + (plan.length === 1 ? ' file' : ' files') + ' ready</p>' +
 '<p class="xsub">From ' + nStu + (nStu === 1 ? ' student' : ' students') + ', in their own folders, ready to ' + (sysName() ? 'upload back on ' + esc(sysName()) : 'hand back') + '.' +
-(skipped ? ' ' + skipped + ' ' + (skipped === 1 ? 'student has' : 'students have') + ' nothing marked, so they’re left out.' : '') +
+(skipped ? ' ' + skipped + ' ' + (skipped === 1 ? 'student has' : 'students have') + ' no score, comment or marks, so they’re left out.' : '') +
 (nLeft ? ' ' + nLeft + (nLeft === 1 ? ' file you left out isn’t' : ' files you left out aren’t') + ' in it.' : '') + '</p>' +
 earlyBox +
 exportCheckHtml(exportCheck()) +
@@ -9664,12 +9728,12 @@ for (const b of box.querySelectorAll('[data-go]')) b.disabled = true;
 const bar = box.querySelector('.prog'); bar.hidden = false;
 xBusy = true;
 const files = {}, failed = [];
-let items = [];
+let items = [], into = null;
 const putOut = async (path, make, st) => {
 try {
 const bytes = await make();
 if (dir) {
-const parts = path.split('/'); let h = dir;
+const parts = path.split('/'); let h = await (into ||= newFolder(dir, 'Marked - ' + batch.name));
 for (const part of parts.slice(0, -1)) h = await h.getDirectoryHandle(part, { create: true });
 const w = await (await h.getFileHandle(parts[parts.length - 1], { create: true })).createWritable(); await w.write(bytes); await w.close();
 } else files[path] = [bytes, { level: 0 }];
@@ -9688,7 +9752,7 @@ let nOut = 0;
 for (let i = 0; i < items.length; i++) {
 say('Baking in marks ' + (i + 1) + ' of ' + items.length + '…');
 bar.firstChild.style.width = (30 + 70 * i / items.length) + '%';
-const fk = items[i].one ? items[i] : items[i].st;
+const fk = fbKey(items[i]);
 if (await putOut(items[i].path, () => items[i].raw ? items[i].f.data : flattenDoc(items[i].st, items[i].d, dpi, editable, withKey, withFb && !fbGiven.has(fk) && !!fbGiven.add(fk), !tnGiven.has(items[i].st) && !!tnGiven.add(items[i].st)), items[i].st)) nOut++;
 if (items[i].one) for (const x of oneLeftOver(items[i])) if (await putOut(x.path, () => x.bytes, items[i].st)) nOut++;
 }
@@ -9703,7 +9767,7 @@ await saveToDrive(fname, plain, (n, t) => { say('Saving to Google Drive ' + n + 
 say(done = 'Done. Saved to Google Drive in “' + fname + '”' + (saveToDrive.where !== 'next' ? ', in My Drive.' : batch.drive.kind === 'folder' ? ', inside the folder you opened.' : batch.drive.kind === 'zip' ? ', next to the ZIP you opened.' : ', next to the papers you opened.'), true);
 } else {
 if (!dir) saveBlob('Marked - ' + batch.name + '.zip', new Blob([fflate.zipSync(files)], { type: 'application/zip' }));
-say(done = 'Done. ' + nOut + (nOut === 1 ? ' file' : ' files') + (dir ? ' saved into “' + dir.name + '”.' : ' in the ZIP.'), true);
+say(done = 'Done. ' + nOut + (nOut === 1 ? ' file' : ' files') + (dir ? ' saved into “' + dir.name + '”, in the folder “' + ((await (into || Promise.resolve()).catch(() => null)) || dir).name + '”.' : ' in the ZIP.'), true);
 }
 if (nOut && (dir || Object.keys(files).length)) setReturned(nOut, done);
 exportReport(failed);
@@ -9731,19 +9795,19 @@ saveNow(); commitEditors(); wordScoresAll();
 if (batch.lineBusy) await batch.lineRun;
 const b0 = batch, mine = () => nameOut(exportPlan(false, true).filter(o => o.st === st));
 let items = mine();
-if (!items.length && (!scanned || scanP)) { say('Reading the paper first…'); await scanAll(); if (batch !== b0) return; items = mine(); }
+if ((!items.length || st.files.some(f => viewable(f) && f.kami === undefined)) && (!scanned || scanP)) { say('Reading the paper first…'); await scanAll(); if (batch !== b0) return; items = mine(); }
 const who = anonOn() ? 'this paper' : st.key + '’s paper';
 if (!items.length) { renderGrade(); return toast('Nothing on ' + who + ' is marked yet. Mark it, then export.'); }
 xBusy = true; if (btn) btn.disabled = true;
 const files = {}, failed = [];
-let fbGiven = false, tnGiven = false;
+let tnGiven = false; const fbGiven = new Set();
 try {
 for (let i = 0; i < items.length; i++) {
 say(items.length > 1 ? 'Baking in marks ' + (i + 1) + ' of ' + items.length + '…' : 'Baking in marks…');
 const o = items[i];
 const base = o.path.split('/').pop(), name = xNoNames() || xNames() || base.includes(st.key) ? base : st.key + ' - ' + base;
 try {
-files[name] = o.raw ? o.f.data : await flattenDoc(st, o.d, 150, xEdit(), keyOn(), fbOn() && (o.one || !fbGiven) && (fbGiven = true), !tnGiven && (tnGiven = true));
+files[name] = o.raw ? o.f.data : await flattenDoc(st, o.d, 150, xEdit(), keyOn(), fbOn() && !fbGiven.has(fbKey(o)) && !!fbGiven.add(fbKey(o)), !tnGiven && (tnGiven = true));
 if (o.one) for (const x of oneLeftOver(o)) files[x.path.split('/').pop()] = x.bytes;
 }
 catch (er) { console.error(o.path, er); failed.push({ path: o.path, st, why: exportWhy(er, false) }); }
@@ -9753,7 +9817,7 @@ if (!names.length) throw new Error('the file couldn’t be made');
 if (names.length === 1) await saveBlob(names[0], new Blob([files[names[0]]], { type: /\.pdf$/i.test(names[0]) ? 'application/pdf' : 'application/octet-stream' }));
 else { const z = {}; for (const n of names) z[n] = [files[n], { level: 0 }]; await saveBlob((xNoNames() ? fileSafe(rosterNum(st) + ' - ' + asgName()) : xNames() ? outStem(st) : st.key + ' - ' + batch.name) + '.zip', new Blob([fflate.zipSync(z)], { type: 'application/zip' })); }
 if (batch !== b0) return;
-st.grade.sent = Date.now(); saveSoon();
+if (!failed.length) { st.grade.sent = Date.now(); saveSoon(); }
 toast(anonOn() ? (names.length === 1 ? 'Saved this student’s file.' : 'Saved ' + names.length + ' files for this student in one ZIP.') : names.length === 1 ? 'Saved “' + names[0] + '”.' : 'Saved ' + names.length + ' files for ' + (anonOn() ? 'this student' : st.key) + ' in one ZIP.', 5000);
 if (failed.length) sayDlg(failed.length + (failed.length === 1 ? ' file couldn’t' : ' files couldn’t') + ' be made: ' + failed.map(f => f.path.split('/').pop() + ' (' + f.why + ')').join(', ') + '. The rest downloaded.');
 } catch (er) { console.error(er); toast('Something went wrong: ' + (er.message || er), 6000); }
@@ -10034,7 +10098,7 @@ const fs = st.files.filter(viewable), words = st.files.filter(f => f.kind === 'd
 const inc = fs.filter(f => fileIn(st, f)), out = fs.filter(f => !fileIn(st, f));
 const cand = words.map(f => ({ st, i, f, word: true })).concat(inc.map(f => ({ st, i, f })));
 const shown = box || sheetAll ? cand : cand.filter(rowGraded);
-if (!shown.length && cand.length && appScored(st)) shown.push(cand[0]);
+if (!shown.length && cand.length && appScored(st)) shown.push(cand.find(r => !r.word && fileMarked(r.f)) || cand.find(r => !r.word) || cand[0]);
 if (!shown.length && (!out.length || !sheetShowOut)) rows.push({ st, i, f: null, none: !fs.length && !st.files.length, nograde: cand.length > 0, first: cand[0] && cand[0].f });
 rows.push(...shown);
 if (sheetShowOut) for (const f of out) rows.push({ st, i, f, out: true });
@@ -10316,7 +10380,7 @@ if (f && !app && !okF.length && hasSheet(st.grade)) { ctx.font = 'bold 18px ' + 
 let iy = y;
 for (const { im, h } of imgs) { const w = h * im.width / im.height; ctx.drawImage(im, X, iy, w, h); ctx.strokeStyle = manyReads(st) ? '#E8B451' : '#DADDE6'; ctx.strokeRect(X, iy, w, h); iy += h + 6; }
 if (word) { ctx.fillStyle = '#151922'; ctx.font = '11px ' + FONT; let wy = (imgs.length ? iy : y) + 13; for (const ln of wrapText(ctx, !f.wscore || wty.length ? (wty.length ? 'Word file, typed: ' + wty.map(g => '“' + g.text + '”').join(' · ') : imgs.length ? '' : 'Word file') : 'Word rubric: ' + f.wscore.crits.map((c, k) => c + ' ' + (f.wscore.per[k] == null ? '–' : fmtNum(f.wscore.per[k]))).join(' · '), maxW).slice(0, 4)) { ctx.fillText(ln, X, wy); wy += 14; } }
-else if (!imgs.length) { ctx.fillStyle = '#8A90A0'; ctx.font = 'italic 11px ' + FONT; ctx.fillText(f ? (app ? 'No score stamp on this paper' : 'No typed grade found') : rows[ri].nograde ? 'No grade yet' : 'Nothing turned in', X, y + 13); }
+else if (!imgs.length) { ctx.fillStyle = '#8A90A0'; ctx.font = 'italic 11px ' + FONT; ctx.fillText(f ? (app ? 'No score stamp on this paper' : 'No typed grade found') : rows[ri].nograde ? 'No grade yet' : rows[ri].none ? 'Nothing turned in' : 'No marks on this paper', X, y + 13); }
 y += rh; ctx.strokeStyle = '#ECEEF3'; ctx.beginPath(); ctx.moveTo(M, y - 5); ctx.lineTo(PW - M, y - 5); ctx.stroke();
 ri++;
 }
@@ -10388,7 +10452,7 @@ return out;
 }
 async function autoCovers(page, vp, rx, xf, opts) {
 const out = [];
-if (!rx || !nameFindOn()) return out;
+if (!rx || !(nameFindOn() || (opts && opts.find))) return out;
 const tc = await page.getTextContent();
 const cover = (it, from, n, tall) => {
 const tx = pdfjsLib.Util.transform(vp.transform, it.transform), fh = Math.hypot(tx[2], tx[3]) || 10, run = Math.hypot(tx[0], tx[1]) || 1;
@@ -12274,15 +12338,16 @@ if (!grading && r.v === 'att') phAttRender(r);
 phNavRender();
 if (grading) tabShow(r); else if (dlgPage) dlgShut();
 }
+const keptOf = m => Math.max(0, (m.n || 0) - (m.off || 0) - (m.none || 0));
 function keptState(m) {
 const it = typeof cardOfKept === 'function' ? cardOfKept(m.id) : null, fm = !!it && it.type === 'fm';
-const of = Math.max(0, (m.n || 0) - (m.off || 0)), done = Math.min(of, (fm ? m.fb : m.scored) || 0), left = of - done, began = done || (!fm && m.partial);
+const of = keptOf(m), done = Math.min(of, (fm ? m.fb : m.scored) || 0), left = of - done, began = done || (!fm && m.partial);
 const back = !!keptBack(m), sent = back ? of : Math.min(of, m.sent || 0);
-return { of, done, left, fm, sent, word: fm ? 'feedback complete' : 'scored', pct: of ? Math.round(done / of * 100) : 0, label: !of ? '' : !left ? (back ? 'Returned' : 'Ready to return') : began ? (fm ? 'Giving feedback' : 'Scoring') : 'Not started', cls: !of ? '' : !left ? (back ? 'ret' : 'ok') : began ? 'on' : '' };
+return { of, done, left, fm, sent, word: fm ? 'feedback complete' : 'scored', pct: of ? Math.round(done / of * 100) : 0, label: !of ? '' : back ? 'Returned' : !left ? 'Ready to return' : began ? (fm ? 'Giving feedback' : 'Scoring') : 'Not started', cls: !of ? '' : back ? 'ret' : !left ? 'ok' : began ? 'on' : '' };
 }
 function keptBack(m) {
 if (m.back) return m.back;
-const of = Math.max(0, (m.n || 0) - (m.off || 0));
+const of = keptOf(m);
 return of && (m.sent || 0) >= of ? m.sentT || m.t : 0;
 }
 const keptSay = (m, st = keptState(m)) => st.done + ' of ' + st.of + ' ' + st.word + (st.fm ? (m.off ? ' · ' + m.off + ' missing or excused' : '') : keptMore(m));
@@ -12568,15 +12633,25 @@ if (!a || !a.group || !a.setup) return;
 for (const c of holders()) for (const u of c.units) for (const x of u.items) if (x !== a && x.group === a.group && !x.setup) x.setup = JSON.parse(JSON.stringify(a.setup));
 }
 const EMAIL_RX = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
-function parseRosterRows(text) {
-const out = [];
+function parseRosterRows(text, was) {
+const out = [], have = new Set(was || []), commas = [...have].some(n => /,/.test(n)), pick = (list, d) => list.find(n => have.has(n)) || d;
+const turn = n => { const m = n.match(/^([^,]+),\s*([^,]+)$/); if (!m || /^(jr|sr|i{2,3}|iv)\.?$/i.test(m[2])) return n; const a = m[1].trim(), b = m[2].trim(), c = a + ', ' + b, f = b + ' ' + a; return pick([n, c, a + ' ' + b, f], commas ? c : f); };
+let head = null, idAt = -1, wide = 0, notId = [];
 for (const line of text.split(/\r?\n/)) {
-const all = line.split(/\t|,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c => c.replace(/^"|"$/g, '').trim()).filter(Boolean);
-if (all.some(c => /^(e-?mail( address)?|student id|student number|id)$/i.test(c))) continue;
-const cells = all.filter(c => !/^\d[\d\s-]*$/.test(c) && !EMAIL_RX.test(c));
-if (!cells.length || /^(name|student|students|first|last|first name|last name|student name)$/i.test(cells[0])) continue;
-const id = all.find(c => /^\d[\d\s-]*$/.test(c)), email = all.find(c => EMAIL_RX.test(c));
-out.push({ name: cells.slice(0, 2).join(cells.length > 1 && !/,/.test(cells[0]) ? ' ' : ', '), id: id ? id.replace(/\s+/g, '') : '', email: email || '' });
+if (have.has(line.trim())) { out.push({ name: line.trim(), id: '', email: '' }); continue; }
+const tab = /\t/.test(line), parts = line.split(tab ? /\t/ : /,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c => c.trim().replace(/^"|"$/g, '').trim()), all = parts.filter(Boolean);
+const num = c => /^\d[\d\s-]*$/.test(c), cells = all.filter(c => !num(c) && !EMAIL_RX.test(c)), at = rx => parts.findIndex(c => rx.test(c));
+if (all.some(c => /^(e-?mail( address)?|student id|student number|id|(full |student )?name)$/i.test(c)) || (cells.length && /^((first|last|given|family)( name)?|surname|name|students?|student name)(\s*,\s*(first|last|given|family)( name)?)?$/i.test(cells[0]))) {
+const f = at(/^(first|given)( name)?$/i), l = at(/^((last|family)( name)?|surname)$/i), n = at(/^((full |student )?name|students?)$/i);
+head = f >= 0 && l >= 0 ? [f, l] : n >= 0 ? [n] : []; idAt = at(/^(student )?(id|number)$/i); wide = parts.length;
+notId = parts.map(c => /^(no\.?|nr\.?|#|row|order|grade|year|class|section|homeroom)$/i.test(c)); continue;
+}
+if (!cells.length) continue;
+const own = head && parts.length === wide, got = own && head.map(i => parts[i]).filter(Boolean), [a, b] = cells;
+const id = own && idAt >= 0 ? (num(parts[idAt]) ? parts[idAt] : '') : parts.find((c, i) => num(c) && !(own && notId[i])), email = all.find(c => EMAIL_RX.test(c));
+const name = got && got.length > 1 ? pick([got.join(' '), got[1] + ' ' + got[0]], got.join(' ')) : got && got.length ? turn(got[0])
+: have.has(a) || !b ? turn(a) : /,/.test(a) ? turn(a) : !tab && /^[^,"]+,\s+\S/.test(line.trim()) && !/\d/.test(b) ? turn(a + ', ' + b) : pick([a + ' ' + b, b + ' ' + a, a + ', ' + b, b + ', ' + a], a + ' ' + b);
+out.push({ name, id: id ? id.replace(/\s+/g, '') : '', email: email || '' });
 }
 return out;
 }
@@ -12605,7 +12680,7 @@ openDlg('<div class="bh"><h2>' + (ci >= 0 ? 'Edit roster' : 'New roster') + '</h
 '<button class="btn sm" data-up>Upload a list (.csv or .txt)…</button><input type="file" id="cFile" accept=".csv,.txt,text/csv,text/plain" hidden>' +
 '<p class="muted" style="font-size:13px">Kept in this browser.' + (ci < 0 ? ' <button class="link" data-gcopen>Coming from Google Classroom? Bring the class over…</button>' : '') + '</p></div>' +
 '<div class="bf">' + (ci >= 0 ? '<button class="btn" data-del style="margin-right:auto">Delete</button>' : '') + '<button class="btn" data-cancel>Cancel</button><button class="btn primary" data-ok>Save</button></div>', true, 'lg');
-$('#cFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; const rows = parseRosterRows(await f.text()); $('#cNames').value = rows.map(r => r.name).join('\n'); upRows = rows; e.target.value = ''; };
+$('#cFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; const rows = parseRosterRows(await f.text(), c.names); $('#cNames').value = rows.map(r => r.name).join('\n'); upRows = rows; e.target.value = ''; };
 $('#dlgBox').onclick = async e => {
 if (e.target.closest('[data-up]')) return $('#cFile').click();
 if (e.target.closest('[data-cancel]')) return closeDlg();
@@ -12616,7 +12691,7 @@ return; }
 if (e.target.closest('[data-ok]')) {
 const name = $('#cName').value.trim(); if (!name) { $('#cName').focus(); return; }
 const mb = mbUrl($('#cMb').value); if ($('#cMb').value.trim() && !mb) { toast('That ' + sysLink() + ' link isn’t a web address'); $('#cMb').focus(); return; }
-c.name = name; const rows = parseRosterRows($('#cNames').value).map(r => ({ ...(upRows.find(u => u.name === r.name) || {}), ...r, id: r.id || (upRows.find(u => u.name === r.name) || {}).id || '', email: r.email || (upRows.find(u => u.name === r.name) || {}).email || '' })), was = c.names, wasInfo = c.info; c.names = rows.map(r => r.name); keepInfo(c, was, rows); keepAtt(c, was, wasInfo);
+c.name = name; const rows = parseRosterRows($('#cNames').value, c.names.concat(upRows.map(u => u.name))).map(r => ({ ...(upRows.find(u => u.name === r.name) || {}), ...r, id: r.id || (upRows.find(u => u.name === r.name) || {}).id || '', email: r.email || (upRows.find(u => u.name === r.name) || {}).email || '' })), was = c.names, wasInfo = c.info; c.names = rows.map(r => r.name); keepInfo(c, was, rows); keepAtt(c, was, wasInfo);
 if (mb) c.mb = mb; else delete c.mb; mbRemember(name, mb);
 if (ci < 0) { Object.assign(c, classNewWay()); lib.classes.push(c); }
 saveLib(); closeDlg(); renderLib();
@@ -12820,6 +12895,12 @@ return { ...rec, entries };
 } catch (e) { console.error(e); return null; }
 }
 let keepWait = null;
+function keptNoPaper(b, m, work) {
+const np = b.students.filter(st => st.gap && !st.files.length); delete m.np; delete m.none; if (!np.length) return m;
+m.np = np.map(st => st.key);
+const none = workCounts(work || { setup, s: Object.fromEntries(np.map(st => [st.key, { g: st.grade }])) }, m.np).none; if (none) m.none = none;
+return m;
+}
 async function keepPapers(b, label, list, again) {
 try {
 const more = {};
@@ -12827,7 +12908,7 @@ if (list && (again || !(keptMeta.get(b.id) || {}).papers)) {
 await paperPut(b.id, { id: b.id, label: label || '', entries: list });
 more.papers = true; more.size = list.reduce((a, e) => a + (e.data ? e.data.length : 0), 0);
 }
-const m = { ...(keptMeta.get(b.id) || {}), id: b.id, name: b.name, n: b.students.length, t: Date.now(), asg: b.assignment ? b.assignment.id : (keptMeta.get(b.id) || {}).asg, ...more };
+const m = { ...(keptMeta.get(b.id) || {}), id: b.id, name: b.name, n: b.students.length, t: Date.now(), asg: b.assignment ? b.assignment.id : (keptMeta.get(b.id) || {}).asg, ...more }; keptNoPaper(b, m);
 await kdo('meta', 'readwrite', o => o.put(m, b.id)); keepOk = true; keptMeta.set(b.id, m);
 folderPapers(b);
 if (more.papers && G.email && !sampleOn()) setTimeout(() => syncNow(), 1500);
@@ -12840,7 +12921,7 @@ let keepT = null;
 function keepWork(b, data) {
 const m0 = keptMeta.get(b.id), m = { ...(m0 || { id: b.id, name: b.name }), n: b.students.length, t: data.t };
 if (typeof fcSeen === 'function') fcSeen(b.id);
-delete m.fb; delete m.sent; delete m.sentT; delete m.joined; Object.assign(m, workCounts(data));
+delete m.fb; delete m.sent; delete m.sentT; delete m.joined; Object.assign(m, workCounts(data)); keptNoPaper(b, m, data);
 if (m.joined) m.n = b.students.length - m.joined;
 delete m.ret; if (!(data.returned && data.returned.ok)) delete m.back;
 if (typeof fcGain === 'function') fcGain(m0, m);
@@ -17115,14 +17196,14 @@ const g = old ? { total: old.total, pct: old.pct, outOf: old.max, status: old.la
 if (cnt && !g.status && st.grade.status === 'late') g.status = 'late';
 const rubricOf = old ? old.rubric || [] : st.grade.rubric;
 const rows = rub ? setup.criteria.map((name, i) => { const v = rubricOf[i]; return v == null ? null : { name, v, ...(rowTop(setup, i) !== ROW_TOP ? { top: rowTop(setup, i) } : {}), text: ((setup.levels && setup.levels[i] && setup.levels[i][Math.floor(v)]) || '').trim() }; }).filter(Boolean) : [];
-const notes = [];
+const notes = [], clean = xNoNames() ? (rx => s => scrub(s, rx))(coverRx(st)) : s => s;
 d.pages.forEach(([path, p], k) => {
 const f = fileByPath(st, path); if (!f) return;
 const all = (f.marks[p] || []).concat((f.kami && f.kami[p] && f.kami[p].notes) || []).filter(m => m.t === 'note' && (m.text || '').trim());
 const numbered = all.filter(n => n.hl).sort((a, b) => a.ay - b.ay || a.ax - b.ax);
-for (const n of [...all].sort((a, b) => a.ay - b.ay || a.ax - b.ax)) notes.push({ n: numbered.indexOf(n) + 1, text: n.text.trim(), color: n.color, page: k });
+for (const n of [...all].sort((a, b) => a.ay - b.ay || a.ax - b.ax)) notes.push({ n: numbered.indexOf(n) + 1, text: clean(n.text.trim()), color: n.color, page: k });
 });
-const comment = ((old ? old.comment : st.grade.comment) || '').trim(), scored = g.total != null && !g.partial && !ibSetup();
+const comment = clean(((old ? old.comment : st.grade.comment) || '').trim()), scored = g.total != null && !g.partial && !ibSetup();
 const trySay = old ? tr(tryName(tn)) : cnt ? tr('Retake') + (cnt.tryNow && cnt.pct !== g.pct ? ' · ' + tr('counts as') + ' ' + fmtPct(cnt.pct) : '') : '';
 if (!scored && !rows.length && !comment && !notes.length) return null;
 const rn = rosterNames(), who = xNoNames() ? '#' + rosterNum(st) : rn.get(st) || st.key;
@@ -17232,7 +17313,7 @@ pages[pages.length - 1].push(b); y += b.h;
 return pages;
 }
 
-async function fbAddPages(out, data, W, H, dpi, more) {
+async function fbAddPages(out, data, W, H, dpi, more, alone) {
 if (!(W >= 400 && H >= 500 && W <= 1300 && H <= 1300) || W > H) { W = 612; H = 792; }
 const M = Math.max(44, Math.round(W * 0.095)), top = M, bottom = H - M - 22, UI = 'Inter, ' + FONT, scale = dpi / 72;
 const probe = document.createElement('canvas').getContext('2d');
@@ -17245,7 +17326,8 @@ ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
 const mine = fbPages(fbBlocks(ctx, data, W, M, pages.length), top, bottom)[i] || [];
 let y = top; for (const b of mine) { b.draw(y); y += b.h; }
 ctx.font = '10px ' + UI; ctx.fillStyle = FB_MUTED; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-ctx.fillText(tr(i === pages.length - 1 && !more ? 'Your marked paper starts on the next page.' : 'Your feedback continues on the next page.'), M, H - M + 6);
+const last = i === pages.length - 1 && !more;
+if (!last || !alone) ctx.fillText(tr(last ? 'Your marked paper starts on the next page.' : 'Your feedback continues on the next page.'), M, H - M + 6);
 out.addPage([W, H]).drawImage(await out.embedJpg(await canvasJpg(c, 0.92)), { x: 0, y: 0, width: W, height: H });
 c.width = c.height = 0;
 }
@@ -18144,8 +18226,8 @@ if (mc > 0) p0 = { ...p0, total: p0.total != null ? Math.max(0, p0.total - mc) :
 const was = (r.tries || []).filter(x => x != null && !isNaN(+x)).map(x => one(+x)), p = was.length ? withTries(p0, was, max, true) : p0;
 return { pct: p.pct, total: p.total, max, st: r.st || '', typed: true, fb: true, ...(was.length ? { tries: triesSay(p) } : {}) };
 }
-async function bkLoad() {
-const all = await earlierWork('', d => hasWork(d) || !!(d && d.read)).catch(e => { console.error(e); return []; });
+async function bkLoad(rows) {
+const all = rows || await earlierWork('', d => hasWork(d) || !!(d && d.read)).catch(e => { console.error(e); return []; });
 const conf = bkConf(), byKey = new Map();
 for (const [id, d] of all) {
 const m = keptMeta.get(id) || {};
@@ -18248,7 +18330,10 @@ if (cols.some(x => !x.termId)) out.push(['', 'Outside the terms']);
 out.push(['*', 'Whole year']);
 return out;
 }
-function bkTermNow(terms) { const t = isoDay(Date.now()), x = terms.find(y => y.start <= t && t <= y.end); return x ? x.id : terms.length ? terms[terms.length - 1].id : ''; }
+function bkTermNow(terms) {
+const t = isoDay(Date.now()), by = terms.filter(y => y.start && y.start <= t).sort((a, b) => a.start.localeCompare(b.start)), x = terms.find(y => y.start <= t && t <= y.end) || by[by.length - 1] || terms[0];
+return x ? x.id : '';
+}
 function bkDraw() {
 const body = $('#bkBody'), c = bkClass(); if (!body || !c || !bk.cols) return;
 for (const b of document.querySelectorAll('[data-bktab]')) b.setAttribute('aria-selected', String(b.dataset.bktab === bk.tab));
@@ -18647,6 +18732,8 @@ vs.forEach((x, i) => { if (x !== '-') l[crit[i]] = +x; });
 return Object.keys(l).length ? { l, st: '' } : null;
 }
 if (st) return { v: null, st };
+if (/^l(ate)?$/.test(t)) { if (r.v == null || r.v === '') return undefined; const { t: at, ...was } = r; return { ...was, st: 'late' }; }
+const lt = t.match(/^(.*[\d%])\s*l(ate)?$/); if (lt) { t = lt[1]; r = { ...r, st: 'late' }; }
 let xc = 0, mc = 0; const mx = t.match(/\s*\+\s*(\d+(?:[.,]\d+)?)$/); if (mx) { xc = hp(mx[1].replace(',', '.')); t = t.slice(0, mx.index).trim(); }
 const mm = t.match(/\s+[-\u2212\u2013]\s*(\d+(?:[.,]\d+)?)$/); if (mm) { mc = hp(mm[1].replace(',', '.')); t = t.slice(0, mm.index).trim(); }
 const late = r.st === 'late' ? 'late' : '', max = col.typed ? col.typed.max : col.d ? bkColMax(col) : null, add = o => ({ ...o, ...(xc > 0 ? { xc } : {}), ...(mc > 0 ? { mc } : {}) });
@@ -18817,7 +18904,7 @@ const mv = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft:
 if (k === 'Enter' || k === ' ') { e.preventDefault(); return bkCellEdit(t); }
 if (mv) { const at = bkNext(t, mv[0], mv[1]), x = at && t.closest('tbody').querySelector('[data-bked="' + CSS.escape(at[0]) + '"][data-bkn="' + CSS.escape(at[1]) + '"]'); if (x || k !== 'Tab') e.preventDefault(); bkShow(x); return; }
 if ((k === 'Delete' || k === 'Backspace') && col) { e.preventDefault(); bkPut(col, t.dataset.bkn, null); bkSaveLib(); return bkFocus([col.key, t.dataset.bkn]); }
-if (k.length === 1 && /[\d.,+me-]/i.test(k) && !fm) { e.preventDefault(); return bkCellEdit(t, k); }
+if (k.length === 1 && /[\d.,+mel-]/i.test(k) && !fm) { e.preventDefault(); return bkCellEdit(t, k); }
 }
 if (bk.tab === 'one' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { const c = bkClass(); if (!c) return; const n = bk.stu + (e.key === 'ArrowRight' ? 1 : -1); if (n >= 0 && n < c.names.length) { e.preventDefault(); bkGoStu(n); } }
 if (e.key === 'Escape' && $('#bkPop')) { e.preventDefault(); e.stopPropagation(); bkPopClose(); }
@@ -19285,7 +19372,14 @@ if (real === 'rtf' && /\.(doc|rtf|txt)$/i.test(name)) return 'text';
 if (real === 'zip' && /\.doc$/i.test(name)) { try { if (fflate.unzipSync(data, { filter: x => x.name === 'word/document.xml' })['word/document.xml']) return 'docx'; } catch {} }
 return kind;
 }
-const picReads = d => createImageBitmap(new Blob([d])).then(b => { b.close(); return true; }, () => false);
+const picsWhole = new Set();
+async function picReads(d) {
+const key = window.crypto && crypto.subtle ? await crypto.subtle.digest('SHA-256', d).then(h => new Uint32Array(h).join(), () => '') : '';
+if (key && picsWhole.has(key)) return true;
+const ok = await createImageBitmap(new Blob([d])).then(b => { b.close(); return true; }, () => false);
+if (ok && key) picsWhole.add(key);
+return ok;
+}
 async function pictureToPdf(data, name) {
 const real = realType(data), named = isImg(name), more = IMG_MORE.test(name);
 if (!more && (real === 'jpeg' || real === 'png') && !await picReads(data)) return { hurt: true };
@@ -21419,7 +21513,7 @@ for (const g of groups || []) { const k = (g.k || []).filter(x => keys.has(x) &&
 for (const k of keys) if (!seen.has(k)) out.push([k]);
 return out;
 }
-function workCounts(work) {
+function workCounts(work, np) {
 const su = work.setup || {}, s = work.s || {}, read = work.read || {}, blank = v => v == null || v === '';
 const out = { scored: 0, marked: 0, partial: 0, off: 0, fb: 0 };
 const one = k => {
@@ -21444,6 +21538,8 @@ if (!on.length) out.off++;
 else if (every('scored')) { out.scored++; if (on.some(o => o.marked)) out.marked++; }
 else if (on.some(o => o.scored || o.partial)) out.partial++;
 }
+const none = (np || []).filter(k => { const o = one(k); return !o.off && !o.fb && !o.sent && !o.scored && !o.partial && !units.some(u => u.length > 1 && u.includes(k)); }).length;
+if (none) out.none = none;
 if (!out.fb) delete out.fb;
 if (!out.joined) delete out.joined;
 if (work.returned && work.returned.ok) out.back = work.returned.ok;
@@ -21454,10 +21550,10 @@ const m = { ...(mb || {}), ...(ma || {}), id };
 if (!m.name) m.name = 'A download';
 if (work) {
 m.t = work.t || m.t;
-delete m.fb; delete m.sent; delete m.sentT; delete m.joined;
-Object.assign(m, workCounts(work));
+delete m.fb; delete m.sent; delete m.sentT; delete m.joined; delete m.none;
+Object.assign(m, workCounts(work, m.np));
 delete m.ret; if (!(work.returned && work.returned.ok)) delete m.back;
-m.n = m.joined ? Object.keys(work.s || {}).length - m.joined : Math.max(m.n || 0, Object.keys(work.s || {}).length);
+m.n = m.joined ? new Set([...Object.keys(work.s || {}), ...(m.np || [])]).size - m.joined : Math.max(m.n || 0, Object.keys(work.s || {}).length);
 }
 return m;
 }
@@ -27364,9 +27460,15 @@ lines[lines.length - 1].push(p); lw += p.w;
 }
 return lines.filter((l, i) => l.length || !i);
 }
+function tnNoName(x, rx) {
+if (!rx || scrub(x.s, rx) === x.s) return x;
+const a = tnBits(x), b = []; let s = '', at = 0;
+for (const m of x.s.matchAll(rx)) { if (!m[0]) continue; s += x.s.slice(at, m.index) + '[name]'; b.push(...a.slice(at, m.index), ...Array(6).fill(a[m.index])); at = m.index + m[0].length; }
+return { ...x, s: s + x.s.slice(at), f: tnRuns(b.concat(a.slice(at))) };
+}
 function tnBlocks(ctx, st, W, M) {
 const z = TN_SIZE[tnSizeOf()][0] / 12, zz = n => Math.round(n * z * 10) / 10;
-const UI = 'Inter, ' + FONT, cw = W - 2 * M, L = tnMine(st, st.grade.tn.l || []).map(tnClean), out = [];
+const UI = 'Inter, ' + FONT, cw = W - 2 * M, rx = xNoNames() ? coverRx(st) : null, L = tnMine(st, st.grade.tn.l || []).map(tnClean).map(x => tnNoName(x, rx)), out = [];
 const words = { p: tr('Strength'), n: tr('Next step'), q: tr('Question') };
 ctx.font = '600 ' + zz(11) + 'px ' + UI;
 const kinds = L.filter(x => words[x.k] && x.s.trim()), labW = kinds.length ? Math.min(Math.round(cw * 0.3), Math.max(...kinds.map(x => ctx.measureText(TN_K[x.k][1] + ' ' + words[x.k]).width)) + 14) : 0;
@@ -27495,7 +27597,7 @@ for (const [path, p] of d.pages) {
 const f = fileByPath(st, path);
 if (!js.has(path)) js.set(path, await pdfjsLib.getDocument({ data: (await viewBytes(f)).slice(), isEvalSupported: false }).promise);
 const v1 = vpRot(f, p, await js.get(path).getPage(p + 1), 1);
-const r = await sharePage(st, f, js.get(path), p, Math.min(150 / 72, 8000 / Math.max(v1.width * 1.5, v1.height)), rx, shareOpts(st));
+const r = await sharePage(st, f, js.get(path), p, Math.min(150 / 72, 8000 / Math.max(v1.width * 1.5, v1.height)), rx, nameless(st));
 out.addPage([r.W + r.side, r.H]).drawImage(await out.embedJpg(await canvasJpg(r.c, 0.88)), { x: 0, y: 0, width: r.W + r.side, height: r.H });
 r.c.width = r.c.height = 0;
 }
@@ -32179,7 +32281,7 @@ plan = !classes.length ? null : {
 classes, semStart: String(setup.semStart || ''), semEnd: String(setup.semEnd || ''),
 daysOff: (Array.isArray(setup.daysOff) ? setup.daysOff : []).filter(d => d && d.date).map(d => ({ date: String(d.date), label: String(d.label || '') })),
 lessons: (Array.isArray(lessons) ? lessons : []).filter(l => l && l.id && Array.isArray(l.slots) && l.slots.length).map(l => ({ id: String(l.id), title: String(l.title || 'Untitled lesson'), status: String(l.status || ''), done: !!l.final, ready: !!(l.ready && +l.ready.at), n: Array.isArray(l.slides) ? l.slides.length : 0,
-taught: (Array.isArray(l.taught) ? l.taught : []).filter(t => t && t.date).map(t => ({ classId: String(t.classId || ''), date: String(t.date), slide: +t.slide || 1, of: +t.of || 1 })),
+taught: (Array.isArray(l.taught) ? l.taught : []).filter(t => t && t.date).map(t => ({ classId: String(t.classId || ''), date: String(t.date), slide: t.slide === 0 ? 0 : +t.slide || 1, of: +t.of || 1 })),
 slots: l.slots.map(s => ({ classId: String(s.classId), date: String(s.date) })) })),
 ready: (Array.isArray(lessons) ? lessons : []).filter(l => l && l.id && l.ready && +l.ready.at > 0).map(l => ({ id: String(l.id), at: +l.ready.at })),
 };
@@ -32209,7 +32311,7 @@ const row = r => {
 const { c, m, lessons } = r, l = lessons[0], more = lessons.length > 1 ? ' · and ' + (lessons.length - 1) + ' more' : '';
 const got = l && l.taught.find(t => t.classId === c.id && t.date === day), end = got && got.slide >= got.of, show = !!l && l.n > 0 && !end;
 return '<a class="trow' + (r === cur ? ' now' : '') + '" href="' + esc(planUrl(show ? '#present/' + encodeURIComponent(l.id) + '/' + encodeURIComponent(c.id) : l ? '#lesson/' + encodeURIComponent(l.id) : '#week')) + '" title="' + (show ? 'Present this lesson, from the Planner' : l ? 'Open this lesson in the Planner' : 'Plan this class in the Planner') + '"><span class="tt">' + planTime(m.start) + '</span>' +
-'<span class="nt"><b><span class="rdot" style="background:' + c.color + '"></span>' + esc(c.name) + '</b><span class="ns">' + (l ? esc(l.title) + (l.n ? ' · ' + l.n + (l.n === 1 ? ' slide' : ' slides') : '') + ' · ' + (got ? (end ? 'taught' : 'taught to slide ' + got.slide + ' of ' + got.of) : say(l)) + more : 'No lesson planned yet') + todoClassNote(c) + '</span></span>' +
+'<span class="nt"><b><span class="rdot" style="background:' + c.color + '"></span>' + esc(c.name) + '</b><span class="ns">' + (l ? esc(l.title) + (l.n ? ' · ' + l.n + (l.n === 1 ? ' slide' : ' slides') : '') + ' · ' + (got ? (end || !got.slide ? 'taught' : 'taught to slide ' + got.slide + ' of ' + got.of) : say(l)) + more : 'No lesson planned yet') + todoClassNote(c) + '</span></span>' +
 '<span class="btn sm' + (prim === 'lesson' && r === cur ? ' primary' : '') + '">' + (show ? 'Present' : l ? 'Open' : 'Plan it') + '</span></a>' + attTodayLine(c);
 };
 return '<div class="thd"><h2 class="tcap">Teaching today</h2><a class="link tweek" href="' + esc(planUrl('#week')) + '">Open the week</a></div><div class="tcard">' +
@@ -34623,7 +34725,7 @@ const got = await gbRead(m), rows = [];
 for (const [id, then] of Object.entries(got.work)) {
 const meta = keptMeta.get(id); if (!meta || !then) continue;
 const now = await gbNow(id), d = gbDiff(then, now), ct = workCounts(then), cn = now ? workCounts(now) : { scored: 0 };
-rows.push({ id, name: gbName(id), then, d, scoredThen: ct.scored, scoredNow: cn.scored, of: Math.max(0, (meta.n || 0) - (meta.off || 0)), t: meta.t || 0 });
+rows.push({ id, name: gbName(id), then, d, scoredThen: ct.scored, scoredNow: cn.scored, of: keptOf(meta), t: meta.t || 0 });
 }
 if (gbk.open !== key) return;
 gbk.detail = { m, got, rows: rows.sort((a, b) => (b.d.students || b.d.set ? 1 : 0) - (a.d.students || a.d.set ? 1 : 0) || b.t - a.t) };
@@ -37360,7 +37462,7 @@ return i < 0 ? '#8A8F98' : list[i % list.length];
 }
 function classLeft(c) {
 let n = 0;
-for (const u of c.units) for (const it of u.items) { const m = it.batchId && it.type !== 'fm' ? keptMeta.get(it.batchId) : null; if (m) n += keptState(m).left; }
+for (const u of c.units) for (const it of u.items) { const m = it.batchId && it.type !== 'fm' ? keptMeta.get(it.batchId) : null; if (m && !keptBack(m)) n += keptState(m).left; }
 return n;
 }
 function railRender() {
