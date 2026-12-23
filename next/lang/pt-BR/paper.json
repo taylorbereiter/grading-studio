@@ -470,5 +470,13 @@
  "paper.gs_cp_anyway": "Copiar mesmo assim",
  "paper.gs_lift_missing": "Não está mais marcado como Não entregue",
  "paper.gs_lift_excused": "Não está mais marcado como Dispensado",
- "paper.i_pct": "Percentuais"
+ "paper.i_pct": "Percentuais",
+ "paper.sw_btn": "Outros trabalhos",
+ "paper.sw_in": "{done} de {n} entregues",
+ "paper.sw_avg": "média {pct}",
+ "paper.sw_none": "Ainda não há downloads desta turma.",
+ "paper.sw_looking": "Procurando no trabalho salvo…",
+ "paper.sw_dl": "Um download",
+ "paper.sw_unscored": "ainda sem nota",
+ "paper.sw_nothing": "nada entregue"
 }

@@ -19,6 +19,7 @@ import * as undoList from '../../services/undo.js';
 import { onSaved } from '../../shared/saved.js';
 import '../mark/lines.js';
 import '../mark/setup-lines.js';
+import '../mark/top-lines.js';
 import { useSaving } from '../../services/saving.js';
 import { dropOf, oneFolder, canUploadFolder } from '../dropped.js';
 import { useArrive, addAfter, arrived, zipTrouble } from '../mark/arrive-ask.jsx';
@@ -261,13 +262,13 @@ export default function ClassWork({ classId, sub }) {
         onDragOver={e => { if (dragging(e, CARD) || dragging(e, UNIT)) e.preventDefault(); }}
         onDrop={e => { if (dragging(e, UNIT)) { e.preventDefault(); dropUnit(e.dataTransfer.getData(UNIT), u.id); } else if (dragging(e, CARD)) { e.preventDefault(); dropCard(e.dataTransfer.getData(CARD), u.id, null); } }}>
         <div class="whead"><h3 class="t5" data-raw draggable="true" onDragStart={e => { e.dataTransfer.setData(UNIT, u.id); e.dataTransfer.effectAllowed = 'move'; }}>{u.name}</h3>
-        {u.atlas && <a class="link small" href={u.atlas} target="_blank" rel="noopener noreferrer" data-uatlas={u.id}>{tool ? t('mark.cw_ul_open_n', { name: tool }) : t('mark.cw_ul_open')} ↗</a>}
+        {u.atlas && <a class="link small" href={u.atlas} target="_blank" rel="noopener noreferrer" data-uatlas={u.id}>{tool ? t('top.cw_ul_open_n', { name: tool }) : t('top.cw_ul_open')} ↗</a>}
         <Menu label={t('setup.u_more', { name: u.name })} trigger={b => <IconButton {...b} icon="dots" size="sm" label={t('setup.u_more', { name: u.name })} data-umenu={u.id} />}
           items={[{ label: t('setup.u_rename'), icon: 'edit', onSelect: () => setName(u) },
             { label: t('setup.cw_o_up'), icon: 'chu', disabled: ui === 0, onSelect: () => order(l => { const f = unitIn(l, u.id); if (f) step(f.c.units, u.id, -1); }) },
             { label: t('setup.cw_o_down'), icon: 'chd', disabled: ui === units.length - 1, onSelect: () => order(l => { const f = unitIn(l, u.id); if (f) step(f.c.units, u.id, 1); }) },
             { label: t('setup.cw_uc_move'), icon: 'arrow', onSelect: () => open('unitto', { u }) },
-            { label: u.atlas ? (tool ? t('setup.cw_ul_change_n', { name: tool }) : t('setup.cw_ul_change')) : tool ? t('mark.cw_ul_add_n', { name: tool }) : t('mark.cw_ul_add'), icon: 'link', onSelect: () => open('ulink', { u }) },
+            { label: u.atlas ? (tool ? t('setup.cw_ul_change_n', { name: tool }) : t('setup.cw_ul_change')) : tool ? t('top.cw_ul_add_n', { name: tool }) : t('top.cw_ul_add'), icon: 'link', onSelect: () => open('ulink', { u }) },
             { label: t('setup.u_del'), icon: 'trash', onSelect: () => (u.items.length ? setSure(u) : drop(u)) }]} /></div>
         {!u.items.length && <p class="mute wempty">{t('setup.u_empty')}</p>}
         {!!u.items.length && <ul class="wlist">{u.items.map(it => { const st = standing(lib, kept, it), open = st.m && canOpen(st.m);

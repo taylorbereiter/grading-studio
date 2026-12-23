@@ -70,5 +70,10 @@
  "arrive.sc_t": "¿Un trabajo o toda la clase?",
  "arrive.sc_say": "«{name}» tiene {n} páginas y su nombre no coincide con ningún estudiante. ¿Es el trabajo de un estudiante o un escaneo de toda la clase?",
  "arrive.sc_split": "Dividirlo por estudiante",
- "arrive.sc_one": "Un trabajo"
+ "arrive.sc_one": "Un trabajo",
+ "arrive.picked_up": {
+  "one": "Sigues donde lo dejaste ({n} alumno empezado)",
+  "other": "Sigues donde lo dejaste ({n} alumnos empezados)"
+ },
+ "arrive.rp_missing": "El archivo de la rúbrica de esta tarea no está en este navegador, así que las copias de la rúbrica no se pueden mostrar. Las marcas en ellas se conservan. Vuelve a elegir el archivo de la rúbrica en Configurar rúbrica."
 }

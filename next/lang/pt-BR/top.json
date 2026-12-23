@@ -64,5 +64,9 @@
  "top.su_cls_none": "Escolher a turma…",
  "top.su_cls_say": "Todos da lista dela aparecem aqui. Se os trabalhos estão em uma atividade, ela também vai para essa turma.",
  "top.st_which": "De qual turma são estes trabalhos?",
- "top.st_new": "Adicionar {name} à lista"
+ "top.st_new": "Adicionar {name} à lista",
+ "top.cw_ul_add": "Vincular a um plano de unidade…",
+ "top.cw_ul_add_n": "Vincular a {name}…",
+ "top.cw_ul_open": "Plano de unidade",
+ "top.cw_ul_open_n": "Abrir no {name}"
 }

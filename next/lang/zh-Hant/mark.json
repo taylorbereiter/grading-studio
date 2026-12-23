@@ -266,10 +266,6 @@
  "mark.cmd_students": "學生",
  "mark.cmd_this": "這份作業",
  "mark.cmd_close": "關閉這份作業",
- "mark.cw_ul_add": "連結到單元計畫…",
- "mark.cw_ul_add_n": "連結到{name}…",
- "mark.cw_ul_open": "單元計畫",
- "mark.cw_ul_open_n": "在 {name} 中打開",
  "mark.hl_width": "螢光筆寬度",
  "mark.hlw_s": "細螢光筆",
  "mark.hlw_m": "中等螢光筆",
@@ -286,25 +282,12 @@
  "mark.r_unmarked": "已標記為未發還",
  "mark.rs_title": "重新掃描",
  "mark.v_turn": "旋轉",
- "mark.picked_up": {
-  "one": "已從上次中斷處繼續（已開始 {n} 位學生）",
-  "other": "已從上次中斷處繼續（已開始 {n} 位學生）"
- },
  "mark.hl_lost": {
   "one": "有 {n} 位學生保留了舊評分規準的標示副本，但這份規準不會顯示。分數不變，請對照這份規準檢查。",
   "other": "有 {n} 位學生保留了舊評分規準的標示副本，但這份規準不會顯示。分數不變，請對照這份規準檢查。"
  },
- "mark.sw_btn": "其他作業",
- "mark.sw_in": "已交 {done}/{n}",
- "mark.sw_avg": "平均 {pct}",
- "mark.sw_none": "這個班級還沒有下載的作業。",
- "mark.sw_looking": "正在查看已儲存的作業…",
- "mark.sw_dl": "一份下載",
- "mark.sw_unscored": "尚未評分",
- "mark.sw_nothing": "未繳交",
  "mark.m_open_link": "開啟連結",
  "mark.m_copy_link": "複製連結",
- "mark.rp_missing": "此作業的評分規準檔案不在這個瀏覽器中，因此無法顯示評分規準副本。副本上的標記已保留。請在「評分規準設定」中重新選擇評分規準檔案。",
  "mark.nd_h": "需要姓名（{n}）",
  "mark.nd_who": "這是誰的？"
 }

@@ -31,7 +31,7 @@ async function rowsOf(c, name) {
     const m = s.keptMeta.get(id) || {};
     if (m.newer && s.keptMeta.has(m.newer)) continue;
     if (pastClass(d, m) !== c.id) continue;
-    const f = m.asg && findItem(m.asg), label = (f && f.it.name) || m.name || (b && b.id === id ? b.name : t('mark.sw_dl')), one = m.asg || label;
+    const f = m.asg && findItem(m.asg), label = (f && f.it.name) || m.name || (b && b.id === id ? b.name : t('paper.sw_dl')), one = m.asg || label;
     if (seen.has(one)) continue; seen.add(one);
     const k = rosterPairs(c.names, Object.keys({ ...d.s, ...d.read })).get(name);
     const g = k ? { ...((d.s[k] || {}).g || {}), ...(d.read && d.read[k] ? { read: d.read[k] } : {}) } : null;
@@ -45,10 +45,10 @@ async function rowsOf(c, name) {
   }
   return rows.sort((a, b2) => a.t - b2.t);
 }
-const right = p => !p ? <span class="stag">{t('mark.sw_nothing')}</span>
+const right = p => !p ? <span class="stag">{t('paper.sw_nothing')}</span>
   : p.status ? <span class="stag">{t(ST[p.status] || 'paper.pw_st_late')}</span>
   : p.total != null ? <span><b>{fmtNum(p.total)} / {fmtNum(p.max)}</b>{p.pct != null ? ' · ' + fmtPct(p.pct) : ''}{p.partial && <span class="stag"> {t('paper.pw_partial')}</span>}</span>
-  : p.pct != null ? <b>{fmtPct(p.pct)}</b> : <span class="mute">{t('mark.sw_unscored')}</span>;
+  : p.pct != null ? <b>{fmtPct(p.pct)}</b> : <span class="mute">{t('paper.sw_unscored')}</span>;
 
 export function OtherWork({ st }) {
   const [open, setOpen] = useState(false), [rows, setRows] = useState(null), [bad, setBad] = useState(false), me = st && who(st);
@@ -57,13 +57,13 @@ export function OtherWork({ st }) {
     return () => { live = false; }; }, [open, st && st.key]);
   if (!me) return null;
   const b = state().batch, done = (rows || []).filter(r => r.p).length, pc = (rows || []).map(r => r.p).filter(p => p && p.pct != null && !p.partial && !p.status).map(p => p.pct);
-  const head = [t('paper.pw_in', { cls: me.c.name })].concat(rows && rows.length ? [t('mark.sw_in', { done, n: rows.length })] : [], pc.length ? [t('mark.sw_avg', { pct: fmtPct(pc.reduce((a, x) => a + x, 0) / pc.length) })] : []).join(' · ');
+  const head = [t('paper.pw_in', { cls: me.c.name })].concat(rows && rows.length ? [t('paper.sw_in', { done, n: rows.length })] : [], pc.length ? [t('paper.sw_avg', { pct: fmtPct(pc.reduce((a, x) => a + x, 0) / pc.length) })] : []).join(' · ');
   const open1 = r => { setOpen(false); if (r.id === b.id) return; prefs.set('gs.solo', { id: r.id, key: r.k, at: (prefs.get('gs.solo', null) || {}).at || Date.now() }); go('mark', r.id); };
   return <span class="mk-solow">
-    <Button size="sm" aria-expanded={open ? 'true' : 'false'} onClick={() => setOpen(o => !o)} data-solother>{t('mark.sw_btn')}</Button>
-    {open && <div class="mk-swbox" role="region" aria-label={t('mark.sw_btn')} data-solowork>
+    <Button size="sm" aria-expanded={open ? 'true' : 'false'} onClick={() => setOpen(o => !o)} data-solother>{t('paper.sw_btn')}</Button>
+    {open && <div class="mk-swbox" role="region" aria-label={t('paper.sw_btn')} data-solowork>
       <h3 data-raw>{head}</h3>
-      {bad ? <p class="mute">{t('class.read_failed')}</p> : !rows ? <p class="mute">{t('mark.sw_looking')}</p> : !rows.length ? <p class="mute">{t('mark.sw_none')}</p>
+      {bad ? <p class="mute">{t('class.read_failed')}</p> : !rows ? <p class="mute">{t('paper.sw_looking')}</p> : !rows.length ? <p class="mute">{t('paper.sw_none')}</p>
         : rows.map(r => { const body = <><span class="nm" data-raw>{r.name}</span>{right(r.p)}</>;
           return r.id && r.k ? <button type="button" class={'mk-swrow' + (r.id === b.id ? ' on' : '')} aria-current={r.id === b.id ? 'true' : undefined} onClick={() => open1(r)} data-solog={r.id}>{body}</button> : <div class="mk-swrow">{body}</div>; })}
     </div>}

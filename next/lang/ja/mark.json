@@ -266,10 +266,6 @@
  "mark.cmd_students": "生徒",
  "mark.cmd_this": "この課題",
  "mark.cmd_close": "この課題を閉じる",
- "mark.cw_ul_add": "単元計画にリンク…",
- "mark.cw_ul_add_n": "{name}にリンク…",
- "mark.cw_ul_open": "単元計画",
- "mark.cw_ul_open_n": "{name} で開く",
  "mark.hl_width": "ハイライトの太さ",
  "mark.hlw_s": "細いハイライト",
  "mark.hlw_m": "中くらいのハイライト",
@@ -286,25 +282,12 @@
  "mark.r_unmarked": "未返却にしました",
  "mark.rs_title": "再スキャン",
  "mark.v_turn": "回転",
- "mark.picked_up": {
-  "one": "前回の続きから再開しました（{n} 人着手済み）",
-  "other": "前回の続きから再開しました（{n} 人着手済み）"
- },
  "mark.hl_lost": {
   "one": "{n} 人分、古いルーブリックのマーク付きコピーが保存されていますが、このルーブリックには表示されません。点数はそのままなので、このルーブリックで確認してください。",
   "other": "{n} 人分、古いルーブリックのマーク付きコピーが保存されていますが、このルーブリックには表示されません。点数はそのままなので、このルーブリックで確認してください。"
  },
- "mark.sw_btn": "ほかの課題",
- "mark.sw_in": "{n} 件中 {done} 件提出",
- "mark.sw_avg": "平均 {pct}",
- "mark.sw_none": "このクラスのダウンロードはまだありません。",
- "mark.sw_looking": "保存した課題を確認しています…",
- "mark.sw_dl": "ダウンロード",
- "mark.sw_unscored": "未採点",
- "mark.sw_nothing": "未提出",
  "mark.m_open_link": "リンクを開く",
  "mark.m_copy_link": "リンクをコピー",
- "mark.rp_missing": "この課題のルーブリックファイルがこのブラウザーにないため、ルーブリックのコピーを表示できません。コピーへのマークは保存されています。「ルーブリックの設定」でルーブリックファイルをもう一度選んでください。",
  "mark.nd_h": "名前が必要（{n}）",
  "mark.nd_who": "だれのもの？"
 }

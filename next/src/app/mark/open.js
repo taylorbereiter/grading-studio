@@ -17,6 +17,7 @@ import { saving } from '../../services/saving.js';
 import { savedStamp } from '../../shared/tabs.js';
 import { PHONE } from '../../shared/phone.js';
 import './lines.js';
+import './arrive-lines.js';
 import '../engine-lines.js';   // the engines' own words in the language, before any paper is opened
 import { heicSay } from './heic.js';
 import { toast } from '../../ui/index.js';
@@ -27,7 +28,7 @@ import { t } from '../../i18n/t.js';
 function pickedUp(id, n) {
   if (!n || !/^#\/mark\//.test(location.hash)) return;
   try { const said = JSON.parse(sessionStorage.getItem('gs.pickedUp') || '[]'); if (said.includes(id)) return; sessionStorage.setItem('gs.pickedUp', JSON.stringify(said.concat(id).slice(-40))); } catch {}
-  setTimeout(() => { const b = state().batch; if (/^#\/mark\//.test(location.hash) && b && b.id === id) toast(t('mark.picked_up', { n })); }, 300);
+  setTimeout(() => { const b = state().batch; if (/^#\/mark\//.test(location.hash) && b && b.id === id) toast(t('arrive.picked_up', { n })); }, 300);
 }
 
 export class NotKept extends Error { constructor(id) { super('The papers for this one aren’t kept in this browser.'); this.name = 'NotKept'; this.id = id; } }
@@ -348,7 +349,7 @@ async function assemble({ raw, label, students, lib, assignment, question, earli
   await E.loadAdded();
   if (setup.rubricPage) await E.applyRubricPage(batch.students.filter(st => !st.files.some(f => f.virtual)));
   // her rubric file isn't in this browser, so no copies could go on the papers; the marks on them are kept for when she chooses it again
-  if (E.rubricMissing()) setTimeout(() => { const b = state().batch; if (/^#\/mark\//.test(location.hash) && b && b.id === bid) toast(t('mark.rp_missing'), { ms: 12000 }); }, 600);
+  if (E.rubricMissing()) setTimeout(() => { const b = state().batch; if (/^#\/mark\//.test(location.hash) && b && b.id === bid) toast(t('arrive.rp_missing'), { ms: 12000 }); }, 600);
   await E.loadRefs();
   await E.loadEdits();
   batch.revs = E.revsOf(E.revsBase(saved));

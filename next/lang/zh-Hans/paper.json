@@ -470,5 +470,13 @@
  "paper.gs_cp_anyway": "仍要复制",
  "paper.gs_lift_missing": "已不再标记为缺交",
  "paper.gs_lift_excused": "已不再标记为免交",
- "paper.i_pct": "百分比"
+ "paper.i_pct": "百分比",
+ "paper.sw_btn": "其他作业",
+ "paper.sw_in": "已交 {done}/{n}",
+ "paper.sw_avg": "平均 {pct}",
+ "paper.sw_none": "这个班级还没有下载的作业。",
+ "paper.sw_looking": "正在查看已保存的作业…",
+ "paper.sw_dl": "一份下载",
+ "paper.sw_unscored": "尚未评分",
+ "paper.sw_nothing": "未提交"
 }

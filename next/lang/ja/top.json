@@ -64,5 +64,9 @@
  "top.su_cls_none": "クラスを選ぶ…",
  "top.su_cls_say": "名簿の全員が一覧に入ります。提出物が課題に入っている場合は、課題もそのクラスに移ります。",
  "top.st_which": "どのクラスの提出物ですか？",
- "top.st_new": "{name} を名簿に追加"
+ "top.st_new": "{name} を名簿に追加",
+ "top.cw_ul_add": "単元計画にリンク…",
+ "top.cw_ul_add_n": "{name}にリンク…",
+ "top.cw_ul_open": "単元計画",
+ "top.cw_ul_open_n": "{name} で開く"
 }

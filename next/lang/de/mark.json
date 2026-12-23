@@ -265,10 +265,6 @@
  "mark.cmd_students": "Lernende",
  "mark.cmd_this": "Diese Aufgabe",
  "mark.cmd_close": "Diese Aufgabe schließen",
- "mark.cw_ul_add": "Mit einem Einheitsplan verknüpfen…",
- "mark.cw_ul_add_n": "Verknüpfen mit {name}…",
- "mark.cw_ul_open": "Einheitsplan",
- "mark.cw_ul_open_n": "In {name} öffnen",
  "mark.hl_width": "Markierungsbreite",
  "mark.hlw_s": "Schmale Markierung",
  "mark.hlw_m": "Mittlere Markierung",
@@ -285,25 +281,12 @@
  "mark.r_unmarked": "Als nicht zurückgegeben markiert",
  "mark.rs_title": "Neu zu scannen",
  "mark.v_turn": "Drehen",
- "mark.picked_up": {
-  "one": "Weiter, wo du aufgehört hast ({n} Schüler begonnen)",
-  "other": "Weiter, wo du aufgehört hast ({n} Schüler begonnen)"
- },
  "mark.hl_lost": {
   "one": "Für {n} Schüler ist eine markierte Kopie eines älteren Rasters gespeichert, die dieses Raster nicht zeigt. Die Bewertungen bleiben; prüfe sie mit diesem Raster.",
   "other": "Für {n} Schüler ist eine markierte Kopie eines älteren Rasters gespeichert, die dieses Raster nicht zeigt. Die Bewertungen bleiben; prüfe sie mit diesem Raster."
  },
- "mark.sw_btn": "Andere Arbeiten",
- "mark.sw_in": "{done} von {n} abgegeben",
- "mark.sw_avg": "Schnitt {pct}",
- "mark.sw_none": "Noch keine Downloads für diese Klasse.",
- "mark.sw_looking": "Gespeicherte Arbeit wird durchgesehen…",
- "mark.sw_dl": "Ein Download",
- "mark.sw_unscored": "noch nicht bewertet",
- "mark.sw_nothing": "nichts abgegeben",
  "mark.m_open_link": "Link öffnen",
  "mark.m_copy_link": "Link kopieren",
- "mark.rp_missing": "Die Rasterdatei dieser Aufgabe ist nicht in diesem Browser, daher können die Rasterkopien nicht angezeigt werden. Die Markierungen darauf bleiben erhalten. Wähle die Rasterdatei unter „Raster einrichten“ erneut aus.",
  "mark.nd_h": "Name fehlt ({n})",
  "mark.nd_who": "Von wem ist das?"
 }

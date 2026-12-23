@@ -70,5 +70,10 @@
  "arrive.sc_t": "Eine Arbeit oder die ganze Klasse?",
  "arrive.sc_say": "„{name}“ hat {n} Seiten, und der Name passt zu niemandem. Ist es eine einzelne Arbeit oder ein Scan der ganzen Klasse?",
  "arrive.sc_split": "Nach Personen aufteilen",
- "arrive.sc_one": "Eine Arbeit"
+ "arrive.sc_one": "Eine Arbeit",
+ "arrive.picked_up": {
+  "one": "Weiter, wo du aufgehört hast ({n} Schüler begonnen)",
+  "other": "Weiter, wo du aufgehört hast ({n} Schüler begonnen)"
+ },
+ "arrive.rp_missing": "Die Rasterdatei dieser Aufgabe ist nicht in diesem Browser, daher können die Rasterkopien nicht angezeigt werden. Die Markierungen darauf bleiben erhalten. Wähle die Rasterdatei unter „Raster einrichten“ erneut aus."
 }
