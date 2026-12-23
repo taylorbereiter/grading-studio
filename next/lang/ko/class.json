@@ -1497,12 +1497,6 @@
  "class.paste_read": "{total}개 중 {n}개를 읽었어요.",
  "class.paste_none": "{names}의 점수는 읽지 못해 바꾸지 않았어요.",
  "class.paste_count": "학생 {total}명에 점수가 {n}개예요. 마지막 몇 개를 확인하세요.",
- "class.close_q": {
-  "one": "입력한 점수 {n}개를 남길까요?",
-  "other": "입력한 점수 {n}개를 남길까요?"
- },
- "class.keep_typing": "계속 입력",
- "class.throw_away": "버리기",
  "class.over_max": "{name}: {max}점 만점에 {n}점이에요.",
  "class.make_pct": "{n}%로 바꾸기",
  "class.rounded": "{n}(으)로 반올림했어요. 점수는 0.5점 단위예요.",

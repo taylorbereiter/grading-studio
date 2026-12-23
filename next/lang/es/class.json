@@ -1496,12 +1496,6 @@
  "class.paste_read": "Se leyeron {n} de {total}.",
  "class.paste_none": "No se leyó ninguna nota para {names}, así que no cambió nada para ellos.",
  "class.paste_count": "{n} notas para {total} estudiantes. Revisa las últimas.",
- "class.close_q": {
-  "one": "¿Conservar {n} nota que escribiste?",
-  "other": "¿Conservar las {n} notas que escribiste?"
- },
- "class.keep_typing": "Seguir escribiendo",
- "class.throw_away": "Descartar",
  "class.over_max": "{name} tiene {n} de {max}.",
  "class.make_pct": "Cambiar a {n}%",
  "class.rounded": "Se redondeó a {n}. Las notas van de medio en medio punto.",

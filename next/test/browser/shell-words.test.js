@@ -188,8 +188,9 @@ test('a class with no timetable opens on its assignments, with the way to add it
   await p.click('[data-add-roster]'); await p.waitForFunction(() => location.hash === '#/class/c3/people'); await p.waitForSelector('[data-roster-edit]');
   assert.equal(await p.$('[data-add-roster]'), null);
   await done();
-  // one that is on it opens on its Course line, as before
-  const b = await open('class/c1', '.classpage [role=tab]'); await b.p.waitForSelector('.weeks, .cl-side'); assert.match(await b.p.$eval('.classpage [role=tab][aria-selected=true]', e => e.textContent), /^Course line/);
+  // so does one that is on it, and its Course line shows its weeks
+  const b = await open('class/c1', '.classpage [role=tab]'); assert.match(await b.p.$eval('.classpage [role=tab][aria-selected=true]', e => e.textContent), /^Assignments/);
+  await b.p.evaluate(() => { location.hash = '#/class/c1/course'; }); await b.p.waitForSelector('.weeks, .cl-side');
   assert.equal(await b.p.$('[data-add-roster]'), null); await b.done();
 });
 test('an empty timetable offers the classes she already has; pressing it leaves only the times, kept by Save', async () => {

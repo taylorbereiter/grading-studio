@@ -1497,12 +1497,6 @@
  "class.paste_read": "{total} 件中 {n} 件を読み取りました。",
  "class.paste_none": "{names} の点数は読み取れなかったため、変更していません。",
  "class.paste_count": "生徒 {total} 人に対して点数が {n} 件です。最後の数件を確認してください。",
- "class.close_q": {
-  "one": "入力した {n} 件の点数を残しますか？",
-  "other": "入力した {n} 件の点数を残しますか？"
- },
- "class.keep_typing": "入力を続ける",
- "class.throw_away": "破棄",
  "class.over_max": "{name} は {max} 点満点で {n} 点です。",
  "class.make_pct": "{n}% にする",
  "class.rounded": "{n} に丸めました。点数は 0.5 点刻みです。",

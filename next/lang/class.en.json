@@ -1499,12 +1499,6 @@
  "class.paste_read": "Read {n} of {total}.",
  "class.paste_none": "No score read for {names}, so nothing changed for them.",
  "class.paste_count": "{n} scores for {total} students. Check the last few.",
- "class.close_q": {
-  "one": "Keep the {n} score you typed?",
-  "other": "Keep the {n} scores you typed?"
- },
- "class.keep_typing": "Keep typing",
- "class.throw_away": "Throw away",
  "class.over_max": "{name} has {n} out of {max}.",
  "class.make_pct": "Make it {n}%",
  "class.rounded": "Rounded to {n}. Scores go in half points.",

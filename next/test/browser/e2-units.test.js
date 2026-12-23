@@ -66,7 +66,8 @@ test('E2-049 E2-050 E2-051: the unit starts on a Monday picked by its school wee
   const us = await unitsNow(p, u => u.find(x => x.id === 'U2').start === '2026-10-19');
   const u2 = us.find(x => x.id === 'U2');
   assert.equal(u2.start, '2026-10-19'); assert.equal(u2.weeks.length, n0); assert.equal(u2.atlas, 'https://plans.example.com/unit2');
-  // the current Planner reads it
+  // the current Planner reads it (closing the unit's sheet steps the browser's history, so that comes first)
+  await p.waitForFunction(() => !document.querySelector('dialog[open]')); await new Promise(r => setTimeout(r, 400));
   await p.goto(h.srv.url + 'planner.html');
   await p.waitForFunction(() => { const P = window.__planner; return P && P.L.units && P.L.units.length; }, { timeout: 20000 });
   assert.equal(await p.evaluate(() => window.__planner.L.units.find(u => u.id === 'U2').start), '2026-10-19');

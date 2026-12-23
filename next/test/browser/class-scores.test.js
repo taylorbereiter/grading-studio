@@ -159,25 +159,26 @@ test('Add scores: a pasted column keeps blank rows, a list is read line by line,
   await done();
 });
 
-test('Add scores: a click beside it does nothing once something is typed; Escape, X and Cancel ask first; Keep typing, Throw away and Add', async () => {
+test('Add scores: a click beside it does nothing once something is typed; Escape, X and Cancel ask first; Keep typing and Leave', async () => {
   const { p, done } = await open('grades');
   const items = async () => (await cls(p)).units.flatMap(u => u.items).length, n0 = await items();
   await add(p); await p.mouse.click(40, 500); await p.waitForFunction(() => !document.querySelector('dialog[open]'));   // nothing typed: closes as before
   await add(p); await p.type('dialog[open] input[data-add-name]', 'Quiz 6');
   await p.focus('dialog[open] [data-add-v]'); await p.keyboard.type('18'); await p.keyboard.press('Enter'); await p.keyboard.type('16');
   await p.mouse.click(40, 500); await new Promise(r => setTimeout(r, 200));
-  assert.deepEqual((await boxes(p)).slice(0, 2), ['18', '16']); assert.ok(!(await p.$('[data-add-keep]')));
-  const asks = async () => { await p.waitForSelector('[data-add-keep]'); assert.equal(await p.$eval('dialog.dlg[open] h2', e => e.textContent), 'Keep the 2 scores you typed?'); };
+  assert.deepEqual((await boxes(p)).slice(0, 2), ['18', '16']); assert.ok(!(await p.$('[data-keep-typing]')));
+  const asks = async () => { await p.waitForSelector('[data-keep-typing]'); assert.equal(await p.$eval('dialog.dlg[open] h2', e => e.textContent), 'Leave without saving?'); };
   for (const how of ['Escape', 'Escape', 'Escape', 'x', 'cancel']) {
     if (how === 'Escape') await p.keyboard.press('Escape'); else await p.click(how === 'x' ? 'dialog.sheet[open]>header button' : '[data-add-cancel]');
     await asks();
-    if (how === 'Escape') await p.keyboard.press('Escape'); else await p.click('[data-add-stay]');
-    await p.waitForFunction(() => !document.querySelector('[data-add-keep]')); assert.deepEqual((await boxes(p)).slice(0, 2), ['18', '16'], how);
+    if (how === 'Escape') await p.keyboard.press('Escape'); else await p.click('[data-keep-typing]');
+    await p.waitForFunction(() => !document.querySelector('[data-keep-typing]')); assert.deepEqual((await boxes(p)).slice(0, 2), ['18', '16'], how);
   }
-  await p.keyboard.press('Escape'); await asks(); await p.click('[data-add-drop]'); await p.waitForFunction(() => !document.querySelector('dialog[open]')); assert.equal(await items(), n0);
+  await p.keyboard.press('Escape'); await asks(); await p.click('[data-leave]'); await p.waitForFunction(() => !document.querySelector('dialog[open]')); assert.equal(await items(), n0);
   await add(p); await p.type('dialog[open] input[data-add-name]', 'Quiz 6');
   await p.focus('dialog[open] [data-add-v]'); await p.keyboard.type('18'); await p.keyboard.press('Enter'); await p.keyboard.type('16'); await p.keyboard.press('Escape'); await asks();
-  assert.ok(await p.$eval('[data-add-keep]', e => e === document.activeElement)); await p.keyboard.press('Enter');
+  assert.ok(await p.$eval('[data-keep-typing]', e => e === document.activeElement)); await p.keyboard.press('Enter');
+  await p.waitForFunction(() => !document.querySelector('[data-keep-typing]')); await p.click('[data-add-save]');
   await p.waitForFunction(() => !document.querySelector('dialog[open]')); assert.equal(await items(), n0 + 1);
   const it = (await cls(p)).units.flatMap(u => u.items).find(i => i.name === 'Quiz 6'); assert.deepEqual([it.typed.s['Aria Testwell'].v, it.typed.s['Bram Sample'].v], [18, 16]);
   await done();
@@ -188,10 +189,10 @@ test('A message still up never covers the question in a small box: it stays at t
   // with the movement and the toasts on, which the other tests hide (steady.js): a held animation was the cause
   await p.evaluate(() => { for (const e of document.querySelectorAll('style')) if (/\.toast\{display:none/.test(e.textContent)) e.remove(); });
   await add(p); await p.focus('dialog[open] [data-add-v]'); await p.keyboard.type('17.3'); await p.keyboard.press('Enter'); await toastSays(p, /Rounded to 17\.5/);
-  await p.keyboard.press('Escape'); await p.waitForSelector('[data-add-keep]');
+  await p.keyboard.press('Escape'); await p.waitForSelector('[data-keep-typing]');
   const [box, msg] = await p.evaluate(async () => { const d = document.querySelector('dialog.dlg[open]'), of = e => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }; await Promise.all(d.getAnimations().map(a => a.finished)); return [of(d), of(d.querySelector('.toasts .toast'))]; });
   assert.ok(msg.top >= box.bottom, JSON.stringify([box, msg])); assert.ok(msg.bottom > 820, 'at the bottom of the window');
-  await p.click('[data-add-drop]'); await done();
+  await p.click('[data-leave]'); await done();
 });
 
 test('Add scores boxes: Enter and the arrows go down and up with the score selected; m, e, l and 18+2 are read; a wrong one holds Save', async () => {
@@ -275,7 +276,7 @@ test('Add scores: IDs with scores beside them go to the students with those IDs,
   await add(p); await p.type('dialog[open] input[data-add-name]', 'Quiz 8');
   await paste(p, '[data-add-paste]', '20260003\t15\n20260009\t9\n20260001\t18\n'); await p.waitForSelector('[data-add-note]');
   assert.deepEqual(await boxes(p), ['18', '', '15', '', '', '']); assert.match(await note(p), /^Read 2 of 3\..*20260009/);
-  await p.keyboard.press('Escape'); await p.waitForSelector('[data-add-drop]'); await p.click('[data-add-drop]'); await done();
+  await p.keyboard.press('Escape'); await p.waitForSelector('[data-leave]'); await p.click('[data-leave]'); await done();
 });
 
 test('Add a class from a list file: names, IDs and emails come in right, with nothing logged', async () => {

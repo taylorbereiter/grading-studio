@@ -152,7 +152,7 @@ export function AddSheet({ c, cols, conf, labelOf, itId, xc: wantXc, onClose }) 
   const [s, showS] = useState(s0), [txt, showTxt] = useState({}), live = useRef(null), box = useRef(null);
   if (!live.current) live.current = { s: s0, txt: {} };
   const L = live.current, setS = f => { L.s = typeof f === 'function' ? f(L.s) : f; showS(L.s); }, setTxt = v => { L.txt = v; showTxt(v); };
-  const [note, setNote] = useState(''), [err, setErr] = useState(''), [ask, setAsk] = useState(false);
+  const [note, setNote] = useState(''), [err, setErr] = useState('');
   // a card with copies in linked classes (src/linked.js lkAlsoHtml): its name, type and due date can go to them too
   const tw = it && it.group ? B.lkTwins(it) : [], [also, setAlso] = useState(true);
   const xc = a.type === 'xc', fm = a.type === 'fm', max = a.mode === 'pct' || xc ? null : Math.max(0.5, +a.max || 0) || null;
@@ -204,7 +204,6 @@ export function AddSheet({ c, cols, conf, labelOf, itId, xc: wantXc, onClose }) 
       got.none.length ? t('class.paste_none', { names: some(got.none) }) : '', over ? sayOver(over[0], over[1], max) : '', round ? t('class.rounded_n', { n: round }) : ''].filter(Boolean).join(' '));
   };
   const save = async () => {
-    setAsk(false);
     const name = a.name.trim(); if (!name) { setErr(t('class.name_needed_asg')); const e = box.current && box.current.querySelector('[data-add-name]'); if (e) e.focus(); return; }
     const bad = c.names.filter(n => !settle(n, true));
     if (bad.length) { badScore(col); const e = [...box.current.querySelectorAll('[data-add-v]')].find(x => x.dataset.who === bad[0]); if (e) e.focus(); return; }
@@ -241,15 +240,13 @@ export function AddSheet({ c, cols, conf, labelOf, itId, xc: wantXc, onClose }) 
   // Closing with something typed asks first, and a stray click beside the sheet does nothing (it covers half the gradebook)
   const said = r => (has(r) || (r && (r.st || r.fb)) ? JSON.stringify([has(r) ? +r.v : null, r.st || '', !!r.fb, r.p ?? null, r.tries || [], +r.xc || 0, +r.mc || 0]) : '');
   const changed = c.names.filter(n => said(s0[n]) !== said(eff(n)) || (txt[n] != null && readBox(txt[n], s[n]) === undefined)).length;
-  const shut = () => (changed ? setAsk(true) : onClose(false)), stay = changed > 0 || JSON.stringify(a) !== JSON.stringify(a0);
+  const typed = changed > 0 || JSON.stringify(a) !== JSON.stringify(a0);
   const keepIt = t(it ? 'class.save_scores' : 'class.add_to_book');
   const st3 = n => <div class="seg sm" role="group" aria-label={t('class.mark_as')}>{[['missing', t('class.missing')], ['excused', t('class.excused')], ['late', t('class.late')]].map(([k, l]) => <button type="button" aria-pressed={String((eff(n) || {}).st === k)} onClick={() => stBtn(n, k)} data-ast={k}>{l}</button>)}</div>;
-  return <Sheet open wide title={it ? t('class.typed_title', { name: it.name }) : t('class.add_title', { name: c.name })} onClose={shut} stay={stay}
+  return <Sheet open wide title={it ? t('class.typed_title', { name: it.name }) : t('class.add_title', { name: c.name })} onClose={() => onClose(false)} typed={typed} stay={typed}
     footer={<><span class="mute small" data-add-count>{t(xc ? 'class.n_xc' : fm ? 'class.n_complete' : 'class.n_entered', { n: entered, total: c.names.length })}</span><span class="grow" />
-      <Button onClick={shut} data-add-cancel>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-add-save>{keepIt}</Button></>}>
+      <Button onClick={closeTop} data-add-cancel>{t('common.cancel')}</Button><Button variant="primary" onClick={save} data-add-save>{keepIt}</Button></>}>
     <div class="cp-add" data-add ref={box}>
-      {ask && <Dialog open title={t('class.close_q', { n: changed })} onClose={() => setAsk(false)} actions={<><Button variant="quiet" onClick={() => onClose(false)} data-add-drop>{t('class.throw_away')}</Button>
-        <Button onClick={() => setAsk(false)} data-add-stay>{t('class.keep_typing')}</Button><Button variant="primary" onClick={save} data-autofocus data-add-keep>{keepIt}</Button></>} />}
       <div class="cp-addgrid">
         <TextInput label={t('class.asg')} value={a.name} onInput={x => setA(a => ({ ...a, name: x }))} error={err} placeholder={t('class.asg_ph')} list="cp-cards" autofocus={!it} data-add-name
           onKeyDown={e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); save(); } }} />

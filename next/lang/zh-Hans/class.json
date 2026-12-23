@@ -1497,12 +1497,6 @@
  "class.paste_read": "已读取 {n}/{total}。",
  "class.paste_none": "读不到 {names} 的分数，所以他们的分数没有变动。",
  "class.paste_count": "{n} 个分数，{total} 名学生。请检查最后几个。",
- "class.close_q": {
-  "one": "要保留你输入的 {n} 个分数吗？",
-  "other": "要保留你输入的 {n} 个分数吗？"
- },
- "class.keep_typing": "继续输入",
- "class.throw_away": "丢弃",
  "class.over_max": "{name} 得了 {n} 分，满分是 {max}。",
  "class.make_pct": "改为 {n}%",
  "class.rounded": "已取整为 {n}。分数以半分为单位。",

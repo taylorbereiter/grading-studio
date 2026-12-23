@@ -1497,12 +1497,6 @@
  "class.paste_read": "已讀取 {n}/{total}。",
  "class.paste_none": "讀不到 {names} 的分數，所以他們的分數沒有變動。",
  "class.paste_count": "{n} 個分數，{total} 位學生。請檢查最後幾個。",
- "class.close_q": {
-  "one": "要保留你輸入的 {n} 個分數嗎？",
-  "other": "要保留你輸入的 {n} 個分數嗎？"
- },
- "class.keep_typing": "繼續輸入",
- "class.throw_away": "捨棄",
  "class.over_max": "{name} 得到 {n} 分，滿分是 {max}。",
  "class.make_pct": "改為 {n}%",
  "class.rounded": "已取整為 {n}。分數以半分為單位。",

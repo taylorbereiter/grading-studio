@@ -1476,12 +1476,6 @@
  "class.paste_read": "{n} lus sur {total}.",
  "class.paste_none": "Aucune note lue pour {names}, donc rien n’a changé pour eux.",
  "class.paste_count": "{n} notes pour {total} élèves. Vérifiez les dernières.",
- "class.close_q": {
-  "one": "Garder {n} note saisie ?",
-  "other": "Garder les {n} notes saisies ?"
- },
- "class.keep_typing": "Continuer la saisie",
- "class.throw_away": "Abandonner",
  "class.over_max": "{name} a {n} sur {max}.",
  "class.make_pct": "Mettre {n} %",
  "class.rounded": "Arrondi à {n}. Les notes vont par demi-point.",

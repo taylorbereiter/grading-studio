@@ -207,7 +207,7 @@ test('F5 presents with the cursor in a box; the arrow says where it goes; the we
   assert.deepEqual(await back(), ['Home', '#/home'], 'the same from view to view');
   await p.click('main .ed-top input'); await p.keyboard.press('F5');
   await p.waitForSelector('.present'); await p.keyboard.press('Escape');
-  await h.open(p, 'class/c1');
+  await h.open(p, 'class/c1/course'); await p.waitForSelector('.wk.cur .wkh small');
   assert.match(await p.$eval('.wk.cur .wkh small', e => e.textContent), /^2 of 3/); assert.match(await p.$eval('[aria-labelledby="h-pace"] p', e => e.textContent), /^2 of 3/);
   await p.waitForSelector('[data-focus="unit-new-doc"]');
   const gap = await p.evaluate(() => document.querySelector('[data-focus="unit-new-doc"]').getBoundingClientRect().x - document.querySelector('[data-focus="unit-add-file"]').getBoundingClientRect().right);

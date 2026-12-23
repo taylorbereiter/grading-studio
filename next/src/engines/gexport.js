@@ -319,6 +319,14 @@ async function wordBare(out, st, f, bytes, dpi, rx, ro) {
     }
   } finally { js.destroy(); }
 }
+// src/app/export.js
+async function newFolder(dir, name) {
+  for (let k = 1; ; k++) {
+    const n = fileSafe(name) + (k > 1 ? ' (' + k + ')' : '');
+    try { await dir.getDirectoryHandle(n); }
+    catch (er) { if (er && er.name === 'NotFoundError') return dir.getDirectoryHandle(n, { create: true }); if (!er || er.name !== 'TypeMismatchError') throw er; }
+  }
+}
 // src/app/gradesheet.js
 const NUM = '(\\d{1,3}(?:[.,]\\d{1,2})?)';
 // src/app/gradesheet.js
@@ -2459,5 +2467,5 @@ function ibBounds(c) {
 }
 // src/ib.js
 function ibGradeOf(v, bounds) { if (v == null || v === '' || isNaN(v)) return null; const b = bounds.find(r => +v >= r[0]); return b ? b[1] : null; }
-export { exportPlan, nameOut, xNoNames, rosterNum, outStem, flattenDoc, oneLeftOver, xOne, xNames, xEdit, xAll, xEarly, gotEarly, canvasJpg, exportWhy, fbOn, keyOn, asgName, fileSafe, outWord, scanAll, buildSheetPdf, parseGrade, foundLabel, manyReads, readsCount, disagreeNote, unopenable, wordFound, wordScore, gradeRows, tableHead, tableRow, gradesSummary, cellCopy, totalText, statusText, rowShown, scoreText, cellOut, csvCell, tsvLine, bandOf, ibSetup, meGrade, pctAvgText, setKey, keyRows, classStats, leftOutText, spreadBins, onThisScale, partNote, STATUS_LABEL, triesSay, anchorDocs, anchorDocPdf, anchorFile, anchorsHere, ANCHORS, anchorOf, anchorLabel, setAnchor, anchorCoverOn, wordPagesPdf, WP_MAX, scanFile, sheetRows, appScored, appShots, rowGraded, splitReads, readKey, readingDoubt, quietReads, paperScore, rivalReads, paperBytes, fileIn, sharePage, shareDocs, classCommon, nameFreeText, shareOpts, nameFindOn };
+export { exportPlan, nameOut, fbKey, newFolder, xNoNames, rosterNum, outStem, flattenDoc, oneLeftOver, xOne, xNames, xEdit, xAll, xEarly, gotEarly, canvasJpg, exportWhy, fbOn, keyOn, asgName, fileSafe, outWord, scanAll, buildSheetPdf, parseGrade, foundLabel, manyReads, readsCount, disagreeNote, unopenable, wordFound, wordScore, gradeRows, tableHead, tableRow, gradesSummary, cellCopy, totalText, statusText, rowShown, scoreText, cellOut, csvCell, tsvLine, bandOf, ibSetup, meGrade, pctAvgText, setKey, keyRows, classStats, leftOutText, spreadBins, onThisScale, partNote, STATUS_LABEL, triesSay, anchorDocs, anchorDocPdf, anchorFile, anchorsHere, ANCHORS, anchorOf, anchorLabel, setAnchor, anchorCoverOn, wordPagesPdf, WP_MAX, scanFile, sheetRows, appScored, appShots, rowGraded, splitReads, readKey, readingDoubt, quietReads, paperScore, rivalReads, paperBytes, fileIn, sharePage, shareDocs, classCommon, nameFreeText, shareOpts, nameFindOn };
 export { shareState, autoCovers, ownCovers, sameSpot, keptCovers, ensureCounts, paperKey, coverList, coverSig, scanP, scanClip, IB_TOP, ibCrit, isScoreMark, people, esc, num };

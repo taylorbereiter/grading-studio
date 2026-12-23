@@ -1021,7 +1021,7 @@ async function build() {
     } }],
     loader: { '.woff2': 'file', '.json': 'json', '.webp': 'file' }, assetNames: '[name]-[hash]',
     outdir: DIST, bundle: true, format: 'esm', target: ['chrome109', 'safari16'], minify: !process.env.GS_NEXT_DEBUG,
-    entryNames: '[name]', absWorkingDir: ROOT, legalComments: 'none', logLevel: 'warning',
+    entryNames: '[name]', absWorkingDir: ROOT, legalComments: 'none', logLevel: 'warning', logOverride: { 'import-is-undefined': 'error' },
     // An array-valued define injects its initializer into every chunk. Only the language picker needs the list.
     jsxFactory: 'h', jsxFragment: 'Fragment', define: { __GS_LANGS_JSON__: JSON.stringify(JSON.stringify(langList())), __GS_DATA_V__: String(dataVersion()), __GS_APP_VERSION__: JSON.stringify(VERSION), __GS_GCID__: JSON.stringify(process.env.GCID || require('../site.json').googleClientId || ''),
       // where this copy lives and where it is moving to (site.json), only while a move is on, as build.js writes it for the current app

@@ -1496,12 +1496,6 @@
  "class.paste_read": "{n} von {total} gelesen.",
  "class.paste_none": "Kein Ergebnis gelesen für {names}, daher blieb dort alles unverändert.",
  "class.paste_count": "{n} Ergebnisse für {total} Lernende. Prüfen Sie die letzten.",
- "class.close_q": {
-  "one": "{n} eingegebenes Ergebnis behalten?",
-  "other": "Die {n} eingegebenen Ergebnisse behalten?"
- },
- "class.keep_typing": "Weiter eingeben",
- "class.throw_away": "Verwerfen",
  "class.over_max": "{name} hat {n} von {max}.",
  "class.make_pct": "In {n} % ändern",
  "class.rounded": "Auf {n} gerundet. Ergebnisse gehen in halben Punkten.",
