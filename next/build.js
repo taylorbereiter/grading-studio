@@ -293,7 +293,7 @@ const GRADING = [
     // marking a page as the current app does (src/app/paper.js bindPage, src/marking.js, src/stamps.js): the pen, highlighter,
     // shapes, checks, eraser, moving and resizing marks, undo and redo; and saveNow, which builds the record to save
     'bindPage', 'undo', 'redo', 'snap', 'changed', 'pushUndo', 'gradeSnap', 'fieldSnap', 'commitEditors', 'stepSize', 'saveNow', 'placeStamp', 'redrawAll',
-    'hitMark', 'moveMark', 'keepOnPage', 'deleteSelected', 'gripDrag', 'r1', 'clamp',
+    'hitMark', 'moveMark', 'keepOnPage', 'keepInside', 'deleteSelected', 'gripDrag', 'r1', 'clamp',
     'turnMarks', 'stepOf', 'reshape', 'thumbCache', 'setRot',
     // the right-click menu's marks (src/stamps.js openStampMenu; the menu itself is the new screen's)
     'circleWord', 'highlightWord', 'textBoxHere',
@@ -392,7 +392,7 @@ export const tnRngSet = r => { tnRng = r; };
     // ticked, comments named Teacher added and taken off, and the file written back; the screen around it is the new app's
     'openWord', 'wordBytes', 'renderWord', 'wApplyPara', 'wToggle', 'wShadeCell', 'CELL_COLORS', 'wordScore', 'wordCanPdf',
     'wCommentAdd', 'wCommentDrop', 'wCommentSet', 'wCommentEls', 'wCommentText', 'wCommentMap', 'wPickWords', 'wId',
-    'wComments', 'wCommentsKeep', 'wSplitSpan', 'wNotesPaint',
+    'wComments', 'wCommentsKeep', 'wSplitSpan', 'wNotesPaint', 'wCommentState', 'wCommentPut',
     // scoring on her own Word rubric (src/app/wordrubric.js): the boxes read as a rubric, the score they give, the Total line written in
     'rubricModel', 'rubricScore', 'isShaded', 'RUB_HL', 'fillTotalBlank', 'wordLineHers', 'rubricToGrade', 'wordScoreGone', 'scaleDiffers',
     'wordTabOn', 'tryOfFile', 'liftStatus', 'ownGrade', 'hasOwnScore', 'wordFound', 'wordTableRead', 'readKey', 'rubricKey',

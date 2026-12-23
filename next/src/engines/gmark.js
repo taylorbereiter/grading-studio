@@ -204,24 +204,38 @@ function reshape(pg) {
   renderPage(pg); scanNote(pg);
 }
 // src/app/paper.js
+let pressMenu = false, pressSeen = false;
+// src/app/paper.js
+function pressWatch() {
+  if (pressSeen) return; pressSeen = true;
+  window.addEventListener('pointerdown', () => { pressMenu = [...document.querySelectorAll('[role="menu"], .km, .stampmenu')].some(m => m.getClientRects().length > 0); }, true);
+}
+// src/app/paper.js
+const typingBox = el => !!el && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(range|checkbox|radio|button)$/.test(el.type)));
+// src/app/paper.js
+const STILL = 3;   // a press that moves no more than this many pixels is a click, not a stroke
+// src/app/paper.js
 function bindPage(pg) {
+  pressWatch();
   const c = pg.canvas;
   const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / pg.s, (e.clientY - r.top) / pg.s]; };
   const onPage = (x, y) => x >= 0 && x <= pg.W && y >= 0 && y <= pg.H;
   let g = null, gid = -1;   // the gesture in progress, and the pointer it belongs to
+  let cx = 0, cy = 0, far = 0;   // where the press came down on screen, and the farthest it has been from there
+  const track = e => { if (e && e.clientX != null) far = Math.max(far, Math.hypot(e.clientX - cx, e.clientY - cy)); };
   c.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
     if (g && e.pointerId !== gid && ptrLive.has(gid)) return;   // a second finger, or her hand, while a stroke is being drawn: the stroke goes on as it was
-    gid = e.pointerId;
+    gid = e.pointerId; cx = e.clientX; cy = e.clientY; far = 0;
     // The open comment's own line can be dragged while its box stays open, even before a word is typed.
     if (activeEditor && activeEditor.note && activeEditor.pg === pg && tool !== 'erase' && !once) {
       const [x, y] = pt(e), own = noteLineAt(pg, x, y);
       if (own === activeEditor.m) { e.preventDefault(); c.setPointerCapture(e.pointerId); g = { line: own, y0: y, ly0: noteRunY(own, pg.H), moved: false, open: activeEditor }; return; }
     }
     const wasNote = !!(activeEditor && activeEditor.note);   // a comment was open: this click only closes it
+    const ae = document.activeElement, left = !!activeEditor || (typingBox(ae) && !pg.wrap.contains(ae));   // this press leaves a box she was typing in
     commitEditors();
     // Clicking the paper leaves the score or comment box, so the arrow keys move between students again.
-    const ae = document.activeElement;
     if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !pg.wrap.contains(ae)) ae.blur();
     const [x, y] = pt(e);
     if (scorePlacing) { e.preventDefault(); if (onPage(x, y)) placeScore(pg, x, y); else stopScorePlace(); return; }
@@ -232,18 +246,27 @@ function bindPage(pg) {
     if (pill) { e.preventDefault(); c.setPointerCapture(e.pointerId); g = { move: pill, x, y, moved: false }; return; }
     // A comment's line can be dragged up or down so it runs between lines of writing, not through them.
     const ln = tool !== 'erase' && !once ? noteLineAt(pg, x, y) : null;
-    if (ln) { e.preventDefault(); c.setPointerCapture(e.pointerId); g = { line: ln, y0: y, ly0: noteRunY(ln, pg.H), moved: false }; return; }
+    if (ln) {
+      e.preventDefault(); c.setPointerCapture(e.pointerId); g = { line: ln, y0: y, ly0: noteRunY(ln, pg.H), moved: false };
+      // The line runs across the writing beside it, so with Comment only a drag up or down is for the line; a click or a drag along
+      // the words is the next comment.
+      if (tool === 'note' && x <= pg.W) g.orElse = () => { if (!wasNote) begin(e, x, y, left); };
+      return;
+    }
     if (wasNote) { e.preventDefault(); return; }
+    begin(e, x, y, left);
+  });
+  const begin = (e, x, y, left) => {
     if (tool !== 'erase' && !once) { const cg = cornerAt(pg, x, y); if (cg) { e.preventDefault(); c.setPointerCapture(e.pointerId); g = cg; return; } }
     if (tool !== 'select' && tool !== 'erase' && !onPage(x, y)) return;
     e.preventDefault();
     c.setPointerCapture(e.pointerId);
-    const pick = once ? null : clickToPick(pg, x, y); if (pick) { g = pick; return; }   // a one-time circle or highlight draws over marks
+    const tap = once ? null : clickToPick(pg, x, y);   // a one-time circle or highlight draws over marks
+    if (tool === 'check') { if (tap) g = { tap, x0: x, y0: y }; else if (!pressMenu) addCheck(pg, x, y); return; }
     if (tool === 'pen') g = inkBegin({ t: 'pen', color: COLORS[inkColor], w: penW, pts: [[r1(x), r1(y)]] }, x, y, e, pg.s);
     else if (tool === 'hl') g = hlBegin(pg, x, y, e);
     else if (tool === 'oval') g = { x0: x, y0: y, m: { t: 'oval', color: COLORS[inkColor], sw: Math.max(1.2, penW * 0.8), x, y, w: 0, h: 0 } };
-    else if (tool === 'erase') { g = { erase: true, snapped: false }; eraseAt(pg, x, y, g); }
-    else if (tool === 'check') { snap(pg); pg.marks().push({ t: 'check', color: CHECK_INK, x: r1(x), y: r1(y), size: newCheckSize() }); changed(pg); }
+    else if (tool === 'erase') { g = { erase: true, snapped: false }; if (!pressMenu) eraseAt(pg, x, y, g); }
     else if (tool === 'text') {
       const grip = gripAt(pg, x, y); if (grip) { g = gripBegin(pg, grip); return; }
       const hit = hitMark(pg, x, y, 3);
@@ -260,11 +283,23 @@ function bindPage(pg) {
       redrawAll();
       if (hit) g = { move: hit, x, y, moved: false, edit: again };
     }
-  });
+    if (!g || tool === 'select') return;
+    if (tap && !g.move && !g.resize) g.tap = tap;   // what a click here picks up; a stroke draws over it
+    // The click that puts a menu away does only that, and so does one that leaves a box she was typing in, where it would leave a dot
+    // or a strip. A stroke still draws.
+    g.quiet = pressMenu; g.dry = left && (tool === 'pen' || tool === 'hl');
+  };
   c.addEventListener('pointermove', e => {
     if (g && e.pointerId !== gid) return;
     if (!g) { const [x, y] = pt(e), cu = hoverCursor(pg, x, y); c.style.cursor = cu || (tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair'); return; }
+    track(e);
     const [x, y] = pt(e);
+    if (g.orElse) {
+      if (far <= STILL + 1) return;
+      const go = g.orElse, along = Math.abs(e.clientX - cx) * 1.5 >= Math.abs(e.clientY - cy); g.orElse = null;
+      if (along) { g = null; pg.lineOn = null; go(); if (!g) { draw(pg); return; } }
+    }
+    if (g.tap && far <= STILL) return;   // still a click so far
     if (g.line) {
       if (!g.moved) { if (Math.abs(y - g.y0) < 1.5) return; if (!g.open) snap(pg); g.moved = true; }   // an open comment's line is kept with the comment's own step when it's done
       g.line.ly = r1(clamp(g.ly0 + y - g.y0, 2, pg.H - 2));
@@ -294,15 +329,33 @@ function bindPage(pg) {
       const x1 = clamp(x, 0, pg.W), y1 = clamp(y, 0, pg.H);
       Object.assign(g.m, { x: Math.min(g.x0, x1), y: Math.min(g.y0, y1), w: Math.abs(x1 - g.x0), h: Math.abs(y1 - g.y0) });
       draw(pg, [g.m]);
-    } else if (g.erase) eraseAt(pg, x, y, g);
+    } else if (g.erase) { if (!g.quiet || far > STILL) eraseAt(pg, x, y, g); }
     else if (g.move) {
       const dx = x - g.x, dy = y - g.y;
       if (!g.moved) { if (Math.hypot(dx, dy) < 1.5) return; snap(pg); g.moved = true; }
-      moveMark(g.move, dx, dy); if (g.move.t === 'text') keepOnPage(g.move, pg.W, pg.H); g.x = x; g.y = y; draw(pg);
+      if (g.move.t === 'text') {   // held where it was picked up, however far past the edge the pointer has been
+        const m = g.move; g.grip = g.grip || [m.x - g.x, m.y - g.y];
+        moveMark(m, x + g.grip[0] - m.x, y + g.grip[1] - m.y); if (!pageAt(e)) keepOnPage(m, pg.W, pg.H);
+      } else moveMark(g.move, dx, dy);
+      g.x = x; g.y = y; draw(pg);
+      const to = pageAt(e);   // over another page: it shows there, where it will land
+      if (g.over && g.over !== to) draw(g.over);
+      if ((g.over = to)) { const m = JSON.parse(JSON.stringify(g.move)), [qx, qy] = onOther(to, e); moveMark(m, qx - x, qy - y); draw(to, [m]); }
     }
   });
   const end = e => {
     if (!g || (e && e.pointerId != null && e.pointerId !== gid)) return;
+    track(e);
+    if (g.orElse) { const go = g.orElse; g = null; pg.lineOn = null; draw(pg); go(); if (!g) return; }
+    const click = far <= STILL;
+    if (click && g.quiet) { g = null; pg.ghost = null; draw(pg); return; }
+    if (g.tap && (click || g.tap.t === 'check' && tool === 'check')) {   // a click on a mark picks it up; on her own text, types in it
+      const m = g.tap; g = null; pg.ghost = null;
+      setTool(m.t === 'text' ? 'text' : 'select'); pickToGrab(pg, m); if (m.t === 'text') editMark(pg, m);
+      return;
+    }
+    if (g.tap && tool === 'check') { addCheck(pg, g.x0, g.y0); g = null; return; }
+    if (click && g.dry) { g = null; draw(pg); return; }
     if (g.line) {
       const m = g.line, moved = g.moved, open = g.open; g = null; pg.lineOn = null;
       if (open) { if (moved && Math.abs(m.ly - m.ay) < 1) delete m.ly; draw(pg); if (activeEditor === open) open.ta.focus({ preventScroll: true }); return; }
@@ -337,16 +390,19 @@ function bindPage(pg) {
     else if (g.m && g.m.t === 'hl') {
       hlEnd(pg, g);
       snap(pg); pg.marks().push(g.m); changed(pg);
-    } else if (g.move && g.moved) changed(pg);
+    } else if (g.move && g.moved) { const to = e && e.type === 'pointerup' && pageAt(e); if (g.over && !to) draw(g.over); if (to) { const [qx, qy] = onOther(to, e); toPage(pg, to, g.move, qx - g.x, qy - g.y); } else { keepInside(pg, g.move); changed(pg); } }
     else if (g.move && g.edit) { const m = g.move; g = null; editMark(pg, m); return; }
     g = null;
     if (once && once.k !== 'pen') endOnce();   // a circle or highlight from the right-click: one, then back to her tool
   };
+  // The other page a dragged mark is over (not a quiz answer's note, which belongs to its page), and the pointer's place on it.
+  const onOther = (q, e) => { const r = q.canvas.getBoundingClientRect(); return [(e.clientX - r.left) / q.s, (e.clientY - r.top) / q.s]; };
+  const pageAt = e => (g.move.qza ? null : pages.find(q => { if (q === pg || !q.canvas || !q.s) return false; const [x, y] = onOther(q, e); return x >= 0 && x <= q.W && y >= 0 && y <= q.H; }) || null);
   c.addEventListener('pointerleave', () => { if (!g && (pg.lineOn || pg.noteOn)) { pg.lineOn = null; pg.noteOn = null; draw(pg); } });
   c.addEventListener('pointerup', end);
   c.addEventListener('pointercancel', end);
   // A second finger came down (touch.js): a line, a circle or a box only just begun is taken back; anything else ends where it is.
-  c.addEventListener('gsdrop', () => { if (!g) return; if (g.m || g.text || g.note) { g = null; pg.ghost = null; draw(pg); } else end(); });
+  c.addEventListener('gsdrop', () => { if (!g) return; if (g.m || g.text || g.note || g.tap || g.orElse) { g = null; pg.ghost = null; draw(pg); } else end(); });
   // A right-click on the page: a comment right there, or any other mark or tool, used once.
   c.addEventListener('contextmenu', e => {
     const [x, y] = pt(e);
@@ -372,6 +428,22 @@ function moveMark(m, dx, dy) {
   if (m.t === 'pen') m.pts = m.pts.map(q => keepP([r1(q[0] + dx), r1(q[1] + dy)], q));
   else if (m.t === 'note') { m.ax = r1(m.ax + dx); m.ay = r1(m.ay + dy); if (m.ly != null) m.ly = r1(m.ly + dy); if (m.hl) m.hl = { ...m.hl, x: r1(m.hl.x + dx), y: r1(m.hl.y + dy) }; moveExtras(m, dx, dy); }
   else { m.x = r1(m.x + dx); m.y = r1(m.y + dy); moveExtras(m, dx, dy); }
+}
+// src/app/paper.js
+const addCheck = (pg, x, y) => { snap(pg); pg.marks().push({ t: 'check', color: CHECK_INK, x: r1(x), y: r1(y), size: newCheckSize() }); changed(pg); };
+// src/app/paper.js
+function keepInside(pg, m) {
+  if (m.t === 'text') return keepOnPage(m, pg.W, pg.H);
+  const b = bboxOf(m, pg.W); if (!b) return;
+  const dx = clamp(b.x, 0, Math.max(0, pg.W - b.w)) - b.x, dy = clamp(b.y, 0, Math.max(0, pg.H - b.h)) - b.y;
+  if (dx || dy) moveMark(m, dx, dy);
+}
+// src/app/paper.js
+function toPage(pg, q, m, dx, dy) {
+  const was = undoStack.pop(); pushUndo(groupStep([was, stepOf(q.file, q.idx)])); q.seen = null;   // it stays whose it was, even while marks are just for one partner
+  const a = pg.marks(); a.splice(a.indexOf(m), 1);
+  moveMark(m, dx, dy); keepInside(q, m); q.marks().push(m);
+  set.selected({ page: q, mark: m }); changed(pg); changed(q);
 }
 // src/app/paper.js
 function eraseAt(pg, x, y, g) {
@@ -715,13 +787,15 @@ function clickToPick(pg, x, y) {
   if (tool === 'select' || tool === 'erase') return null;
   const hit = hitMark(pg, x, y, 2);
   if (!hit || hit.ro) return null;
-  if (hit.t === 'text') return tool === 'text' ? null : (setTool('text'), pickToGrab(pg, hit, x, y, true));
+  if (hit.t === 'text') return tool === 'text' ? null : hit;
   if (hit.t === 'oval') {   // only its line: drawing inside a circle still draws
     const rx = hit.w / 2, ry = hit.h / 2, d = Math.hypot((x - hit.x - rx) / rx, (y - hit.y - ry) / ry);
     if (Math.abs(d - 1) * Math.min(rx, ry) > 4) return null;
-  } else if (hit.t !== 'stamp' && hit.t !== 'check') return null;
-  setTool('select');
-  return pickToGrab(pg, hit, x, y, false);
+  } else if (hit.t === 'check') {
+    const s = hit.size || 22;
+    if (tool === 'check' && !strokeHit([[hit.x - s * 0.4, hit.y], [hit.x - s * 0.1, hit.y + s * 0.3], [hit.x + s * 0.45, hit.y - s * 0.35]], x, y, s * 0.065 + 2)) return null;
+  } else if (hit.t !== 'stamp') return null;
+  return hit;
 }
 // src/marking.js
 function pickToGrab(pg, hit, x, y, edit) {
@@ -764,7 +838,7 @@ function hoverCursor(pg, x, y) {
   if (tool !== 'erase' && !once && ansPillAt(pg, x, y)) return 'move';
   const ln = tool !== 'erase' && !once ? noteLineAt(pg, x, y) : null;
   if ((pg.lineOn || null) !== ln) { pg.lineOn = ln; draw(pg); }   // the line thickens under the pointer, to show it can be dragged
-  if (ln) return 'ns-resize';
+  if (ln && (tool !== 'note' || x > pg.W)) return 'ns-resize';   // with Comment, a click on the words it crosses comments on them
   if (tool !== 'erase' && cornerAt(pg, x, y)) return 'nwse-resize';
   const grip = gripAt(pg, x, y);
   if (tool === 'select') return grip ? 'ew-resize' : hitMark(pg, x, y, 4) ? (x > pg.W ? 'pointer' : 'move') : 'default';
@@ -1027,7 +1101,7 @@ function gpShortNext(left) {
   batch.students.forEach((st, i) => { if (i === cur || !left(st)) return; const l = gpLen(st) || 1e9; if (l < bl) { bl = l; best = i; } });
   return best;
 }
-export { bindPage, undo, redo, snap, changed, pushUndo, gradeSnap, fieldSnap, commitEditors, stepSize, saveNow, placeStamp, redrawAll, hitMark, moveMark, keepOnPage, deleteSelected, gripDrag, r1, clamp, turnMarks, stepOf, reshape, thumbCache, setRot, circleWord, highlightWord, textBoxHere, scoreTouched, setStatus, touchGrade, nextUnscored, stampName, isSticker, isProof, PROOF, PUNCT, BRAINROT, wordUnder, newCheckSize, stickerAspect, RECENT_STAMPS, canResize, setHlMode, hlMode, hlBarClick, critStampOf, scoreStampText, stampOwner, newStampSize, fmNow, groupStep, gradeStep };
+export { bindPage, undo, redo, snap, changed, pushUndo, gradeSnap, fieldSnap, commitEditors, stepSize, saveNow, placeStamp, redrawAll, hitMark, moveMark, keepOnPage, keepInside, deleteSelected, gripDrag, r1, clamp, turnMarks, stepOf, reshape, thumbCache, setRot, circleWord, highlightWord, textBoxHere, scoreTouched, setStatus, touchGrade, nextUnscored, stampName, isSticker, isProof, PROOF, PUNCT, BRAINROT, wordUnder, newCheckSize, stickerAspect, RECENT_STAMPS, canResize, setHlMode, hlMode, hlBarClick, critStampOf, scoreStampText, stampOwner, newStampSize, fmNow, groupStep, gradeStep };
 
 function studentRecord(st) {
   const held = rubricHeld(st);   // marks on a rubric copy whose file is missing from this browser just now stay saved

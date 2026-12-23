@@ -236,6 +236,8 @@
  "mark.sp_one_tip": "1つだけを大きく表示：動画、ルーブリック、または1つのファイル",
  "mark.sp_two_tip": "2つを並べて表示",
  "mark.t_stamp": "スタンプとステッカー — ページをタップまたは右クリック",
+ "mark.word_pages": "ペン、チェック、スタンプは PDF のページで使えます。",
+ "mark.word_to_pdf": "ここで使うには、この Word ファイルを PDF に変換してください。",
  "mark.an_high": "高",
  "mark.an_mid": "中",
  "mark.an_low": "低",

@@ -6,7 +6,7 @@
 import { saveFailed, saveWorked, guardExit } from '../saving/trouble.js';
 import { displayScale, releaseCanvas } from './canvas.js';
 import * as K from '../../engines/gmark.js';
-import { use, state, COLORS, setCheckInk, rowSteps, rowTop, roundPct, pointsFor, gradeOf, noScore, totalInk } from '../../engines/gcore.js';
+import { use, state, COLORS, HL, setCheckInk, rowSteps, rowTop, roundPct, pointsFor, gradeOf, noScore, totalInk } from '../../engines/gcore.js';
 import { bboxOf, stampBox, drawStamp, rotOf } from '../../engines/gpaint.js';
 import { shownName } from '../../engines/ganon.js';
 import { prefs } from '../../students/prefs.js';
@@ -36,7 +36,18 @@ export function loadTools() {
   if (checkInk) setCheckInk(checkInk);
 }
 export function chooseTool(t) { K.commitEditors(); stampOn = false; const s = state(); if (s.once) use({ once: null }); use({ tool: t }); if (t !== 'select') { use({ selected: null }); K.redrawAll(); } tell(); }
-export function chooseInk(k) { use({ inkColor: k }); prefs.set('gs.ink', k); const s = state(); if (s.selected && !s.selected.fresh && s.selected.mark.t !== 'hl' && s.selected.mark.t !== 'check') { K.snap(s.selected.page); s.selected.mark.color = COLORS[k]; K.changed(s.selected.page); } tell(); }
+// A colour goes to the mark that is picked, and to that mark only; the ink for what is drawn next stays as it was. With nothing picked it is
+// the ink. A sticker has its own colours, and every check follows the one check colour.
+const tints = m => m.t !== 'check' && !(m.t === 'stamp' && K.isSticker(m.k));
+export const tinted = () => { const s = state(), x = s.selected; return x && (s.tool === 'select' || !x.fresh) && tints(x.mark) ? x : null; };
+export const tintsOf = m => (m.t === 'hl' ? HL : COLORS);
+export const tintOf = m => Object.keys(tintsOf(m)).find(k => tintsOf(m)[k] === m.color);
+export function recolor({ page, mark }, k) {
+  const c = tintsOf(mark)[k];
+  if (mark.color !== c && page.marks().includes(mark)) { K.snap(page); mark.color = c; K.changed(page); }
+  tell();
+}
+export function chooseInk(k) { const x = tinted(); if (x) return recolor(x, k); use({ inkColor: k }); prefs.set('gs.ink', k); tell(); }
 export function chooseHl(k) { use({ hlColor: k }); prefs.set('gs.hl', k); tell(); }
 export function chooseWidth(w) { use({ penW: w }); prefs.set('gs.penW', w); tell(); }
 export function chooseCheck(k) { setCheckInk(k); prefs.set('gs.checkInk', k); K.redrawAll(); tell(); }
@@ -74,10 +85,11 @@ function steps() {
 }
 const whose = u => (u.group ? whose(u.group[0]) : state().batch.students.findIndex(s => s === u.grade || (u.file && s.files.includes(u.file))));
 // The toolbar's Undo says something only when it changed another student's paper; Ctrl Z always does (shell.jsx).
-export const undo = () => { const e = undoList.undo(); if (e && e.far) uiToast(t('undo.undone', { what: e.label }), { tag: 'undo', ms: e.ms }); };
+// A box still being typed in is finished first, so its own step is the one taken back and the two lists stay in step.
+export const undo = () => { K.commitEditors(); const e = undoList.undo(); if (e && e.far) uiToast(t('undo.undone', { what: e.label }), { tag: 'undo', ms: e.ms }); };
 // This screen's entries in the app's list, in the order they were made (mark/change.js impForget takes some out with their steps).
 export const ownSteps = () => entries;
-export const redo = () => undoList.redo();
+export const redo = () => { K.commitEditors(); return undoList.redo(); };
 export const deleteSelected = () => { K.deleteSelected(); tell(); };
 
 // The right-click menu (src/stamps.js openStampMenu): which page and spot it is for, while it is open. The menu is drawn by the
@@ -87,8 +99,18 @@ export const menuAt = () => menu;
 export function closeMenu() { if (menu) { menu = null; tell(); } }
 function openMenu(pg, x, y, cx, cy) {
   const lk = (pg && pg.links || []).find(l => x >= l.x - 2 && x <= l.x + l.w + 2 && y >= l.y - 2 && y <= l.y + l.h + 2) || null;
-  menu = { pg, x, y, cx, cy, word: K.wordUnder(pg, x, y), on: (h => (h && !h.ro ? h : null))(K.hitMark(pg, x, y, 3)), link: lk };
+  const on = (h => (h && !h.ro ? h : null))(K.hitMark(pg, x, y, 3)), p = tinted(), b = p && p.page === pg && bboxOf(p.mark, pg.W);
+  // the mark its colours are for: the one under the pointer, or the picked one when the click is inside it (the middle of a circle)
+  const tint = on ? tints(on) && { page: pg, mark: on } : b && x >= b.x - 3 && x <= b.x + b.w + 3 && y >= b.y - 3 && y <= b.y + b.h + 3 && p;
+  menu = { pg, x, y, cx, cy, word: K.wordUnder(pg, x, y), on, tint, link: lk };
   tell();
+}
+// The menu's highlight colours (hl) and inks: a mark's own when the menu is for one of that kind, else what is drawn next.
+export const menuTint = hl => { const x = menu && menu.tint; return x && (x.mark.t === 'hl') === hl ? x : null; };
+export function menuInk(k, hl) {
+  const x = menuTint(hl); if (x) return recolor(x, k);
+  if (hl) return chooseHl(k);
+  use({ inkColor: k }); prefs.set('gs.ink', k); tell();
 }
 export function menuDo(act, k) {
   const m0 = menu; if (!m0) return; menu = null;
@@ -315,13 +337,17 @@ function menuHere(pg, cx, cy) {
 function reach(pg) {
   // the Stamp tool: before the current app's own handling, so no mark is started
   pg.wrap.addEventListener('pointerdown', e => { if (!stampOn || e.target !== pg.canvas || e.button !== 0) return; e.preventDefault(); e.stopPropagation(); menuHere(pg, e.clientX, e.clientY); }, true);
+  // a mark picked up or let go of on the page: the toolbar shows its colours, or none (the lifted code only draws the page again)
+  const look = () => { const s = state().selected; if (s !== pickSeen) { pickSeen = s; tell(); } };
+  pg.wrap.addEventListener('pointerdown', look); pg.wrap.addEventListener('pointerup', look);
 }
+let pickSeen = null;
 
 // The hooks: called by the lifted code when it would, in the current app, redraw a panel, open an editor or say something.
 // The page closing or reloading with a save still waiting (or a box still being typed in): saved at once, as the current app does.
 // hidden: only out of sight, so an open box stays open for when she comes back.
 function onLeave(hidden) {
-  if (hidden) for (const f of flushers) f();   // Word edits waiting out their pause go now too
+  for (const f of [...flushers]) f();   // a Word paper's typing or shaded boxes, waiting out their pause
   if (!saveT && saveState !== 'saving' && !state().activeEditor) return;
   leaving = true;
   try { if (!hidden) K.commitEditors(); clearTimeout(saveT); saveT = null; saveNow(true); }
@@ -392,7 +418,7 @@ export function nudge(dx, dy, repeat) {
   const sel = picked(); if (!sel) return;
   const pg = sel.page;
   if (!repeat || !nudging) { K.snap(pg); nudging = true; }
-  K.moveMark(sel.mark, dx, dy); if (sel.mark.t === 'text') K.keepOnPage(sel.mark, pg.W, pg.H);
+  K.moveMark(sel.mark, dx, dy); K.keepInside(pg, sel.mark);
   K.changed(pg); tell();
 }
 export const nudgeDone = () => { nudging = false; };

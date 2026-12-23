@@ -94,6 +94,8 @@ for (const zoom of [1.37, 1, 2]) test('touch cards stay on the paper at ' + Math
               await p.touchscreen.tap(...chip);
               assert.equal(await p.$eval(field, e => e.value), 'Explain why');
               assert.deepEqual(await p.evaluate(edges, at, true), [], label + ' after scrolling saved comments');
+              // Escape keeps a new comment that has words, so empty it: the next one needs the same place free.
+              await p.$eval(field, e => { e.value = ''; e.focus({ preventScroll: true }); });
             }
             await p.keyboard.press('Escape');
             await keyboard(p, null);

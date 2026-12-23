@@ -251,7 +251,9 @@ async function wordCard(st, f, opts) {
     if (!f.orig) f.orig = f.data;
     f.data = wordBytes(w); f.edited = Date.now(); f.size2 = f.data.length;
     wordScore(f);
+    const b0 = batch;
     await keepEdit(st, f);
+    if (batch !== b0) return;   // the papers closed while it was written
     refound(st); gradeShown(st);
     renderList();
   };
@@ -268,6 +270,7 @@ async function wordCard(st, f, opts) {
     if (!on) saveNowW();
   };
   el.addEventListener('click', async e => {
+    if (e.target.closest('[data-wdl], [data-wpdf], [data-wreset]')) commitEditors();   // a comment still being typed is part of the file
     if (e.target.closest('[data-wdl]')) { await saveNowW(); return saveBlob(f.name, new Blob([f.data])); }
     if (e.target.closest('[data-wedit]')) return setEditing(!editing);
     if (e.target.closest('[data-wpdf]')) { if (editing) setEditing(false); return openWordPdf(st, f); }
@@ -295,12 +298,17 @@ async function wordCard(st, f, opts) {
   });
   page.addEventListener('paste', e => { if (!editing) return; e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\r\n?/g, '\n')); });
   page.addEventListener('focusout', () => { if (dirty.size) saveNowW(); });
-  if (w && !opts.readOnly) wireWordNotes(w, el, page, el.querySelector('.wnotes'), () => editing, () => { for (const p of dirty) if (p.isConnected) wApplyPara(w, p); dirty.clear(); }, () => saveNowW());
+  if (w && !opts.readOnly) wireWordNotes(w, el, page, el.querySelector('.wnotes'), () => editing, () => { for (const p of dirty) if (p.isConnected) wApplyPara(w, p); dirty.clear(); }, () => saveNowW(), st);
   return el;
 }
 // Edited Word files are kept in this browser (per download), so the edits come back next time.
 async function keepEdit(st, f) {
-  try { await kdo('edits', 'readwrite', o => o.put({ data: f.data, orig: f.orig || null, t: f.edited }, batch.id + '|' + f.path)); saveSoon(); return true; }
+  const key = batch.id + '|' + f.path;   // before any wait: the papers may close while the browser's storage opens
+  try {
+    // sent off at once (commit), so it lands even as the page closes
+    await kdo('edits', 'readwrite', o => { const r = o.put({ data: f.data, orig: f.orig || null, t: f.edited }, key); if (o.transaction.commit) o.transaction.commit(); return r; });
+    saveSoon(); return true;
+  }
   catch { toast('This browser couldn’t keep your edit. Download the file to keep it.'); }
 }
 async function dropEdit(st, f) { try { await kdo('edits', 'readwrite', o => o.delete(batch.id + '|' + f.path)); noteGone(batch, EDIT_OFF + f.path); saveSoon(); } catch {} }

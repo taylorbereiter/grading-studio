@@ -8294,22 +8294,32 @@ await rereadQ;
 }
 
 /* ---------------- pointer input on a page ---------------- */
+let pressMenu = false, pressSeen = false;
+function pressWatch() {
+if (pressSeen) return; pressSeen = true;
+window.addEventListener('pointerdown', () => { pressMenu = [...document.querySelectorAll('[role="menu"], .km, .stampmenu')].some(m => m.getClientRects().length > 0); }, true);
+}
+const typingBox = el => !!el && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(range|checkbox|radio|button)$/.test(el.type)));
+const STILL = 3;
 function bindPage(pg) {
+pressWatch();
 const c = pg.canvas;
 const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / pg.s, (e.clientY - r.top) / pg.s]; };
 const onPage = (x, y) => x >= 0 && x <= pg.W && y >= 0 && y <= pg.H;
 let g = null, gid = -1;
+let cx = 0, cy = 0, far = 0;
+const track = e => { if (e && e.clientX != null) far = Math.max(far, Math.hypot(e.clientX - cx, e.clientY - cy)); };
 c.addEventListener('pointerdown', e => {
 if (e.button !== 0) return;
 if (g && e.pointerId !== gid && ptrLive.has(gid)) return;
-gid = e.pointerId;
+gid = e.pointerId; cx = e.clientX; cy = e.clientY; far = 0;
 if (activeEditor && activeEditor.note && activeEditor.pg === pg && tool !== 'erase' && !once) {
 const [x, y] = pt(e), own = noteLineAt(pg, x, y);
 if (own === activeEditor.m) { e.preventDefault(); c.setPointerCapture(e.pointerId); g = { line: own, y0: y, ly0: noteRunY(own, pg.H), moved: false, open: activeEditor }; return; }
 }
 const wasNote = !!(activeEditor && activeEditor.note);
+const ae = document.activeElement, left = !!activeEditor || (typingBox(ae) && !pg.wrap.contains(ae));
 commitEditors();
-const ae = document.activeElement;
 if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !pg.wrap.contains(ae)) ae.blur();
 const [x, y] = pt(e);
 if (scorePlacing) { e.preventDefault(); if (onPage(x, y)) placeScore(pg, x, y); else stopScorePlace(); return; }
@@ -8318,18 +8328,25 @@ if (box && !box.n.ro && tool !== 'erase') { e.preventDefault(); openNote(pg, box
 const pill = tool !== 'erase' && !once ? ansPillAt(pg, x, y) : null;
 if (pill) { e.preventDefault(); c.setPointerCapture(e.pointerId); g = { move: pill, x, y, moved: false }; return; }
 const ln = tool !== 'erase' && !once ? noteLineAt(pg, x, y) : null;
-if (ln) { e.preventDefault(); c.setPointerCapture(e.pointerId); g = { line: ln, y0: y, ly0: noteRunY(ln, pg.H), moved: false }; return; }
+if (ln) {
+e.preventDefault(); c.setPointerCapture(e.pointerId); g = { line: ln, y0: y, ly0: noteRunY(ln, pg.H), moved: false };
+if (tool === 'note' && x <= pg.W) g.orElse = () => { if (!wasNote) begin(e, x, y, left); };
+return;
+}
 if (wasNote) { e.preventDefault(); return; }
+begin(e, x, y, left);
+});
+const begin = (e, x, y, left) => {
 if (tool !== 'erase' && !once) { const cg = cornerAt(pg, x, y); if (cg) { e.preventDefault(); c.setPointerCapture(e.pointerId); g = cg; return; } }
 if (tool !== 'select' && tool !== 'erase' && !onPage(x, y)) return;
 e.preventDefault();
 c.setPointerCapture(e.pointerId);
-const pick = once ? null : clickToPick(pg, x, y); if (pick) { g = pick; return; }
+const tap = once ? null : clickToPick(pg, x, y);
+if (tool === 'check') { if (tap) g = { tap, x0: x, y0: y }; else if (!pressMenu) addCheck(pg, x, y); return; }
 if (tool === 'pen') g = inkBegin({ t: 'pen', color: COLORS[inkColor], w: penW, pts: [[r1(x), r1(y)]] }, x, y, e, pg.s);
 else if (tool === 'hl') g = hlBegin(pg, x, y, e);
 else if (tool === 'oval') g = { x0: x, y0: y, m: { t: 'oval', color: COLORS[inkColor], sw: Math.max(1.2, penW * 0.8), x, y, w: 0, h: 0 } };
-else if (tool === 'erase') { g = { erase: true, snapped: false }; eraseAt(pg, x, y, g); }
-else if (tool === 'check') { snap(pg); pg.marks().push({ t: 'check', color: CHECK_INK, x: r1(x), y: r1(y), size: newCheckSize() }); changed(pg); }
+else if (tool === 'erase') { g = { erase: true, snapped: false }; if (!pressMenu) eraseAt(pg, x, y, g); }
 else if (tool === 'text') {
 const grip = gripAt(pg, x, y); if (grip) { g = gripBegin(pg, grip); return; }
 const hit = hitMark(pg, x, y, 3);
@@ -8346,11 +8363,21 @@ selected = hit ? { page: pg, mark: hit } : null;
 redrawAll();
 if (hit) g = { move: hit, x, y, moved: false, edit: again };
 }
-});
+if (!g || tool === 'select') return;
+if (tap && !g.move && !g.resize) g.tap = tap;
+g.quiet = pressMenu; g.dry = left && (tool === 'pen' || tool === 'hl');
+};
 c.addEventListener('pointermove', e => {
 if (g && e.pointerId !== gid) return;
 if (!g) { const [x, y] = pt(e), cu = hoverCursor(pg, x, y); c.style.cursor = cu || (tool === 'select' ? 'default' : tool === 'text' ? 'text' : 'crosshair'); return; }
+track(e);
 const [x, y] = pt(e);
+if (g.orElse) {
+if (far <= STILL + 1) return;
+const go = g.orElse, along = Math.abs(e.clientX - cx) * 1.5 >= Math.abs(e.clientY - cy); g.orElse = null;
+if (along) { g = null; pg.lineOn = null; go(); if (!g) { draw(pg); return; } }
+}
+if (g.tap && far <= STILL) return;
 if (g.line) {
 if (!g.moved) { if (Math.abs(y - g.y0) < 1.5) return; if (!g.open) snap(pg); g.moved = true; }
 g.line.ly = r1(clamp(g.ly0 + y - g.y0, 2, pg.H - 2));
@@ -8380,15 +8407,33 @@ else if (g.m && g.m.t === 'oval') {
 const x1 = clamp(x, 0, pg.W), y1 = clamp(y, 0, pg.H);
 Object.assign(g.m, { x: Math.min(g.x0, x1), y: Math.min(g.y0, y1), w: Math.abs(x1 - g.x0), h: Math.abs(y1 - g.y0) });
 draw(pg, [g.m]);
-} else if (g.erase) eraseAt(pg, x, y, g);
+} else if (g.erase) { if (!g.quiet || far > STILL) eraseAt(pg, x, y, g); }
 else if (g.move) {
 const dx = x - g.x, dy = y - g.y;
 if (!g.moved) { if (Math.hypot(dx, dy) < 1.5) return; snap(pg); g.moved = true; }
-moveMark(g.move, dx, dy); if (g.move.t === 'text') keepOnPage(g.move, pg.W, pg.H); g.x = x; g.y = y; draw(pg);
+if (g.move.t === 'text') {
+const m = g.move; g.grip = g.grip || [m.x - g.x, m.y - g.y];
+moveMark(m, x + g.grip[0] - m.x, y + g.grip[1] - m.y); if (!pageAt(e)) keepOnPage(m, pg.W, pg.H);
+} else moveMark(g.move, dx, dy);
+g.x = x; g.y = y; draw(pg);
+const to = pageAt(e);
+if (g.over && g.over !== to) draw(g.over);
+if ((g.over = to)) { const m = JSON.parse(JSON.stringify(g.move)), [qx, qy] = onOther(to, e); moveMark(m, qx - x, qy - y); draw(to, [m]); }
 }
 });
 const end = e => {
 if (!g || (e && e.pointerId != null && e.pointerId !== gid)) return;
+track(e);
+if (g.orElse) { const go = g.orElse; g = null; pg.lineOn = null; draw(pg); go(); if (!g) return; }
+const click = far <= STILL;
+if (click && g.quiet) { g = null; pg.ghost = null; draw(pg); return; }
+if (g.tap && (click || g.tap.t === 'check' && tool === 'check')) {
+const m = g.tap; g = null; pg.ghost = null;
+setTool(m.t === 'text' ? 'text' : 'select'); pickToGrab(pg, m); if (m.t === 'text') editMark(pg, m);
+return;
+}
+if (g.tap && tool === 'check') { addCheck(pg, g.x0, g.y0); g = null; return; }
+if (click && g.dry) { g = null; draw(pg); return; }
 if (g.line) {
 const m = g.line, moved = g.moved, open = g.open; g = null; pg.lineOn = null;
 if (open) { if (moved && Math.abs(m.ly - m.ay) < 1) delete m.ly; draw(pg); if (activeEditor === open) open.ta.focus({ preventScroll: true }); return; }
@@ -8423,15 +8468,17 @@ else draw(pg);
 else if (g.m && g.m.t === 'hl') {
 hlEnd(pg, g);
 snap(pg); pg.marks().push(g.m); changed(pg);
-} else if (g.move && g.moved) changed(pg);
+} else if (g.move && g.moved) { const to = e && e.type === 'pointerup' && pageAt(e); if (g.over && !to) draw(g.over); if (to) { const [qx, qy] = onOther(to, e); toPage(pg, to, g.move, qx - g.x, qy - g.y); } else { keepInside(pg, g.move); changed(pg); } }
 else if (g.move && g.edit) { const m = g.move; g = null; editMark(pg, m); return; }
 g = null;
 if (once && once.k !== 'pen') endOnce();
 };
+const onOther = (q, e) => { const r = q.canvas.getBoundingClientRect(); return [(e.clientX - r.left) / q.s, (e.clientY - r.top) / q.s]; };
+const pageAt = e => (g.move.qza ? null : pages.find(q => { if (q === pg || !q.canvas || !q.s) return false; const [x, y] = onOther(q, e); return x >= 0 && x <= q.W && y >= 0 && y <= q.H; }) || null);
 c.addEventListener('pointerleave', () => { if (!g && (pg.lineOn || pg.noteOn)) { pg.lineOn = null; pg.noteOn = null; draw(pg); } });
 c.addEventListener('pointerup', end);
 c.addEventListener('pointercancel', end);
-c.addEventListener('gsdrop', () => { if (!g) return; if (g.m || g.text || g.note) { g = null; pg.ghost = null; draw(pg); } else end(); });
+c.addEventListener('gsdrop', () => { if (!g) return; if (g.m || g.text || g.note || g.tap || g.orElse) { g = null; pg.ghost = null; draw(pg); } else end(); });
 c.addEventListener('contextmenu', e => {
 const [x, y] = pt(e);
 if (!onPage(x, y) || pg.editing || activeEditor) return;
@@ -8453,6 +8500,19 @@ function moveMark(m, dx, dy) {
 if (m.t === 'pen') m.pts = m.pts.map(q => keepP([r1(q[0] + dx), r1(q[1] + dy)], q));
 else if (m.t === 'note') { m.ax = r1(m.ax + dx); m.ay = r1(m.ay + dy); if (m.ly != null) m.ly = r1(m.ly + dy); if (m.hl) m.hl = { ...m.hl, x: r1(m.hl.x + dx), y: r1(m.hl.y + dy) }; moveExtras(m, dx, dy); }
 else { m.x = r1(m.x + dx); m.y = r1(m.y + dy); moveExtras(m, dx, dy); }
+}
+const addCheck = (pg, x, y) => { snap(pg); pg.marks().push({ t: 'check', color: CHECK_INK, x: r1(x), y: r1(y), size: newCheckSize() }); changed(pg); };
+function keepInside(pg, m) {
+if (m.t === 'text') return keepOnPage(m, pg.W, pg.H);
+const b = bboxOf(m, pg.W); if (!b) return;
+const dx = clamp(b.x, 0, Math.max(0, pg.W - b.w)) - b.x, dy = clamp(b.y, 0, Math.max(0, pg.H - b.h)) - b.y;
+if (dx || dy) moveMark(m, dx, dy);
+}
+function toPage(pg, q, m, dx, dy) {
+const was = undoStack.pop(); pushUndo(groupStep([was, stepOf(q.file, q.idx)])); q.seen = null;
+const a = pg.marks(); a.splice(a.indexOf(m), 1);
+moveMark(m, dx, dy); keepInside(q, m); q.marks().push(m);
+selected = { page: q, mark: m }; changed(pg); changed(q);
 }
 function eraseAt(pg, x, y, g) {
 const hit = hitMark(pg, x, y, 3);
@@ -8513,7 +8573,7 @@ bar.innerHTML = '<span class="edgrip" data-grip title="Drag to move this box">�
 '<span style="width:1px;height:16px;background:rgba(255,255,255,.25);margin:0 3px"></span>' + Object.entries(TEXT_COLORS).map(([k, v]) => '<button data-tc="' + k + '" class="edsw' + (v === m.color ? ' on' : '') + '" style="--c:' + v + '" title="' + k + '" aria-label="Text in ' + k + '" aria-pressed="' + (v === m.color) + '"></button>').join('');
 };
 pg.wrap.append(ta, hd, bar); fit(); ta.focus();
-if (!isNew) snap(pg);
+const step = isNew ? null : stepOf(pg.file, pg.idx), was = JSON.stringify(m);
 ta.addEventListener('input', fit);
 hd.addEventListener('pointerdown', e => {
 e.preventDefault(); e.stopPropagation(); hd.setPointerCapture(e.pointerId);
@@ -8537,10 +8597,13 @@ e.stopPropagation();
 const me = { commit() {
 m.text = ta.value.replace(/\s+$/, '');
 ta.remove(); hd.remove(); bar.remove(); pg.editing = null;
-keepOnPage(m, pg.W, pg.H);
+const same = step && JSON.stringify(m) === was;
+if (step && !same) pushUndo(step);
+if (!same) keepOnPage(m, pg.W, pg.H);
 if (!m.text) { const a = pg.marks(), i = a.indexOf(m); if (i >= 0) a.splice(i, 1); if (isNew) undoStack.pop(); if (selected && selected.mark === m) selected = null; }
 else if (pages.includes(pg)) selected = { page: pg, mark: m, fresh: true };
-changed(pg); renderTools();
+if (same) draw(pg); else changed(pg);
+renderTools();
 } };
 activeEditor = me;
 ta.addEventListener('blur', () => setTimeout(() => { if (activeEditor === me && document.activeElement !== ta) commitEditors(); }, 0));
@@ -13925,7 +13988,9 @@ dirty.clear();
 if (!f.orig) f.orig = f.data;
 f.data = wordBytes(w); f.edited = Date.now(); f.size2 = f.data.length;
 wordScore(f);
+const b0 = batch;
 await keepEdit(st, f);
+if (batch !== b0) return;
 refound(st); gradeShown(st);
 renderList();
 };
@@ -13942,6 +14007,7 @@ bar.innerHTML = '<span>Click any text to type. Click a table cell, then a color 
 if (!on) saveNowW();
 };
 el.addEventListener('click', async e => {
+if (e.target.closest('[data-wdl], [data-wpdf], [data-wreset]')) commitEditors();
 if (e.target.closest('[data-wdl]')) { await saveNowW(); return saveBlob(f.name, new Blob([f.data])); }
 if (e.target.closest('[data-wedit]')) return setEditing(!editing);
 if (e.target.closest('[data-wpdf]')) { if (editing) setEditing(false); return openWordPdf(st, f); }
@@ -13969,11 +14035,15 @@ if ((e.metaKey || e.ctrlKey) && /^[biu]$/i.test(e.key)) e.preventDefault();
 });
 page.addEventListener('paste', e => { if (!editing) return; e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\r\n?/g, '\n')); });
 page.addEventListener('focusout', () => { if (dirty.size) saveNowW(); });
-if (w && !opts.readOnly) wireWordNotes(w, el, page, el.querySelector('.wnotes'), () => editing, () => { for (const p of dirty) if (p.isConnected) wApplyPara(w, p); dirty.clear(); }, () => saveNowW());
+if (w && !opts.readOnly) wireWordNotes(w, el, page, el.querySelector('.wnotes'), () => editing, () => { for (const p of dirty) if (p.isConnected) wApplyPara(w, p); dirty.clear(); }, () => saveNowW(), st);
 return el;
 }
 async function keepEdit(st, f) {
-try { await kdo('edits', 'readwrite', o => o.put({ data: f.data, orig: f.orig || null, t: f.edited }, batch.id + '|' + f.path)); saveSoon(); return true; }
+const key = batch.id + '|' + f.path;
+try {
+await kdo('edits', 'readwrite', o => { const r = o.put({ data: f.data, orig: f.orig || null, t: f.edited }, key); if (o.transaction.commit) o.transaction.commit(); return r; });
+saveSoon(); return true;
+}
 catch { toast('This browser couldn’t keep your edit. Download the file to keep it.'); }
 }
 async function dropEdit(st, f) { try { await kdo('edits', 'readwrite', o => o.delete(batch.id + '|' + f.path)); noteGone(batch, EDIT_OFF + f.path); saveSoon(); } catch {} }
@@ -14997,7 +15067,7 @@ e.preventDefault();
 const d = e.shiftKey ? 10 : 1, dx = e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, dy = e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0;
 const pg = selected.page;
 if (!e.repeat || !nudging) { snap(pg); nudging = true; }
-moveMark(selected.mark, dx, dy); if (selected.mark.t === 'text') keepOnPage(selected.mark, pg.W, pg.H);
+moveMark(selected.mark, dx, dy); keepInside(pg, selected.mark);
 changed(pg); return;
 }
 if (curMedia && curMedia.isConnected) {
@@ -15671,13 +15741,15 @@ function clickToPick(pg, x, y) {
 if (tool === 'select' || tool === 'erase') return null;
 const hit = hitMark(pg, x, y, 2);
 if (!hit || hit.ro) return null;
-if (hit.t === 'text') return tool === 'text' ? null : (setTool('text'), pickToGrab(pg, hit, x, y, true));
+if (hit.t === 'text') return tool === 'text' ? null : hit;
 if (hit.t === 'oval') {
 const rx = hit.w / 2, ry = hit.h / 2, d = Math.hypot((x - hit.x - rx) / rx, (y - hit.y - ry) / ry);
 if (Math.abs(d - 1) * Math.min(rx, ry) > 4) return null;
-} else if (hit.t !== 'stamp' && hit.t !== 'check') return null;
-setTool('select');
-return pickToGrab(pg, hit, x, y, false);
+} else if (hit.t === 'check') {
+const s = hit.size || 22;
+if (tool === 'check' && !strokeHit([[hit.x - s * 0.4, hit.y], [hit.x - s * 0.1, hit.y + s * 0.3], [hit.x + s * 0.45, hit.y - s * 0.35]], x, y, s * 0.065 + 2)) return null;
+} else if (hit.t !== 'stamp') return null;
+return hit;
 }
 function pickToGrab(pg, hit, x, y, edit) {
 selected = { page: pg, mark: hit };
@@ -15714,7 +15786,7 @@ if ((pg.noteOn || null) !== hot) { pg.noteOn = hot; draw(pg); }
 if (tool !== 'erase' && !once && ansPillAt(pg, x, y)) return 'move';
 const ln = tool !== 'erase' && !once ? noteLineAt(pg, x, y) : null;
 if ((pg.lineOn || null) !== ln) { pg.lineOn = ln; draw(pg); }
-if (ln) return 'ns-resize';
+if (ln && (tool !== 'note' || x > pg.W)) return 'ns-resize';
 if (tool !== 'erase' && cornerAt(pg, x, y)) return 'nwse-resize';
 const grip = gripAt(pg, x, y);
 if (tool === 'select') return grip ? 'ew-resize' : hitMark(pg, x, y, 4) ? (x > pg.W ? 'pointer' : 'move') : 'default';
@@ -27619,6 +27691,39 @@ if (r.localName === 'r' && [...r.children].every(c => c === e || c.localName ===
 }
 wCommentsKeep(w);
 }
+function wCommentState(w, id) {
+const c = wCommentEls(w).find(x => wId(x) === id); if (!c) return null;
+const ps = [...w.doc.getElementsByTagNameNS(W_NS, 'p')];
+const spot = k => {
+const e = [...w.doc.getElementsByTagNameNS(W_NS, k)].find(x => wId(x) === id); if (!e) return null;
+const p = wParaOf(e); if (!p) return null;
+let n = 0; for (const r of wRunsIn(p)) if (r.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING && !r.contains(e)) n += wRunText(r).length;
+return [ps.indexOf(p), n];
+};
+const ref = spot('commentReference'), xs = new XMLSerializer();
+const run = [...w.doc.getElementsByTagNameNS(W_NS, 'commentReference')].find(x => wId(x) === id);
+return { xml: xs.serializeToString(c), a: spot('commentRangeStart') || ref, b: spot('commentRangeEnd') || ref,
+run: run && run.parentNode.localName === 'r' && [...run.parentNode.children].every(x => x === run || x.localName === 'rPr') ? xs.serializeToString(run.parentNode) : null };
+}
+const wParaOf = e => { while (e && e.localName !== 'p') e = e.parentNode; return e && e.nodeType === 1 ? e : null; };
+const wRunsIn = p => [...p.getElementsByTagNameNS(W_NS, 'r')].filter(r => wParaOf(r) === p);
+function wCommentPut(w, id, was) {
+const c = wCommentEls(w).find(x => wId(x) === id);
+if (!was) { if (c) wCommentDrop(w, id); return; }
+if (!wCommentsMade(w)) return;
+const node = (doc, xml) => doc.importNode(new DOMParser().parseFromString(xml, 'application/xml').documentElement, true);
+const el = node(w.cdoc, was.xml);
+if (c) { c.parentNode.replaceChild(el, c); wCommentsKeep(w); return; }
+w.cdoc.documentElement.appendChild(el); wCommentsKeep(w);
+if (!was.a || !was.b) return;
+const ps = [...w.doc.getElementsByTagNameNS(W_NS, 'p')], pa = ps[was.a[0]], pb = ps[was.b[0]]; if (!pa || !pb) return;
+const near = (p, off, end) => { let n = 0, best = null, d = Infinity; for (const r of wRunsIn(p)) { const l = wRunText(r).length; if (!l) continue; const at = end ? n + l : n; if (Math.abs(at - off) < d) { d = Math.abs(at - off); best = r; } n += l; } return best; };
+const words = pa !== pb || was.a[1] < was.b[1], s = words ? near(pa, was.a[1], false) : null, e = near(pb, was.b[1], true);
+const start = wMarker(w, 'commentRangeStart', id), end = wMarker(w, 'commentRangeEnd', id);
+if (e) e.parentNode.insertBefore(end, e.nextSibling); else pb.appendChild(end);
+if (s && (!e || !(s.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_PRECEDING))) s.parentNode.insertBefore(start, s); else end.parentNode.insertBefore(start, end);
+end.parentNode.insertBefore(was.run ? node(w.doc, was.run) : wRefRun(w, id), end.nextSibling);
+}
 function wNotesPaint(w, page, aside) {
 const { runs, order, para } = wCommentMap(w), num = id => order.indexOf(id) + 1, last = new Map();
 for (const b of page.querySelectorAll('.wcref')) b.remove();
@@ -27649,7 +27754,6 @@ aside.style.height = y + 'px';
 });
 }
 function wNotePop(host, near, text, isNew, done) {
-for (const p of host.querySelectorAll('.pop')) p.remove();
 const pop = document.createElement('div'); pop.className = 'pop wpop';
 pop.innerHTML = '<div class="lbl">' + (isNew ? 'New comment' : 'Comment') + '</div><textarea placeholder="Type a comment… Enter to finish, Shift Enter for a new line"></textarea>' +
 '<div class="lbl" data-bank>My saved comments</div><div class="chips"></div>' +
@@ -27667,7 +27771,9 @@ pop.style.left = clamp(N.left - H.left, 0, Math.max(0, H.width - pop.offsetWidth
 pop.style.top = (N.bottom - H.top + 8) + 'px';
 ta.focus({ preventScroll: true });
 let over = false;
-const close = v => { if (over) return; over = true; pop.remove(); done(v); };
+const me = { commit: () => close(ta.value.trim()), word: true };
+const close = v => { if (over) return; over = true; if (activeEditor === me) activeEditor = null; pop.remove(); done(v); };
+activeEditor = me;
 pop.addEventListener('mousedown', e => e.stopPropagation());
 pop.addEventListener('mouseup', e => e.stopPropagation());
 pop.addEventListener('keydown', e => {
@@ -27688,21 +27794,38 @@ if (b.dataset.a === 'del') close('');
 });
 return pop;
 }
-function wireWordNotes(w, el, page, aside, editing, flush, save) {
+function wNoteStep(st, f, id, was, now) { pushUndo(actStep(() => wNoteGo(st, f, id, now, was), () => wNoteGo(st, f, id, was, now), 'comment')); }
+function wNoteGo(st, f, id, from, to) {
+const i = batch.students.indexOf(st); if (i < 0 || !st.files.includes(f)) return;
+const card = i === cur && [...document.querySelectorAll('#paper .docx')].find(e => e.wordF === f && e.wordNotePut);
+if (card) return card.wordNotePut(id, from, to);
+const w = openWord(f.data); if (from && !wCommentState(w, id)) return;
+wCommentPut(w, id, to);
+if (!f.orig) f.orig = f.data;
+f.data = wordBytes(w); f.edited = Date.now(); f.size2 = f.data.length; wordScore(f); keepEdit(st, f);
+if (i !== cur) openStudent(i);
+}
+function wireWordNotes(w, el, page, aside, editing, flush, save, st) {
 if (wComments(w) === false) { const b = el.querySelector('[data-wnote]'); if (b) b.remove(); return; }
 const host = el.querySelector('.wdoc');
 const paint = () => wNotesPaint(w, page, aside);
 paint();
+const f = el.wordF;
 const open = id => {
+commitEditors();
 const c = wCommentEls(w).find(x => wId(x) === id); if (!c) return;
+const was = wCommentState(w, id);
 const near = page.querySelector('.wcref[data-cm="' + CSS.escape(id) + '"]') || aside.querySelector('[data-cm="' + CSS.escape(id) + '"]');
 wNotePop(host, near, wCommentText(c), false, async v => {
 if (v == null || v === wCommentText(c)) return;
 if (v) { wCommentSet(w, c, v); wCommentsKeep(w); } else wCommentDrop(w, id);
+wNoteStep(st, f, id, was, wCommentState(w, id));
 paint(); await save();
 });
 };
+el.wordNotePut = (id, from, to) => { if (from && !wCommentState(w, id)) return; flush(); wCommentPut(w, id, to); paint(); save(); };
 const add = at => {
+commitEditors();
 flush();
 let lit = [];
 if (!at.para) {
@@ -27719,7 +27842,9 @@ window.getSelection().removeAllRanges();
 wNotePop(host, near, '', true, async v => {
 for (const s of lit) s.classList.remove('wpend');
 if (!v) return;
-if (!wCommentAdd(w, at, v)) return toast('This Word file’s comments couldn’t be read, so a new one can’t be added here. Download it to comment in Word.');
+const id = wCommentAdd(w, at, v);
+if (!id) return toast('This Word file’s comments couldn’t be read, so a new one can’t be added here. Download it to comment in Word.');
+wNoteStep(st, f, id, null, wCommentState(w, id));
 paint(); await save();
 });
 };

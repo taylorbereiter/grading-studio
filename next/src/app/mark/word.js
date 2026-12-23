@@ -5,7 +5,8 @@
 // through students/write.js keepEdit, and a score goes through the marking code (mark/marking.js wordGrade), one undo step each.
 // Loaded as a part of its own (router.js PARTS.word) the first time a Word paper opens.
 import * as W from '../../engines/gword.js';
-import { state, maxPoints, fmtNum, kget } from '../../engines/gcore.js';
+import * as K from '../../engines/gmark.js';
+import { state, use, maxPoints, fmtNum, kget } from '../../engines/gcore.js';
 import { t } from '../../i18n/t.js';
 import { toast, copyButton } from '../../ui/index.js';
 import { PARTS } from '../router.js';
@@ -62,8 +63,16 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
   if (w) w.pRuns = w.paras.map((_, i) => [...page.querySelectorAll('p[data-pi="' + i + '"] [data-ri]')].map(s => w.runs[+s.dataset.ri]));
   for (const a of page.querySelectorAll('a')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
 
-  let editing = false, cell = null, saveT = null, gone = false;
+  let editing = false, cell = null, saveT = null, gone = false, noteOpen = null;
   const dirty = new Set();
+  // While something here may still be unwritten, the way to write it is held ready, so a reload or a closing page keeps it too.
+  let fast = null, asked = false;
+  const ready = async () => {
+    if (asked) return; asked = true;
+    try { const r = await (await PARTS.write()).readyEdit(); if (idle()) { asked = false; r?.close(); } else fast = r; } catch (e) { asked = false; console.error(e); }
+  };
+  const idle = () => !saveT && !dirty.size && !(noteOpen && state().activeEditor === noteOpen);
+  const letGo = () => { if (fast && idle()) { fast.close(); fast = null; asked = false; } };
   const flush = () => { for (const p of dirty) if (p.isConnected) W.wApplyPara(w, p); dirty.clear(); };
   // the file's bytes written from its XML, kept in this browser, and the score it gives read again
   // A save under way stays in the marking screen's flush list (as wait) until its write is done, so saving before a reload or for
@@ -79,11 +88,12 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
       f.data = W.wordBytes(w); f.edited = Date.now(); f.size2 = f.data.length;
       W.wordScore(f);
       editedPill.hidden = false;
-      try { const Wr = await PARTS.write(); await Wr.keepEdit(b0.id, f.path, { data: f.data, orig: f.orig, t: f.edited }); M && M.changedNow(); }
+      const rec = { data: f.data, orig: f.orig, t: f.edited }, usual = async () => (await PARTS.write()).keepEdit(b0.id, f.path, rec);
+      try { await (fast ? fast.keep(b0.id, f.path, rec).catch(usual) : usual()); M && M.changedNow(); }
       catch (e) { console.error(e); toast(t('setup.wd_not_kept')); }
-    } finally { saves.delete(wait); if (M) M.flushers.delete(wait); end(); }
+    } finally { saves.delete(wait); if (M) M.flushers.delete(wait); end(); letGo(); }
   };
-  const soon = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 700); saves.add(saveNow); if (M) M.flushers.add(saveNow); };
+  const soon = () => { ready(); clearTimeout(saveT); saveT = setTimeout(saveNow, 700); saves.add(saveNow); if (M) M.flushers.add(saveNow); };
 
   const drawBar = () => {
     const hint = el('span'); hint.textContent = t('setup.wd_bar');
@@ -179,10 +189,25 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
     }
   }
 
+  // The tools that draw do so on PDF pages. A press with one says so, once at a time, with the way to turn this file into one.
+  const pagesOnly = () => {
+    const words = t('mark.word_pages') + (bPdf ? ' ' + t('mark.word_to_pdf') : '');
+    if ([...document.querySelectorAll('.toast span')].some(x => x.textContent === words)) return;
+    toast(words, { ms: 8000, action: bPdf && { label: t('setup.wd_pdf'), run: () => bPdf.click() } });
+  };
+  if (can) {
+    root.addEventListener('pagesonly', pagesOnly);
+    page.addEventListener('mouseup', e => {
+      if (e.button !== 0 || editing || e.target.closest('a,.wchk,td.rcell,[data-cm]')) return;
+      if (M.stampTool() || !['select', 'note'].includes(state().tool)) pagesOnly();
+    });
+  }
+
   /* comments: real Word comments, in the margin beside their words */
   const paint = () => W.wNotesPaint(w, page, aside);
-  const pop = (near, text, isNew, done) => {
-    for (const p of wdoc.querySelectorAll('.pop')) { p.querySelector('.micat')?.stop(); p.remove(); }
+  // draft(v): what is typed so far, asked for as the page is hidden; done(v): the box closed, with null for Escape on one that was there
+  // already, or on an empty new one (Escape keeps the words of a new one, as on a PDF page)
+  const pop = (near, text, isNew, done, draft) => {
     const box = el('div', 'pop wpop', { role: 'dialog', 'aria-label': t(isNew ? 'mark.new_comment' : 'mark.comment') });
     const lbl = el('div', 'lbl'); lbl.textContent = t(isNew ? 'mark.new_comment' : 'mark.comment');
     const ta = el('textarea', '', { placeholder: t('mark.comment_ph'), 'aria-label': t('mark.comment'), 'data-raw': '' }); ta.value = text || '';
@@ -201,13 +226,23 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
     box.style.top = (N.bottom - H.top + 8) + 'px';
     input.place?.(box, near);
     refocus(ta, { preventScroll: true });
+    // The box is the editor in hand, as a comment on a PDF page is: whatever closes that one (another student, a tool, leaving the
+    // page) keeps what is typed in this one too.
     let over = false;
-    const close = v => { if (over) return; over = true; mic.stop(); box.remove(); done(v); };
+    const hidden = () => { if (document.hidden && !over) draft(ta.value.trim()); };   // a phone may close a hidden page without another word
+    const me = { commit: () => close(ta.value.trim()), word: true };
+    const close = v => {
+      if (over) return; over = true;
+      document.removeEventListener('visibilitychange', hidden);
+      if (state().activeEditor === me) use({ activeEditor: null });
+      mic.stop(); box.remove(); done(v); letGo();
+    };
+    use({ activeEditor: noteOpen = me }); ready(); document.addEventListener('visibilitychange', hidden);
     box.addEventListener('mousedown', e => e.stopPropagation());
     box.addEventListener('mouseup', e => e.stopPropagation());
     box.addEventListener('keydown', e => {
       e.stopPropagation();
-      if (e.key === 'Escape') { e.preventDefault(); close(null); }
+      if (e.key === 'Escape') { e.preventDefault(); close((isNew && ta.value.trim()) || null); }
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); close(ta.value.trim()); }
     });
     box.addEventListener('click', e => {
@@ -222,16 +257,34 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
       if (a.dataset.a === 'del') close('');
     });
   };
+  // One comment from its box opening to its box closing: id is null until a new one is in the file. One undo step for the lot.
+  const noteBox = (near, id, at, lit = []) => {
+    const was = id && W.wCommentState(w, id), text = was ? W.wCommentText(W.wCommentEls(w).find(x => W.wId(x) === id)) : '';
+    let cur = text;
+    const put = v => {
+      if (v === cur) return true;
+      if (!v) W.wCommentPut(w, id, null);
+      else if (id && cur) { W.wCommentSet(w, W.wCommentEls(w).find(x => W.wId(x) === id), v); W.wCommentsKeep(w); }
+      else if (!(id = W.wCommentAdd(w, at, v))) return false;
+      cur = v; return true;
+    };
+    pop(near, text, !was, v => {
+      for (const s of lit) s.classList.remove('wpend');
+      const wrote = cur !== text;   // a draft of it is in the file already
+      if (v == null) { if (!wrote) return; W.wCommentPut(w, id, was); cur = text; }
+      else if (!put(v)) return toast(t('setup.wd_no_comments'));
+      if (cur !== text) noteStep(M, st, f, id, was, W.wCommentState(w, id));
+      else if (!wrote) return;
+      paint(); return saveNow();
+    }, v => { if (v && v !== cur && put(v)) saveNow(); });
+  };
   const openComment = id => {
-    const c = W.wCommentEls(w).find(x => W.wId(x) === id); if (!c) return;
-    const near = page.querySelector('.wcref[data-cm="' + CSS.escape(id) + '"]') || aside.querySelector('[data-cm="' + CSS.escape(id) + '"]');
-    pop(near, W.wCommentText(c), false, async v => {
-      if (v == null || v === W.wCommentText(c)) return;
-      if (v) { W.wCommentSet(w, c, v); W.wCommentsKeep(w); } else W.wCommentDrop(w, id);
-      paint(); await saveNow();
-    });
+    K.commitEditors();   // a box still open is kept first
+    if (!W.wCommentEls(w).some(x => W.wId(x) === id)) return;
+    noteBox(page.querySelector('.wcref[data-cm="' + CSS.escape(id) + '"]') || aside.querySelector('[data-cm="' + CSS.escape(id) + '"]'), id);
   };
   const addComment = at => {
+    K.commitEditors();   // the words for the next comment are already picked, and keeping the last one leaves them where they are
     flush();
     let lit = [];
     if (!at.para) {   // split first (the end, then the start), so the comment covers exactly the words
@@ -243,15 +296,11 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
       lit = all.slice(i, j + 1);
     }
     for (const s of lit) s.classList.add('wpend');
-    const near = at.para || at.last;
     window.getSelection().removeAllRanges();
-    pop(near, '', true, async v => {
-      for (const s of lit) s.classList.remove('wpend');
-      if (!v) return;
-      if (!W.wCommentAdd(w, at, v)) return toast(t('setup.wd_no_comments'));
-      paint(); await saveNow();
-    });
+    noteBox(at.para || at.last, null, at, lit);
   };
+  // undo and redo with this card on screen (noteGo)
+  root.wordNotePut = (id, from, to) => { if (from && !W.wCommentState(w, id)) return; flush(); W.wCommentPut(w, id, to); paint(); return saveNow(); };
   if (w && can) {
     if (W.wComments(w) === false) { if (bNote) bNote.remove(); }
     else {
@@ -266,7 +315,7 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
         if (input.touch && (selecting || picked)) return;
         const hit = !picked && e.target.closest('[data-cm]');
         if (hit) return openComment(hit.dataset.cm.split(' ')[0]);
-        if (state().tool !== 'note' || (!picked && e.target.closest('td.rcell'))) return;
+        if (state().tool !== 'note' || M.stampTool() || (!picked && e.target.closest('td.rcell'))) return;
         const at = W.wPickWords(w, page, e);
         if (at) addComment(at);
       });
@@ -288,13 +337,15 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
   /* the buttons, typing and boxes */
   root.addEventListener('click', async e => {
     if (e.target.closest('[data-wdl]')) {
+      K.commitEditors();
       if (saveT || dirty.size) await saveNow();
       const { saveFile } = await PARTS.outEngine(); return saveFile(f.name, new Blob([f.data]));
     }
     if (e.target.closest('[data-wedit]')) return setEditing(!editing);
     // Convert to PDF: asked on the marking screen (mark/fileui.jsx PdfAsk), after what she typed is saved
-    if (e.target.closest('[data-wpdf]')) { if (editing) setEditing(false); if (saveT || dirty.size) await saveNow(); return root.dispatchEvent(new CustomEvent('wordpdf', { bubbles: true })); }
+    if (e.target.closest('[data-wpdf]')) { K.commitEditors(); if (editing) setEditing(false); if (saveT || dirty.size) await saveNow(); return root.dispatchEvent(new CustomEvent('wordpdf', { bubbles: true })); }
     if (e.target.closest('[data-wreset]')) {
+      K.commitEditors();
       if (saveT) await saveNow();
       // the original as kept in this browser when this copy has none (an edit made in another window, src/app/word.js origBytes)
       const orig = f.orig || await kget('edits', state().batch.id + '|' + f.path).then(r => r && r.orig, () => null); if (!orig) return toast(t('setup.wd_no_orig'));
@@ -323,7 +374,34 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
   });
   page.addEventListener('paste', e => { if (!editing) return; e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\r\n?/g, '\n')); });
   page.addEventListener('focusout', () => { if (dirty.size) saveNow(); });
-  return { el: root, close: async () => { if (gone) return; gone = true; if (saveT || dirty.size) await saveNow(); saves.delete(saveNow); } };
+  return { el: root, close: async () => { if (gone) return; gone = true; if (noteOpen && state().activeEditor === noteOpen) K.commitEditors(); if (saveT || dirty.size) await saveNow(); saves.delete(saveNow); } };
+}
+
+// A Word comment added, changed or deleted is one undo step: that one comment as it was and as it became (src/wordnotes.js
+// wCommentState), so words typed or boxes shaded since stay. The paper it is on comes up first, as it does for any other mark.
+// from: how the comment stands before the step. When it is gone (the file went back to the original since), nothing happens.
+function noteStep(M, st, f, id, was, now) { K.pushUndo({ act: { back: () => noteGo(M, st, f, id, now, was), again: () => noteGo(M, st, f, id, was, now) }, what: 'comment' }); }
+function noteGo(M, st, f, id, from, to) {
+  const s = state(), i = s.batch.students.indexOf(st);
+  if (i < 0 || !st.files.includes(f)) return;
+  const card = [...document.querySelectorAll('.docx')].find(e => e.wordF === f && e.wordNotePut);
+  if (card && i === s.cur) { card.wordNotePut(id, from, to); return; }
+  const w = W.openWord(f.data);
+  if (from && !W.wCommentState(w, id)) return;
+  W.wCommentPut(w, id, to);
+  keepWord(M, s.batch.id, f, w);
+  if (i !== s.cur) s.openStudent(i);
+}
+// The file's new bytes, for a paper with no card open, kept as the card keeps them.
+async function keepWord(M, bid, f, w) {
+  let end; const writing = new Promise(r => { end = r; }), wait = () => writing;   // saving before a reload waits for it, as for a card's own save
+  M.flushers.add(wait);
+  if (!f.orig) f.orig = f.data;
+  f.data = W.wordBytes(w); f.edited = Date.now(); f.size2 = f.data.length;
+  W.wordScore(f);
+  try { const Wr = await PARTS.write(); await Wr.keepEdit(bid, f.path, { data: f.data, orig: f.orig, t: f.edited }); M.changedNow(); }
+  catch (e) { console.error(e); toast(t('setup.wd_not_kept')); }
+  finally { M.flushers.delete(wait); end(); }
 }
 
 // Every student's Word rubrics without opening them (src/app/wordrubric.js wordScoresAll): a rubric already highlighted gives the

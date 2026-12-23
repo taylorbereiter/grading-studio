@@ -1,0 +1,1 @@
+import{k as r}from"./chunk-2YDUNEGH.js";var a=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]/g,""),e=t=>(t=String(t||"").trim(),/^[\w.-]+\.[a-z]{2,}\//i.test(t)&&(t="https://"+t),/^https?:\/\/[^\s"<>]+$/i.test(t)?t:""),s=a;function o(t){if(!t)return"";let n={};try{n=r.json(null)||{}}catch{}return e(t.mb)||e(n[a(t.name)])||""}export{e as a,s as b,o as c};

@@ -374,17 +374,21 @@ function stepSize(dir) {
 }
 // With any drawing tool, a click on a sticker, mark, check or circle line picks it up (Select, ready to move or resize),
 // and a click on her own text box goes to the Text tool to type in it. Pen strokes and highlights never do this, so drawing over them works as before.
+// Only a click: a stroke begun on one draws over it (src/app/paper.js bindPage), so this only says what the click would pick up. With the
+// Check tool a check is picked up by its own strokes, so checks can sit close together.
 function clickToPick(pg, x, y) {
   if (tool === 'select' || tool === 'erase') return null;
   const hit = hitMark(pg, x, y, 2);
   if (!hit || hit.ro) return null;
-  if (hit.t === 'text') return tool === 'text' ? null : (setTool('text'), pickToGrab(pg, hit, x, y, true));
+  if (hit.t === 'text') return tool === 'text' ? null : hit;
   if (hit.t === 'oval') {   // only its line: drawing inside a circle still draws
     const rx = hit.w / 2, ry = hit.h / 2, d = Math.hypot((x - hit.x - rx) / rx, (y - hit.y - ry) / ry);
     if (Math.abs(d - 1) * Math.min(rx, ry) > 4) return null;
-  } else if (hit.t !== 'stamp' && hit.t !== 'check') return null;
-  setTool('select');
-  return pickToGrab(pg, hit, x, y, false);
+  } else if (hit.t === 'check') {
+    const s = hit.size || 22;
+    if (tool === 'check' && !strokeHit([[hit.x - s * 0.4, hit.y], [hit.x - s * 0.1, hit.y + s * 0.3], [hit.x + s * 0.45, hit.y - s * 0.35]], x, y, s * 0.065 + 2)) return null;
+  } else if (hit.t !== 'stamp') return null;
+  return hit;
 }
 function pickToGrab(pg, hit, x, y, edit) {
   selected = { page: pg, mark: hit };
@@ -426,7 +430,7 @@ function hoverCursor(pg, x, y) {
   if (tool !== 'erase' && !once && ansPillAt(pg, x, y)) return 'move';
   const ln = tool !== 'erase' && !once ? noteLineAt(pg, x, y) : null;
   if ((pg.lineOn || null) !== ln) { pg.lineOn = ln; draw(pg); }   // the line thickens under the pointer, to show it can be dragged
-  if (ln) return 'ns-resize';
+  if (ln && (tool !== 'note' || x > pg.W)) return 'ns-resize';   // with Comment, a click on the words it crosses comments on them
   if (tool !== 'erase' && cornerAt(pg, x, y)) return 'nwse-resize';
   const grip = gripAt(pg, x, y);
   if (tool === 'select') return grip ? 'ew-resize' : hitMark(pg, x, y, 4) ? (x > pg.W ? 'pointer' : 'move') : 'default';

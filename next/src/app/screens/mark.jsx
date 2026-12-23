@@ -304,7 +304,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     const el = area.current, here = reading.current, a = zoomAnchor && zoomAnchor.current;
     reading.current = null;
     if (!el) return;
-    state().activeEditor?.fit?.();
+    const fit = () => state().activeEditor?.fit?.();   // the open box is placed by what is on screen, so after the scroll below
     const pos = lastScroll.current = { w: el.clientWidth, h: el.clientHeight };
     if (here && here.canvas.isConnected) {
       const r = here.canvas.getBoundingClientRect(), p = el.getBoundingClientRect();
@@ -312,11 +312,12 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
       el.scrollTop = pos.top = el.scrollTop + r.top - p.top + here.y * r.height;
       if (here.x != null) el.scrollLeft = pos.left = el.scrollLeft + r.left - p.left + here.x * r.width;
       pos.applied = el.scrollTop;
-      return;
+      return fit();
     }
-    if (!a || Date.now() - a.t > 240) return;
+    if (!a || Date.now() - a.t > 240) return fit();
     el.scrollTop = Math.max(0, a.fy * el.scrollHeight - a.ay);
     el.scrollLeft = Math.max(0, a.fx * el.scrollWidth - a.ax);
+    fit();
   }, [zoom, size[0], size[1]]);
   // a finger moves the page once a pencil has been used, two pinch to zoom, a palm does nothing (src/touch.js)
   const zr = useRef(zoom); zr.current = zoom;
@@ -617,7 +618,7 @@ export default function MarkScreen({ route, classes }) {
         const k = wantKey.current, at = k ? r.batch.students.findIndex(st => st.key === k) : -1; wantKey.current = null;
         const n = at >= 0 ? at : Math.min(r.cur || 0, r.batch.students.length - 1); setCur(n); if (at >= 0) use({ cur: at }); }, e => { unlock?.(); if (e.name !== 'NotKept') console.error(e); if (live) setErr(e); });   // papers not kept here: the page says so, nothing went wrong
     // a comment or text box still open on the paper is finished first, so its words are in the last save however she leaves
-    return () => { live = false; seam.ready = false; if (release && MK) MK.M.commit(); if (!release) unlock?.(); else release().catch(e => { if (!(e instanceof UnsavedPaper)) console.error(e); }); };
+    return () => { if (release && MK) MK.M.commit(); live = false; seam.ready = false; if (!release) unlock?.(); else release().catch(e => { if (!(e instanceof UnsavedPaper)) console.error(e); }); };
   }, [id, again]);
   // other windows: their saves come in when she comes back here, a download forgotten there closes here (mark/windows.js)
   useEffect(() => watchWindows({

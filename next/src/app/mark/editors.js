@@ -22,6 +22,9 @@ const el = (tag, cls, attrs = {}) => { const e = document.createElement(tag); if
 const button = (cls, attrs, text) => { const b = el('button', cls, { type: 'button', ...attrs }); if (text != null) b.textContent = text; return b; };
 const r1 = v => Math.round(v * 10) / 10, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+// The part of the paper on screen, in the page's own pixels, 4 px in from its edges.
+const inView = (area, pg) => { const P = area.getBoundingClientRect(), R = pg.wrap.getBoundingClientRect(), x = P.left + area.clientLeft - R.left, y = P.top + area.clientTop - R.top; return { left: x + 4, top: y + 4, right: x + area.clientWidth - 4, bottom: y + area.clientHeight - 4 }; };
+
 /* a text box on the page */
 export function editText(pg, m, isNew) {
   K.commitEditors();
@@ -41,13 +44,22 @@ export function editText(pg, m, isNew) {
     Object.assign(ta.style, { left: m.x * s + 'px', top: m.y * s + 'px', fontSize: m.size * s + 'px', color: m.color, width: L.maxW * s + 'px' });
     ta.style.height = '0'; ta.style.height = Math.max(m.size * 1.3 * s, ta.scrollHeight) + 'px';
     Object.assign(hd.style, { left: (m.x + L.maxW) * s + 'px', top: m.y * s + Math.min(ta.offsetHeight / 2, 18) + 'px' });
-    Object.assign(bar.style, { left: m.x * s + 'px', top: m.y * s + 'px' });
     size.textContent = m.size; full.classList.toggle('on', !m.bw);
     for (const b of sws) { const on = TEXT_COLORS[b.dataset.tc] === m.color; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
-    reposition?.();
+    placeBar(); reposition?.();
   };
+  // The bar sits above the box, or below it when there is no room above, and always inside the part of the paper on screen.
+  const area = pg.wrap.closest('.mk-paper') || document.body;
+  const placeBar = () => {
+    const s = pg.s, y = m.y * s, h = bar.offsetHeight + 6, v = inView(area, pg);
+    const above = y - h >= v.top, under = Math.min(y + ta.offsetHeight + 6, v.bottom - h);
+    bar.classList.toggle('below', !above);
+    bar.style.left = clamp(m.x * s, v.left, Math.max(v.left, v.right - bar.offsetWidth)) + 'px';
+    bar.style.top = (above ? y : Math.max(under, v.top)) + 'px';
+  };
+  area.addEventListener('scroll', placeBar);
   pg.wrap.append(ta, hd, bar); fit(); reposition = input.place?.(ta, pg, m); ta.focus({ preventScroll: input.touch });
-  if (!isNew) K.snap(pg);
+  const step = isNew ? null : K.stepOf(pg.file, pg.idx), was = JSON.stringify(m);   // as it was: a step only if something changes
   ta.addEventListener('input', fit);
   hd.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation(); hd.setPointerCapture(e.pointerId);
@@ -70,12 +82,16 @@ export function editText(pg, m, isNew) {
   });
   const me = { fit, commit() {
     m.text = ta.value.replace(/\s+$/, '');
+    area.removeEventListener('scroll', placeBar);
     ta.remove(); hd.remove(); bar.remove(); pg.editing = null;
-    K.keepOnPage(m, pg.W, pg.H);
+    const same = step && JSON.stringify(m) === was;
+    if (step && !same) K.pushUndo(step);
+    if (!same) K.keepOnPage(m, pg.W, pg.H);
     const st = state();
     if (!m.text) { const a = pg.marks(), i = a.indexOf(m); if (i >= 0) a.splice(i, 1); if (isNew) st.undoStack.pop(); if (st.selected && st.selected.mark === m) use({ selected: null }); }
     else if (st.pages.includes(pg)) use({ selected: { page: pg, mark: m, fresh: true } });   // it keeps its handles; until she clicks it, keys and swatches leave it alone
-    K.changed(pg); st.renderTools();
+    if (same) K.redrawAll(); else K.changed(pg);   // opened and closed as it was: nothing to save, and Redo stays
+    st.renderTools();
   } };
   use({ activeEditor: me });
   ta.addEventListener('blur', () => setTimeout(() => { if (state().activeEditor === me && document.activeElement !== ta) K.commitEditors(); }, 0));
@@ -85,7 +101,6 @@ export function editText(pg, m, isNew) {
 export function openNote(pg, m, isNew) {
   K.commitEditors();
   const pop = el('div', 'pop', { role: 'dialog', 'aria-label': isNew ? t('mark.new_comment') : t('mark.comment') });
-  const s = pg.s;
   const lbl = el('div', 'lbl'); lbl.textContent = isNew ? t('mark.new_comment') : t('mark.comment');
   const ta = el('textarea', '', { placeholder: t('mark.comment_ph'), 'aria-label': t('mark.comment'), 'data-raw': '' }); ta.value = m.text;
   const inkRow = el('div', 'row ncol'); const inkL = el('span', 'lbl'); inkL.textContent = t('mark.color'); inkRow.append(inkL);
@@ -113,14 +128,19 @@ export function openNote(pg, m, isNew) {
   drawChips();
   // Next to the spot (below a highlight), kept inside the part of the paper on screen.
   pg.wrap.appendChild(pop);
+  // Placed again when the paper is zoomed or its room changes, so it stays with its words.
   const area = pg.wrap.closest('.mk-paper') || document.body;
-  const P = area.getBoundingClientRect(), R = pg.wrap.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
-  const sx = (m.hl ? m.hl.x : m.ax) * s, sy = (m.hl ? m.hl.y + m.hl.h : m.ay) * s, top0 = (m.hl ? m.hl.y : m.ay) * s;
-  const x0 = Math.max(0, P.left - R.left) + 8, x1 = Math.min(R.width, P.right - R.left) - pw - 8;
-  const y0 = Math.max(0, P.top - R.top) + 8, y1 = P.bottom - R.top - ph - 8;
-  let y = sy + 12; if (y > y1 && top0 - ph - 12 >= y0) y = top0 - ph - 12;   // above the spot when there's no room below
-  pop.style.left = clamp(sx + 12, x0, Math.max(x0, x1)) + 'px'; pop.style.top = clamp(y, y0, Math.max(y0, y1)) + 'px';
-  input.place?.(pop, pg, m);
+  let reposition;
+  const fit = () => {
+    const s = pg.s, v = inView(area, pg), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    const sx = (m.hl ? m.hl.x : m.ax) * s, sy = (m.hl ? m.hl.y + m.hl.h : m.ay) * s, top0 = (m.hl ? m.hl.y : m.ay) * s;
+    const x0 = Math.max(0, v.left - 4) + 8, x1 = Math.min(pg.wrap.offsetWidth, v.right + 4) - pw - 8;
+    const y0 = Math.max(0, v.top - 4) + 8, y1 = v.bottom - ph - 4;
+    let y = sy + 12; if (y > y1 && top0 - ph - 12 >= y0) y = top0 - ph - 12;   // above the spot when there's no room below
+    pop.style.left = clamp(sx + 12, x0, Math.max(x0, x1)) + 'px'; pop.style.top = clamp(y, y0, Math.max(y0, y1)) + 'px';
+    reposition?.();
+  };
+  fit(); reposition = input.place?.(pop, pg, m);
   refocus(ta, { preventScroll: true });
   if (isNew) { pg.pending = m; K.redrawAll(); }
   const close = save => {
@@ -136,11 +156,11 @@ export function openNote(pg, m, isNew) {
     if (text === m.text && i >= 0 && !recolored) { K.redrawAll(); return; }
     K.snap(pg); m.text = text; m.color = now.color; for (const k of ['hc', 'ly']) if (now[k] !== undefined) m[k] = now[k]; if (i < 0) a.push(m); K.changed(pg);
   };
-  use({ activeEditor: { commit: () => close(true), note: true, m, pg, ta: dragFocus(ta) } });
+  use({ activeEditor: { fit, commit: () => close(true), note: true, m, pg, ta: dragFocus(ta) } });
   pop.addEventListener('pointerdown', e => e.stopPropagation());
   pop.addEventListener('keydown', e => {
     e.stopPropagation();
-    if (e.key === 'Escape') { e.preventDefault(); close(false); }
+    if (e.key === 'Escape') { e.preventDefault(); close(isNew && !!ta.value.trim()); }   // words just typed are kept, as in a text box; one already there goes back as it was
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); close(true); }   // never while a Chinese or Japanese word is still being put together
   });
   pop.addEventListener('click', e => {
