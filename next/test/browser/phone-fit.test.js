@@ -125,7 +125,8 @@ test('Marking on a phone: the stamp menu’s dots are 36px, Edit rubric and the 
     const dots = await box(p, '.mk-menu .st-sw'), menu = (await box(p, '.mk-menu'))[0];
     assert.ok(dots.length >= 9); for (const d of dots) { assert.equal(Math.round(d.w) + 'x' + Math.round(d.h), phone ? '36x36' : '18x18'); assert.ok(d.r <= menu.r, 'inside the menu'); }
     if (phone) {
-      await p.keyboard.press('Escape'); await until(p, () => !document.querySelector('.mk-menu'));
+      // the keyboard left on the paper by the tap, as a slow phone has it: Esc still closes the menu
+      await p.evaluate(() => document.activeElement.blur()); await p.keyboard.press('Escape'); await until(p, () => !document.querySelector('.mk-menu'));
       assert.ok((await box(p, '[data-editrubric]'))[0].h >= 40);
       await spot('note'); await p.waitForSelector('.mk-paper .pop .nsw');
       // the room is around the dot: 3px outside its edge is still that dot
