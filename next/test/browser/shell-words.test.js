@@ -211,7 +211,7 @@ test('a browser with no lessons yet: reading never makes that store, so reloadin
   await p.reload(); await p.waitForSelector('[data-ttmine]');
   assert.ok(!(await p.evaluate(() => window.__opened)).includes('gs-lessons'));
   // and the first save makes it, as before
-  await p.click('[data-ttmine]'); await p.click('[data-focus="save-timetable"]'); await p.waitForFunction(() => document.querySelector('[data-focus="save-timetable"]').disabled);
+  await p.click('[data-ttmine]'); await p.click('[data-focus="save-timetable"]'); await p.waitForFunction(() => document.querySelector('[data-focus="save-timetable"]').disabled && !document.querySelector('.savebar [role=status]').textContent);
   await p.reload(); await p.waitForSelector('.ttclasses'); assert.equal((await p.$$('.ttclasses .ccrow')).length, 2);
   await done();
 });
