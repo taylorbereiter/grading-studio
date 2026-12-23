@@ -1,0 +1,52 @@
+{
+ "arrive.t_check": "确认作业要给谁",
+ "arrive.t_set": "这是哪一份作业？",
+ "arrive.matched": {
+  "one": "{cls} 有 {n} 名学生已按姓名匹配。",
+  "other": "{cls} 有 {n} 名学生已按姓名匹配。"
+ },
+ "arrive.sets": "这个文件夹里有好几份作业。导入：",
+ "arrive.sets_for": "这个文件夹里有好几份作业。{name} 是这一份：",
+ "arrive.set_opt": {
+  "one": "{name}（{n} 名学生）",
+  "other": "{name}（{n} 名学生）"
+ },
+ "arrive.set_all": "全部一起",
+ "arrive.card": "这些是",
+ "arrive.card_none": "还没有指定作业",
+ "arrive.ask": {
+  "one": "请确认这 {n} 个是谁的：",
+  "other": "请确认这 {n} 个是谁的："
+ },
+ "arrive.from": "导入的内容",
+ "arrive.to": "给",
+ "arrive.to_for": "{name} 是谁的",
+ "arrive.files": {
+  "one": "{n} 个文件",
+  "other": "{n} 个文件"
+ },
+ "arrive.leave": "不导入",
+ "arrive.new": "新学生：{name}",
+ "arrive.likely": "可能是",
+ "arrive.two": "可能是 {names}",
+ "arrive.not_on": "不在名单上",
+ "arrive.see_all": {
+  "one": "查看按姓名匹配的 {n} 个",
+  "other": "查看按姓名匹配的 {n} 个"
+ },
+ "arrive.none_from": "没有收到：{names}",
+ "arrive.go": {
+  "one": "导入 {n} 个文件",
+  "other": "导入 {n} 个文件"
+ },
+ "arrive.done": {
+  "one": "已导入 {n} 名学生的作业，每份都在各自的姓名下。",
+  "other": "已导入 {n} 名学生的作业，每份都在各自的姓名下。"
+ },
+ "arrive.zip_bad": "这个 ZIP 打不开，可能已损坏或设了密码。请先在电脑上解压，再导入文件夹。",
+ "arrive.zip_packed": "浏览器打不开这种压缩方式的 ZIP。请先在电脑上解压，再导入文件夹。",
+ "arrive.lost": {
+  "one": "ZIP 里有 {n} 个文件无法在这里解压。请在电脑上解压，再导入文件夹就能得到。",
+  "other": "ZIP 里有 {n} 个文件无法在这里解压。请在电脑上解压，再导入文件夹就能得到。"
+ }
+}

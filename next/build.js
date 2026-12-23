@@ -285,7 +285,7 @@ const GRADING = [
     // opening a kept download as the current app does (src/app/open.js intake, with fromKeep): its files, students and saved work
     'paperGet', 'srcRead', 'spellLikeSaved', 'groupRaw', 'houseFile', 'makeFile', 'batchIdOf', 'revsBase', 'restore', 'rosterSort', 'loadAdded', 'loadEdits',
     'applyRubricPage', 'rubricMissing', 'loadRefs', 'photoTurns', 'natural', 'newestWork', 'cardOfKept', 'findItem', 'holders', 'rubricsDiffer', 'workScored', 'rubricFitting',
-    'junk', 'unzipInto', 'qmkFor', 'revsOf', 'partHashes', 'batchClass',
+    'junk', 'unzipInto', 'zipLost', 'qmkFor', 'revsOf', 'partHashes', 'batchClass',
     // a newer copy of a download (src/carryover.js): the comparing and mapping; what writes is in app/mark/carry.js through students/write.js
     'compareFiles', 'compareNames', 'matchLevel', 'mapBoxes', 'mapLit', 'mapPaths', 'rubricNamed', 'sameBytes', 'nfc', 'carryRoster', 'lostPages', 'studentOf', 'hasGsTail', 'underId', 'REF_KEY', 'isNotes',
   ]],
@@ -972,7 +972,14 @@ async function build() {
         for (const key of Object.keys(translated)) {
           if (!Object.hasOwn(english, key) && !(area === 'core' && key === '@locale')) throw new Error(a.path + ': unknown line ' + key);
         }
-        const values = Object.keys(english).sort().map(key => Object.hasOwn(translated, key) ? translated[key] : null);
+        // one text, a line to a line: an empty one is not translated, and a count's two forms are split by ¦ (one alone when they are the same);
+        // ¶ is a line's own new line
+        const values = Object.keys(english).sort().map(key => {
+          if (!Object.hasOwn(translated, key)) return '';
+          const v = translated[key], two = v && typeof v === 'object', parts = two ? [v.one, v.other] : [v];
+          if (parts.some(x => typeof x !== 'string' || !x || /[¶¦]/.test(x)) || (two && Object.keys(v).join() !== 'one,other') || two !== (typeof english[key] === 'object')) throw new Error(a.path + ': cannot pack ' + key);
+          return (two && v.one === v.other ? v.one : parts.join('¦')).replace(/\n/g, '¶');
+        }).join('\n');
         return { loader: 'js', contents: `import english from '../${englishFile}';
           import { unpackArea } from '../../src/i18n/unpack-area.js';
           export default unpackArea(english, ${JSON.stringify(values)}, ${JSON.stringify(translated['@locale'] || null)});` };

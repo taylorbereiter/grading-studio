@@ -1,0 +1,52 @@
+{
+ "arrive.t_check": "Comprueba a quién va cada uno",
+ "arrive.t_set": "¿Qué tarea es esta?",
+ "arrive.matched": {
+  "one": "{n} estudiante de {cls} encontrado por su nombre.",
+  "other": "{n} estudiantes de {cls} encontrados por su nombre."
+ },
+ "arrive.sets": "Esta carpeta tiene trabajos de más de una tarea. Traer:",
+ "arrive.sets_for": "Esta carpeta tiene trabajos de más de una tarea. La de {name}:",
+ "arrive.set_opt": {
+  "one": "{name} ({n} estudiante)",
+  "other": "{name} ({n} estudiantes)"
+ },
+ "arrive.set_all": "Todo junto",
+ "arrive.card": "Son para",
+ "arrive.card_none": "Todavía sin tarea",
+ "arrive.ask": {
+  "one": "Comprueba este. ¿De quién es?",
+  "other": "Comprueba estos {n}. ¿De quién es cada uno?"
+ },
+ "arrive.from": "Lo que llegó",
+ "arrive.to": "Va a",
+ "arrive.to_for": "De quién es {name}",
+ "arrive.files": {
+  "one": "{n} archivo",
+  "other": "{n} archivos"
+ },
+ "arrive.leave": "Dejarlo fuera",
+ "arrive.new": "Alguien nuevo: {name}",
+ "arrive.likely": "Probablemente",
+ "arrive.two": "Podría ser {names}",
+ "arrive.not_on": "No está en la lista",
+ "arrive.see_all": {
+  "one": "Ver el que se encontró por el nombre",
+  "other": "Ver los {n} encontrados por el nombre"
+ },
+ "arrive.none_from": "Nada de: {names}",
+ "arrive.go": {
+  "one": "Traer {n} archivo",
+  "other": "Traer {n} archivos"
+ },
+ "arrive.done": {
+  "one": "Ya están los trabajos de {n} estudiante.",
+  "other": "Ya están los trabajos de {n} estudiantes, cada uno con su nombre."
+ },
+ "arrive.zip_bad": "Ese ZIP no se abrió. Puede estar dañado o tener contraseña. Descomprímelo en tu computadora y luego trae la carpeta.",
+ "arrive.zip_packed": "Ese ZIP está comprimido de una forma que el navegador no puede abrir. Descomprímelo en tu computadora y luego trae la carpeta.",
+ "arrive.lost": {
+  "one": "{n} archivo del ZIP no se pudo descomprimir aquí. Descomprímelo en tu computadora y trae la carpeta para tenerlo.",
+  "other": "{n} archivos del ZIP no se pudieron descomprimir aquí. Descomprímelo en tu computadora y trae la carpeta para tenerlos."
+ }
+}

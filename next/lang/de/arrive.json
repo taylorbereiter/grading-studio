@@ -1,0 +1,52 @@
+{
+ "arrive.t_check": "Prüfen, wem was gehört",
+ "arrive.t_set": "Welche Aufgabe ist das?",
+ "arrive.matched": {
+  "one": "{n} Person in {cls} per Name zugeordnet.",
+  "other": "{n} Personen in {cls} per Name zugeordnet."
+ },
+ "arrive.sets": "Dieser Ordner enthält mehrere Aufgaben. Hereinholen:",
+ "arrive.sets_for": "Dieser Ordner enthält mehrere Aufgaben. Die für {name}:",
+ "arrive.set_opt": {
+  "one": "{name} ({n} Person)",
+  "other": "{name} ({n} Personen)"
+ },
+ "arrive.set_all": "Alles zusammen",
+ "arrive.card": "Das ist für",
+ "arrive.card_none": "Noch keine Aufgabe",
+ "arrive.ask": {
+  "one": "Bitte prüfen: Von wem ist das?",
+  "other": "Bitte diese {n} prüfen: Von wem ist was?"
+ },
+ "arrive.from": "Was angekommen ist",
+ "arrive.to": "Geht an",
+ "arrive.to_for": "Von wem {name} ist",
+ "arrive.files": {
+  "one": "{n} Datei",
+  "other": "{n} Dateien"
+ },
+ "arrive.leave": "Weglassen",
+ "arrive.new": "Neue Person: {name}",
+ "arrive.likely": "Wahrscheinlich",
+ "arrive.two": "Könnte {names} sein",
+ "arrive.not_on": "Nicht auf der Liste",
+ "arrive.see_all": {
+  "one": "Die {n} per Name zugeordnete ansehen",
+  "other": "Alle {n} per Name zugeordneten ansehen"
+ },
+ "arrive.none_from": "Nichts von: {names}",
+ "arrive.go": {
+  "one": "{n} Datei hereinholen",
+  "other": "{n} Dateien hereinholen"
+ },
+ "arrive.done": {
+  "one": "Die Arbeit von {n} Person ist da.",
+  "other": "Die Arbeiten von {n} Personen sind da, jede unter ihrem Namen."
+ },
+ "arrive.zip_bad": "Diese ZIP-Datei ließ sich nicht öffnen. Sie ist vielleicht beschädigt oder hat ein Passwort. Entpacken Sie sie auf Ihrem Computer und holen Sie dann den Ordner herein.",
+ "arrive.zip_packed": "Diese ZIP-Datei ist so gepackt, dass ein Browser sie nicht öffnen kann. Entpacken Sie sie auf Ihrem Computer und holen Sie dann den Ordner herein.",
+ "arrive.lost": {
+  "one": "{n} Datei in der ZIP-Datei konnte hier nicht entpackt werden. Entpacken Sie sie auf Ihrem Computer und holen Sie den Ordner herein.",
+  "other": "{n} Dateien in der ZIP-Datei konnten hier nicht entpackt werden. Entpacken Sie sie auf Ihrem Computer und holen Sie den Ordner herein."
+ }
+}

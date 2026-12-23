@@ -1,0 +1,52 @@
+{
+ "arrive.t_check": "Vérifiez à qui va chaque copie",
+ "arrive.t_set": "De quel devoir s’agit-il ?",
+ "arrive.matched": {
+  "one": "{n} élève de {cls} trouvé par son nom.",
+  "other": "{n} élèves de {cls} trouvés par leur nom."
+ },
+ "arrive.sets": "Ce dossier contient plusieurs devoirs. Importer :",
+ "arrive.sets_for": "Ce dossier contient plusieurs devoirs. Celui pour {name} :",
+ "arrive.set_opt": {
+  "one": "{name} ({n} élève)",
+  "other": "{name} ({n} élèves)"
+ },
+ "arrive.set_all": "Tout ensemble",
+ "arrive.card": "Ces copies sont pour",
+ "arrive.card_none": "Pas encore de devoir",
+ "arrive.ask": {
+  "one": "Vérifiez celui-ci. De qui vient-il ?",
+  "other": "Vérifiez ces {n}. De qui vient chacun ?"
+ },
+ "arrive.from": "Ce qui est arrivé",
+ "arrive.to": "Va à",
+ "arrive.to_for": "De qui vient {name}",
+ "arrive.files": {
+  "one": "{n} fichier",
+  "other": "{n} fichiers"
+ },
+ "arrive.leave": "Ne pas importer",
+ "arrive.new": "Nouvel élève : {name}",
+ "arrive.likely": "Probablement",
+ "arrive.two": "Peut-être {names}",
+ "arrive.not_on": "Pas sur la liste",
+ "arrive.see_all": {
+  "one": "Voir celui trouvé par le nom",
+  "other": "Voir les {n} trouvés par le nom"
+ },
+ "arrive.none_from": "Rien de : {names}",
+ "arrive.go": {
+  "one": "Importer {n} fichier",
+  "other": "Importer {n} fichiers"
+ },
+ "arrive.done": {
+  "one": "Les copies de {n} élève sont là.",
+  "other": "Les copies de {n} élèves sont là, chacune à son nom."
+ },
+ "arrive.zip_bad": "Ce ZIP ne s’ouvre pas. Il est peut-être abîmé ou protégé par un mot de passe. Décompressez-le sur votre ordinateur, puis importez le dossier.",
+ "arrive.zip_packed": "Ce ZIP est compressé d’une façon que le navigateur ne peut pas ouvrir. Décompressez-le sur votre ordinateur, puis importez le dossier.",
+ "arrive.lost": {
+  "one": "{n} fichier du ZIP n’a pas pu être décompressé ici. Décompressez-le sur votre ordinateur et importez le dossier pour l’avoir.",
+  "other": "{n} fichiers du ZIP n’ont pas pu être décompressés ici. Décompressez-le sur votre ordinateur et importez le dossier pour les avoir."
+ }
+}

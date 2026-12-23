@@ -10,6 +10,7 @@ import { prefs } from '../../students/prefs.js';
 import { library, gradingSetup, meta } from '../../students/index.js';
 import { keepPapers, saveLibrary, saveWork, bringBack } from '../../students/write.js';
 import * as K from './carry.js';
+import { plan, place, likelySet, likelyClass } from './arrive.js';
 import { PARTS } from '../router.js';
 import { flushOpen, openHold, UnsavedPaper } from '../openwork.js';
 import { saving } from '../../services/saving.js';
@@ -54,19 +55,19 @@ async function begin() {
 }
 // The files of a download as intake reads them: ZIPs opened (a ZIP inside a student's folder opens inside that folder), junk left out.
 async function rawOf(entries, label) {
-  const raw = [];
+  const raw = [], bad = [], lost = E.zipLost();   // bad: ZIPs that would not open
   for (const e of entries) {
     if (E.junk(e.path)) continue;
     if (/\.zip$/i.test(e.path)) {
       const data = e.data || new Uint8Array(await e.file.arrayBuffer());
       const dir = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/') + 1) : '';
-      try { E.unzipInto(data, dir, raw, dir ? 1 : 0); } catch { if (dir) raw.push({ path: e.path, data }); continue; }
+      try { E.unzipInto(data, dir, raw, dir ? 1 : 0); } catch (er) { console.warn(er); if (dir) raw.push({ path: e.path, data }); else bad.push(e.path); continue; }
       if (!label && !dir) label = e.path.split('/').pop().replace(/\.zip$/i, '');
       continue;
     }
     raw.push({ path: e.path, file: e.file, data: e.data });
   }
-  return { raw, label };
+  return { raw, label, bad, lost: E.zipLost() - lost };
 }
 // Each student's files, and the list of what is kept in this browser (every file, the house files too).
 async function studentsOf(raw) {
@@ -90,6 +91,40 @@ async function studentsOf(raw) {
     students.push({ key, files, grade: { rubric: [], points: '', comment: '' }, layout: null, inc: {} });
   }
   return { students, keepList };
+}
+
+// The papers under the students of the class they are for (mark/arrive.js), whatever folders they came in. Left just as they are when
+// their folders are the students already, when the class has no names, or when this download or an older copy of it was marked that
+// way before: its saved marks are under those names. Brought in on no assignment (Home), the class is the one whose roster names them, and the
+// teacher is asked which of its assignments they are for. Returns { card } once they are placed, or null when the teacher stopped.
+async function sortOut(got, { lib, assignment, cls, sort }) {
+  const at = assignment && E.findItem(assignment.id), all = got.raw;
+  await E.srcRead(all); await E.spellLikeSaved(all);
+  const id = E.batchIdOf(all);
+  if (state().keptMeta.has(id) || prefs.get(id, null) || await kget('work', id)) return {};
+  const c = cls || (at ? at.c : likelyClass(all.filter(r => !E.houseFile(r.path)).map(r => r.path), lib.classes));
+  if (!c || !(c.names || []).length) return {};
+  // what Windows leaves beside papers (desktop.ini) is nobody's: it goes with the first file of its folder, or not at all
+  const raw = all.filter(r => !E.houseFile(r.path)), p = plan(raw.map(r => r.path), c.names, c.info);
+  let to = p.groups.map(g => (g.i < 0 ? (g.folder ? g.label : null) : c.names[g.i])), only = null;
+  await Promise.all(all.filter(r => !r.data && r.file).map(async r => { r.data = new Uint8Array(await r.file.arrayBuffer()); }));
+  const named = p.found ? place(raw, p, to) : [], was = await K.namedAs(id, [all, named], assignment);
+  if (was === all) return {};
+  const stay = p.asIs && was !== named;
+  // the class's assignments still waiting for papers, the newest first (an older copy knows its own)
+  const cards = assignment || !sort || was ? [] : (c.units || []).flatMap(u => u.items).filter(x => !x.batchId && !x.typed).reverse().map(x => ({ id: x.id, name: x.name }));
+  if (stay && !cards.length) return {};
+  const pick = p.sets.length ? likelySet(p.sets, assignment ? assignment.name : got.label) : -1;
+  let card = null;
+  if (cards.length || p.sets.length || p.groups.some(g => !g.sure)) {
+    const near = cards.length ? likelySet(cards, got.label) : -1;
+    const said = sort ? await sort({ plan: p, cls: c, title: assignment ? assignment.name : '', pick, to, cards, card: near < 0 ? '' : cards[near].id }) : { to, only: pick < 0 ? null : new Set(p.sets[pick].files) };
+    if (!said) return null;
+    ({ to, only, card } = said);
+  }
+  if (stay) return { card };
+  got.raw = place(raw, p, to, only); got.sorted = { n: got.raw.length, students: new Set(got.raw.map(r => r.path.split('/')[0])).size };
+  return got.raw.length ? { card } : null;
 }
 
 // question(q): how the screen asks which rubric to use when the card and the saved work disagree (returns 'a', 'b' or null).
@@ -119,15 +154,22 @@ export async function openKept(id, { question, onStep } = {}) {
 let carriedNow = null;
 
 // take: it was a take-home file, not papers (src/app/open.js intake says so)
-export class NothingIn extends Error { constructor(take) { super('Nothing found in what you dropped'); this.name = 'NothingIn'; this.take = !!take; } }
+// zip: it was a ZIP that would not open: 'bad' (damaged or with a password), or 'packed' (its files are packed in a way no browser can
+// unpack, as Windows does with a very large one)
+export class NothingIn extends Error { constructor(take, zip) { super('Nothing found in what you dropped'); this.name = 'NothingIn'; this.take = !!take; this.zip = zip || ''; } }
 // Papers brought in (src/app/open.js intake, not from the kept list): the same steps, then the papers are kept in this browser and,
 // for an assignment card, the card is linked to them (assignment.batchId), each through students/write.js. entries: [{ path, file|data }].
 // A newer copy of a download already worked on brings that work over (mark/carry.js); carry(e) asks when it isn't plainly the same one.
-export async function bringIn(entries, { label, assignment, question, carry, drive } = {}) {
+// cls: the class they are for, when no assignment says it. sort(ask): shows what could not be settled by name (mark/arrive-box.jsx) and
+// answers { to, only }, or null to stop; without it, what is sure is placed and the rest comes in as it stands.
+export async function bringIn(entries, { label, assignment, cls, question, carry, drive, sort } = {}) {
   const lib = await begin();
   if (entries.length === 1 && /\.gswork$/i.test(entries[0].path)) throw new NothingIn(true);
   const got = await rawOf(entries, label);
-  if (!got.raw.length) throw new NothingIn();
+  if (!got.raw.length) throw new NothingIn(false, got.bad.length ? 'bad' : got.lost ? 'packed' : '');
+  const put = await sortOut(got, { lib, assignment, cls, sort });
+  if (!put) return null;
+  if (put.card) assignment = (E.findItem(put.card) || {}).it;
   const { students, keepList } = await studentsOf(got.raw);
   if (!students.length) throw new NothingIn();
   const id = E.batchIdOf(got.raw);
@@ -139,6 +181,7 @@ export async function bringIn(entries, { label, assignment, question, carry, dri
   if (!assignment) assignment = E.cardOfKept(id);
   const r = await assemble({ raw: got.raw, label: got.label, students, lib, assignment, question, earlier, paperList });
   if (!r) return null;
+  r.sorted = got.sorted; r.lost = got.lost;
   const b = r.batch;
   // a download she forgot, brought in again: kept, and saved straight away so it stays (src/folder.js folderPapers)
   const back = bringBack(id);

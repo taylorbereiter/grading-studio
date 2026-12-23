@@ -149,6 +149,8 @@ export const PARTS = {
   linked: () => import('./class/linked.jsx'),
   watch: () => import('./class/watch.jsx'),
   bring: () => import('./mark/open.js'),
+  // which student each paper belongs to, asked only about the ones no name settles (mark/arrive.js)
+  arrive: () => import('./mark/arrive-box.jsx'),
   word: () => import('./mark/word.js'),
   report: () => import('./mark/report.jsx'),
   files: () => import('./mark/files.jsx'),

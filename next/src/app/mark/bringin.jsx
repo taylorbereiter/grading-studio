@@ -15,6 +15,8 @@ import { freshRows, guessNewName } from '../../engines/gfiles.js';
 import { sortGuess, guessAmong, nameWords, troubleOf } from '../../engines/greport.js';
 import { t } from '../../i18n/t.js';
 import { canUploadFolder } from '../dropped.js';
+import { plan } from './arrive.js';
+import { zipTrouble } from './arrive-ask.jsx';
 import * as C from './change.js';
 import './lines.js';
 import './setup-lines.js';
@@ -29,8 +31,9 @@ export async function expand(files) {
     const path = f.webkitRelativePath || f.name;
     if (E.junk(path)) continue;
     if (/\.zip$/i.test(f.name)) {
-      const raw = [];
-      try { E.unzipInto(new Uint8Array(await f.arrayBuffer()), '', raw, 0); } catch { continue; }
+      const raw = [], lost = E.zipLost();
+      try { E.unzipInto(new Uint8Array(await f.arrayBuffer()), '', raw, 0); } catch (e) { console.warn(e); zipTrouble({ zip: 'bad' }); continue; }
+      if (E.zipLost() > lost) zipTrouble({ zip: 'packed' });
       for (const r of raw) if (r.data && !E.junk(r.path)) out.push({ path: f.name.replace(/\.zip$/i, '') + '/' + r.path, file: new File([r.data], r.path.split('/').pop()) });
       continue;
     }
@@ -93,6 +96,8 @@ function Note({ r }) {
   return out.length ? <div class="mute bf-note">{out.join(' ')}</div> : null;
 }
 
+// Whether these are the class's papers, not one student's: two or more of the download's students are named in their folders or files.
+export const forMany = list => plan(list.map(e => e.path), state().batch.students.map(s => s.key)).found > 1;
 // Bring in files into the open download. list: [{ path, file }].
 export async function bringFiles(list, show) {
   list = list.filter(e => e.file && !E.junk(e.path) && !E.houseFile(e.path));

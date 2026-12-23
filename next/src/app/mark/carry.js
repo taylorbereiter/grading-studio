@@ -20,6 +20,22 @@ async function earlierWork(id, keep = hasWork) {
   try { for (const [k, v] of await work.entries()) if (k !== id) all.set(k, E.newestWork(all.get(k), v)); } catch (e) { console.error(e); }
   return [...all].filter(([, d]) => keep(d)).sort((a, c) => (c[1].t || 0) - (a[1].t || 0));
 }
+// Whether an older copy of these papers has saved work, under the student and file names they have in this list. Papers can be put
+// under their students as they come in (mark/arrive.js), and marks made before that, or on a copy that needed no sorting, are under
+// other names: the names the marks are under are the ones to keep, so they carry over. lists: the same papers named each way;
+// returns the first list an older copy was marked under, or null.
+export async function namedAs(id, lists, assignment) {
+  const works = await earlierWork(id);
+  for (const list of lists) {
+    const keys = new Set(list.map(e => E.nfc(E.studentOf(e.path))));
+    for (const [k, d] of works) {
+      if (!Object.keys(d.s).some(x => keys.has(E.nfc(x)))) continue;
+      const rec = await E.paperGet(k), c = rec && rec.entries ? E.compareFiles(rec.entries.filter(e => e.data && !E.houseFile(e.path)), list) : E.compareNames(d, list);
+      if (E.matchLevel(c, !!assignment && assignment.batchId === k)) return list;
+    }
+  }
+  return null;
+}
 // The same names and sizes as a download already kept, so the same id, but some bytes differ (changedInPlace).
 export async function changedInPlace(id, list) {
   const rec = await E.paperGet(id); if (!rec || !rec.entries) return [];

@@ -1,0 +1,52 @@
+{
+ "arrive.t_check": "確認作業要給誰",
+ "arrive.t_set": "這是哪一份作業？",
+ "arrive.matched": {
+  "one": "{cls} 有 {n} 位學生已依姓名配對。",
+  "other": "{cls} 有 {n} 位學生已依姓名配對。"
+ },
+ "arrive.sets": "這個資料夾裡有好幾份作業。匯入：",
+ "arrive.sets_for": "這個資料夾裡有好幾份作業。{name} 是這一份：",
+ "arrive.set_opt": {
+  "one": "{name}（{n} 位學生）",
+  "other": "{name}（{n} 位學生）"
+ },
+ "arrive.set_all": "全部一起",
+ "arrive.card": "這些是",
+ "arrive.card_none": "還沒有指定作業",
+ "arrive.ask": {
+  "one": "請確認這 {n} 個是誰的：",
+  "other": "請確認這 {n} 個是誰的："
+ },
+ "arrive.from": "匯入的內容",
+ "arrive.to": "給",
+ "arrive.to_for": "{name} 是誰的",
+ "arrive.files": {
+  "one": "{n} 個檔案",
+  "other": "{n} 個檔案"
+ },
+ "arrive.leave": "不匯入",
+ "arrive.new": "新學生：{name}",
+ "arrive.likely": "可能是",
+ "arrive.two": "可能是 {names}",
+ "arrive.not_on": "不在名單上",
+ "arrive.see_all": {
+  "one": "查看依姓名配對的 {n} 個",
+  "other": "查看依姓名配對的 {n} 個"
+ },
+ "arrive.none_from": "沒有收到：{names}",
+ "arrive.go": {
+  "one": "匯入 {n} 個檔案",
+  "other": "匯入 {n} 個檔案"
+ },
+ "arrive.done": {
+  "one": "已匯入 {n} 位學生的作業，每份都在各自的姓名下。",
+  "other": "已匯入 {n} 位學生的作業，每份都在各自的姓名下。"
+ },
+ "arrive.zip_bad": "這個 ZIP 打不開，可能已損壞或設了密碼。請先在電腦上解壓縮，再匯入資料夾。",
+ "arrive.zip_packed": "瀏覽器打不開這種壓縮方式的 ZIP。請先在電腦上解壓縮，再匯入資料夾。",
+ "arrive.lost": {
+  "one": "ZIP 裡有 {n} 個檔案無法在這裡解壓縮。請在電腦上解壓縮，再匯入資料夾就能取得。",
+  "other": "ZIP 裡有 {n} 個檔案無法在這裡解壓縮。請在電腦上解壓縮，再匯入資料夾就能取得。"
+ }
+}

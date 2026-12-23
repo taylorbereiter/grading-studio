@@ -10,27 +10,29 @@ import { go, PARTS } from '../router.js';
 import '../mark/lines.js';
 import '../mark/setup-lines.js';
 import '../mark/inout-lines.js';
+import { useArrive, arrived, zipTrouble } from '../mark/arrive-ask.jsx';
 
 // Nothing was in what was dropped or picked (an empty folder).
 export const nothing = () => toast(t('setup.w_nothing'));
 // job: { got: { list, label }, cls, drive }. onEnd runs once it is opened, or could not be.
 export function Bring({ job, onEnd }) {
-  const [ask, setAsk] = useState(null);
+  const [ask, setAsk] = useState(null), [sort, sortBox] = useArrive();
   useEffect(() => {
     (async () => {
       const { got, cls, drive } = job;
       try {
         const O = await PARTS.bring();
         const carry = x => new Promise(done => setAsk({ e: x, done: v => { setAsk(null); done(v); } }));
-        const r = await O.bringIn(got.list, { label: got.label, carry, drive });
+        const r = await O.bringIn(got.list, { label: got.label, cls, carry, drive, sort });
         if (r && cls) (await PARTS.bringin()).classAfter(r.batch.id, cls.id);
         if (r && r.changed) toast(t('setup.c_changed_toast', { n: r.changed }), { ms: 7000 });
+        arrived(r);
         if (r) go('mark', r.batch.id);
-      } catch (er) { console.error(er); toast(er && er.name === 'NothingIn' ? t(er.take ? 'mark.not_papers' : 'setup.w_nothing') : er && er.name === 'CannotSave' ? t('mark.cannot') : t('setup.w_failed')); }
+      } catch (er) { console.error(er); if (!zipTrouble(er)) toast(er && er.name === 'NothingIn' ? t(er.take ? 'mark.not_papers' : 'setup.w_nothing') : er && er.name === 'CannotSave' ? t('mark.cannot') : t('setup.w_failed')); }
       finally { onEnd(); }
     })();
   }, []);
-  return ask && <Dialog open title={t('setup.c_ask_t')} onClose={() => ask.done(false)}
+  return sortBox || ask && <Dialog open title={t('setup.c_ask_t')} onClose={() => ask.done(false)}
     actions={<><Button onClick={() => ask.done(false)} data-fresh>{t('setup.c_fresh')}</Button><Button variant="primary" onClick={() => ask.done(true)} data-carry>{t('setup.c_bring')}</Button></>}>
     <p data-raw>{t('setup.c_ask', { name: ask.e.name || t('setup.c_noname') })}</p>
     <p>{ask.e.unchecked ? t('setup.c_ask_unchecked') : t('setup.c_ask_same', { named: ask.e.named, all: ask.e.nOld, n: ask.e.same })}</p>

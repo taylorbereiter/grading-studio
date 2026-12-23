@@ -14,16 +14,32 @@ const junk = p => /(^|\/)(__MACOSX|\.)/.test(p);
 // src/app/open.js
 const houseFile = p => /(^|\/)(Thumbs\.db|ehthumbs\.db|desktop\.ini|~\$[^/]*)$/i.test(p);
 // src/app/open.js
+const DOS_LETTERS = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑ';
+// src/app/open.js
+function zipCodes() {
+  let at = ''; try { at = navigator.language + ' ' + Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {}
+  const all = ['big5', 'gbk', 'shift_jis', 'euc-kr'], first = /TW|HK|Hant|Taipei|Hong_Kong|Macau/.test(at) ? 'big5' : /^ja|Tokyo/.test(at) ? 'shift_jis' : /^ko|Seoul/.test(at) ? 'euc-kr' : /^zh|Shanghai|Urumqi/.test(at) ? 'gbk' : 'big5';
+  return [first, ...all.filter(x => x !== first)];
+}
+// src/app/open.js
 function zipName(n) {
   if (!/[\u0080-\u00ff]/.test(n) || /[^\u0000-\u00ff]/.test(n)) return n;
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(n, c => c.charCodeAt(0))); } catch { return n; }
+  const b = Uint8Array.from(n, c => c.charCodeAt(0));
+  for (const code of ['utf-8', ...zipCodes()]) {
+    try { const s = new TextDecoder(code, { fatal: true }).decode(b); if (code === 'utf-8' || /[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(s) && !/[\uE000-\uF8FF]/.test(s)) return s; } catch {}
+  }
+  return n.replace(/[\u0080-\u00a5]/g, c => DOS_LETTERS[c.charCodeAt(0) - 0x80] || c);
 }
 // src/app/open.js
 let zipSkipped = 0;
 // src/app/open.js
+const zipLost = () => zipSkipped;   // read by the new app (next/src/app/mark/open.js)
+// src/app/open.js
 function unzipInto(data, prefix, raw, depth) {
-  const un0 = fflate.unzipSync(data, { filter: f => { if (junk(f.name) || f.name.endsWith('/')) return false; if (f.compression !== 0 && f.compression !== 8) { zipSkipped++; return false; } return true; } });
-  const un = {}; for (const [k, v] of Object.entries(un0)) un[zipName(k)] = v;
+  const un0 = fflate.unzipSync(data, { filter: f => { if (junk(f.name.replace(/\\/g, '/')) || /[\\/]$/.test(f.name)) return false; if (f.compression !== 0 && f.compression !== 8) { zipSkipped++; return false; } return true; } });
+  // Some Windows tools (and PowerShell) write the folders in a ZIP with \ between them, where every other one writes /.
+  const names = Object.keys(un0), back = names.length > 0 && names.every(k => !k.includes('/')), un = {};
+  for (const k of names) { const n = zipName(k); un[back ? n.replace(/\\/g, '/') : n] = un0[k]; }
   const inner = Object.keys(un);
   // Drive and ManageBac often wrap everything in one top folder; drop that layer.
   const tops = new Set(inner.map(p => p.split('/')[0]));
@@ -853,5 +869,5 @@ const ibTaskLevels = st => setup.ib.map((k, i) => [k, noScore(st) ? null : st.gr
 function ibStampText(st) { return ibTaskLevels(st).filter(x => x[1] != null).map(([k, v]) => k + ' ' + fmtNum(v)).join('   '); }
 // src/phone.js
 const ph = { cols: null, ver: -1, busy: null, lib: null, later: false };
-export { paperGet, srcRead, spellLikeSaved, groupRaw, houseFile, makeFile, batchIdOf, revsBase, restore, rosterSort, loadAdded, loadEdits, applyRubricPage, rubricMissing, loadRefs, photoTurns, natural, newestWork, cardOfKept, findItem, holders, rubricsDiffer, workScored, rubricFitting, junk, unzipInto, qmkFor, revsOf, partHashes, batchClass, compareFiles, compareNames, matchLevel, mapBoxes, mapLit, mapPaths, rubricNamed, sameBytes, nfc, carryRoster, lostPages, studentOf, hasGsTail, underId, REF_KEY, isNotes };
+export { paperGet, srcRead, spellLikeSaved, groupRaw, houseFile, makeFile, batchIdOf, revsBase, restore, rosterSort, loadAdded, loadEdits, applyRubricPage, rubricMissing, loadRefs, photoTurns, natural, newestWork, cardOfKept, findItem, holders, rubricsDiffer, workScored, rubricFitting, junk, unzipInto, zipLost, qmkFor, revsOf, partHashes, batchClass, compareFiles, compareNames, matchLevel, mapBoxes, mapLit, mapPaths, rubricNamed, sameBytes, nfc, carryRoster, lostPages, studentOf, hasGsTail, underId, REF_KEY, isNotes };
 export { GS_TAIL, syncScoreStamps, boxKey, hasSheet, stampSoon, tryOfFile, canvasJpg, groupFileOf, groupOwn, hash, realType, moveFileNow, setRot, setSkew, goneNow, gradeHasWork, pv, ibStampText };

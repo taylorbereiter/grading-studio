@@ -4,16 +4,30 @@ const junk = p => /(^|\/)(__MACOSX|\.)/.test(p);
 // What Windows and Word leave beside a paper. These still count toward knowing the download again, so saved work finds its way back, but they aren't anyone's files.
 const houseFile = p => /(^|\/)(Thumbs\.db|ehthumbs\.db|desktop\.ini|~\$[^/]*)$/i.test(p);
 // Names in ZIPs made without the "UTF-8" flag (Mac and Windows often skip it) come out garbled, like "JosÃ©";
-// read them back as UTF-8 when they are.
+// read them back as UTF-8 when they are. Windows set to Chinese, Japanese or Korean writes names in that language's own older code
+// instead (Big5 in Taiwan), the computer's own tried first; and older Western ones write é and its like in the DOS letters.
+const DOS_LETTERS = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑ';
+function zipCodes() {
+  let at = ''; try { at = navigator.language + ' ' + Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {}
+  const all = ['big5', 'gbk', 'shift_jis', 'euc-kr'], first = /TW|HK|Hant|Taipei|Hong_Kong|Macau/.test(at) ? 'big5' : /^ja|Tokyo/.test(at) ? 'shift_jis' : /^ko|Seoul/.test(at) ? 'euc-kr' : /^zh|Shanghai|Urumqi/.test(at) ? 'gbk' : 'big5';
+  return [first, ...all.filter(x => x !== first)];
+}
 function zipName(n) {
   if (!/[\u0080-\u00ff]/.test(n) || /[^\u0000-\u00ff]/.test(n)) return n;
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(n, c => c.charCodeAt(0))); } catch { return n; }
+  const b = Uint8Array.from(n, c => c.charCodeAt(0));
+  for (const code of ['utf-8', ...zipCodes()]) {
+    try { const s = new TextDecoder(code, { fatal: true }).decode(b); if (code === 'utf-8' || /[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(s) && !/[\uE000-\uF8FF]/.test(s)) return s; } catch {}
+  }
+  return n.replace(/[\u0080-\u00a5]/g, c => DOS_LETTERS[c.charCodeAt(0) - 0x80] || c);
 }
 // Files packed in a way a browser can't unpack (anything but the usual "deflate" or no packing) are skipped and counted.
 let zipSkipped = 0;
+const zipLost = () => zipSkipped;   // read by the new app (next/src/app/mark/open.js)
 function unzipInto(data, prefix, raw, depth) {
-  const un0 = fflate.unzipSync(data, { filter: f => { if (junk(f.name) || f.name.endsWith('/')) return false; if (f.compression !== 0 && f.compression !== 8) { zipSkipped++; return false; } return true; } });
-  const un = {}; for (const [k, v] of Object.entries(un0)) un[zipName(k)] = v;
+  const un0 = fflate.unzipSync(data, { filter: f => { if (junk(f.name.replace(/\\/g, '/')) || /[\\/]$/.test(f.name)) return false; if (f.compression !== 0 && f.compression !== 8) { zipSkipped++; return false; } return true; } });
+  // Some Windows tools (and PowerShell) write the folders in a ZIP with \ between them, where every other one writes /.
+  const names = Object.keys(un0), back = names.length > 0 && names.every(k => !k.includes('/')), un = {};
+  for (const k of names) { const n = zipName(k); un[back ? n.replace(/\\/g, '/') : n] = un0[k]; }
   const inner = Object.keys(un);
   // Drive and ManageBac often wrap everything in one top folder; drop that layer.
   const tops = new Set(inner.map(p => p.split('/')[0]));

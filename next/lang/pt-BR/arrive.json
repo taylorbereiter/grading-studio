@@ -1,0 +1,52 @@
+{
+ "arrive.t_check": "Confira para quem vai cada um",
+ "arrive.t_set": "Qual atividade é esta?",
+ "arrive.matched": {
+  "one": "{n} aluno de {cls} encontrado pelo nome.",
+  "other": "{n} alunos de {cls} encontrados pelo nome."
+ },
+ "arrive.sets": "Esta pasta tem trabalhos de mais de uma atividade. Trazer:",
+ "arrive.sets_for": "Esta pasta tem trabalhos de mais de uma atividade. A de {name}:",
+ "arrive.set_opt": {
+  "one": "{name} ({n} aluno)",
+  "other": "{name} ({n} alunos)"
+ },
+ "arrive.set_all": "Tudo junto",
+ "arrive.card": "São para",
+ "arrive.card_none": "Ainda sem atividade",
+ "arrive.ask": {
+  "one": "Confira este. De quem é?",
+  "other": "Confira estes {n}. De quem é cada um?"
+ },
+ "arrive.from": "O que chegou",
+ "arrive.to": "Vai para",
+ "arrive.to_for": "De quem é {name}",
+ "arrive.files": {
+  "one": "{n} arquivo",
+  "other": "{n} arquivos"
+ },
+ "arrive.leave": "Deixar de fora",
+ "arrive.new": "Alguém novo: {name}",
+ "arrive.likely": "Provavelmente",
+ "arrive.two": "Pode ser {names}",
+ "arrive.not_on": "Não está na lista",
+ "arrive.see_all": {
+  "one": "Ver o que foi encontrado pelo nome",
+  "other": "Ver os {n} encontrados pelo nome"
+ },
+ "arrive.none_from": "Nada de: {names}",
+ "arrive.go": {
+  "one": "Trazer {n} arquivo",
+  "other": "Trazer {n} arquivos"
+ },
+ "arrive.done": {
+  "one": "O trabalho de {n} aluno já está aqui.",
+  "other": "Os trabalhos de {n} alunos já estão aqui, cada um com seu nome."
+ },
+ "arrive.zip_bad": "Esse ZIP não abriu. Ele pode estar danificado ou ter senha. Descompacte-o no seu computador e depois traga a pasta.",
+ "arrive.zip_packed": "Esse ZIP foi compactado de um jeito que o navegador não consegue abrir. Descompacte-o no seu computador e depois traga a pasta.",
+ "arrive.lost": {
+  "one": "{n} arquivo do ZIP não pôde ser descompactado aqui. Descompacte-o no seu computador e traga a pasta para tê-lo.",
+  "other": "{n} arquivos do ZIP não puderam ser descompactados aqui. Descompacte-o no seu computador e traga a pasta para tê-los."
+ }
+}

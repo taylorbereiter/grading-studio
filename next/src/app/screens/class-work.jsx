@@ -21,6 +21,7 @@ import '../mark/lines.js';
 import '../mark/setup-lines.js';
 import { useSaving } from '../../services/saving.js';
 import { dropOf, oneFolder, canUploadFolder } from '../dropped.js';
+import { useArrive, arrived, zipTrouble } from '../mark/arrive-ask.jsx';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const lc = (label, fn) => PARTS.gradeUndo().then(U => U.libraryChange(t(label), fn, true)).catch(e => { console.error(e); toast(t('mark.cannot')); });
@@ -132,6 +133,7 @@ export default function ClassWork({ classId, sub }) {
   if (!c) return <EmptyState icon="inbox" title={t('setup.w_none')} />;
   // list: picked or dropped files, or entries made already (matched to a roster: each path "Name/file", and the class they matched)
   // pv: the videos and partners of an assignment with no papers, made once the pages open (StartNotes, D-022)
+  const [sort, sortBox] = useArrive();
   const bring = async (it, list, cls, pv) => {
     if (busy) return;
     if (!list.length) return toast(t('setup.w_nothing'));   // an empty folder
@@ -142,12 +144,13 @@ export default function ClassWork({ classId, sub }) {
       const carry = e => new Promise(done => setAsk({ e, done: v => { setAsk(null); done(v); } }));
       const drive = fromDrive.current; fromDrive.current = null;
       const got = list[0].file ? { list, label: '' } : picked(list);
-      const r = await O.bringIn(got.list, { assignment: it, label: it ? it.name : got.label, carry, drive });
+      const r = await O.bringIn(got.list, { assignment: it, label: it ? it.name : got.label, cls, carry, drive, sort });
       if (r && cls) (await PARTS.bringin()).classAfter(r.batch.id, cls.id);
       if (r && pv) (await PARTS.bringin()).partnersAfter(r.batch.id, pv);
       if (r && r.changed) toast(t('setup.c_changed_toast', { n: r.changed }), { ms: 7000 });
+      arrived(r);
       if (r) go('mark', r.batch.id);
-    } catch (e) { console.error(e); toast(e && e.name === 'NothingIn' ? t(e.take ? 'mark.not_papers' : 'setup.w_nothing') : e && e.name === 'CannotSave' ? t('mark.cannot') : t('setup.w_failed')); }
+    } catch (e) { console.error(e); if (!zipTrouble(e)) toast(e && e.name === 'NothingIn' ? t(e.take ? 'mark.not_papers' : 'setup.w_nothing') : e && e.name === 'CannotSave' ? t('mark.cannot') : t('setup.w_failed')); }
     finally { setBusy(null); load(); }
   };
   const pick = (it, el) => { want.current = it; fromDrive.current = null; el.current.value = ''; el.current.click(); };
@@ -225,6 +228,7 @@ export default function ClassWork({ classId, sub }) {
     {/* a scan of everyone's papers, split page by page onto names (mark/split.jsx) */}
     <input ref={scan} type="file" hidden accept=".pdf,application/pdf" data-bring="scan"
       onChange={e => { const f = e.currentTarget.files[0], it = want.current; if (f) PARTS.split().then(S => setSplit({ S, f, it }), er => console.error(er)); }} />
+    {sortBox}
     {name && <NameUnit was={name} onDone={named} />}
     {sure && <Dialog open title={t('mark.cw_ud_q', { name: sure.name })} onClose={() => setSure(null)}
       actions={<><Button onClick={() => setSure(null)}>{t('setup.u_cancel')}</Button><Button variant="primary" onClick={() => drop(sure)} data-udel-ok>{t('setup.u_del')}</Button></>}>

@@ -214,8 +214,8 @@ export function BackIn({ st, d }) { return <Button size="sm" variant="quiet" onC
 // Under the paper: Add a file…, and the files taken off this student, each with Bring back.
 export function FilesFoot({ st, name }) {
   const [, again] = useState(0), [paste, setPaste] = useState(false), [arr, setArr] = useState(false), gone = (st.gone || []).filter(g => !g.virtual), op = C.outPages(st);
-  // A ZIP added to a student is opened and its files added; a ZIP with a folder per student goes to Bring in files (src/app/kept.js
-  // addFiles, D-043).
+  // A ZIP added to a student is opened and its files added; files or a ZIP naming two or more students go to Bring in files, each to
+  // the student it names (src/app/kept.js addFiles, D-043).
   const [bring, setBring] = useState(null);
   const addList = async (files, target = st) => {
     if (!files.length) return;
@@ -224,12 +224,11 @@ export function FilesFoot({ st, name }) {
       const B = await PARTS.bringin(), out = [];
       for (const e of list) {
         if (!isZip(e)) { out.push(e); continue; }
-        const got = await B.expand([e.file]), tops = new Set(got.filter(g => g.path.split('/').length > 2).map(g => g.path.split('/')[1]));
-        if (tops.size >= 2) return B.bringFiles(got, o => setBring({ B, ...o }));
-        out.push(...got);
+        out.push(...await B.expand([e.file]));
       }
       list = out;
     }
+    if (list.length > 1) { const B = await PARTS.bringin(); if (B.forMany(list)) return B.bringFiles(list, o => setBring({ B, ...o })); }
     const made = await C.addFiles(target, list);
     if (made.notKept) toast(t('setup.f_not_kept', { name: fileLabel(target, made.notKept[0]) }));
     if (made.length) toast(t('setup.f_added', { n: made.length, name: target === st ? name : shownName(target, state().batch.students.indexOf(target)) }));
@@ -244,7 +243,8 @@ export function FilesFoot({ st, name }) {
   const items = [{ label: t('setup.f_add'), icon: 'file', onSelect: add }, { label: t('setup.f_paste'), icon: 'paste', onSelect: () => setPaste(true) },
     { label: t('setup.v_add_menu'), icon: 'play', onSelect: () => PARTS.media().then(S => setMedia({ S, k: 'video' }), e => console.error(e)) },
     { label: t('setup.v_np_menu'), icon: 'note', onSelect: () => PARTS.media().then(S => setMedia({ S, k: 'notes' }), e => console.error(e)) },
-    { label: t('setup.s_into'), icon: 'image', onSelect: scan }];
+    { label: t('setup.s_into'), icon: 'image', onSelect: scan },
+    { label: t('inout.ad_class'), icon: 'folder', onSelect: () => PARTS.bringin().then(B => setBring({ B, ask: true }), e => console.error(e)) }];
   if (drive) items.splice(1, 0, { label: t('file.from_drive_pick'), icon: 'drive', onSelect: drive });
   // a file dropped on the paper adds to this student, several at once go to Bring in files (src/app/wiring.js drop; A-098)
   useEffect(() => { dropHere = (list, target) => (!target && list.length > 1 ? PARTS.bringin().then(B => B.bringFiles(list, o => setBring({ B, ...o }))) : addList(list.map(e => e.file), target || st)); return () => { dropHere = null; }; });
@@ -256,7 +256,8 @@ export function FilesFoot({ st, name }) {
     <Menu label={t('setup.f_add_for', { name })} trigger={b => <Button {...b} size="sm" icon="plus" data-addmenu>{t('setup.f_add_menu')}</Button>} items={items} />
     {(st.files.some(viewable) || fileSeq(st).length > 1) && <Button size="sm" icon="grip" onClick={() => setArr(true)} title={t('setup.a_open_tip')} data-arrange>{t('setup.a_open')}</Button>}
     <input ref={dIn} type="file" multiple hidden onChange={e => { const fs = [...e.currentTarget.files]; e.currentTarget.value = ''; addList(fs); }} data-adddrive />
-    {bring && <bring.B.BringFiles rows={bring.rows} dups={bring.dups} onClose={() => { setBring(null); again(n => n + 1); }} />}
+    {bring && bring.ask && <bring.B.FilesOrFolder kind="bring" onClose={() => setBring(b => (b && b.ask ? null : b))} onPick={list => bring.B.bringFiles(list, o => setBring({ B: bring.B, ...o }))} />}
+    {bring && !bring.ask && <bring.B.BringFiles rows={bring.rows} dups={bring.dups} onClose={() => { setBring(null); again(n => n + 1); }} />}
     {paste && <PasteText st={st} name={name} onClose={() => { setPaste(false); again(n => n + 1); }} />}
     {arr && <Arrange st={st} onClose={() => { setArr(false); again(n => n + 1); }} />}
     {media && media.k === 'video' && <media.S.VideoAdd st={st} name={name} onClose={() => { setMedia(null); again(n => n + 1); }} />}
