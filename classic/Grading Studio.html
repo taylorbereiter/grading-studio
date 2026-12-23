@@ -6904,14 +6904,26 @@ let bank = store.get('gs.bank', []);
 const isPdf = n => /\.pdf$/i.test(n), isImg = n => /\.(png|jpe?g)$/i.test(n);
 const junk = p => /(^|\/)(__MACOSX|\.)/.test(p);
 const houseFile = p => /(^|\/)(Thumbs\.db|ehthumbs\.db|desktop\.ini|~\$[^/]*)$/i.test(p);
+const DOS_LETTERS = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑ';
+function zipCodes() {
+let at = ''; try { at = navigator.language + ' ' + Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {}
+const all = ['big5', 'gbk', 'shift_jis', 'euc-kr'], first = /TW|HK|Hant|Taipei|Hong_Kong|Macau/.test(at) ? 'big5' : /^ja|Tokyo/.test(at) ? 'shift_jis' : /^ko|Seoul/.test(at) ? 'euc-kr' : /^zh|Shanghai|Urumqi/.test(at) ? 'gbk' : 'big5';
+return [first, ...all.filter(x => x !== first)];
+}
 function zipName(n) {
 if (!/[\u0080-\u00ff]/.test(n) || /[^\u0000-\u00ff]/.test(n)) return n;
-try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(n, c => c.charCodeAt(0))); } catch { return n; }
+const b = Uint8Array.from(n, c => c.charCodeAt(0));
+for (const code of ['utf-8', ...zipCodes()]) {
+try { const s = new TextDecoder(code, { fatal: true }).decode(b); if (code === 'utf-8' || /[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(s) && !/[\uE000-\uF8FF]/.test(s)) return s; } catch {}
+}
+return n.replace(/[\u0080-\u00a5]/g, c => DOS_LETTERS[c.charCodeAt(0) - 0x80] || c);
 }
 let zipSkipped = 0;
+const zipLost = () => zipSkipped;
 function unzipInto(data, prefix, raw, depth) {
-const un0 = fflate.unzipSync(data, { filter: f => { if (junk(f.name) || f.name.endsWith('/')) return false; if (f.compression !== 0 && f.compression !== 8) { zipSkipped++; return false; } return true; } });
-const un = {}; for (const [k, v] of Object.entries(un0)) un[zipName(k)] = v;
+const un0 = fflate.unzipSync(data, { filter: f => { if (junk(f.name.replace(/\\/g, '/')) || /[\\/]$/.test(f.name)) return false; if (f.compression !== 0 && f.compression !== 8) { zipSkipped++; return false; } return true; } });
+const names = Object.keys(un0), back = names.length > 0 && names.every(k => !k.includes('/')), un = {};
+for (const k of names) { const n = zipName(k); un[back ? n.replace(/\\/g, '/') : n] = un0[k]; }
 const inner = Object.keys(un);
 const tops = new Set(inner.map(p => p.split('/')[0]));
 const strip = tops.size === 1 && inner.every(p => p.includes('/')) && (new Set(inner.map(p => p.split('/')[1])).size > 1 || inner.every(p => p.split('/').length > 2) || prefix);
@@ -7073,15 +7085,31 @@ const list = raw.filter(r => !houseFile(r.path) && !/^Grade sheet - [^/]*\.pdf$/
 const rx = list.length >= 2 && [SRC_CANVAS, SRC_MOODLE].find(x => list.every(r => x.test(r.path)));
 const gcl = rx ? null : srcClassroom(list);
 if (!rx && !gcl) return;
-const id = batchIdOf(raw);
-if (store.get(id, null) || keptMeta.has(id) || await kget('work', id)) return;
-if (gcl) { srcWho = gcl; return; }
+const id = batchIdOf(raw), work = newestWork(store.get(id, null), await kget('work', id));
+let who = gcl;
+if (rx) {
 const ids = new Map();
 for (const r of list) { const m = rx.exec(r.path), n = m[1].trim(); if (!ids.has(n)) ids.set(n, new Set()); ids.get(n).add(m[2]); }
 if (ids.size < 2) return;
-const who = new Map();
+who = new Map();
 for (const r of raw) { const m = rx.exec(r.path); if (m) who.set(r.path, ids.get(m[1].trim()).size > 1 ? m[1].trim() + ' ' + m[2] : m[1].trim()); }
+}
+if (work || keptMeta.has(id)) {
+const under = f => list.some(r => srcWorked(work && work.s && work.s[f(r.path)]));
+if (under(plainStudent) && !under(p => who.get(p))) return;
+srcWho = who; if (batchIdOf(raw) !== id) srcWho = new Map();
+return;
+}
 srcWho = who;
+}
+const srcWorked = r => !!r && (gradeHasWork(r.g || {}) || ['f', 'h', 'tr', 'r', 'sk', 'e'].some(k => Object.values(r[k] || {}).some(v => v && (typeof v !== 'object' || (Array.isArray(v) ? v : Object.values(v)).some(x => !Array.isArray(x) || x.length)))));
+function srcJoin(data) {
+if (!data || !data.s || !srcWho.size) return data;
+const to = new Map(); for (const [path, k] of srcWho) { const p = plainStudent(path); if (p !== k && data.s[p] && !srcWorked(data.s[k])) to.set(p, k); }
+if (!to.size) return data;
+const s = {}; for (const [k, r] of Object.entries(data.s)) if (!to.has(k)) s[k] = r; for (const [p, k] of to) if (!s[k] || srcWorked(data.s[p])) s[k] = data.s[p];
+const g = l => l && l.map(x => (x && Array.isArray(x.k) ? { ...x, k: x.k.map(k => to.get(k) || k), ...(x.p && { p: Object.fromEntries(Object.entries(x.p).map(([k, v]) => [to.get(k) || k, v])) }) } : x));
+return { ...data, s, groups: g(data.groups), groupsOwn: g(data.groupsOwn), ...(data.moved && { moved: Object.fromEntries(Object.entries(data.moved).map(([f, k]) => [f, to.get(k) || k])) }) };
 }
 function batchIdOf(raw) {
 const map = groupRaw(raw), size = r => r.data ? r.data.length : r.file ? r.file.size : 0;
@@ -7233,7 +7261,7 @@ doc.pages.splice(Math.min(k, doc.pages.length), 0, [q, p]);
 return L || st.layout;
 }
 function restore() {
-const data = newestWork(store.get(batch.id, null), batch.keptWork);
+const data = srcJoin(newestWork(store.get(batch.id, null), batch.keptWork));
 if (!data) return;
 if (data.carry) batch.carry = data.carry;
 if (data.setup && data.setup.spot) setup.spot = data.setup.spot;
@@ -9343,7 +9371,11 @@ const used = new Set();
 for (const o of items) { let p = o.path, k = 2; while (used.has(p.toLowerCase())) p = o.path.replace(/(\.[^./]+)?$/, ' (' + k++ + ')$1'); used.add(p.toLowerCase()); o.path = p; }
 return items;
 }
-if (!xNames() || !items.length) return items;
+if (!xNames()) {
+for (const o of items) { const p = o.path.split('/'); if (p.length === 2 && (SRC_CANVAS.test(p[1]) || SRC_MOODLE.test(p[1]))) o.path = p[1]; }
+return items;
+}
+if (!items.length) return items;
 const rn = rosterNames(), by = new Map(), ext = p => (p.match(/\.[^./]+$/) || [''])[0];
 for (const o of items) { if (!by.has(o.st)) by.set(o.st, []); by.get(o.st).push(o); }
 for (const [st, list] of by) {
