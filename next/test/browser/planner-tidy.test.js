@@ -212,7 +212,7 @@ test('F5 presents with the cursor in a box; the arrow says where it goes; the we
   await p.waitForSelector('[data-focus="unit-new-doc"]');
   const gap = await p.evaluate(() => document.querySelector('[data-focus="unit-new-doc"]').getBoundingClientRect().x - document.querySelector('[data-focus="unit-add-file"]').getBoundingClientRect().right);
   assert.ok(gap >= 6, 'Add files and New document: ' + gap);
-  await p.evaluate(() => { location.hash = '#/lesson/L3'; }); await until(p, () => document.querySelector('[data-focus="lesson-back"]')?.textContent === 'Grade 9 English'); assert.deepEqual(await back(), ['Grade 9 English', '#/class/c1']);
+  await p.evaluate(() => { location.hash = '#/lesson/L3'; }); await until(p, () => document.querySelector('[data-focus="lesson-back"]')?.textContent === 'Grade 9 English'); assert.deepEqual(await back(), ['Grade 9 English', '#/class/c1/course']);
   await h.open(p, 'calendar/class'); await p.evaluate(() => { location.hash = '#/lesson/L3'; }); await until(p, () => document.querySelector('[data-focus="lesson-back"]')?.textContent === 'Calendar');
   await h.open(p, 'calendar/all'); await p.waitForSelector('[data-all-loose]');
   const row = await p.evaluate(() => { const a = document.querySelector('[data-all-find]').getBoundingClientRect(), b = document.querySelector('[data-all-loose]').getBoundingClientRect(); return { gap: b.x - a.right, in: b.y >= a.y && b.bottom <= a.bottom + 1 }; });

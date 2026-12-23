@@ -96,7 +96,10 @@ test('Add scores with something typed asks first, every way out; Keep typing kee
   const { p, ctx, errors, at, back } = await open(true), start = await at();
   await add(p); await p.type('dialog[open] [data-add-name]', 'Quiz nine'); await p.type('dialog[open] [data-add-v]', '17');
   const kept = async () => { await press(p, '[data-keep-typing]'); await nOpen(p, 1); assert.deepEqual(await p.evaluate(() => [document.querySelector('[data-add-name]').value, document.querySelector('[data-add-v]').value]), ['Quiz nine', '17']); };
-  const ways = { back, x: () => press(p, 'dialog[open] header button'), escape: () => p.keyboard.press('Escape'), outside: () => p.evaluate(() => { const d = document.querySelector('dialog.sheet[open]'); d.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 5, clientY: 2 })); }),
+  // a click outside is most likely a slip, so with something typed it does nothing
+  await p.evaluate(() => { const d = document.querySelector('dialog.sheet[open]'); d.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 5, clientY: 2 })); });
+  await new Promise(r => setTimeout(r, 200)); assert.equal(await p.$('[data-keep-typing]'), null); await nOpen(p, 1);
+  const ways = { back, x: () => press(p, 'dialog[open] header button'), escape: () => p.keyboard.press('Escape'),
     cancel: () => p.evaluate(() => [...document.querySelectorAll('dialog[open] footer button')].find(b => b.textContent.trim() === 'Cancel').click()) };
   for (const [k, leave] of Object.entries(ways)) {
     await leave(); await asked(p);

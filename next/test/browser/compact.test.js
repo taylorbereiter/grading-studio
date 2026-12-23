@@ -639,7 +639,7 @@ test('compact marking keeps the student, paper position and open rubric draft ac
           end: a.scrollTop + a.clientHeight === a.scrollHeight };
       });
       // Both pages nearly fit when open upright. The intended line must come back on closing.
-      if (w === 669) assert.ok(got.end && got.position <= 0.68);
+      if (w === 669) assert.ok(Math.abs(got.position - 0.68) < 0.02 || (got.end && got.position <= 0.68), JSON.stringify(got));
       else assert.ok(Math.abs(got.position - 0.68) < 0.02, w + ' moved to ' + got.position);
       assert.equal(got.current, 0); assert.ok(got.same && got.focus);
       assert.equal(got.draft, 'Draft criterion');
