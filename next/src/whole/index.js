@@ -35,7 +35,7 @@ export function startWhole() {
   if (typeof navigator !== 'undefined' && navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'gs-drive-token') import('./stream.js').then(m => m.answer(e)); });
   const V = () => import('./stream.js');
   provideSaving({
-    google: () => ({ can: googleCan(), pickNow: googleCan() && (!G_REDIRECT || (gLive() && gHas(PICK_SCOPE))), email: G.email, state: D ? D.syncState() : '', asks: D && D.S.questions?.email === G.email ? D.S.questions.asks : null, at: +lsJson('gs.syncAt', 0) || 0, auto: gAuto(), paused: D ? D.paused() : false, redirect: G_REDIRECT }),
+    google: () => ({ can: googleCan(), pickNow: googleCan() && (!G_REDIRECT || (gLive() && gHas(PICK_SCOPE))), email: G.email, state: D ? D.syncState() : '', stop: D ? D.S.stop : '', asks: D && D.S.questions?.email === G.email ? D.S.questions.asks : null, at: +lsJson('gs.syncAt', 0) || 0, auto: gAuto(), paused: D ? D.paused() : false, redirect: G_REDIRECT }),
     signIn: async () => (await drive()).signIn(), signOut: () => { if (D) D.resetSync(); signOut(); }, setAuto,
     syncNow: async choice => (await drive()).pressSync(choice),
     // papers waiting in Drive (whole/papers.js): fetched the first time a download is opened here

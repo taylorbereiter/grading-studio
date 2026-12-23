@@ -12,6 +12,7 @@ import { finish, over } from '../../shared/tabs.js';
 import { Conflicts } from '../saving/conflicts.jsx';
 import { CarryCard, YearCard } from '../saving/carry.jsx';
 import { MoveCard } from '../saving/moving.jsx';
+import { SyncChip } from '../saving/sync-chip.jsx';
 import './prefs-lines.js';
 import '../saving/lines.js';
 
@@ -28,6 +29,7 @@ export function PhoneHow({ onClose }) {
   </Dialog>;
 }
 const FAIL = { closed: 'prefs.sv_closed', offline: 'prefs.sv_offline', setup: 'prefs.sv_none' };
+export const sayFailed = e => toast(t(FAIL[e && e.why] || 'prefs.sv_failed'));
 export function DriveChoice({ ask, close }) {
   const S = useSaving();
   return <Conflicts noNewest asks={ask.asks} other={t('prefs.sv_google_h')} intro={t('saving.drive_intro')}
@@ -40,7 +42,7 @@ export function GoogleCard() {
   const g = S.google();
   // Sync now stays pressable while a sync runs, one it began too: pressed then, one more round follows, or the round starts again if
   // Google has gone quiet (whole/drive.js pressSync). Turned off for that sync, there was no way past one that never ended.
-  const go = async f => { setBusy(true); try { await f(); } catch (e) { console.error(e); toast(t(FAIL[e && e.why] || 'prefs.sv_failed')); } finally { setBusy(false); } };
+  const go = async f => { setBusy(true); try { await f(); } catch (e) { console.error(e); sayFailed(e); } finally { setBusy(false); } };
   const inn = () => go(async () => { const r = await S.signIn(); if (r === 'sample') toast(t('prefs.sv_sample')); else if (r && r !== 'setup') toast(t('prefs.sv_signed_toast', { email: r })); });
   const state = g.state ? t(STATE[g.state] || 'prefs.sv_st_not') : g.at ? t('prefs.sv_st_synced') : '';
   return <Card title={t('prefs.sv_google_h')} data-svgoogle>{choice && <DriveChoice ask={choice} close={() => setChoice(null)} />}{how && <PhoneHow onClose={() => setHow(false)} />}
@@ -63,11 +65,13 @@ export function GoogleCard() {
   </Card>;
 }
 // Home on a phone that isn't signed in, or that Google wants again (src/phone.js phSignRender): the one thing that brings her work here.
+// Signed in, anything else that keeps the marks from Drive is said there in one line.
 export function PhoneSign() {
   const S = useSaving(), [busy, setBusy] = useState(false);
   const g = S ? S.google() : {};
-  if (!S || !g.can || (g.email && !g.paused)) return null;
-  const inn = async () => { setBusy(true); try { await S.signIn(); } catch (e) { console.error(e); toast(t(FAIL[e && e.why] || 'prefs.sv_failed')); } finally { setBusy(false); } };
+  if (!S || !g.can) return null;
+  if (g.email && !g.paused && g.stop !== 'signin') return <SyncChip />;
+  const inn = async () => { setBusy(true); try { await S.signIn(); } catch (e) { console.error(e); sayFailed(e); } finally { setBusy(false); } };
   return <div class="card pad phsign" data-phsign><b>{t(g.email ? 'prefs.ps_again_h' : 'prefs.ps_bring_h')}</b><p class="mute">{t(g.email ? 'prefs.ps_again' : 'prefs.ps_bring')}</p>
     <Button variant="primary" disabled={busy} onClick={inn} data-phsignin>{t(g.email ? 'prefs.ps_again_b' : 'prefs.ps_bring_b')}</Button></div>;
 }

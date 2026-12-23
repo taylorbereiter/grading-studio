@@ -4,14 +4,20 @@ import { G, gcid, PICK_SCOPE, SYNC_SCOPE, gHas, gAuto, G_REDIRECT, gRedirect, lo
 const err = why => Object.assign(new Error(why), { why });
 // How long Google may say nothing. A phone that slept or changed network in the middle of a request can leave one that is never
 // answered and never fails, and nothing else syncs while one is waited for.
-const QUIET = 20000, flying = new Set();
+const QUIET = 20000, flying = new Set(), noticed = new Set();
+export const onQuiet = f => noticed.add(f);   // told when a request has said nothing for a third of its time
 const sizeOf = b => typeof b === 'string' ? b.length : b instanceof FormData ? [...b.values()].reduce((n, x) => n + sizeOf(x), 0) : b?.size || 0;
 // The whole answer, read here, so that one that stops half way ends too. A file being sent says nothing until it is all there: it
 // gets longer, by its size (a slow phone line, 20 KB a second).
 async function timed(url, opt) {
   const stop = new AbortController(), wait = { sent: opt.method === 'POST', allow: QUIET + sizeOf(opt.body) / 20 };
-  let timer;
-  const heard = () => { wait.at = Date.now(); clearTimeout(timer); timer = setTimeout(() => wait.end('quiet'), wait.allow); };
+  let timer, early;
+  const stopWaiting = () => { clearTimeout(timer); clearTimeout(early); };
+  const heard = () => {
+    wait.at = Date.now(); stopWaiting();
+    timer = setTimeout(() => wait.end('quiet'), wait.allow);
+    early = setTimeout(() => noticed.forEach(f => f()), wait.allow / 3);
+  };
   wait.end = why => { wait.why ||= err(why); stop.abort(wait.why); };
   flying.add(wait);
   try {
@@ -23,7 +29,7 @@ async function timed(url, opt) {
     for (;;) { heard(); const { done, value } = await from.read(); if (done) break; parts.push(value); }
     return new Response(new Blob(parts), { status: r.status, statusText: r.statusText, headers: r.headers });
   } catch (e) { throw wait.why || e; }
-  finally { clearTimeout(timer); flying.delete(wait); }
+  finally { stopWaiting(); flying.delete(wait); }
 }
 // Back in the app, back online, or Sync now pressed: a request already quiet for a good while is given up now rather than at its own
 // limit. Never one that makes a file, which may have been made: asking again at once could leave Drive with two.
@@ -35,7 +41,9 @@ export async function gToken(interactive, full) {
   if (!gcid()) throw err('setup');
   if (!interactive && !gAuto()) throw err('signin');
   if (!interactive && G.quiet) throw err('away');   // a tab being left never opens Google's window or page
-  if (G_REDIRECT) { gRedirect(scope); throw err('signin'); }
+  // On an iPhone a new key means leaving the app for Google's page: only ever at a press, never from a sync under her marking.
+  // The page is on its way out after that, so nothing says the sign-in failed meanwhile.
+  if (G_REDIRECT) { if (interactive) { gRedirect(scope); await new Promise(r => setTimeout(r, 10000)); } throw err('signin'); }
   await loadGis();
   if (!G.client || G.cscope !== scope) {
     G.cscope = scope;

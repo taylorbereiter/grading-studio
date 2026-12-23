@@ -280,7 +280,7 @@ test('changed in both places: both are shown, nothing is chosen without her, and
   await p.click('[data-svdecide]');
   await p.waitForSelector('dialog[open] [data-cf]');
   const text = await p.$eval('dialog[open]', e => e.innerText);
-  for (const x of [/Aria Testwell/, /From this browser/, /From the folder/, /On this computer/, /In your folder/]) assert.match(text, x);
+  for (const x of [/Aria Testwell/, /From this browser/, /From the folder/, /On this device/, /In your folder/]) assert.match(text, x);
   // Use what I picked with nothing picked asks for a pick
   await p.click('[data-cfok]');
   assert.match(await toasts(p), /choose a version for each/);

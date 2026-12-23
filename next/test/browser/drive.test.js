@@ -98,6 +98,11 @@ test('the startup reconnect cannot replace a sign-in already requested in a phon
   }
 });
 
+// Classic stops at a question and writes nothing. The new app goes on with everything else, so Drive may be written, with every score
+// and class in it as it was.
+const grades = D => JSON.stringify([D.file().lib.classes, D.file().work]);
+const untouched = (D, was, classic) => classic ? assert.equal(D.writes, 0) : assert.equal(grades(D), was);
+
 async function populatedDrive(errors) {
   const D = fakeDrive(), ctx = await browser.createBrowserContext();
   try {
@@ -192,7 +197,7 @@ test('a disputed grade stays on each laptop until chosen, even when Drive change
         const f = D.file(); Object.assign(value(f.lib), { v, t: 9000 + v });
         D.body = JSON.stringify(f); D.etag++;
       };
-      remote(16);
+      remote(16); let was = grades(D);
       Object.assign(value(local), { v: 19, t: 300 });
       seed.ls['gs.lib'] = JSON.stringify(local);
       if (classic) Object.assign(seed.ls, signedIn);
@@ -216,17 +221,17 @@ test('a disputed grade stays on each laptop until chosen, even when Drive change
       };
       await open(16);
       await p.click('[data-cflater]');
-      assert.equal(D.writes, 0);
+      untouched(D, was, classic);
       assert.equal(value(D.file().lib).v, 16);
       assert.equal(value(await ls(p, 'gs.lib')).v, 19);
       await open(16);
-      remote(15);
+      remote(15); was = grades(D);
       const reads = D.reads;
       await p.click('[data-cf] input[value=b]'); await p.click('[data-cfok]');
       assert.ok(await until(() => D.reads > reads));
       await p.waitForFunction(() => !document.querySelector('[data-cfok]'));
       await p.waitForFunction(() => [...document.querySelectorAll('[data-svstate],#syncState')].some(e => e.textContent === 'not synced'));
-      assert.equal(D.writes, 0);
+      untouched(D, was, classic);
       assert.equal(value(await ls(p, 'gs.lib')).v, 19);
       assert.equal(await ls(p, 'gs.syncAt'), null);
       await open(15);
@@ -252,7 +257,7 @@ test('a term level and a predicted grade each need a choice in both apps before 
       };
       const read = lib => [lib.classes[0].lv.t1[first].A, lib.classes[1].pred.t1[second].g];
       set(local, 0, 7, 100); set(remote.lib, 6, 4, 9000);
-      D.body = JSON.stringify(remote); D.etag++;
+      D.body = JSON.stringify(remote); D.etag++; const was = grades(D);
       seed.ls['gs.lib'] = JSON.stringify(local);
       if (classic) Object.assign(seed.ls, signedIn);
       await p.goto(srv.url + 'blank'); await plant(p, seed);
@@ -266,7 +271,7 @@ test('a term level and a predicted grade each need a choice in both apps before 
       const choose = classic ? '[data-drive-decide]' : '[data-svdrivedecide]';
       await p.waitForSelector(choose); await p.evaluate(sel => document.querySelector(sel).click(), choose);
       await p.waitForSelector('[data-cfok]');
-      assert.equal(D.writes, 0);
+      untouched(D, was, classic);
       assert.deepEqual(read(await ls(p, 'gs.lib')), [0, 7]);
       assert.deepEqual(read(D.file().lib), [6, 4]);
       const rows = await p.$$eval('[data-cf]', all => all.map(e => e.innerText));

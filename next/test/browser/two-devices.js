@@ -48,7 +48,7 @@ T.device = async (t, D, opts = {}) => {
   t.after(async () => { await ctx.close(); assert.deepEqual(errors, []); });
   p.on('pageerror', e => errors.push(e.message));
   D.module ||= { file: chunk('next/src/whole/live-transport.js'), js: "export function connect() { return { state: () => 'none', send: () => false, onRecord() {}, stop() {} }; }" };
-  await p.setBypassServiceWorker(true); await D.hook(p);
+  await p.setBypassServiceWorker(true); await D.hook(p, u => D.serve?.(u));
   await opts.before?.(p);
   await p.setViewport({ width: opts.w || (phone ? 390 : 1440), height: opts.h || (phone ? 844 : 900), hasTouch: phone, isMobile: phone });
   await p.goto(T.site.url + 'blank');
@@ -93,6 +93,8 @@ T.observe = async p => {
 };
 T.sync = p => p.evaluate(() => drive.syncNow());
 T.state = p => p.evaluate(() => drive.syncState());
+// what the screen says of trouble with the sync (app/saving/sync-chip.jsx), or null
+T.chip = p => p.evaluate(() => { const c = document.querySelector('.sync-chip'); return c && [c.dataset.synct, c.innerText.trim()]; });
 T.asks = p => p.evaluate(() => drive.S.questions?.asks.length || 0);
 // hidden and shown again, as a phone put down or a tab left is
 T.hide = (p, on) => p.evaluate(on => {

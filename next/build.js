@@ -74,7 +74,7 @@ const MANIFEST = { name: 'Grading Studio', short_name: 'Grading Studio', descrip
 function writeEngines() {
   const src = fs.readFileSync(path.join(ROOT, 'src/merge.js'), 'utf8');
   const out = '// MADE BY next/build.js FROM src/merge.js. Do not edit: change src/merge.js and build again.\n/* eslint-disable */\n' + src +
-    '\nexport { syncListing, syncRevision, syncGrading, syncPlanner, driveMerge, folderDocument, checkDownloads, checkBackup, checkedDownload, checkArchive, removalStatus, hashOf, recHash, revsOf, stampData, workCounts, workVec, libPrev, stampLib, mergeLib, mergeWork, mergeStates, mergeLs, focusShared, planTimeMerge, taughtInMerge, vJoin, tabDiffers, tabMerge, mergePlan, libLinked, libFollow, libHold, snapKeep };\n';
+    '\nexport { syncListing, syncRevision, syncGrading, syncPlanner, driveMerge, folderDocument, checkDownloads, checkBackup, checkedDownload, checkArchive, removalStatus, hashOf, recHash, revsOf, stampData, workCounts, workVec, libPrev, stampLib, mergeLib, mergeWork, mergeStates, mergeLs, focusShared, planTimeMerge, taughtInMerge, vJoin, tabDiffers, tabMerge, mergePlan, metaFor, libLinked, libFollow, libHold, snapKeep };\n';
   fs.mkdirSync(path.join(NEXT, 'src/engines'), { recursive: true });
   const f = path.join(NEXT, 'src/engines/merge.js');
   if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== out) fs.writeFileSync(f, out);
