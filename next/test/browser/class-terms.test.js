@@ -78,7 +78,9 @@ test('Several assignments in no term: before the first term and after the last, 
   assert.deepEqual((await p.$$eval('[data-outside]', l => l.map(e => e.dataset.outside))).sort(), ['t1', 't2']);
   await press(p, '[data-outside="t1"] [data-count-in]');
   await p.waitForSelector('td[data-cell="z2"]');
-  const now = items((await libOf(p)).classes[0]), term = id => now.find(i => i.id === id).term || '';
+  // z2 is on the screen before the press, too: the count is in once it is saved
+  let now; const term = id => now.find(i => i.id === id).term || '';
+  for (let i = 0; i < 50; i++) { now = items((await libOf(p)).classes[0]); if (term('z1')) break; await new Promise(r => setTimeout(r, 100)); }
   assert.deepEqual(['z1', 'z2', 'z3', 'z4'].map(term), ['t1', 't1', 't1', '']);
   await p.done();
 });

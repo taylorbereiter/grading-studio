@@ -95,7 +95,9 @@ function StampMenu() {
   // (the Stamp tool, on pointerdown) goes on to focus the paper, which can scroll it, and that must neither take the focus nor close it.
   useLayoutEffect(() => { setFly(null); if (!m) return; const el = box.current; if (!el) return;
     const r = el.getBoundingClientRect(); el.style.left = Math.max(8, Math.min(m.cx, innerWidth - r.width - 8)) + 'px'; el.style.top = Math.max(8, Math.min(m.cy, innerHeight - r.height - 8)) + 'px';
-    window.addEventListener('blur', M.closeMenu); return () => window.removeEventListener('blur', M.closeMenu);
+    // Esc closes it wherever the keyboard is: the tap that opened it can leave that on the paper
+    const esc = e => { if (e.key === 'Escape' && !e.target.closest('.mk-menu,.mk-fly')) { e.preventDefault(); e.stopPropagation(); M.closeMenu(); } };
+    window.addEventListener('blur', M.closeMenu); window.addEventListener('keydown', esc, true); return () => { window.removeEventListener('blur', M.closeMenu); window.removeEventListener('keydown', esc, true); };
   }, [m]);
   useEffect(() => { if (!m) return; const el = box.current; if (!el) return;
     if (!keepTyping()) el.focus({ preventScroll: true });
