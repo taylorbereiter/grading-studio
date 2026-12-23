@@ -226,6 +226,8 @@
  "mark.sp_one_tip": "Mostrar solo una cosa, a tamaño completo: el video, la rúbrica o un archivo",
  "mark.sp_two_tip": "Mostrar dos cosas lado a lado",
  "mark.t_stamp": "Sellos y pegatinas — toca la página o haz clic derecho",
+ "mark.word_pages": "El lápiz, los vistos buenos y los sellos funcionan en páginas PDF.",
+ "mark.word_to_pdf": "Para usarlos aquí, convierte este archivo de Word en PDF.",
  "mark.an_high": "Alto",
  "mark.an_mid": "Medio",
  "mark.an_low": "Bajo",

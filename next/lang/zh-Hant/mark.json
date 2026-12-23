@@ -226,6 +226,8 @@
  "mark.sp_one_tip": "只顯示一項，全尺寸：影片、評分規準或一個檔案",
  "mark.sp_two_tip": "並排顯示兩項",
  "mark.t_stamp": "印章和貼紙，點一下頁面或按右鍵",
+ "mark.word_pages": "畫筆、打勾和印章只能用在 PDF 頁面上。",
+ "mark.word_to_pdf": "要在這裡使用，請把這個 Word 檔轉換成 PDF。",
  "mark.an_high": "高",
  "mark.an_mid": "中",
  "mark.an_low": "低",

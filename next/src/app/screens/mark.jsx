@@ -299,7 +299,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
     const el = area.current, here = reading.current, a = zoomAnchor && zoomAnchor.current;
     reading.current = null;
     if (!el) return;
-    state().activeEditor?.fit?.();
+    const fit = () => state().activeEditor?.fit?.();   // the open box is placed by what is on screen, so after the scroll below
     const pos = lastScroll.current = { w: el.clientWidth, h: el.clientHeight };
     if (here && here.canvas.isConnected) {
       const r = here.canvas.getBoundingClientRect(), p = el.getBoundingClientRect();
@@ -307,11 +307,12 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
       el.scrollTop = pos.top = el.scrollTop + r.top - p.top + here.y * r.height;
       if (here.x != null) el.scrollLeft = pos.left = el.scrollLeft + r.left - p.left + here.x * r.width;
       pos.applied = el.scrollTop;
-      return;
+      return fit();
     }
-    if (!a || Date.now() - a.t > 240) return;
+    if (!a || Date.now() - a.t > 240) return fit();
     el.scrollTop = Math.max(0, a.fy * el.scrollHeight - a.ay);
     el.scrollLeft = Math.max(0, a.fx * el.scrollWidth - a.ax);
+    fit();
   }, [zoom, size[0], size[1]]);
   // a finger moves the page once a pencil has been used, two pinch to zoom, a palm does nothing (src/touch.js)
   const zr = useRef(zoom); zr.current = zoom;

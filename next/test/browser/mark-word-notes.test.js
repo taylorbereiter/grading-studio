@@ -1,4 +1,4 @@
-// Comments on a Word paper are kept however the box is left (Done, Enter, the next words, another student, another tool, Close, Back,
+// Comments on a Word paper are kept however the box is left (Done, Enter, Escape, the next words, another student, another tool, Close, Back,
 // a reload, the page hidden), and each one added, changed or deleted is one step for Undo and Redo, on the paper it belongs to and
 // nowhere else. npm run next:browser. Every student here is made up.
 const { test, before, after } = require('node:test');
@@ -48,16 +48,19 @@ test('A Word comment is kept when its box is left without Done', async () => {
   await a.words(6); await p.keyboard.type('Then another tool'); await a.tool('select'); await a.tool('note');
   await a.words(7); await p.keyboard.type('Then the Grades tab'); await p.evaluate(() => { location.hash += '/grades'; }); await p.waitForFunction(() => !document.querySelector('.docx'));
   await p.evaluate(() => history.back()); await p.waitForSelector('.docx [data-wnote]');
-  await a.words(8); await p.keyboard.type('Not kept'); await p.keyboard.press('Escape');
-  await a.words(8);   // left empty: nothing is added, and the words are not left tinted
+  await a.words(8); await p.keyboard.type('With Escape'); await p.keyboard.press('Escape');   // as on a PDF page
+  await a.words(10);   // left empty: nothing is added, and the words are not left tinted
   await a.words(9); await p.keyboard.press('Escape');
-  const want = ['With Enter', 'With Done', 'Then other words', 'Then another student', 'Then another tool', 'Then the Grades tab'];
+  const want = ['With Enter', 'With Done', 'Then other words', 'Then another student', 'Then another tool', 'Then the Grades tab', 'With Escape'];
   assert.deepEqual(await a.shown(), { cards: want, pink: 0, boxes: 0 });
   assert.deepEqual(await a.file(), want.map(x => 'words: ' + x));
   await a.saved(); await p.reload(); await a.back();
   assert.deepEqual((await a.shown()).cards, want);
   // the same for one changed: the next words keep what was typed
   await a.tool('note'); await p.click('.wnotes .wnote'); await p.waitForSelector('.wpop textarea'); await p.keyboard.press('End'); await p.keyboard.type(', and more'); await a.words(16); await p.keyboard.press('Escape');
+  assert.equal((await a.shown()).cards[0], 'With Enter, and more');
+  // Escape on one that was there already puts it back as it was
+  await a.tool('note'); await p.click('.wnotes .wnote'); await p.waitForSelector('.wpop textarea'); await p.keyboard.press('End'); await p.keyboard.type(', not this'); await p.keyboard.press('Escape');
   assert.equal((await a.shown()).cards[0], 'With Enter, and more');
   assert.deepEqual(a.errors, []); await a.close();
 });
@@ -70,12 +73,12 @@ test('A Word comment still being typed is kept by a reload, Close, Back and the 
   await typed(3, 'Then Close'); await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForFunction(() => !document.querySelector('.docx')); await p.goto(a.url); await a.back(); assert.deepEqual((await a.shown()).cards, want);
   await p.goto(srv.url + 'blank'); await p.goto(a.url); await a.back();
   await typed(4, 'Then Back'); await p.goBack(); await wait(300); await p.goto(a.url); await a.back(); assert.deepEqual((await a.shown()).cards, want);
-  // Hidden: a phone may never bring the page back. The words so far are in the file, the box stays open, and Escape still takes them out
+  // Hidden: a phone may never bring the page back. The words so far are in the file, the box stays open, and clearing it takes them out
   await typed(5, 'Then hidden');
   await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; });
   await a.saved(); assert.equal((await a.file()).at(-1), 'words: Then hidden');
   assert.equal(await p.$eval('.wpop textarea', e => e.value), 'Then hidden');
-  await p.keyboard.press('Escape'); await a.saved(); want.pop();
+  await p.$eval('.wpop textarea', e => e.select()); await p.keyboard.press('Backspace'); await p.keyboard.press('Escape'); await a.saved(); want.pop();
   assert.deepEqual(await a.file(), want.map(x => 'words: ' + x));
   assert.deepEqual(a.errors, []); await a.close();
 });

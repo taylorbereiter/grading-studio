@@ -23,20 +23,26 @@ const TOOL_LINE = { select: 'mark.t_select', pen: 'mark.t_pen', hl: 'mark.t_hl',
 const WIDTHS = [[1.2, () => t('mark.w_fine')], [2, () => t('mark.w_medium')], [3.5, () => t('mark.w_bold')]];
 // a freehand highlight's width (src/marking.js hlBar): the current app's S, M and L
 const HL_W = [[8, () => t('mark.hlw_s')], [14, () => t('mark.hlw_m')], [22, () => t('mark.hlw_l')]];
+// A paper that is only a Word file has no page to draw on. These tools are gray there, and a press on one says why, with Convert to PDF
+// beside it (mark/word.js pagesOnly).
+const DRAWS = ['pen', 'hl', 'oval', 'text', 'check', 'erase', 'stamp'];
+const off = k => { const s = state(), st = DRAWS.includes(k) && s.batch && s.batch.students[s.cur]; return !!st && st.files.some(f => f.kind === 'docx') && !st.files.some(f => f.kind === 'pdf' || f.kind === 'img'); };
+const take = (k, go) => { const d = off(k) && (document.querySelector('.docx:has([data-wpdf])') || document.querySelector('.docx')); if (d) d.dispatchEvent(new Event('pagesonly')); else go(); };
 // a set of choices inside the tools: one stop in the Tab order, up and down move among them
 function ToolSet({ class: c, label, children }) { const rv = useRove(true); return <span class={c} role="group" aria-label={label} {...rv}>{children}</span>; }
 function Tools() {
   const s = state(), bar = M.stampTool() ? 'stamp' : s.once ? s.once.prev : s.tool;
   const sw = (list, on, pick, label) => <ToolSet class="mk-sw" label={label}>{Object.entries(list).map(([k, v]) =>
     <button type="button" class="sw" style={'background:' + v} aria-pressed={k === on ? 'true' : 'false'} title={colorName(k)} aria-label={colorName(k)} data-sw={k} onClick={() => pick(k)} />)}</ToolSet>;
-  const rv = useRove(true);
+  const rv = useRove(true), x = M.tinted(), ink = x ? M.tintOf(x.mark) : s.inkColor;
+  const no = k => (off(k) ? { 'aria-disabled': 'true', tip: false, title: t('mark.word_pages') + ' ' + t('mark.word_to_pdf') } : {});
   // Start in Select on compact touch screens. The tool in hand stays in hand through a resize.
   useEffect(() => { if (matchMedia('(max-width:1023px) and (pointer:coarse)').matches && state().tool !== 'select') M.chooseTool('select'); }, []);
   return <div class="mk-tools" role="toolbar" aria-label={t('mark.tools')} aria-orientation="vertical" {...rv}>
-    {TOOLS.map(([k, icon, key]) => <IconButton icon={icon} label={t(TOOL_LINE[k])} kbd={key.toUpperCase()} aria-pressed={bar === k ? 'true' : 'false'} data-tool={k} onClick={() => M.chooseTool(k)} />)}
-    <IconButton icon="stamp" label={t('mark.t_stamp')} aria-pressed={bar === 'stamp' ? 'true' : 'false'} onClick={() => M.setStampTool(bar !== 'stamp')} data-tool="stamp" />
+    {TOOLS.map(([k, icon, key]) => <IconButton icon={icon} label={t(TOOL_LINE[k])} kbd={key.toUpperCase()} aria-pressed={bar === k ? 'true' : 'false'} data-tool={k} onClick={() => take(k, () => M.chooseTool(k))} {...no(k)} />)}
+    <IconButton icon="stamp" label={t('mark.t_stamp')} aria-pressed={bar === 'stamp' ? 'true' : 'false'} onClick={() => take('stamp', () => M.setStampTool(bar !== 'stamp'))} data-tool="stamp" {...no('stamp')} />
     {bar !== 'select' && bar !== 'erase' && bar !== 'stamp' && <span class="sep" />}
-    {bar === 'hl' ? sw(HL, s.hlColor, M.chooseHl, t('mark.hl_color')) : bar === 'check' ? sw(COLORS, s.checkInk, M.chooseCheck, t('mark.check_color')) : bar !== 'select' && bar !== 'erase' && bar !== 'stamp' ? sw(COLORS, s.inkColor, M.chooseInk, t('mark.ink')) : null}
+    {bar === 'hl' ? sw(HL, s.hlColor, M.chooseHl, t('mark.hl_color')) : bar === 'check' ? sw(COLORS, s.checkInk, M.chooseCheck, t('mark.check_color')) : bar !== 'select' && bar !== 'erase' && bar !== 'stamp' ? sw(COLORS, ink, M.chooseInk, t('mark.ink')) : null}
     {bar === 'hl' && <ToolSet class="mk-hlm" label={t('mark.hl_how')}>{HL_HOW.map(([k, line, tip]) => <button type="button" aria-pressed={M.hlHow() === k ? 'true' : 'false'} title={t(tip)} data-hlm={k} onClick={() => M.setHlHow(k)}>{t(line)}</button>)}</ToolSet>}
     {bar === 'hl' && M.hlHow() !== 'box' && <ToolSet class="mk-w mk-hlw" label={t('mark.hl_width')}>{HL_W.map(([w, l]) => <button type="button" aria-pressed={M.hlWidth() === w ? 'true' : 'false'} title={l()} aria-label={l()} data-hlw={w} onClick={() => M.setHlWidth(w)}><i style={'--w:' + w / 3} /></button>)}</ToolSet>}
     {bar === 'pen' && <ToolSet class="mk-w" label={t('mark.width')}>{WIDTHS.map(([w, l]) => <button type="button" aria-pressed={s.penW === w ? 'true' : 'false'} title={l()} aria-label={l()} data-w={w} onClick={() => M.chooseWidth(w)}><i style={'--w:' + w} /></button>)}</ToolSet>}
@@ -45,6 +51,8 @@ function Tools() {
     <IconButton icon="redo" label={t('mark.redo')} kbd="mod+y" disabled={!s.redoStack.length} onClick={M.redo} data-redo />
     <span class="sep" />
     <IconButton icon="crop" label={t('mark.t_snip')} kbd="S" onClick={snip} data-snip />
+    {/* the picked mark's own colour, below everything else so no button moves */}
+    {bar === 'select' && x && <><span class="sep" />{sw(M.tintsOf(x.mark), ink, k => M.recolor(x, k), t('mark.color'))}</>}
   </div>;
 }
 
@@ -83,6 +91,7 @@ function StampMenu() {
   }, [m]);
   if (!m) return null;
   const s = state(), color = COLORS[s.inkColor], on = m.on, u = m.word;
+  const tint = hl => { const x = M.menuTint(hl); return x ? M.tintOf(x.mark) : hl ? s.hlColor : s.inkColor; }, hlOn = tint(true), inkOn = tint(false);
   const recent = (prefs.get(K.RECENT_STAMPS, []) || []).filter(k => K.isSticker(k) || K.isProof(k));
   const item = (key, icon, label, act, extra = {}) => <button type="button" role="menuitem" class="st-item" data-act={act} onClick={() => M.menuDo(act)} {...extra}>{icon && <Icon name={icon} />}<span>{label}</span></button>;
   // On small screens the submenu covers its trigger. Opening on the mouseenter synthesized
@@ -124,8 +133,8 @@ function StampMenu() {
       <div class="st-sep" />
       {sub('punct', null, t('mark.m_punct'))}{sub('proof', null, t('mark.m_proof'))}{sub('stick', 'stamp', t('mark.m_stickers'))}
       <div class="st-sep" />
-      <div class="st-inks st-hls" role="group" aria-label={t('mark.hl_color')}>{Object.entries(HL).map(([k, v]) => <button type="button" class="st-sw sq" style={'background:' + v} aria-pressed={k === s.hlColor ? 'true' : 'false'} aria-label={colorName(k)} title={colorName(k)} data-hl-pick={k} onClick={() => M.chooseHl(k)} />)}</div>
-      <div class="st-inks" role="group" aria-label={t('mark.ink')}>{Object.entries(COLORS).map(([k, v]) => <button type="button" class="st-sw" style={'background:' + v} aria-pressed={k === s.inkColor ? 'true' : 'false'} aria-label={colorName(k)} data-ink-pick={k} onClick={() => M.chooseInk(k)} />)}</div>
+      <div class="st-inks st-hls" role="group" aria-label={t('mark.hl_color')}>{Object.entries(HL).map(([k, v]) => <button type="button" class="st-sw sq" style={'background:' + v} aria-pressed={k === hlOn ? 'true' : 'false'} aria-label={colorName(k)} title={colorName(k)} data-hl-pick={k} onClick={() => M.menuInk(k, true)} />)}</div>
+      <div class="st-inks" role="group" aria-label={t('mark.ink')}>{Object.entries(COLORS).map(([k, v]) => <button type="button" class="st-sw" style={'background:' + v} aria-pressed={k === inkOn ? 'true' : 'false'} aria-label={colorName(k)} title={colorName(k)} data-ink-pick={k} onClick={() => M.menuInk(k, false)} />)}</div>
     </div>
     {fly && <div ref={flyBox} onKeyDown={flyKey} class="mk-fly" role="menu" aria-label={fly === 'punct' ? t('mark.m_punct') : fly === 'proof' ? t('mark.m_proof') : t('mark.m_stickers')} style={flyAt(box.current)}>
       {fly === 'punct' && <div class="st-puncs">{K.PUNCT.map(p => stamp(p[0], 'st-punc'))}</div>}
@@ -177,7 +186,7 @@ export function start({ toast, openStudent, changed, zoom }) {
   const reg = s => register({ ...s, group: 'mark.tools', when: () => onPaper() && (!s.when || s.when()) });
   const offs = [
     M.onMarking(changed),
-    ...TOOLS.map(([k, , key]) => reg({ id: 'mark-tool-' + k, keys: key, label: TOOL_LINE[k], run: () => (k === 'hl' && state().tool === 'hl' ? hlSwitch() : M.chooseTool(k)) })),
+    ...TOOLS.map(([k, , key]) => reg({ id: 'mark-tool-' + k, keys: key, label: TOOL_LINE[k], run: () => take(k, () => (k === 'hl' && state().tool === 'hl' ? hlSwitch() : M.chooseTool(k))) })),
     // a picked mark: the arrow keys move it, + and − resize it, copy, paste and a copy beside it, Esc lets go (src/app/wiring.js keydown)
     ...[['arrowleft', -1, 0], ['arrowright', 1, 0], ['arrowup', 0, -1], ['arrowdown', 0, 1]].flatMap(([a, x, y]) => [
       reg({ id: 'mark-nudge-' + a, keys: a, label: 'mark.k_nudge', hidden: a !== 'arrowleft', when: M.pickedNow, run: e => M.nudge(x, y, e.repeat) }),

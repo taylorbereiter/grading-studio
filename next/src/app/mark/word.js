@@ -189,9 +189,24 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
     }
   }
 
+  // The tools that draw do so on PDF pages. A press with one says so, once at a time, with the way to turn this file into one.
+  const pagesOnly = () => {
+    const words = t('mark.word_pages') + (bPdf ? ' ' + t('mark.word_to_pdf') : '');
+    if ([...document.querySelectorAll('.toast span')].some(x => x.textContent === words)) return;
+    toast(words, { ms: 8000, action: bPdf && { label: t('setup.wd_pdf'), run: () => bPdf.click() } });
+  };
+  if (can) {
+    root.addEventListener('pagesonly', pagesOnly);
+    page.addEventListener('mouseup', e => {
+      if (e.button !== 0 || editing || e.target.closest('a,.wchk,td.rcell,[data-cm]')) return;
+      if (M.stampTool() || !['select', 'note'].includes(state().tool)) pagesOnly();
+    });
+  }
+
   /* comments: real Word comments, in the margin beside their words */
   const paint = () => W.wNotesPaint(w, page, aside);
-  // draft(v): what is typed so far, asked for as the page is hidden; done(v): the box closed, with null for Escape
+  // draft(v): what is typed so far, asked for as the page is hidden; done(v): the box closed, with null for Escape on one that was there
+  // already, or on an empty new one (Escape keeps the words of a new one, as on a PDF page)
   const pop = (near, text, isNew, done, draft) => {
     const box = el('div', 'pop wpop', { role: 'dialog', 'aria-label': t(isNew ? 'mark.new_comment' : 'mark.comment') });
     const lbl = el('div', 'lbl'); lbl.textContent = t(isNew ? 'mark.new_comment' : 'mark.comment');
@@ -227,7 +242,7 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
     box.addEventListener('mouseup', e => e.stopPropagation());
     box.addEventListener('keydown', e => {
       e.stopPropagation();
-      if (e.key === 'Escape') { e.preventDefault(); close(null); }
+      if (e.key === 'Escape') { e.preventDefault(); close((isNew && ta.value.trim()) || null); }
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); close(ta.value.trim()); }
     });
     box.addEventListener('click', e => {
@@ -300,7 +315,7 @@ export function wordCard(st, f, M, { readOnly = false } = {}) {
         if (input.touch && (selecting || picked)) return;
         const hit = !picked && e.target.closest('[data-cm]');
         if (hit) return openComment(hit.dataset.cm.split(' ')[0]);
-        if (state().tool !== 'note' || (!picked && e.target.closest('td.rcell'))) return;
+        if (state().tool !== 'note' || M.stampTool() || (!picked && e.target.closest('td.rcell'))) return;
         const at = W.wPickWords(w, page, e);
         if (at) addComment(at);
       });
