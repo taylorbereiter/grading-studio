@@ -59,7 +59,7 @@ async function menu(p, button, label) {
   await p.waitForFunction(s => [...document.querySelectorAll('.pop [role=menuitem]')].some(e => e.textContent.startsWith(s)), {}, label);
   await p.evaluate(s => [...document.querySelectorAll('.pop [role=menuitem]')].find(e => e.textContent.startsWith(s)).click(), label);
 }
-async function pick(p, paths, button = card) {
+async function pick(p, paths, button = card, box = null) {
   const classic = button === 'classic';
   if (classic) {
     await p.click('[data-open-asg="i9"]');
@@ -77,6 +77,7 @@ async function pick(p, paths, button = card) {
     input.files = dt.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }, paths, paper);
+  if (box) await box();
   await p.waitForFunction(old => {
     if (!old) return window.__mark?.ready && window.__mark.read;
     const b = window.__gs.state().batch;
@@ -92,17 +93,25 @@ const pair = ['Student Two', 'Student One'], papers = pair.map(n => n + '/essay.
 const roster = [...pair, 'Echo Example', 'River Fixture', 'Blue Sample', '測試丁 Kite', 'Star Madeup', 'Moon Fiction'];
 const labels = [...pair, '測試甲 Echo Example', 'River Fixture (測試乙)', 'Sample Ceshi Blue', '測試丁Kite', '80937 測試戊 Star Madeup Essay', '測試己Moon'];
 for (const flat of [false, true]) {
-  test('assignment picker matches classic for ' + (flat ? 'flat papers' : 'student folders'), async t => {
+  // Classic keeps each name as the folder or file has it, and leaves a gap for the one it can't match. The new app files everyone under
+  // the roster's own names and asks about that one (mark/arrive.js).
+  test('assignment picker: ' + (flat ? 'flat papers' : 'student folders') + ', classic and the new app', async t => {
     const keys = labels.map((n, i) => flat && i < 2 ? 'essay - ' + n : n);
     const paths = keys.map(n => n + (flat ? '.pdf' : '/essay.pdf'));
     const students = keys.map((n, i) => [n, [paths[i]]]);
-    // A given name alone beside the Chinese name lacks the English surname. Both apps leave a gap.
+    // A given name alone beside the Chinese name lacks the English surname. Classic leaves a gap; the new app asks, and here she says it's someone new.
+    const last = labels.length - 1, filed = roster.slice(0, last).map((n, i) => [n, [n + '/' + (flat ? paths[i] : 'essay.pdf')]]);
     students.splice(-1, 0, ['Moon Fiction', []]);
+    filed.push(['Moon Fiction', []], [labels[last], [labels[last] + '/' + (flat ? paths[last] : 'essay.pdf')]]);
     for (const classic of [true, false]) {
       const { p, ctx, errors } = await open(classic ? null : 'class/c1/work', card, withCard(roster));
       t.after(() => ctx.close());
-      const got = await pick(p, paths, classic ? 'classic' : card);
-      assert.deepEqual(got, { name: 'Essay', students }, classic ? 'classic' : 'new app');
+      const got = await pick(p, paths, classic ? 'classic' : card, classic ? null : async () => {
+        await p.waitForSelector('[data-arto]');
+        assert.deepEqual(await p.$$eval('[data-arrive] > table select', l => l.map(s => s.value)), ['Moon Fiction'], 'only the unsure one is asked about, with the likely name picked');
+        await p.select('[data-arrive] > table select', labels[last]); await p.click('[data-argo]');
+      });
+      assert.deepEqual(got, { name: 'Essay', students: classic ? students : filed }, classic ? 'classic' : 'new app');
       if (!classic && !flat) {
         if (await p.$('[data-repx]')) await p.click('[data-repx]');
         await p.click('[data-st="' + roster.length + '"]');
@@ -122,7 +131,9 @@ for (const flat of [false, true]) {
 test('Home keeps the picked folder name as the download name without a card', async t => {
   const { p, ctx, errors } = await open('home', home, withCard(pair));
   t.after(() => ctx.close());
-  assert.deepEqual(await pick(p, papers, home), { name: 'Folder', students: pair.map((n, i) => [n, [papers[i]]]) });
+  // Home asks which of the class's assignments they are for; here, none yet
+  const none = async () => { await p.waitForSelector('[data-arcard]'); await p.select('[data-arcard]', ''); await p.click('[data-argo]'); };
+  assert.deepEqual(await pick(p, papers, home, none), { name: 'Folder', students: pair.map((n, i) => [n, [papers[i]]]) });
   assert.deepEqual(errors, []);
 });
 
@@ -137,17 +148,16 @@ const kept = async (p, store, id) => {
 };
 for (const forget of [false, true]) {
   test('repair an old folder import via ' + (forget ? 'Forget these papers' : 'A newer copy'), async t => {
-    const { p, ctx, errors } = await open('class/c1/work', card, withCard(pair));
+    // No names on the class yet, so an extra wrapper recreates exactly the paths the buggy picker saved (with names, mark/arrive.js sorts them).
+    const { p, ctx, errors } = await open('class/c1/work', card, withCard([]));
     t.after(() => ctx.close());
-    // An extra wrapper recreates exactly the paths the buggy picker saved.
     const wrong = papers.map(path => 'Folder/' + path);
     const bad = await pick(p, wrong);
     assert.deepEqual(bad.students.filter(([, files]) => files.length), [['Folder', wrong.slice().sort()]]);
     if (await p.$('[data-repx]')) await p.click('[data-repx]');
-    await p.click('[data-st="2"]');
-    await p.waitForFunction(() => window.__mark.state().cur === 2 && window.__mark.ready);
+    await p.waitForFunction(() => window.__mark.state().cur === 0 && window.__mark.ready);
     const old = await p.evaluate(() => {
-      const b = window.__mark.state().batch, st = b.students[2];
+      const b = window.__mark.state().batch, st = b.students[0];
       st.files[0].marks[0] = [{ t: 'stamp', k: 'sp', x: 420, y: 300, size: 16, color: '#D7263D' }];
       return b.id;
     });
@@ -157,6 +167,8 @@ for (const forget of [false, true]) {
     const saved = (await kept(p, 'work', old)).s.Folder;
     assert.equal(saved.g.comment, 'Test feedback');
     assert.equal(saved.f[wrong.slice().sort()[0]][0].length, 1);
+    await p.goto(srv.url + 'blank');
+    await p.evaluate(names => { const l = JSON.parse(localStorage['gs.lib']); l.classes[0].names = names; localStorage['gs.lib'] = JSON.stringify(l); }, pair);
     await workPage(p, again);
     if (forget) {
       await menu(p, again, 'Forget these papers');

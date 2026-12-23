@@ -5,24 +5,50 @@ const junk = p => /(^|\/)(__MACOSX|\.)/.test(p);
 const houseFile = p => /(^|\/)(Thumbs\.db|ehthumbs\.db|desktop\.ini|~\$[^/]*)$/i.test(p);
 // Names in ZIPs made without the "UTF-8" flag (Mac and Windows often skip it) come out garbled, like "JosÃ©";
 // read them back as UTF-8 when they are.
+const zipUtf = n => { try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(n, c => c.charCodeAt(0))); } catch { return n; } };
+const plainZip = n => !/[\u0080-\u00ff]/.test(n) || /[^\u0000-\u00ff]/.test(n);
+// Windows set to Chinese, Japanese or Korean writes names in that language's own older code instead (Big5 in Taiwan), the
+// computer's own tried first; and older Western ones write é and its like in the DOS letters. A name marked as UTF-8 is right as it
+// is ("García" is also two bytes of Big5), and so is one where the older code would put a single character in the middle of a word.
+const DOS_LETTERS = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑ', CJK = '\\p{Script=Han}\\p{Script=Hangul}\\p{Script=Hiragana}\\p{Script=Katakana}';
+function zipCodes() {
+  let at = ''; try { at = navigator.language + ' ' + Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {}
+  const all = ['big5', 'gbk', 'shift_jis', 'euc-kr'], first = /TW|HK|Hant|Taipei|Hong_Kong|Macau/.test(at) ? 'big5' : /^ja|Tokyo/.test(at) ? 'shift_jis' : /^ko|Seoul/.test(at) ? 'euc-kr' : /^zh|Shanghai|Urumqi/.test(at) ? 'gbk' : 'big5';
+  return [first, ...all.filter(x => x !== first)];
+}
 function zipName(n) {
-  if (!/[\u0080-\u00ff]/.test(n) || /[^\u0000-\u00ff]/.test(n)) return n;
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(n, c => c.charCodeAt(0))); } catch { return n; }
+  if (plainZip(n)) return n;
+  const u = zipUtf(n); if (u !== n) return u;
+  const b = Uint8Array.from(n, c => c.charCodeAt(0)), some = new RegExp('[' + CJK + ']', 'u'), inWord = new RegExp('\\p{Script=Latin}[' + CJK + '](?![' + CJK + '])', 'u');
+  for (const code of zipCodes()) { try { const s = new TextDecoder(code, { fatal: true }).decode(b); if (some.test(s) && !inWord.test(s) && !/[\uE000-\uF8FF]/.test(s)) return s; } catch {} }
+  return n.replace(/[\u0080-\u00a5]/g, c => DOS_LETTERS[c.charCodeAt(0) - 0x80] || c);
+}
+// Which names in a ZIP are marked as UTF-8, in the order the ZIP lists them (fflate reads the mark but doesn't pass it on).
+// Undefined for a very large ZIP that keeps its list another way.
+function zipMarks(d) {
+  const v = new DataView(d.buffer, d.byteOffset, d.byteLength), out = []; let e = d.length - 22; while (e > 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  for (let at = v.getUint32(e + 16, true); at + 46 <= d.length && v.getUint32(at, true) === 0x02014b50; at += 46 + v.getUint16(at + 28, true) + v.getUint16(at + 30, true) + v.getUint16(at + 32, true)) out.push(!!(v.getUint16(at + 8, true) & 2048));
+  return out;
 }
 // Files packed in a way a browser can't unpack (anything but the usual "deflate" or no packing) are skipped and counted.
 let zipSkipped = 0;
+const zipLost = () => zipSkipped;   // read by the new app (next/src/app/mark/open.js)
 function unzipInto(data, prefix, raw, depth) {
-  const un0 = fflate.unzipSync(data, { filter: f => { if (junk(f.name) || f.name.endsWith('/')) return false; if (f.compression !== 0 && f.compression !== 8) { zipSkipped++; return false; } return true; } });
-  const un = {}; for (const [k, v] of Object.entries(un0)) un[zipName(k)] = v;
+  const marks = zipMarks(data), sure = new Set(); let at = 0;
+  const un0 = fflate.unzipSync(data, { filter: f => { if (marks[at++] !== false) sure.add(f.name); if (junk(f.name.replace(/\\/g, '/')) || /[\\/]$/.test(f.name)) return false; if (f.compression !== 0 && f.compression !== 8) { zipSkipped++; return false; } return true; } });
+  // Some Windows tools (and PowerShell) write the folders in a ZIP with \ between them, where every other one writes /.
+  const names = Object.keys(un0), back = names.length > 0 && names.every(k => !k.includes('/')), un = {}, once = {};
+  for (const k of names) { const before = plainZip(k) ? k : zipUtf(k), n = sure.has(k) ? before : zipName(k), q = back ? n.replace(/\\/g, '/') : n; un[q] = un0[k]; if (q !== before) once[q] = before; }
   const inner = Object.keys(un);
   // Drive and ManageBac often wrap everything in one top folder; drop that layer.
   const tops = new Set(inner.map(p => p.split('/')[0]));
   const strip = tops.size === 1 && inner.every(p => p.includes('/')) && (new Set(inner.map(p => p.split('/')[1])).size > 1 || inner.every(p => p.split('/').length > 2) || prefix);
+  const under = p => prefix + (strip && p.includes('/') ? p.split('/').slice(1).join('/') : p);
   for (const p of inner) {
-    const q = prefix + (strip ? p.split('/').slice(1).join('/') : p);
+    const q = under(p);
     // a ZIP inside the ZIP (for example one per student) opens as that student's folder
     if (/\.zip$/i.test(q) && depth < 2) { try { unzipInto(un[p], q.replace(/\.zip$/i, '') + '/', raw, depth + 1); continue; } catch {} }
-    raw.push({ path: q, data: un[p] });
+    raw.push({ path: q, data: un[p], ...(once[p] && { was: under(once[p]) }) });   // was: how this name was read before, for work saved under it
   }
 }
 async function intake(entries, label, assignment, fromKeep) {   // entries: [{ path, file|data }]
@@ -171,7 +197,8 @@ function groupRaw(raw) {
 //   Moodle   Jane Doe_12345_assignsubmission_file_/Essay.pdf, or loose: Jane Doe_12345_assignsubmission_file_Essay.pdf
 // When every file in a download is named one of those ways, and they name more than one student, each student's files are put together under their name. The files keep
 // the paths they came with, so the export hands back the same names. A download already worked on before this was known keeps the
-// students it had: srcRead leaves it alone.
+// students it had: srcRead leaves it alone. One worked on since then keeps the school site's names each time it opens: only work saved
+// under the plain file names counts as from before.
 const SRC_CANVAS = /^([^_\/A-Z\s]*[^_\/A-Z\s\d][^_\/A-Z\s]*)_(?:LATE_|late_)?(\d{3,})_(\d{3,})_[^\/]+$/, SRC_MOODLE = /^([^\/]+?)_(\d+)_assignsubmission_[a-z]+_(?:\/.+|[^\/]*)$/i;
 // Google Classroom names the copy it makes for each student "Jane Doe - Essay template", all in the assignment's one Drive folder. When loose
 // files are named that way, with more than one student and the same titles coming up again and again, each student's files are put together
@@ -188,19 +215,45 @@ const plainStudent = path => { const parts = path.split('/').filter(Boolean); re
 const studentOf = path => srcWho.get(path) || plainStudent(path);
 async function srcRead(raw) {
   srcWho = new Map();
+  // Names from an older ZIP that used to come out garbled: work saved under them then is found, and keeps them.
+  if (raw.some(r => r.was)) {
+    const id = batchIdOf(raw.map(r => ({ ...r, path: r.was || r.path })));
+    if (store.get(id, null) || keptMeta.has(id) || await kget('work', id)) for (const r of raw) if (r.was) { r.now = r.path; r.path = r.was; delete r.was; }   // now: for the new app, which sorts unmarked papers again
+  }
   const list = raw.filter(r => !houseFile(r.path) && !/^Grade sheet - [^/]*\.pdf$/i.test(r.path));
   const rx = list.length >= 2 && [SRC_CANVAS, SRC_MOODLE].find(x => list.every(r => x.test(r.path)));
   const gcl = rx ? null : srcClassroom(list);
   if (!rx && !gcl) return;
-  const id = batchIdOf(raw);   // as it would have opened before: with work saved that way, it stays that way
-  if (store.get(id, null) || keptMeta.has(id) || await kget('work', id)) return;
-  if (gcl) { srcWho = gcl; return; }
-  const ids = new Map();   // two students whose names read the same are told apart by their number
-  for (const r of list) { const m = rx.exec(r.path), n = m[1].trim(); if (!ids.has(n)) ids.set(n, new Set()); ids.get(n).add(m[2]); }
-  if (ids.size < 2) return;   // one name for every file is a naming habit (IMG_2026_1110_…), not a class
-  const who = new Map();
-  for (const r of raw) { const m = rx.exec(r.path); if (m) who.set(r.path, ids.get(m[1].trim()).size > 1 ? m[1].trim() + ' ' + m[2] : m[1].trim()); }
+  const id = batchIdOf(raw), work = newestWork(store.get(id, null), await kget('work', id));   // as it would have opened before
+  let who = gcl;
+  if (rx) {
+    const ids = new Map();   // two students whose names read the same are told apart by their number
+    for (const r of list) { const m = rx.exec(r.path), n = m[1].trim(); if (!ids.has(n)) ids.set(n, new Set()); ids.get(n).add(m[2]); }
+    if (ids.size < 2) return;   // one name for every file is a naming habit (IMG_2026_1110_…), not a class
+    who = new Map();
+    for (const r of raw) { const m = rx.exec(r.path); if (m) who.set(r.path, ids.get(m[1].trim()).size > 1 ? m[1].trim() + ' ' + m[2] : m[1].trim()); }
+  }
+  if (work || keptMeta.has(id)) {
+    // Already here. Under the plain file names only: it stays that way. With one file each the two ways of naming give the same
+    // download, so its work can be under the site's names, or, from before that was so, some under each: srcJoin puts those together.
+    const under = f => list.some(r => srcWorked(work && work.s && work.s[f(r.path)]));
+    if (under(plainStudent) && !under(p => who.get(p))) return;
+    srcWho = who; if (batchIdOf(raw) !== id) srcWho = new Map();
+    return;
+  }
   srcWho = who;
+}
+// Whether one student's saved row has anything a teacher did in it.
+const srcWorked = r => !!r && (gradeHasWork(r.g || {}) || ['f', 'h', 'tr', 'r', 'sk', 'e'].some(k => Object.values(r[k] || {}).some(v => v && (typeof v !== 'object' || (Array.isArray(v) ? v : Object.values(v)).some(x => !Array.isArray(x) || x.length)))));
+// A school site's download worked on under both kinds of name (its names the first day, the plain file names after a refresh): each
+// student's work saved under the plain name goes with the student, unless there is work under both.
+function srcJoin(data) {
+  if (!data || !data.s || !srcWho.size) return data;
+  const to = new Map(); for (const [path, k] of srcWho) { const p = plainStudent(path); if (p !== k && data.s[p] && !srcWorked(data.s[k])) to.set(p, k); }
+  if (!to.size) return data;
+  const s = {}; for (const [k, r] of Object.entries(data.s)) if (!to.has(k)) s[k] = r; for (const [p, k] of to) if (!s[k] || srcWorked(data.s[p])) s[k] = data.s[p];
+  const g = l => l && l.map(x => (x && Array.isArray(x.k) ? { ...x, k: x.k.map(k => to.get(k) || k), ...(x.p && { p: Object.fromEntries(Object.entries(x.p).map(([k, v]) => [to.get(k) || k, v])) }) } : x));
+  return { ...data, s, groups: g(data.groups), groupsOwn: g(data.groupsOwn), ...(data.moved && { moved: Object.fromEntries(Object.entries(data.moved).map(([f, k]) => [f, to.get(k) || k])) }) };
 }
 // A download is known by its file names and sizes, which is how the same one is found again.
 function batchIdOf(raw) {

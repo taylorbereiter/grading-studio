@@ -591,7 +591,7 @@ export default function MarkScreen({ route, classes }) {
     forgotten: () => { toast(t('mark.win_forgot')); history.length > 1 ? history.back() : go('home'); },
   }), [w]);
   const solo = w ? soloOf(w.batch) : null, soloI = solo ? w.batch.students.findIndex(st => st.key === solo.key) : -1;
-  const pick = useCallback(i => { if (!w) return; if (soloOf(w.batch)) return; const n = Math.max(0, Math.min(w.batch.students.length - 1, i)); if (MK) MK.M.commit(); if (n !== state().cur) seam.ready = false; setCur(n); use({ cur: n }); }, [w]);
+  const pick = useCallback(i => { if (!w || state().batch !== w.batch) return; if (soloOf(w.batch)) return; const n = Math.max(0, Math.min(w.batch.students.length - 1, i)); if (MK) MK.M.commit(); if (n !== state().cur) seam.ready = false; setCur(n); use({ cur: n }); }, [w]);
   const pickRef = useRef(pick); pickRef.current = pick;
   // Only this student opens straight on them, after a reload too
   useEffect(() => { if (w && soloI >= 0 && cur !== soloI) { if (MK) MK.M.commit(); seam.ready = false; setCur(soloI); use({ cur: soloI }); } }, [w, soloI]);
@@ -616,14 +616,14 @@ export default function MarkScreen({ route, classes }) {
   const [FU, setFU] = useState(null), [ver, setVer] = useState(0), [carried, setCarried] = useState(false), [light, setLight] = useState(false), [rescans, setRescans] = useState(false);
   const [viewOpen, setViewOpen] = useState(false);
   useEffect(() => setCarried(!!(w && w.carried)), [w]);
-  useEffect(() => { if (!w || !MK) return; let live = true;
-    PARTS.fileui().then(m => { if (!live) return; m.wire(MK.M, i => { if (i >= 0) pickRef.current(i); setVer(v => v + 1); }, spCtl); setFU(m); m.takeSplit(); m.pdfAuto(); m.impAutoNow();
+  useEffect(() => { if (!w || !MK) return; let live = true, un = null;
+    PARTS.fileui().then(m => { if (!live) return; un = m.unwire; m.wire(MK.M, i => { if (i >= 0) pickRef.current(i); setVer(v => v + 1); }, spCtl); setFU(m); m.takeSplit(); m.pdfAuto(); m.impAutoNow();
       PARTS.typed().then(x => { x.useKeep(MK.M.keepSetup); TN = x; if (live) tick(n => n + 1); }, e => console.error(e));
       // the papers are read in the background as they open, as the current app reads them (src/app/open.js scanAll): a grade written on
       // a paper, notes made in other apps, and marks from other apps that could be hers
       // (a download opened again partway through, another window's work coming in, leaves the first read without its papers: not an error)
       PARTS.outEngine().then(E => { E.withMarking(MK.M); OE = E.X; return E.readPapers(); }).then(() => { seam.read = true; if (live) { m.impAutoNow().catch(e => console.error(e)); tick(n => n + 1); } }, e => { if (live) console.error(e); }); }, e => console.error(e));
-    return () => { live = false; }; }, [w, !!MK]);
+    return () => { live = false; if (un) un(); }; }, [w, !!MK]);
   // What opened: a line after the papers open when there's something new to say, and the whole report from the student list.
   const [rep, setRep] = useState(null), [repList, setRepList] = useState(false);
   const [su, setSu] = useState(null);

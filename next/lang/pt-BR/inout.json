@@ -88,6 +88,7 @@
  "inout.heic_reading": "Lendo uma foto do iPhone…",
  "inout.nf_say": "Adicione o trabalho aqui, ou solte o arquivo na página ou no nome. Dá para dar nota mesmo sem ele.",
  "inout.nf_add": "Adicionar o arquivo…",
+ "inout.ad_class": "Uma pasta ou um ZIP da turma toda…",
  "inout.tr_add": "Adicionar o trabalho da recuperação…",
  "inout.rp_t": "Substituir {name}",
  "inout.rp_comp": "Deste computador…",

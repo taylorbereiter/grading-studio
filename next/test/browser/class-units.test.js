@@ -404,6 +404,8 @@ test('Match files (D-002 D-005 D-028 B-009): a whole folder through the Mac app 
   const tags = await p.$$eval('[data-mrrow]', rs => rs.map(r => [r.querySelector('.bf-path').textContent, r.lastElementChild.textContent]));
   assert.deepEqual(tags, [['Speeches/Aria Testwell/speech.pdf', 'Matched by name'], ['Speeches/Bram Sample/speech.pdf', 'Matched by name']], 'folder names kept, so the names match');
   await p.click('[data-mrgo]');
+  // with no assignment to go on, it asks which one they are for: none yet
+  await p.waitForSelector('[data-arcard]', { timeout: 30000 }); await p.select('[data-arcard]', ''); await p.click('[data-argo]');
   await p.waitForFunction(() => /^#\/mark\//.test(location.hash) && window.__mark && window.__mark.ready, { timeout: 60000 });
   const got = await p.evaluate(() => { const b = window.__mark.state().batch; return { name: b.name, cls: b.classId, have: b.students.filter(s => s.files.length).map(s => s.key).sort() }; });
   assert.equal(got.name, 'Your download'); assert.equal(got.cls, 'c1'); assert.deepEqual(got.have, ['Aria Testwell', 'Bram Sample']);

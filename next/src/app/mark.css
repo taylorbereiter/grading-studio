@@ -892,6 +892,7 @@ dialog.dlg:has(.mk-bx){width:min(980px,calc(100vw - 32px))}
 dialog.dlg:has(.mk-bf){width:min(860px,calc(100vw - 32px))}
 .mk-bf{display:grid;gap:10px}
 .mk-bf p{margin:0}
+.mk-bf .ar-warn{margin:0;padding:10px 12px;border-radius:var(--r1);background:var(--warn-soft);color:var(--warn)}
 .mk-bf .bf-t{width:100%;border-collapse:collapse;font-size:var(--t2)}
 .mk-bf .bf-t th{text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
 .mk-bf .bf-t td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}

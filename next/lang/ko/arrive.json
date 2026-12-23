@@ -1,0 +1,66 @@
+{
+ "arrive.t_check": "누구의 제출물인지 확인",
+ "arrive.t_set": "어떤 과제인가요?",
+ "arrive.matched": {
+  "one": "{cls} 학생 {n}명을 이름으로 연결했어요.",
+  "other": "{cls} 학생 {n}명을 이름으로 연결했어요."
+ },
+ "arrive.sets": "이 폴더에는 여러 과제가 들어 있어요. 가져올 것:",
+ "arrive.sets_for": "이 폴더에는 여러 과제가 들어 있어요. {name}에 해당하는 것:",
+ "arrive.set_opt": {
+  "one": "{name} (학생 {n}명)",
+  "other": "{name} (학생 {n}명)"
+ },
+ "arrive.set_all": "모두 함께",
+ "arrive.card": "해당 과제",
+ "arrive.card_none": "아직 과제 없음",
+ "arrive.ask": {
+  "one": "이 {n}개를 확인해 주세요. 누구의 것인가요?",
+  "other": "이 {n}개를 확인해 주세요. 누구의 것인가요?"
+ },
+ "arrive.from": "들어온 것",
+ "arrive.to": "받는 학생",
+ "arrive.to_for": "{name}의 주인",
+ "arrive.files": {
+  "one": "파일 {n}개",
+  "other": "파일 {n}개"
+ },
+ "arrive.leave": "가져오지 않기",
+ "arrive.new": "새 학생: {name}",
+ "arrive.likely": "아마도",
+ "arrive.two": "{names}일 수 있음",
+ "arrive.not_on": "명단에 없음",
+ "arrive.see_all": {
+  "one": "이름으로 연결된 {n}개 보기",
+  "other": "이름으로 연결된 {n}개 보기"
+ },
+ "arrive.none_from": "아직 없음: {names}",
+ "arrive.go": {
+  "one": "파일 {n}개 가져오기",
+  "other": "파일 {n}개 가져오기"
+ },
+ "arrive.done": {
+  "one": "학생 {n}명의 제출물을 각자의 이름으로 가져왔어요.",
+  "other": "학생 {n}명의 제출물을 각자의 이름으로 가져왔어요."
+ },
+ "arrive.zip_bad": "이 ZIP을 열지 못했어요. 손상되었거나 비밀번호가 걸려 있을 수 있어요. 컴퓨터에서 압축을 푼 다음 폴더를 가져오세요.",
+ "arrive.zip_packed": "이 ZIP은 브라우저가 열 수 없는 방식으로 압축되어 있어요. 컴퓨터에서 압축을 푼 다음 폴더를 가져오세요.",
+ "arrive.lost": {
+  "one": "ZIP 안의 파일 {n}개를 여기서 풀지 못했어요. 컴퓨터에서 압축을 푼 다음 폴더를 가져오세요.",
+  "other": "ZIP 안의 파일 {n}개를 여기서 풀지 못했어요. 컴퓨터에서 압축을 푼 다음 폴더를 가져오세요."
+ },
+ "arrive.other_cls": "{cls}이 아니라 {other}의 제출물 같아요. 다른 반 것이라면 취소하고 그 반에서 가져오세요.",
+ "arrive.t_more": "{name}에 이미 제출물이 있어요",
+ "arrive.more_have": {
+  "one": "학생 {n}명",
+  "other": "학생 {n}명"
+ },
+ "arrive.more_n": {
+  "one": "학생 {n}명의 제출물이에요. {name}에는 {have}의 제출물이 있어요.",
+  "other": "학생 {n}명의 제출물이에요. {name}에는 {have}의 제출물이 있어요."
+ },
+ "arrive.more_what": "추가하면 모두의 제출물, 표시, 점수가 그대로 남아요.",
+ "arrive.more_else": "이것만 사용할 수도 있어요. 지금 있는 제출물은 표시와 함께 홈에 남아요.",
+ "arrive.more_add": "추가하기",
+ "arrive.more_over": "이것만 사용"
+}

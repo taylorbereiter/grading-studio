@@ -88,6 +88,7 @@
  "inout.heic_reading": "Reading an iPhone photo…",
  "inout.nf_say": "Add their paper here, or drop the file on the page or on their name. You can still give a score without one.",
  "inout.nf_add": "Add their file…",
+ "inout.ad_class": "A folder or ZIP for the whole class…",
  "inout.tr_add": "Add the retake paper…",
  "inout.rp_t": "Replace {name}",
  "inout.rp_comp": "From this computer…",

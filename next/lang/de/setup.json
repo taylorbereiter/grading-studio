@@ -1302,5 +1302,14 @@
  "setup.w_dfolder": "Einen Ordner aus Google Drive…",
  "setup.w_dfolder_sub": "Ordner darin werden nicht gelesen. Eine ZIP-Datei des Ordners bringt alles auf einmal.",
  "setup.w_dfolder_pick": "Wählen Sie den Ordner, oder öffnen Sie ihn und markieren Sie die Arbeiten darin",
- "setup.w_dscan": "Einen Scan aus Google Drive…"
+ "setup.w_dscan": "Einen Scan aus Google Drive…",
+ "setup.bf_out": {
+  "one": "1 Datei ist noch niemandem zugeordnet und wird nicht hinzugefügt.",
+  "other": "{n} Dateien sind noch niemandem zugeordnet und werden nicht hinzugefügt."
+ },
+ "setup.bf_left": {
+  "one": "1 Datei wurde nicht hinzugefügt: {names}",
+  "other": "{n} Dateien wurden nicht hinzugefügt: {names}"
+ },
+ "setup.w_late_add": "Verspätete Arbeiten hinzufügen…"
 }

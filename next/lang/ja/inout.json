@@ -88,6 +88,7 @@
  "inout.heic_reading": "iPhone の写真を読み込んでいます…",
  "inout.nf_say": "ここで提出物を追加するか、ファイルをページか名前にドロップします。提出物がなくても採点できます。",
  "inout.nf_add": "ファイルを追加…",
+ "inout.ad_class": "クラス全員分のフォルダや ZIP…",
  "inout.tr_add": "再提出の答案を追加…",
  "inout.rp_t": "{name} を置き換え",
  "inout.rp_comp": "このコンピューターから…",

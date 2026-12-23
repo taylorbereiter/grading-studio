@@ -20,7 +20,7 @@ const busyElse = () => !!document.querySelector('dialog[open], [data-welcome]');
 const picked = l => oneFolder([...l].map(f => ({ path: f.webkitRelativePath || f.name, file: f })));
 const readLib = () => import('../../students/counts.js').then(m => m.readLibrary());
 // Files only, and each a lesson file, a .json or a ZIP that is a lesson pack: the Planner's, not student work.
-async function lessonDrop(entries, list) {
+export async function lessonDrop(entries, list) {
   if (!list.length || entries.some(en => en.isDirectory) || !list.every(f => /\.(zip|gslesson|json)$/i.test(f.name))) return false;
   if (list.every(f => /\.(gslesson|json)$/i.test(f.name))) return true;
   const P = await PARTS.packs();

@@ -64,6 +64,8 @@ test('extra credit on one paper goes on top of the score, read on the scale firs
 });
 
 const NAMES = ['Aria Testwell', 'Bram Sample', 'Cleo Fixture', 'Dov Madeup'];
+// The term is still going on whatever day this runs: what is added today counts in it.
+const SOON = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
 function seed(book = {}) {
   const lib = {
     classes: [{ id: 'c1', name: 'Grade 9 English', names: NAMES, units: [{ id: 'u1', name: 'Unit 1', items: [
@@ -71,7 +73,7 @@ function seed(book = {}) {
       { id: 'i2', name: 'Reading check', classId: 'c1', type: 'ic', due: '2026-10-02', typed: { max: null, s: { 'Aria Testwell': { v: 80 }, 'Bram Sample': { v: 70 }, 'Cleo Fixture': { v: 100 }, 'Dov Madeup': { v: 60 } } } },
     ] }] }],
     loose: { id: '', units: [] }, seed2627: true,
-    book: { terms: [{ id: 't1', name: 'Term 1', start: '2026-08-10', end: '2026-12-20' }], ...book },
+    book: { terms: [{ id: 't1', name: 'Term 1', start: '2026-08-10', end: SOON }], ...book },
   };
   return { ls: { 'gs.lib': JSON.stringify(lib) } };
 }

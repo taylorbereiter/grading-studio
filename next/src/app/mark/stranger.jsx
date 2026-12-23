@@ -12,20 +12,31 @@ import { nameFit, nameNear } from '../../engines/ginsight.js';
 import { engine as B, change, classIn } from '../../students/book.js';
 import { library } from '../../students/index.js';
 import * as C from './change.js';
+import { whoIs, person } from './arrive.js';
 import { t } from '../../i18n/t.js';
 import './lines.js';
 import './top-lines.js';
+import './setup-lines.js';
 import '../class/lines.js';
 
 export function StrangerSheet({ st, onClose }) {
   const c = batchClass(), folder = st.key, matched = c && c.names.length ? rosterMatch(c.names) : new Map();
-  const free = c ? c.names.filter(n => !matched.has(n)) : [], fit = n => nameFit(n, folder) * 2 + nameNear(n, folder);
-  const near = [...free].sort((a, b) => fit(b) - fit(a)), guess = near.find(n => nameFit(n, folder) || nameNear(n, folder)), rest = c ? c.names.filter(n => !free.includes(n)) : [];
-  const [to, setTo] = useState(guess || near[0] || rest[0] || ''), [busy, setBusy] = useState(false);
+  // a name with no paper of its own is still free, though the list has a row waiting for it
+  const has = n => { const m = matched.get(n); return !!m && m !== st && m.files.some(f => !f.virtual); };
+  const free = c ? c.names.filter(n => !has(n)) : [], fit = n => nameFit(n, folder) * 2 + nameNear(n, folder);
+  // the name most like it, or the only one with a word of it ("Liz Placeholder" for Elizabeth Placeholder)
+  const word = whoIs(folder, free.map(n => person(n, c.info && c.info[n]))).i, near = [...free].sort((a, b) => fit(b) - fit(a)), guess = near.find(n => nameFit(n, folder) || nameNear(n, folder)) || free[word], rest = c ? c.names.filter(n => !free.includes(n)) : [];
+  const [to, setTo] = useState(guess || ''), [busy, setBusy] = useState(false);
   const link = async () => {
     const n = to; if (!n || !c) return;
     setBusy(true);
     try {
+      // that student has a paper already: these files go with it. The folder's name would only push one of the two off the roster.
+      if (has(n)) {
+        const to = matched.get(n);
+        for (const f of st.files.filter(f => !f.virtual)) await C.moveFile(st, f.path, to, () => true);
+        C.reopen(Math.max(0, state().batch.students.indexOf(to))); toast(t('top.st_linked', { folder, name: n })); return onClose();
+      }
       await change(t('class.sp_u_add', { name: n }), l => { const k = classIn(l, c.id); if (k && k.names.includes(n)) B.setInfo(k, n, { other: [...new Set([...((B.infoOf(k, n) || {}).other || []), folder])] }); }, true);
       // the marking's own copy of the class takes the new spelling, and the download sorts by the roster again
       const l = library.json(null), lc = l && (l.classes || []).find(k => String(k.id) === String(c.id));
@@ -43,6 +54,7 @@ export function StrangerSheet({ st, onClose }) {
       {guess && <p data-stguess><span data-raw>{t('top.st_looks', { name: guess })}</span></p>}
       <p class="row gap"><label class="row gap"><span>{t('top.st_is')}</span>
         <select class="input" value={to} onChange={e => setTo(e.currentTarget.value)} data-raw data-stpick>
+          {!guess && <option value="">{t('setup.bf_choose')}</option>}
           {near.map(n => <option value={n}>{n}</option>)}
           {rest.length > 0 && <optgroup label={t('top.st_matched')}>{rest.map(n => <option value={n}>{n}</option>)}</optgroup>}
         </select></label>

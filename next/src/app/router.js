@@ -123,6 +123,8 @@ export const PARTS = {
   homeg: () => import('./home/google.jsx'),
   homedrop: () => import('./home/drop.jsx'),
   homebring: () => import('./home/bring.jsx'),
+  // papers dropped on a class page or To do
+  pagedrop: () => import('./home/page-drop.jsx'),
   folderfix: () => import('./home/folderfix.jsx'),
   // a class's People and Grades tabs (app/class/), each with the gradebook's engine
   people: () => import('./class/people.jsx'),
@@ -149,6 +151,8 @@ export const PARTS = {
   linked: () => import('./class/linked.jsx'),
   watch: () => import('./class/watch.jsx'),
   bring: () => import('./mark/open.js'),
+  // which student each paper belongs to, asked only about the ones no name settles (mark/arrive.js)
+  arrive: () => import('./mark/arrive-box.jsx'),
   word: () => import('./mark/word.js'),
   report: () => import('./mark/report.jsx'),
   files: () => import('./mark/files.jsx'),

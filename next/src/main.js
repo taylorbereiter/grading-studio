@@ -12,6 +12,7 @@ import { startUpdates } from './app/update.js';
 import { startWhole } from './whole/index.js';
 import { t, setMode } from './i18n/t.js';
 import { loadLanguage } from './app/language.js';
+import { entriesOf } from './app/dropped.js';
 
 // Only a broken component tree needs a replacement. Errors in events or
 // asynchronous work must leave the teacher's screen and drafts alone.
@@ -53,7 +54,11 @@ loadLanguage().then(() => {
     // A lesson file, a .lesson.json or a lesson pack dropped where no box took it (src/planner/lessons.js): it opens or comes in.
     const lf = e => [...((e.dataTransfer && e.dataTransfer.files) || [])].filter(f => /\.(zip|gslesson|json)$/i.test(f.name));
     window.addEventListener('dragover', e => { if (!e.defaultPrevented && e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
-    window.addEventListener('drop', e => { const fs = lf(e); if (e.defaultPrevented || !e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); if (fs.length) PARTS.packs().then(m => m.dropped(fs), err => console.error(err)); });
+    window.addEventListener('drop', e => { const fs = lf(e); if (e.defaultPrevented || !e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return; e.preventDefault();
+      // student work, on a class page or To do (home/page-drop.jsx tells the two kinds of ZIP apart)
+      const at = /^#\/(class|todo)\b(?:\/([^/?]+))?/.exec(location.hash);
+      if (at && !document.querySelector('dialog[open]')) { const en = entriesOf(e.dataTransfer), l = [...e.dataTransfer.files], id = at[1] === 'class' && at[2] !== '-' ? decodeURIComponent(at[2] || '') : ''; return void PARTS.pagedrop().then(m => m.dropped(en, l, id), err => console.error(err)); }
+      if (fs.length) PARTS.packs().then(m => m.dropped(fs), err => console.error(err)); });
   }
   else {
     render(h('main', { class: 'wrap', role: 'status' }, h('h1', null, t('sample.making')), h('p', null, t('sample.making_text'))), root);

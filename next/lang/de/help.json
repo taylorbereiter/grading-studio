@@ -9,7 +9,7 @@
  "help.sec_private": "Datenschutz",
  "help.open_work_q": "Wie öffne ich einen Stapel Arbeiten?",
  "help.open_work_a1": "Laden Sie die Abgaben der Klasse aus dem System Ihrer Schule als ZIP herunter, öffnen Sie dann die Aufgabe im Kursverlauf der Klasse und klicken Sie auf **Arbeiten übernehmen**, oder ziehen Sie die ZIP-Datei darauf. Ein Ordner, einzelne PDFs, Word-Dateien und Fotos funktionieren genauso.",
- "help.open_work_a2": "**Arbeiten übernehmen** öffnet auch einen Ordner, einen Scan der ganzen Klasse oder Dateien, die einer Liste zugeordnet werden.",
+ "help.open_work_a2": "**Arbeiten übernehmen** öffnet auch einen Ordner, einen Scan der ganzen Klasse oder Dateien, die einer Liste zugeordnet werden. Egal wie der Ordner aufgebaut ist: Jede Arbeit geht nach dem Namen an die richtige Person, und Sie werden nach allen gefragt, die sich nicht zuordnen lassen. Für eine verspätete wählen Sie im Menü der Aufgabe **Verspätete Arbeiten hinzufügen…**.",
  "help.open_work_a3": "Die Arbeiten werden in diesem Browser gespeichert, sodass der Stapel beim nächsten Öffnen der App auf Start und in Aufgaben wartet.",
  "help.open_work_w": "anfangen importieren hochladen zip download abgaben ablegen ordner",
  "help.open_work_go": "Zu Start",

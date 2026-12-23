@@ -1309,5 +1309,14 @@
  "setup.w_dfolder": "Google Drive 中的資料夾…",
  "setup.w_dfolder_sub": "不會讀取其中的子資料夾。資料夾的 ZIP 可一次帶入全部。",
  "setup.w_dfolder_pick": "選擇資料夾，或打開它並選取其中的作業",
- "setup.w_dscan": "Google Drive 中的掃描檔…"
+ "setup.w_dscan": "Google Drive 中的掃描檔…",
+ "setup.bf_out": {
+  "one": "還有 {n} 個檔案沒有選學生，不會加入。",
+  "other": "還有 {n} 個檔案沒有選學生，不會加入。"
+ },
+ "setup.bf_left": {
+  "one": "{n} 個檔案沒有加入：{names}",
+  "other": "{n} 個檔案沒有加入：{names}"
+ },
+ "setup.w_late_add": "加入遲交的作業…"
 }

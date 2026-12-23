@@ -1309,5 +1309,14 @@
  "setup.w_dfolder": "Google Drive のフォルダ…",
  "setup.w_dfolder_sub": "中のフォルダは読み込まれません。フォルダの ZIP なら一度にすべて取り込めます。",
  "setup.w_dfolder_pick": "フォルダを選ぶか、開いて中の提出物を選択します",
- "setup.w_dscan": "Google Drive のスキャン…"
+ "setup.w_dscan": "Google Drive のスキャン…",
+ "setup.bf_out": {
+  "one": "{n}件のファイルは生徒が決まっていないため、追加されません。",
+  "other": "{n}件のファイルは生徒が決まっていないため、追加されません。"
+ },
+ "setup.bf_left": {
+  "one": "{n}件のファイルは追加されませんでした: {names}",
+  "other": "{n}件のファイルは追加されませんでした: {names}"
+ },
+ "setup.w_late_add": "遅れて出た提出物を追加…"
 }

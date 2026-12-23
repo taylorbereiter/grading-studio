@@ -1,0 +1,66 @@
+{
+ "arrive.t_check": "だれの提出物か確認",
+ "arrive.t_set": "どの課題ですか？",
+ "arrive.matched": {
+  "one": "{cls} の {n} 人を名前で一致させました。",
+  "other": "{cls} の {n} 人を名前で一致させました。"
+ },
+ "arrive.sets": "このフォルダには複数の課題が入っています。取り込むもの：",
+ "arrive.sets_for": "このフォルダには複数の課題が入っています。{name} のもの：",
+ "arrive.set_opt": {
+  "one": "{name}（{n} 人）",
+  "other": "{name}（{n} 人）"
+ },
+ "arrive.set_all": "すべてまとめて",
+ "arrive.card": "対象の課題",
+ "arrive.card_none": "まだ課題を選ばない",
+ "arrive.ask": {
+  "one": "次の {n} 件を確認してください。だれのものですか？",
+  "other": "次の {n} 件を確認してください。だれのものですか？"
+ },
+ "arrive.from": "届いたもの",
+ "arrive.to": "提出先",
+ "arrive.to_for": "{name} はだれのものか",
+ "arrive.files": {
+  "one": "{n} 個のファイル",
+  "other": "{n} 個のファイル"
+ },
+ "arrive.leave": "取り込まない",
+ "arrive.new": "新しい生徒：{name}",
+ "arrive.likely": "おそらく",
+ "arrive.two": "{names} の可能性",
+ "arrive.not_on": "名簿にありません",
+ "arrive.see_all": {
+  "one": "名前で一致した {n} 件を見る",
+  "other": "名前で一致した {n} 件を見る"
+ },
+ "arrive.none_from": "届いていない人：{names}",
+ "arrive.go": {
+  "one": "{n} 個のファイルを取り込む",
+  "other": "{n} 個のファイルを取り込む"
+ },
+ "arrive.done": {
+  "one": "{n} 人の提出物を、それぞれの名前で取り込みました。",
+  "other": "{n} 人の提出物を、それぞれの名前で取り込みました。"
+ },
+ "arrive.zip_bad": "この ZIP は開けませんでした。壊れているか、パスワードが付いている可能性があります。パソコンで展開してから、フォルダを取り込んでください。",
+ "arrive.zip_packed": "この ZIP はブラウザでは開けない形式で圧縮されています。パソコンで展開してから、フォルダを取り込んでください。",
+ "arrive.lost": {
+  "one": "ZIP の中の {n} 個のファイルをここで展開できませんでした。パソコンで展開してから、フォルダを取り込んでください。",
+  "other": "ZIP の中の {n} 個のファイルをここで展開できませんでした。パソコンで展開してから、フォルダを取り込んでください。"
+ },
+ "arrive.other_cls": "{cls}ではなく{other}の提出物のようです。クラスが違う場合は、キャンセルしてそちらで取り込んでください。",
+ "arrive.t_more": "{name}にはすでに提出物があります",
+ "arrive.more_have": {
+  "one": "{n}人分",
+  "other": "{n}人分"
+ },
+ "arrive.more_n": {
+  "one": "これは{n}人分です。{name}には{have}の提出物があります。",
+  "other": "これは{n}人分です。{name}には{have}の提出物があります。"
+ },
+ "arrive.more_what": "追加すれば、全員の提出物、書き込み、点数はそのまま残ります。",
+ "arrive.more_else": "これだけを使うこともできます。今ある提出物は、書き込みと一緒にホームに残ります。",
+ "arrive.more_add": "追加する",
+ "arrive.more_over": "これだけを使う"
+}

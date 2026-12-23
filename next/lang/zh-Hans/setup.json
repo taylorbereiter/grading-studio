@@ -1309,5 +1309,14 @@
  "setup.w_dfolder": "Google Drive 中的文件夹…",
  "setup.w_dfolder_sub": "不会读取其中的子文件夹。文件夹的 ZIP 可一次带入全部。",
  "setup.w_dfolder_pick": "选择文件夹，或打开它并选中其中的作业",
- "setup.w_dscan": "Google Drive 中的扫描件…"
+ "setup.w_dscan": "Google Drive 中的扫描件…",
+ "setup.bf_out": {
+  "one": "还有 {n} 个文件没有选学生，不会添加。",
+  "other": "还有 {n} 个文件没有选学生，不会添加。"
+ },
+ "setup.bf_left": {
+  "one": "{n} 个文件没有添加：{names}",
+  "other": "{n} 个文件没有添加：{names}"
+ },
+ "setup.w_late_add": "添加迟交的作业…"
 }

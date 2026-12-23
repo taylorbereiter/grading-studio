@@ -1309,5 +1309,14 @@
  "setup.w_dfolder": "A folder from Google Drive…",
  "setup.w_dfolder_sub": "Folders inside it aren’t read. A ZIP of the folder brings everything at once.",
  "setup.w_dfolder_pick": "Pick the folder, or open it and select its papers",
- "setup.w_dscan": "A scan from Google Drive…"
+ "setup.w_dscan": "A scan from Google Drive…",
+ "setup.bf_out": {
+  "one": "1 file still has no student, so it won’t be added.",
+  "other": "{n} files still have no student, so they won’t be added."
+ },
+ "setup.bf_left": {
+  "one": "1 file wasn’t added: {names}",
+  "other": "{n} files weren’t added: {names}"
+ },
+ "setup.w_late_add": "Add late papers…"
 }

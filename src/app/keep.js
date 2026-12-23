@@ -65,7 +65,7 @@ function layoutKept(st) {
   return L || st.layout;
 }
 function restore() {
-  const data = newestWork(store.get(batch.id, null), batch.keptWork);
+  const data = srcJoin(newestWork(store.get(batch.id, null), batch.keptWork));
   if (!data) return;
   if (data.carry) batch.carry = data.carry;
   if (data.setup && data.setup.spot) setup.spot = data.setup.spot;

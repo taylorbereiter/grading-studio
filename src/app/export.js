@@ -93,7 +93,12 @@ function nameOut(items) {
     for (const o of items) { let p = o.path, k = 2; while (used.has(p.toLowerCase())) p = o.path.replace(/(\.[^./]+)?$/, ' (' + k++ + ')$1'); used.add(p.toLowerCase()); o.path = p; }
     return items;
   }
-  if (!xNames() || !items.length) return items;
+  if (!xNames()) {
+    // Canvas and Moodle put uploads back by the names they gave, loose as they gave them; bringing them in put each under its student
+    for (const o of items) { const p = o.path.split('/'); if (p.length === 2 && (SRC_CANVAS.test(p[1]) || SRC_MOODLE.test(p[1]))) o.path = p[1]; }
+    return items;
+  }
+  if (!items.length) return items;
   const rn = rosterNames(), by = new Map(), ext = p => (p.match(/\.[^./]+$/) || [''])[0];
   for (const o of items) { if (!by.has(o.st)) by.set(o.st, []); by.get(o.st).push(o); }
   for (const [st, list] of by) {

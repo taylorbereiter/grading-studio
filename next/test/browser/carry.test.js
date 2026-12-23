@@ -186,6 +186,8 @@ test('Take my work with me waits for the missing-papers check before opening so 
   await p.evaluateOnNewDocument(() => {
     window.__delayKeepOpen = false;
     window.__takeMount = null;
+    // where it is laid out: the box slides a few pixels as it opens, and that is not the button moving in it
+    window.__topOf = el => { let y = 0; for (let e = el; e; e = e.offsetParent) y += e.offsetTop; return y; };
     const origOpen = IDBFactory.prototype.open;
     IDBFactory.prototype.open = function(name, ...rest) {
       const req = origOpen.call(this, name, ...rest);
@@ -208,7 +210,7 @@ test('Take my work with me waits for the missing-papers check before opening so 
       if (ok && !window.__takeMount) {
         window.__takeMount = {
           lackPresent: !!document.querySelector('[data-svlack]'),
-          okTop: Math.round(ok.getBoundingClientRect().top),
+          okTop: window.__topOf(ok),
         };
       }
     });
@@ -221,7 +223,7 @@ test('Take my work with me waits for the missing-papers check before opening so 
   await p.waitForSelector('[data-svlack]');
   const got = await p.evaluate(() => ({
     mount: window.__takeMount,
-    okTopAfter: Math.round(document.querySelector('dialog[open] [data-ok]').getBoundingClientRect().top),
+    okTopAfter: window.__topOf(document.querySelector('dialog[open] [data-ok]')),
   }));
   assert.equal(got.mount && got.mount.lackPresent, true, 'missing-papers warning must be present when the dialog first opens');
   assert.equal(got.okTopAfter, got.mount.okTop, 'Take dialog OK button must not shift vertically after opening');

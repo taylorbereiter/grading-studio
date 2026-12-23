@@ -53,7 +53,7 @@ test('papers brought in from the class page open for marking, and the current ap
   await p.waitForSelector('[data-bring-for="i9"]', { timeout: 60000 });
   await p.click('[data-bring-for="i9"]');
   await p.waitForSelector('.pop [role="menuitem"]');
-  const [chooser] = await Promise.all([p.waitForFileChooser(), p.click('.pop [role="menuitem"]')]);
+  const [chooser] = await Promise.all([p.waitForFileChooser(), p.evaluate(() => [...document.querySelectorAll('.pop [role="menuitem"]')].find(e => /files or a ZIP/i.test(e.textContent)).click())]);
   await chooser.accept([zip]);
   await p.waitForFunction(() => /^#\/mark\//.test(location.hash) && window.__mark && window.__mark.ready, { timeout: 60000 });
   const now = await p.evaluate(shape => { const b = window.__mark.state().batch; return { id: b.id, shape: eval(shape)(b) }; }, shape);
@@ -90,7 +90,7 @@ test('a newer copy of the same papers brought in brings the work over, flags wha
     await p.waitForSelector(sel, { timeout: 60000 });
     await p.click(sel);
     await p.waitForSelector('.pop [role="menuitem"]');
-    const [chooser] = await Promise.all([p.waitForFileChooser(), p.click('.pop [role="menuitem"]')]);
+    const [chooser] = await Promise.all([p.waitForFileChooser(), p.evaluate(() => [...document.querySelectorAll('.pop [role="menuitem"]')].find(e => /files or a ZIP/i.test(e.textContent)).click())]);
     await chooser.accept([zip]);
     await p.waitForFunction(was => { const b = /^#\/mark\//.test(location.hash) && window.__mark && window.__mark.ready && window.__mark.state().batch; return b && b.id !== was; }, { timeout: 60000 }, sel === '[data-bring-for="i9"]' ? null : p.idA);
     return p.evaluate(() => window.__mark.state().batch.id);

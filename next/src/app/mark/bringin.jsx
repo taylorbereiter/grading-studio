@@ -9,12 +9,14 @@ import { h, Fragment } from 'preact';
 import { useState } from 'preact/hooks';
 import { Button, Dialog, TextInput, toast } from '../../ui/index.js';
 import { state, use } from '../../engines/gcore.js';
-import { shownName, anonOn, anonOrder } from '../../engines/gdraw.js';
+import { shownName, anonOn, anonOrder, rosterMatch } from '../../engines/gdraw.js';
 import * as E from '../../engines/gopen.js';
 import { freshRows, guessNewName } from '../../engines/gfiles.js';
 import { sortGuess, guessAmong, nameWords, troubleOf } from '../../engines/greport.js';
 import { t } from '../../i18n/t.js';
 import { canUploadFolder } from '../dropped.js';
+import { plan, likelyClass } from './arrive.js';
+import { zipTrouble } from './arrive-ask.jsx';
 import * as C from './change.js';
 import './lines.js';
 import './setup-lines.js';
@@ -27,11 +29,12 @@ export async function expand(files) {
   const out = [];
   for (const f of files) {
     const path = f.webkitRelativePath || f.name;
-    if (E.junk(path)) continue;
+    if (E.junk(path) || E.houseFile(path)) continue;
     if (/\.zip$/i.test(f.name)) {
-      const raw = [];
-      try { E.unzipInto(new Uint8Array(await f.arrayBuffer()), '', raw, 0); } catch { continue; }
-      for (const r of raw) if (r.data && !E.junk(r.path)) out.push({ path: f.name.replace(/\.zip$/i, '') + '/' + r.path, file: new File([r.data], r.path.split('/').pop()) });
+      const raw = [], lost = E.zipLost();
+      try { E.unzipInto(new Uint8Array(await f.arrayBuffer()), '', raw, 0); } catch (e) { console.warn(e); zipTrouble({ zip: 'bad' }); continue; }
+      if (E.zipLost() > lost) zipTrouble({ zip: 'packed' });
+      for (const r of raw) if (r.data && !E.junk(r.path) && !E.houseFile(r.path)) out.push({ path: f.name.replace(/\.zip$/i, '') + '/' + r.path, file: new File([r.data], r.path.split('/').pop()) });
       continue;
     }
     out.push({ path, file: f });
@@ -61,16 +64,17 @@ export function pickMany(folder) {
 }
 // Files or folder? (src/app/bringin.js askFilesOrFolder, D-001, D-002): what the files are for, then the two ways to pick them.
 // kind 'bring': Bring in files on the marking screen; 'match': files to match to a roster.
+// noScan: before the papers are open (Add late papers…), where there is nothing to split a scan into yet.
 // Bring in files also has A scan to split… (src/app/wiring.js data-scanin, A-103): the scan's pages go onto names and are added here.
-export function FilesOrFolder({ kind, onPick, onClose }) {
+export function FilesOrFolder({ kind, noScan, onPick, onClose }) {
   const [sp, setSp] = useState(null);
   const pick = folder => { onClose(); pickMany(folder).then(list => (list.length ? onPick(list) : toast(t('setup.bf_nothing')))); };
   const scan = () => { const i = document.createElement('input'); i.type = 'file'; i.onchange = () => { const f = i.files[0]; if (f) PARTS.split().then(S => setSp({ S, f }), e => console.error(e)); }; i.click(); };
   if (sp) return <sp.S.Split file={sp.f} into lib={state().lib} onClose={onClose} />;
   return <Dialog open title={t(kind === 'match' ? 'inout.mr_title' : 'inout.bf_title')} onClose={onClose}
-    actions={<>{kind === 'bring' && <Button variant="quiet" onClick={scan} data-scanin>{t('setup.s_into')}</Button>}<Button onClick={onClose}>{t('setup.bf_cancel')}</Button><Button onClick={() => pick(false)} data-pf>{t('setup.w_files')}</Button>
+    actions={<>{kind === 'bring' && !noScan && <Button variant="quiet" onClick={scan} data-scanin>{t('setup.s_into')}</Button>}<Button onClick={onClose}>{t('setup.bf_cancel')}</Button><Button onClick={() => pick(false)} data-pf>{t('setup.w_files')}</Button>
       {(canUploadFolder || window.gsNative) && <Button variant="primary" onClick={() => pick(true)} data-pd>{t('inout.bf_whole')}</Button>}</>}>
-    <div data-fof={kind}>{kind === 'match' ? <p>{t('inout.mr_text')}</p> : <><p>{t('inout.bf_text')}</p><p><b>{t('inout.bf_late_h')}</b> {t('inout.bf_late')}</p><p><b>{t('inout.bf_scan_h')}</b> {t('inout.bf_scan')}</p></>}</div>
+    <div data-fof={kind}>{kind === 'match' ? <p>{t('inout.mr_text')}</p> : <><p>{t('inout.bf_text')}</p><p><b>{t('inout.bf_late_h')}</b> {t('inout.bf_late')}</p>{!noScan && <p><b>{t('inout.bf_scan_h')}</b> {t('inout.bf_scan')}</p>}</>}</div>
   </Dialog>;
 }
 
@@ -93,19 +97,25 @@ function Note({ r }) {
   return out.length ? <div class="mute bf-note">{out.join(' ')}</div> : null;
 }
 
+// Whether these are the class's papers, not one student's: two or more of the download's students are named in their folders or files.
+export const forMany = list => plan(list.map(e => e.path), state().batch.students.map(s => s.key)).found > 1;
 // Bring in files into the open download. list: [{ path, file }].
 export async function bringFiles(list, show) {
   list = list.filter(e => e.file && !E.junk(e.path) && !E.houseFile(e.path));
   if (!list.length) return toast(t('setup.bf_nothing'));
-  const { fresh, dups } = await freshRows(list.map(e => ({ e, ...sortGuess(e.path) })));
+  // who each is from: the words in its folders and name (sortGuess), and where they settle nothing, the way a whole class is read (arrive.js)
+  const b = state().batch, c = b.classId != null && state().lib.classes.find(k => String(k.id) === String(b.classId)), on = c ? rosterMatch(c.names) : new Map(), nameOf = new Map([...on].map(([n, st]) => [st, n]));
+  const names = b.students.map(st => nameOf.get(st) || st.key), p = plan(list.map(e => e.path), names, c ? Object.fromEntries(Object.entries(c.info || {})) : null), at = new Map(p.groups.flatMap(g => g.files.map(k => [k, g])));
+  const { fresh, dups } = await freshRows(list.map((e, k) => { const r = sortGuess(e.path), g = at.get(k); return { e, ...(r.i < 0 && g && g.i >= 0 ? { i: g.i, sure: g.sure } : r) }; }));
   if (!fresh.length) return toast(t('setup.bf_none'));
   show({ rows: fresh, dups });
 }
+const leftNames = l => l.slice(0, 3).map(r => r.e.path.split('/').pop()).join(', ') + (l.length > 3 ? '…' : '');
 export function BringFiles({ rows: rows0, dups, onClose }) {
   const [rows, setRows] = useState(rows0), [ask, setAsk] = useState(null), [busy, setBusy] = useState(false);
   const b = state().batch, order = anonOn() ? anonOrder() : b.students.map((_, k) => k);
   const set = (k, part) => setRows(rs => rs.map((r, j) => (j === k ? { ...r, ...part } : r)));
-  const n = rows.filter(r => r.i >= 0 || r.newKey).length, allLate = rows.length > 0 && rows.every(r => r.late);
+  const n = rows.filter(r => r.i >= 0 || r.newKey).length, left = rows.filter(r => r.i === -1 && !r.newKey), allLate = rows.length > 0 && rows.every(r => r.late);
   const pick = (k, v) => {
     if (v === '-3') return setAsk({ k, name: guessNewName(rows[k].e.path) });   // someone who isn't in this download yet
     set(k, { i: +v, newKey: '', sure: true, set: true });
@@ -133,6 +143,7 @@ export function BringFiles({ rows: rows0, dups, onClose }) {
     } catch (e) { console.error(e); toast(t('mark.cannot')); }
     const files = t('setup.bf_nf', { n: added.length }), students = t('setup.bf_ns', { n: groups.size });
     toast(late.size ? t('setup.bf_done_late', { files, students, n: late.size }) : t('setup.bf_done', { files, students }), { ms: 7000 });
+    if (left.length) toast(t('setup.bf_left', { n: left.length, names: leftNames(left) }), { ms: 12000 });
     const bad = added.filter(f => troubleOf(f)).length;
     if (bad) toast(t('setup.bf_bad', { n: bad }), { ms: 9000 });
     C.reopen(b.students.indexOf(groups.has(keep) ? keep : last));
@@ -147,6 +158,7 @@ export function BringFiles({ rows: rows0, dups, onClose }) {
     <div class="mk-bf" data-bf>
       <p class="mute">{t('setup.bf_sub', { n: rows.length })}</p>
       <p class="mute">{t('setup.bf_about')}{dups ? ' ' + t('setup.bf_dups', { n: dups }) : ''}</p>
+      {left.length > 0 && n > 0 && <p data-bfout>{t('setup.bf_out', { n: left.length })}</p>}
       <table class="bf-t"><thead><tr><th>{t('setup.bf_file')}</th><th>{t('setup.bf_to')}</th><th />
         <th><label class="bf-late"><input type="checkbox" checked={allLate} aria-label={t('setup.bf_late_all')} onChange={e => { const v = e.currentTarget.checked; setRows(rs => rs.map(r => ({ ...r, late: v }))); }} data-bflateall /> {t('setup.bf_late')}</label></th></tr></thead>
         <tbody>{rows.map((r, k) => <tr data-bfrow={k}>
@@ -169,15 +181,20 @@ export function BringFiles({ rows: rows0, dups, onClose }) {
 export const classAfter = (id, cls) => C.afterSplit({ id, cls });
 // The videos and partners picked for an assignment with no papers, made once its pages open (StartNotes, D-022).
 export const partnersAfter = (id, pv) => C.afterSplit({ id, pv });
+// Late papers for an assignment that has papers: this box opens on them with those papers (mark/open.js bringIn, change.js takeAdd).
+export const addAfter = (id, add) => C.afterSplit({ id, add });
 
 // Files to match to a roster: outside files with no download, matched to a class's names and opened as a new download.
 // lib: the library; classId: the class to start with; onGo(entries, cls): opens them (each path "Name/file").
 export function MatchRoster({ list, lib, classId, onGo, onClose }) {
-  const first = lib.classes.find(k => String(k.id) === String(classId)) || lib.classes.find(k => k.names.length) || lib.classes[0] || null;
-  const guess = c => list.map(e => ({ e, ...guessAmong(e.path, (c ? c.names : []).map(n => [nameWords(n)])) }));
+  // opened from Home there is no class yet: the one whose roster knows the most of these files
+  const first = lib.classes.find(k => String(k.id) === String(classId)) || likelyClass(list.map(e => e.path), lib.classes) || lib.classes.find(k => k.names.length) || lib.classes[0] || null;
+  // the names as bringing papers in reads them (mark/arrive.js), then by the words in the path
+  const guess = c => { const p = plan(list.map(e => e.path), c ? c.names : [], c && c.info), at = new Map(p.groups.flatMap(g => g.files.map(k => [k, g])));
+    return list.map((e, k) => { const g = at.get(k); return g && g.i >= 0 ? { e, i: g.i, sure: g.sure } : { e, ...guessAmong(e.path, (c ? c.names : []).map(n => [nameWords(n)])) }; }); };
   const [c, setC] = useState(first), [rows, setRows] = useState(() => guess(first));
   const names = c ? c.names : [];
-  const n = rows.filter(r => r.i >= 0).length, who = new Set(rows.filter(r => r.i >= 0).map(r => r.i)).size;
+  const left = rows.filter(r => r.i === -1), n = rows.filter(r => r.i >= 0).length, who = new Set(rows.filter(r => r.i >= 0).map(r => r.i)).size;
   const missing = names.filter((_, k) => !rows.some(r => r.i === k));
   const go = () => {
     const used = new Set(), entries = [];
@@ -186,6 +203,7 @@ export function MatchRoster({ list, lib, classId, onGo, onClose }) {
       let p = base, k = 2; while (used.has(p.toLowerCase())) p = base.replace(/(\.[^./]+)?$/, ' (' + k++ + ')$1');
       used.add(p.toLowerCase()); entries.push({ path: p, file: r.e.file });
     }
+    if (left.length) toast(t('setup.bf_left', { n: left.length, names: leftNames(left) }), { ms: 12000 });
     onClose(); onGo(entries, c);
   };
   return <Dialog open title={t('setup.mr_title')} onClose={onClose}
@@ -195,6 +213,7 @@ export function MatchRoster({ list, lib, classId, onGo, onClose }) {
       <div class="bf-cls"><label>{t('setup.mr_class')} <span class="selwrap"><select class="input" value={c ? String(c.id) : ''} onChange={e => { const k = lib.classes.find(x => String(x.id) === e.currentTarget.value) || null; setC(k); setRows(guess(k)); }} data-mrcls>
         {lib.classes.map(k => <option value={String(k.id)}>{t('setup.mr_class_opt', { name: k.name, n: k.names.length })}</option>)}</select></span></label>
         <span class="mute">{t('setup.mr_about')}</span></div>
+      {left.length > 0 && n > 0 && <p data-mrout>{t('setup.bf_out', { n: left.length })}</p>}
       {names.length ? <table class="bf-t"><thead><tr><th>{t('setup.bf_file')}</th><th>{t('setup.mr_student')}</th><th /></tr></thead>
         <tbody>{rows.map((r, k) => <tr data-mrrow={k}><td class="bf-path" data-raw>{r.e.path}</td>
           <td><span class="selwrap"><select class="input" aria-label={t('setup.bf_to_for', { file: r.e.file.name })} value={String(r.i)} onChange={e => { const v = +e.currentTarget.value; setRows(rs => rs.map((x, j) => (j === k ? { ...x, i: v, sure: true, set: true } : x))); }} data-mrto={k}>

@@ -9,7 +9,7 @@
  "help.sec_private": "Confidentialité",
  "help.open_work_q": "Comment ouvrir un lot de copies ?",
  "help.open_work_a1": "Téléchargez les rendus de la classe depuis le système de votre établissement en ZIP, puis ouvrez le devoir dans le Fil du cours de la classe et cliquez sur **Importer des copies**, ou déposez-y le ZIP. Un dossier, des PDF séparés, des fichiers Word et des photos fonctionnent de la même façon.",
- "help.open_work_a2": "**Importer des copies** ouvre aussi un dossier, un scan de toute la classe ou des fichiers à associer à une liste.",
+ "help.open_work_a2": "**Importer des copies** ouvre aussi un dossier, un scan de toute la classe ou des fichiers à associer à une liste. Quelle que soit l’organisation du dossier, chaque copie va à son élève d’après le nom, et l’application vous demande pour celles qu’elle ne peut pas placer. Pour une copie en retard, choisissez **Ajouter des copies en retard…** dans le menu du devoir.",
  "help.open_work_a3": "Les copies sont gardées dans ce navigateur : le lot vous attend sur Accueil et dans À faire la prochaine fois que vous ouvrez l’application.",
  "help.open_work_w": "commencer importer téléverser zip téléchargement rendus déposer dossier",
  "help.open_work_go": "Aller à l’Accueil",

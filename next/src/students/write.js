@@ -262,8 +262,13 @@ export async function keepPapers(b, label, list) {
   const m = { ...(m0 || {}), id, name: b.name, n: b.students.length, t: Date.now(), asg: b.assignment ? b.assignment.id : (m0 || {}).asg, papers: true, size: list.reduce((a, e) => a + (e.data ? e.data.length : 0), 0) };
   await meta.put(m, id);
   saved({ kind: 'papers', id, side: 'students' });
+  askToKeep();
   return m;
 }
+
+// Papers are kept here now, so the browser is asked, once, not to clear this site when the disk gets full (src/app/kept.js askToKeep).
+let askedKeep = false;
+function askToKeep() { if (askedKeep || !navigator.storage || !navigator.storage.persist) return; askedKeep = true; navigator.storage.persist().catch(() => {}); }
 
 // The papers record itself, whole or in pieces (src/app/kept.js paperPut).
 async function putPapers(id, rec) {

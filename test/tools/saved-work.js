@@ -23,6 +23,8 @@
 //
 // Every student, class and lesson here is made up.
 const fs = require('fs'), os = require('os'), path = require('path');
+// Not copied with a browser's profile: its lock files, and the picture caches, which Windows can still be holding. Neither has saved work in it.
+const NOT_WORK = /Singleton|^(GPUCache|GPUPersistentCache|GrShaderCache|GraphiteDawnCache|ShaderCache|Dawn\w*Cache)$/;
 // --base <folder>: where the current app's built pages are (classic/ since the switch, test/helpers/base.js).
 { const i = process.argv.indexOf('--base'); if (i > 0 && process.argv[i + 1]) process.env.GS_BASE = process.argv[i + 1]; }
 const ROOT = path.join(__dirname, '..', '..'), BASE = require('../helpers/base');
@@ -172,7 +174,7 @@ async function runs(kind, old, thens) {
     const out = [];
     for (const then of thens) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-saved-work-'));
-      fs.cpSync(workDir, dir, { recursive: true, filter: f => !/Singleton/.test(path.basename(f)) });
+      fs.cpSync(workDir, dir, { recursive: true, filter: f => !NOT_WORK.test(path.basename(f)) });
       browser = await launch({ userDataDir: dir });
       try {
         const ctx = browser.defaultBrowserContext(), walks = [];
@@ -189,7 +191,7 @@ async function runs(kind, old, thens) {
 // through it opens in main's pages unchanged. Web address only: the new app has no double-clicked copy. Always run, since the
 // layer can change even when the current app's pages don't.
 const proofOpen = async (ctx, place) => { const p = await newPage(ctx); await p.goto(place.url('next/proof.html')); await p.waitForFunction(() => !!window.__next, { timeout: 20000 }); return p; };
-const copyProfile = from => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-saved-work-')); fs.cpSync(from, dir, { recursive: true, filter: f => !/Singleton/.test(path.basename(f)) }); return dir; };
+const copyProfile = from => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-saved-work-')); fs.cpSync(from, dir, { recursive: true, filter: f => !NOT_WORK.test(path.basename(f)) }); return dir; };
 // The browser's private folder, every file under the linked folder's data directory, as { path: sha256 of its text }.
 const folderTree = page => page.evaluate(async () => {
   const out = {}, hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');

@@ -1,0 +1,1 @@
+import{k as r}from"./chunk-Q5AIFWXC.js";import{Xa as t,Ya as i}from"./chunk-IQSFYL2C.js";function p(o){let n=t()?"":i(o,r());if(window.__gsMailTest)return window.__gsMailTest(o,n);if(n){window.open(n,"_blank","noopener");return}let e=document.createElement("a");e.href=o,e.rel="noopener",document.body.appendChild(e),e.click(),e.remove()}export{p as a};
