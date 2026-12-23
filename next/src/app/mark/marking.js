@@ -187,7 +187,9 @@ export function endOnce() { const o = state().once; if (!o) return; use({ once: 
 let groupSync = () => {}, edit;
 export const useGroupSync = f => { groupSync = f; };
 export const onEdit = f => { edit = f; };
-function saveSoon(quiet) { groupSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; K.saveNow(); }, 500); const prev = saveState; saveState = 'saving'; edit?.(); if (!quiet || prev !== 'saving') tell(); }
+// Someone typing without a pause is saved every two seconds, not only when she stops.
+let saveBy = 0;
+function saveSoon(quiet) { groupSync(); const at = performance.now(); if (saveT) clearTimeout(saveT); else saveBy = at + 2000; saveT = setTimeout(() => { saveT = null; K.saveNow(); }, Math.min(500, saveBy - at)); const prev = saveState; saveState = 'saving'; edit?.(); if (!quiet || prev !== 'saving') tell(); }
 let W0 = null, leaving = false;
 // The record saveNow builds holds her live scores and marks (g is st.grade, f a file's marks). The save stamps what it holds, then writes
 // it after a wait (the full copy) and hands it on (the folder and Drive queues, which write it later still): a copy, taken here, keeps
@@ -200,9 +202,10 @@ async function writeWork(b, data) {
   const seq = ++saveSeq, sent = b.published; saveState = 'saving'; data = JSON.parse(JSON.stringify(data));
   try {
     if (leaving) {
-      if (!W0?.saveWorkLeaving(b.id, d => Object.assign(d, data), { hold: b })) throw new Error('save');
-      saveState = 'partly';
-      return;
+      let kept = false;
+      try { kept = W0?.saveWorkLeaving(b.id, d => Object.assign(d, data), { hold: b }); } catch (e) { if (leaving !== 'hidden') throw e; }
+      if (kept) { saveState = 'partly'; return; }
+      if (leaving !== 'hidden') throw new Error('save');   // only hidden: there may still be time for the usual save
     }
     // the save layer (students/write.js) loads with the first save, so it isn't part of the tools' first load
     const W = W0 = await PARTS.write();
@@ -262,10 +265,13 @@ function reach(pg) {
 
 // The hooks: called by the lifted code when it would, in the current app, redraw a panel, open an editor or say something.
 // The page closing or reloading with a save still waiting (or a box still being typed in): saved at once, as the current app does.
-function onLeave() {
-  if (!saveT && saveState !== 'saving' && !state().activeEditor) return;
-  leaving = true;
-  try { K.commitEditors(); clearTimeout(saveT); saveT = null; K.saveNow(true); }
+// Only hidden (another tab, another app): the same, and a box open on the paper stays open for her on a computer, which doesn't end
+// a page it has hidden.
+function onLeave(hidden) {
+  const box = state().activeEditor && !(hidden && !matchMedia('(pointer:coarse)').matches);
+  if (!saveT && saveState !== 'saving' && !box) return;
+  leaving = hidden ? 'hidden' : true;
+  try { if (box) K.commitEditors(); clearTimeout(saveT); saveT = null; K.saveNow(true); }
   finally { leaving = false; }
   // A cancelled exit need not fire focus. A frozen page resumes its
   // timers on return. Promote only this quick copy, never a later edit.
