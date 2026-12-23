@@ -1,7 +1,9 @@
-/* The focus timer: its panel in the bottom left over every screen, its start, To do's Focus, Grading plan and Time this week, Home's
-   Focus button, the time tracker page and Settings > Focus and goals. Tokens only. */
+/* The focus timer: its panel in the bottom left over every screen, its start, To do's Focus, Grading plan and Time this week, the
+   time tracker page and Settings > Focus and goals. Tokens only. */
 .fcpanel{position:fixed;left:244px;bottom:16px;width:340px;max-height:calc(100vh - 32px);overflow:auto;z-index:40;background:var(--s);border-radius:var(--r3);box-shadow:var(--sh-f,0 10px 30px rgba(0,0,0,.18));padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;font-size:var(--t2)}
 body:has(.shell.folded) .fcpanel{left:16px}
+/* opened from the sidebar with nothing running, it opens beside the button that was pressed; a session's own panel sits at the bottom */
+@media (min-width:801px){.fcpanel.at{top:min(var(--at),max(16px,100vh - 480px));bottom:auto;max-height:calc(100vh - 16px - min(var(--at),max(16px,100vh - 480px)))}}
 .fcpanel.fold{width:auto;padding:0;background:none;box-shadow:none;overflow:visible}
 .fcpanel p{margin:0}
 .fchead{display:flex;align-items:center;gap:8px}
@@ -82,7 +84,6 @@ body:has(.shell.folded) .fcpanel{left:16px}
 .tkleg i{width:8px;height:8px;border-radius:2px;display:inline-block}
 .tkleg i.g{background:var(--g700,var(--ink))}
 .tkleg i.l{background:var(--g300)}
-.fchome{display:inline-flex;gap:8px;align-items:center}
 body.fcquiet .side .nav .ct{visibility:hidden}
 .tkpage .tkbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px}
 .tkpage .grow{flex:1}

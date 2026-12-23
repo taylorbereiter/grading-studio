@@ -187,7 +187,7 @@
  "focus.nothing_counted": "這個範圍內還沒有計算任何時間。",
  "focus.u_settings": "更改專注設定",
  "focus.s_timer": "專注計時器",
- "focus.s_timer_say": "一個計時器，讓你分成短時段批改和備課，中間穿插休息。可以從待辦事項、首頁、課程或批改畫面開始。",
+ "focus.s_timer_say": "一個計時器，讓你分成短時段批改和備課，中間穿插休息。可以從側邊欄、待辦事項、課程或批改畫面開始。",
  "focus.s_len": "每段時間",
  "focus.s_brk": "休息時間",
  "focus.s_llen": "備課時段長度",

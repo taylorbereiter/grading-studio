@@ -178,7 +178,7 @@
  "focus.nothing_counted": "Aucun temps compté sur cette période pour l’instant.",
  "focus.u_settings": "Modifier les réglages de concentration",
  "focus.s_timer": "Minuteur de concentration",
- "focus.s_timer_say": "Un minuteur pour corriger et préparer en courtes séances, avec des pauses entre les deux. Lancez-le depuis À faire, Accueil, une leçon ou l’écran de correction.",
+ "focus.s_timer_say": "Un minuteur pour corriger et préparer en courtes séances, avec des pauses entre les deux. Lancez-le depuis la barre latérale, À faire, une leçon ou l’écran de correction.",
  "focus.s_len": "Une séance dure",
  "focus.s_brk": "Une pause dure",
  "focus.s_llen": "Une séance de leçon dure",

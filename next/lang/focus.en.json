@@ -187,7 +187,7 @@
  "focus.nothing_counted": "No time counted in this range yet.",
  "focus.u_settings": "Change focus settings",
  "focus.s_timer": "Focus timer",
- "focus.s_timer_say": "A timer for grading and planning in short sessions, with breaks in between. Start it from To do, Home, a lesson or the marking screen.",
+ "focus.s_timer_say": "A timer for grading and planning in short sessions, with breaks in between. Start it from the sidebar, To do, a lesson or the marking screen.",
  "focus.s_len": "A session lasts",
  "focus.s_brk": "A break lasts",
  "focus.s_llen": "A lesson session lasts",

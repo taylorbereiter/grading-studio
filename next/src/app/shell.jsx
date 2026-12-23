@@ -5,7 +5,7 @@
 // app shows them, with the same colour by place and the same "left to score" count.
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'preact/hooks';
-import { NavItem, NavSection, IconButton, Icon, CommandBar, ToastHost, toast, LOOK_LINES } from '../ui/index.js';
+import { NavItem, NavSection, IconButton, Icon, CommandBar, ToastHost, toast } from '../ui/index.js';
 import { t, addLines } from '../i18n/t.js';
 import * as router from './router.js';
 import { addCommand, openCommandBar, loadWhenOpened } from '../services/commands.js';
@@ -15,11 +15,9 @@ import { assistant } from '../services/assistant.js';
 import { fullCan, fullToggle } from '../services/size.js';
 import { lockState, onLockChange } from '../shared/lock.js';
 import { stopped as tabsStopped, onStopped } from '../shared/tabs.js';
-import { onLook, currentLook, saveLook } from '../services/theme.js';
-import { LOOKS, SWATCH } from '../ui/looks.js';
 import { classesForHome, todoCountForSidebar } from '../crossings.js';
 import { askAdd } from './todo-add.js';
-import { runner, openFocus } from './focus/bus.js';
+import { runner, openFocus, onFocus, navItem } from './focus/bus.js';
 import { usePlan } from './plan.js';
 import { classTone } from './colors.js';
 import { onSaved } from '../shared/saved.js';
@@ -78,7 +76,7 @@ function SavedLine() {
   const S = useSaving(), f = S && S.folder ? S.folder() : null, g = S ? S.google() : {};
   const warn = !f || sampleOn() ? '' : f.state === 'ask' ? 'saved.f_ask' : f.state === 'lost' ? 'saved.f_lost' : f.state === 'decide' ? 'saved.f_decide' : f.state === 'none' && f.booted && !(g.email && g.state === 'synced') ? 'saved.not_backed' : '';
   return <div class="saved" role="status" data-saved={at || ''}><Icon name="check" size="xs" /><span>{mins < 0 ? t('saved.all') : mins < 1 ? t('saved.now') : t('saved.ago', { n: mins })}</span>
-    {warn && <span class="sv-w" data-savewarn={f.state}>{t(warn)}</span>}</div>;
+    {warn && <a class="sv-w" href={router.href('settings', 'saving')} data-savewarn={f.state}>{t(warn)}</a>}</div>;
 }
 
 function useLock() {
@@ -88,8 +86,15 @@ function useLock() {
   return s;
 }
 
+// Focus, under To do: a plain button until the timer's runner is in, then the runner's own (focus/panel.jsx FocusNav: today against
+// her goal, or the time left), in the same place, so nothing below it moves.
+function FocusItem() {
+  const [Nav, set] = useState(navItem);
+  useEffect(() => { const read = () => set(navItem); read(); return onFocus(read); }, []);
+  return Nav ? <div data-fc-navbox><Nav /></div> : <NavItem icon="timer" label={t('nav.focus_short')} onClick={openFocus} />;
+}
 function Sidebar({ route, classes, folded, onFold, onSwitch }) {
-  const ai = assistant(), look = useLookValue(), plan = usePlan(), todo = useTodoCount(route.chunk);
+  const ai = assistant(), plan = usePlan(), todo = useTodoCount(route.chunk);
   const on = id => route.nav === id;
   const cls = route.nav === 'class' ? route.params.id : null;
   return <nav class={'side' + (folded ? ' folded' : '')} aria-label={t('nav.main')} data-shell-nav>
@@ -97,6 +102,7 @@ function Sidebar({ route, classes, folded, onFold, onSwitch }) {
       <IconButton icon="chl" size="sm" label={t('nav.collapse')} onClick={onFold} data-focus="fold" /></div>
     <button type="button" class="find" onClick={openCommandBar}><Icon name="search" /><span>{t('nav.find')}</span><span class="fk">{pieces('mod+k').map(k => <kbd>{k}</kbd>)}</span></button>
     {TOP.map(([id, icon, line]) => <NavItem icon={icon} label={t(line)} href={router.href(id)} current={on(id)} count={id === 'todo' && todo ? todo : null} />)}
+    <FocusItem />
     <NavSection>{t('nav.classes')}</NavSection>
     <div class="sclasses">
       {(classes || []).map((c, i) => <NavItem color={classTone(plan, c.name, c.loose ? -1 : i)} label={c.loose ? t('nav.no_class') : <span data-raw>{c.name}</span>} count={c.left || null} href={router.href('class', c.id || '-')} current={cls === (c.id || '-')} />)}
@@ -106,20 +112,10 @@ function Sidebar({ route, classes, folded, onFold, onSwitch }) {
     {FOOT.map(([id, icon, line]) => <NavItem icon={icon} label={t(line)} href={router.href(id)} current={on(id)} />)}
     {ai.link && <a class="nav" href={ai.link} target="_blank" rel="noopener"><Icon name="assist" /><span>{ai.name ? t('assistant.open_named', { name: ai.name }) : t('assistant.open_generic')}</span></a>}
     <div class="sfoot">
-      <div class="swatches" role="radiogroup" aria-label={t('look.title')}>
-        {LOOKS.map(n => <button type="button" role="radio" class="swt" aria-checked={String(n === look)} aria-label={t(LOOK_LINES[n][0])} style={{ '--sa': SWATCH[n][0], '--sb2': SWATCH[n][1] }} onClick={() => pickLook(n)} />)}
-      </div>
       <UpdateLine />
       <SavedLine />
     </div>
   </nav>;
-}
-let lightWas = 'graphite';
-function pickLook(n) { if (!saveLook(n)) toast(t('look.not_kept')); }
-function useLookValue() {
-  const [v, set] = useState(currentLook());
-  useEffect(() => onLook(set), []);
-  return v;
 }
 // The update line at the foot of the sidebar, above a phone's tabs (src/phone.js phUpd), and on More on a phone.
 export function UpdateLine({ big }) {

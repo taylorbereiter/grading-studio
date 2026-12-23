@@ -6,6 +6,10 @@ import { PARTS } from '../router.js';
 const told = new Set();
 let run = null;
 export const onFocus = f => { told.add(f); return () => told.delete(f); };
+// Focus in the sidebar, handed over by the runner once it is in (side.js): the shell draws it in its place (shell.jsx FocusItem).
+let nav = null;
+export const navItem = () => nav;
+export const navReady = N => { nav = N; focusChanged(); };
 export const focusChanged = () => told.forEach(f => { try { f(); } catch (e) { console.error(e); } });
 // not loaded (offline for a moment): the next press asks for it again
 export const runner = () => (run ||= PARTS.focus().then(m => { m.boot(); return m; }).catch(e => { run = null; throw e; }));

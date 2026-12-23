@@ -290,7 +290,7 @@
  "saving.done": "Fait",
  "saving.close": "Fermer",
  "saving.ask_h": "Choisissez où garder votre travail",
- "saving.ask_text": "Pour l’instant, votre correction existe seulement dans ce navigateur, et effacer les données du navigateur la supprimerait. Choisissez une fois un dossier sur cet ordinateur. Chaque enregistrement ira aussi là, avec une copie de chaque jour pour revenir en arrière. Rien n’est envoyé en ligne.",
+ "saving.ask_text": "Pour l’instant, votre correction existe seulement dans ce navigateur, et effacer les données du navigateur la supprimerait. Choisissez une fois un dossier sur cet ordinateur. Chaque enregistrement ira aussi là, avec une copie de chaque jour pour revenir en arrière. Avec un dossier, rien n’est envoyé en ligne.",
  "saving.ask_none_h": "Votre travail n’est pas sauvegardé",
  "saving.ask_take": "Créer un fichier à emporter",
  "saving.ask_later": "Pas maintenant",
