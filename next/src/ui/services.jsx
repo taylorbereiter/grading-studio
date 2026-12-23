@@ -40,7 +40,7 @@ export function CommandBar() {
       <div class="q"><Icon name="search" size="lg" />
         <input data-autofocus value={q} onInput={e => { setQ(e.currentTarget.value); setAt(0); }} onKeyDown={key} placeholder={t('cmd.placeholder')} role="combobox" aria-expanded="true" aria-controls={id + '-l'} aria-activedescendant={found[at] ? id + '-' + at : undefined} aria-autocomplete="list" aria-label={t('cmd.title')} /></div>
       {found.length ? <ul class="res" role="listbox" id={id + '-l'}>
-        {found.map((c, i) => { const head = c.group !== last ? (last = c.group) : null; return <>
+        {found.map((c, i) => { const g = c.near ? t('cmd.near') : c.group, head = g !== last ? (last = g) : null; return <>
           {head && <li class="gh" role="presentation">{head}</li>}
           <li id={id + '-' + i} class="row" role="option" aria-selected={String(i === at)} onClick={() => run(c)} onMouseMove={() => at !== i && setAt(i)}>
             <span class="ri">{c.icon && <Icon name={c.icon} />}</span><span>{c.label}</span>{c.keys && pieces(c.keys).map(k => <kbd>{k}</kbd>)}</li></>; })}

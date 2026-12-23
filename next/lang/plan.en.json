@@ -66,6 +66,7 @@
  "plan.n_not_planned": "{n} not planned",
  "plan.n_more": "+{n} more",
  "plan.no_timetable_text": "Add your classes and when they meet, and every lesson finds its place here.",
+ "plan.tt_use_mine": "Use my classes: {names}",
  "plan.set_up_timetable": "Set up your timetable",
  "plan.view": "Show the calendar",
  "plan.today": "Today",

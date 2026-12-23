@@ -208,7 +208,7 @@
  "setup.sg_pts_pen": "✗와 같게",
  "setup.sg_pts_credit": "득점에 따라",
  "setup.sg_pts_credit_say": "만점: 2/2 · 부분 점수: 1/2 · 없음: 0/2. 합계와 점수 도장은 빨간색 그대로예요.",
- "setup.sg_unit_h": "내 설정",
+ "setup.sg_unit_h": "단원 계획 도구",
  "setup.sg_unit_label": "단원 계획 도구 이름",
  "setup.sg_unit_about": "각 단원의 계획 링크에 표시되는 말이에요. 예를 들어 학교에서 쓰는 단원 계획 도구의 이름이요. 화면에 보이는 글자일 뿐, 그 도구와 연결되지는 않아요.",
  "setup.sg_unit_done": "이제 단원 계획 링크에 {name}(이)라고 표시돼요.",

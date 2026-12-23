@@ -208,7 +208,7 @@
  "setup.sg_pts_pen": "Igual ao ✗",
  "setup.sg_pts_credit": "Pelo acerto",
  "setup.sg_pts_credit_say": "Completo: 2/2 · parcial: 1/2 · nenhum: 0/2. Totais e carimbos de nota continuam em vermelho.",
- "setup.sg_unit_h": "Minha configuração",
+ "setup.sg_unit_h": "Ferramenta de plano de unidade",
  "setup.sg_unit_label": "Nome da sua ferramenta de plano de unidade",
  "setup.sg_unit_about": "A palavra no link do plano de cada unidade, por exemplo o nome do planejador de unidades da sua escola. É só texto na tela: nada fica conectado.",
  "setup.sg_unit_done": "Os links de plano de unidade agora dizem {name}.",

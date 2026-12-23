@@ -208,7 +208,7 @@
  "setup.sg_pts_pen": "Igual que ✗",
  "setup.sg_pts_credit": "Según el acierto",
  "setup.sg_pts_credit_say": "Completo: 2/2 · parcial: 1/2 · ninguno: 0/2. Los totales y los sellos de nota siguen en rojo.",
- "setup.sg_unit_h": "Mi configuración",
+ "setup.sg_unit_h": "Herramienta de planes de unidad",
  "setup.sg_unit_label": "Nombre de tu herramienta de planes de unidad",
  "setup.sg_unit_about": "La palabra del enlace al plan de cada unidad, por ejemplo el nombre del planificador de unidades de tu centro. Solo es texto en pantalla: no se conecta a nada.",
  "setup.sg_unit_done": "Los enlaces a planes de unidad ahora dicen {name}.",

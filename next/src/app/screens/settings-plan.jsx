@@ -146,6 +146,7 @@ export function TimetableSettings() {
   const loaded = async () => { const s = shown(await plannerKv('setup')); setD(s); setBase(copy(s)); setDirty(false); };
   const file = async how => { const S = await PARTS.setupFile(); if (how === 'save') S.saveSetupFile(withDays(d), p); else S.loadSetupFile(loaded); };
   const addClass = name => put({ ...d, classes: [...(d.classes || []), { id: nid(), name, course: '', color: CLASS_COLORS[(d.classes || []).length % 8], meets: [] }] });
+  // all of them in one press while the timetable has none, or one at a time under it
   const missing = mine.filter(n => !(d.classes || []).some(c => nameOf(c.name) === nameOf(n)));
   // A class with lessons is asked about first: they lose their place on the timetable.
   const lessonsOf = c => (p.lessons || []).filter(l => (l.slots || []).some(s => s.classId === c.id)).length;
@@ -153,7 +154,8 @@ export function TimetableSettings() {
   return <div class="ttset">
     <div class="row gap"><Button size="sm" variant="quiet" icon="download" onClick={() => file('save')} data-setup-save>{t('cal.setup_save')}</Button>
       <Button size="sm" variant="quiet" icon="upload" onClick={() => file('load')} data-setup-load>{t('cal.setup_load')}</Button></div>
-    {!(d.classes || []).length && <EmptyState icon="cal" title={t('home.no_timetable')} text={t('plan.no_timetable_text')} />}
+    {!(d.classes || []).length && <EmptyState icon="cal" title={t('home.no_timetable')} text={t('plan.no_timetable_text')}
+      action={missing.length > 0 && <Button variant="primary" onClick={() => put({ ...d, classes: missing.map((n, i) => ({ id: nid(), name: n.trim(), course: '', color: CLASS_COLORS[i % 8], meets: [] })) })} data-ttmine>{t('plan.tt_use_mine', { names: missing.map(n => n.trim()).join(', ') })}</Button>} />}
     {(d.classes || []).length > 0 && <div class="ttclasses">{d.classes.map((c, i) => <ClassCard c={c} onChange={x => put({ ...d, classes: d.classes.map((y, j) => j === i ? x : y) })} onRemove={() => (lessonsOf(c) ? setSure(c) : drop(c))} />)}</div>}
     <div class="ttadd">{missing.map(n => <Button icon="plus" onClick={() => addClass(n)} data-add-mine={n}>{t('plan.add_named', { name: n })}</Button>)}
       <Button icon="plus" onClick={() => addClass('')} data-focus="add-class">{t('plan.add_class')}</Button></div>

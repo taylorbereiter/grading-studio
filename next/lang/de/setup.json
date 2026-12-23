@@ -206,7 +206,7 @@
  "setup.sg_pts_pen": "Wie ✗",
  "setup.sg_pts_credit": "Nach Erfolg",
  "setup.sg_pts_credit_say": "Voll: 2/2 · teilweise: 1/2 · keine: 0/2. Summen und Bewertungsstempel bleiben rot.",
- "setup.sg_unit_h": "Meine Einrichtung",
+ "setup.sg_unit_h": "Tool für Einheitenpläne",
  "setup.sg_unit_label": "Name Ihres Tools für Einheitenpläne",
  "setup.sg_unit_about": "Das Wort auf dem Planlink jeder Einheit, zum Beispiel der Name des Einheitenplaners Ihrer Schule. Nur Text auf dem Bildschirm: Es ist nichts damit verbunden.",
  "setup.sg_unit_done": "Einheitenplan-Links heißen jetzt {name}.",

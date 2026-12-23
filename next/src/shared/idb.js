@@ -13,14 +13,22 @@ import { mayWrite } from './lock.js';
 
 export class NotThere extends Error { constructor(what) { super(what + ' could not be made in this browser.'); this.name = 'NotThere'; } }
 
+// Asked before the first open of each: opening one that isn't there makes it and cancels, and a page that reloads in the middle of
+// that can leave Chrome answering no one about that database until it is restarted (a new teacher's Timetable stayed blank). Where
+// the browser has no list, or can't give it, it is opened as below. seen: the ones found or made here, which need no asking.
+const seen = new Set();
 export function openExistingStrict(name) {
+  if (seen.has(name) || !indexedDB.databases) return openNow(name);
+  return indexedDB.databases().then(l => l.some(d => d.name === name), () => true).then(there => there ? openNow(name) : null);
+}
+function openNow(name) {
   return new Promise((res, rej) => {
     const r = indexedDB.open(name);
     let made = false;
     let blocked = false;
     r.onupgradeneeded = () => { made = true; r.transaction.abort(); };   // it was not there: leave it not there
-    r.onsuccess = () => { const db = r.result; if (blocked) return db.close(); db.onversionchange = () => db.close(); res(db); };
-    r.onerror = e => { if (made) { e.preventDefault(); res(null); } else rej(r.error); };
+    r.onsuccess = () => { const db = r.result; if (blocked) return db.close(); db.onversionchange = () => db.close(); seen.add(name); res(db); };
+    r.onerror = e => { if (made) { e.preventDefault(); seen.delete(name); res(null); } else rej(r.error); };
     r.onblocked = () => { blocked = true; rej(new Error('Database blocked: ' + name)); };
   });
 }
@@ -52,7 +60,7 @@ export function ensure(name) {
       if (e.oldVersion !== 0) { aborted = true; r.transaction.abort(); return; }   // there at an older version: never upgraded here
       for (const [st, keyPath] of Object.entries(shape[1])) r.result.createObjectStore(st, keyPath ? { keyPath } : undefined);
     };
-    r.onsuccess = () => { r.result.close(); res(true); };
+    r.onsuccess = () => { r.result.close(); seen.add(name); res(true); };
     r.onerror = e => { if (aborted) e.preventDefault(); res(false); };
     r.onblocked = () => res(false);
   });

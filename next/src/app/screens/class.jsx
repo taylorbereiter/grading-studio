@@ -173,7 +173,8 @@ export default function ClassPage({ route, classes }) {
       <p class="mute meta">{x.students > 0 && <span>{t('home.students', { n: x.students })}</span>}{days.length > 0 && <span data-raw>{days.join(', ')}</span>}
         {partners.length > 0 && <span><Icon name="link" size="xs" />{t('plan.shares_lessons', { names: partners.map(k => k.name).join(', ') })}</span>}</p></div>
       <div class="row gap">{Cl && <Cl.ClassLink classId={x.id} />}{Cl && <Cl.ClassSetup classId={x.id} />}
-      {!x.loose && x.students > 0 && <Button size="sm" icon="shuffle" onClick={() => setPk(true)} data-pick-name>{t('plan.pr_pick')}</Button>}</div></header>
+      {!x.loose && x.students > 0 && <Button size="sm" icon="shuffle" onClick={() => setPk(true)} data-pick-name>{t('plan.pr_pick')}</Button>}
+      {Cl && !x.loose && !x.students && tab !== 'people' && <Cl.AddRoster classId={x.id} />}</div></header>
     {pk && Pk && <Pk.PickerFor classId={x.id} onClose={() => setPk(false)} />}
     {Cl && !x.loose && <Cl.KeptTabs onTabs={setPins} />}
     <Tabs label={t('plan.class_tabs')} value={tab} onChange={v => { const pin = pins.find(k => k.id === v); if (pin) location.hash = href('class', route.params.id, ...pin.to.split('/')); else go('class', route.params.id, v); }}

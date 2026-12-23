@@ -35,7 +35,7 @@ const kb = n => n > 1e6 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.ro
 const DOC = 'text/html';
 const esc = s => String(s).replace(/[&"><]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function saveAs(name, b) { const a = document.createElement('a'), url = URL.createObjectURL(b); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
-// The name of the teacher's unit plan tool (Settings > Classes and terms), when given.
+// The name of the teacher's unit plan tool (Settings > Classes and setup), when given.
 const toolName = () => { const w = words.json(null); return (w && typeof w.unit === 'string' && w.unit.trim()) || ''; };
 
 export async function saveUnit(p, u) {

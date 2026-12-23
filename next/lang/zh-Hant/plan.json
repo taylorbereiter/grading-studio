@@ -66,6 +66,7 @@
  "plan.n_not_planned": "{n} 節尚未備課",
  "plan.n_more": "還有 {n} 項",
  "plan.no_timetable_text": "加入你的班級和上課時間，每堂課都會自動排在這裡。",
+ "plan.tt_use_mine": "使用我的班級：{names}",
  "plan.set_up_timetable": "設定課表",
  "plan.view": "顯示行事曆",
  "plan.today": "今天",

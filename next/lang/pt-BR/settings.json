@@ -12,14 +12,6 @@
  "update.getting_n": "Preparando a versão {v}… {n} de {of} arquivos",
  "update.newest": "Você tem a versão mais recente, {v}.",
  "update.failed": "Não foi possível verificar agora: a nova versão não chegou inteira. Tente de novo em alguns minutos.",
- "settings.classes": "Turmas e períodos",
- "settings.grading": "Avaliação e escalas",
- "settings.marking": "Correção",
- "settings.focus": "Foco e metas",
- "settings.ai": "Trabalhar com IA",
- "settings.saving": "Salvamento e sincronização",
- "settings.display": "Exibição",
- "settings.about": "Sobre e atualizações",
  "settings.about_page": "Tudo pode ser mudado depois.",
  "settings.theme_about": "Só as cores. O layout e os controles continuam iguais. Meia-noite é o escuro.",
  "settings.install_h": "Instalar como aplicativo",
@@ -29,6 +21,5 @@
  "settings.lang_miss": "Não foi possível baixar {name} agora, então esta visita está em inglês. Volta sozinho da próxima vez que você abrir o aplicativo com internet.",
  "update.opens_in": "Neste dispositivo, o Grading Studio abre",
  "update.opens_new": "Versão nova",
- "update.opens_previous": "Versão anterior",
  "update.opens_text": "As duas usam o mesmo trabalho salvo. Você pode voltar a qualquer momento."
 }

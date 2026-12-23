@@ -66,6 +66,7 @@
  "plan.n_not_planned": "{n} non préparées",
  "plan.n_more": "+{n} de plus",
  "plan.no_timetable_text": "Ajoutez vos classes et leurs horaires, et chaque leçon trouve sa place ici.",
+ "plan.tt_use_mine": "Utiliser mes classes : {names}",
  "plan.set_up_timetable": "Configurer votre emploi du temps",
  "plan.view": "Afficher le calendrier",
  "plan.today": "Aujourd’hui",

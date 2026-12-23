@@ -203,7 +203,7 @@
  "setup.sg_pts_pen": "Comme les ✗",
  "setup.sg_pts_credit": "Selon la réussite",
  "setup.sg_pts_credit_say": "Complet : 2/2 · partiel : 1/2 · aucun : 0/2. Les totaux et les tampons de note restent rouges.",
- "setup.sg_unit_h": "Ma configuration",
+ "setup.sg_unit_h": "Outil de plan de séquence",
  "setup.sg_unit_label": "Nom de votre outil de plan de séquence",
  "setup.sg_unit_about": "Le mot du lien vers le plan de chaque séquence, par exemple le nom de l’outil de planification de votre établissement. Juste du texte à l’écran : rien n’y est connecté.",
  "setup.sg_unit_done": "Les liens de plan de séquence affichent maintenant {name}.",

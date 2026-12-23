@@ -107,7 +107,7 @@ test('A-013: her assistant opens beside Grading Studio from Find', async () => {
   await p.goto(srv.url + 'next/#/home'); await shellUp(p);
   await find(p, 'Open Gemini beside');
   await new Promise(r => setTimeout(r, 600));   // Settings' rest is fetched as Find opens, so the window opens at once on the press
-  const opened = new Promise(r => p.ctx.once('targetcreated', t => r(t)));
+  const opened = new Promise(r => p.ctx.on('targetcreated', t => { if (t.type() === 'page') r(t); }));   // the window, not the app's service worker, which may start just then
   await press(p, 'Open Gemini beside Grading Studio');
   const tg = await Promise.race([opened, new Promise(r => setTimeout(() => r(null), 10000))]);
   assert.ok(tg, 'a window opened');

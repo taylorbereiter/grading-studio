@@ -800,7 +800,7 @@ const LAZY_CSS = ['plan-css', 'mark-css', 'class-css', 'todo-css'];
 const CSS_ORDER = ['tokens', 'parts-css', 'shell-css', 'plan-css', 'mark-css', 'class-css', 'todo-css', 'focus-css', 'pages-css'];
 const LAZY_CSS_SRC = { 'plan-css': 'src/app/plan.css', 'mark-css': 'src/app/mark.css', 'class-css': 'src/app/class.css', 'todo-css': 'src/app/todo.css' };
 const EAGER_CSS_SRC = ['src/ui/parts.css', 'src/app/shell.css', 'src/app/focus/focus.css', 'src/app/pages.css'];
-const UTIL_SEL_RX = /^\.(?:dot(?:\.big)?|grow|sub|t3|t4|saved(?:\s+\.i|\s+\.sv-w|:has\(\.sv-w\)\s+\.i)?|slidebox(?:\s+\.ls-slide)?|st(?:\.st-(?:ready|none|new))?|aimark(?:\s+\.mute)?|link(?::hover)?|strip(?:\s+button(?:\.on)?)?|home\s+\.first|vh|nb-vid)$/;
+const UTIL_SEL_RX = /^\.(?:dot(?:\.big)?|grow|sub|t3|t4|saved(?:\s+\.i|\s+\.sv-w|:has\(\.sv-w\)\s+\.i)?|slidebox(?:\s+\.ls-slide)?|st(?:\.st-(?:ready|none|new))?|aimark(?:\s+\.mute)?|link(?::hover)?|home\s+\.first|vh|nb-vid)$/;
 
 function splitTopCss(s) {
   const out = []; let cur = '', par = 0;

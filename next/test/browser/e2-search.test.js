@@ -24,8 +24,8 @@ test('E2-102 E2-011 E2-083 E2-084: the command bar searches inside lessons; a hi
   assert.deepEqual(await hits(p), ['slide:Odes, slide 3']);
   assert.match(await p.$eval('main .lsearch .sn', e => e.textContent), /albatross image/);
   await p.click('main .lsearch [data-hit]');
-  await until(p, () => location.hash === '#/lesson/X1/slides' && document.querySelector('.strip [aria-current="true"]'));
-  assert.equal(await p.$eval('.strip [aria-current="true"]', b => b.dataset.slideI), '2');
+  await until(p, () => location.hash === '#/lesson/X1/slides' && document.querySelector('.slidestrip [aria-current="true"]'));
+  assert.equal(await p.$eval('.slidestrip [aria-current="true"]', b => b.dataset.slideI), '2');
   assert.deepEqual(p.errors, []); await p.ctx.close();
 });
 

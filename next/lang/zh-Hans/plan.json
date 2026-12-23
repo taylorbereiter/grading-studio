@@ -66,6 +66,7 @@
  "plan.n_not_planned": "{n} 节未备课",
  "plan.n_more": "还有 {n} 项",
  "plan.no_timetable_text": "添加你的班级和上课时间，每节课都会自动排在这里。",
+ "plan.tt_use_mine": "使用我的班级：{names}",
  "plan.set_up_timetable": "设置课程表",
  "plan.view": "显示日历",
  "plan.today": "今天",

@@ -242,9 +242,9 @@ test('Edit lesson beside Present opens the editor and reads Done there; E does t
   await p.waitForFunction(() => location.hash === '#/lesson/L3');
   // The Slides view's strip of slides is one Tab stop (the button keeps the page under 25 presses): the arrow keys move along it
   await K.open(p, 'lesson/L3/slides');
-  await p.waitForSelector('main .strip [data-slide-i="0"]');
-  assert.deepEqual(await p.$$eval('main .strip button', bs => bs.map(b => b.tabIndex)).then(a => [a[0], a.slice(1).every(x => x === -1)]), [0, true]);
-  await p.focus('main .strip [data-slide-i="0"]');
+  await p.waitForSelector('main .slidestrip [data-slide-i="0"]');
+  assert.deepEqual(await p.$$eval('main .slidestrip button', bs => bs.map(b => b.tabIndex)).then(a => [a[0], a.slice(1).every(x => x === -1)]), [0, true]);
+  await p.focus('main .slidestrip [data-slide-i="0"]');
   await p.keyboard.press('ArrowRight');
   await p.waitForFunction(() => document.activeElement.dataset.slideI === '1' && document.activeElement.tabIndex === 0);
   assert.deepEqual(p.errors, []); await p.ctx.close();

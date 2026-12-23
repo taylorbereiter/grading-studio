@@ -2,7 +2,7 @@
 
 A free grading tool and lesson planner for teachers that runs in your web browser. You open student papers, mark them with a pen, score them, keep a gradebook and hand the marked files back. Beside it, a Planner holds your units, lessons and slides.
 
-There is no account, no sign-up and nothing to install. Student work stays on your own computer.
+There is nothing to sign up for or install. Student work stays on your own computer, unless you choose to sign in with Google: then a copy goes to a hidden folder in your own Google Drive, to keep your devices the same.
 
 **Open it:** https://taylorbereiter.github.io/grading-studio/ in Chrome or Edge.
 

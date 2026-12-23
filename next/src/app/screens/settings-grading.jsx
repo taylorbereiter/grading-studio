@@ -1,5 +1,5 @@
-// Settings > Grading and scales, the points colour under Settings > Marking, and the unit plan tool's name under Settings > Classes and
-// terms: the current app's src/welcome.js meSetRender ('grading'), its #setPane handlers (data-meway, meRowTop, meRowHalf, mebl, mebp)
+// Settings > Grading, scales and terms, the points colour under Settings > Marking, and the unit plan tool's name under Settings > Classes and
+// setup: the current app's src/welcome.js meSetRender ('grading'), its #setPane handlers (data-meway, meRowTop, meRowHalf, mebl, mebp)
 // and src/app/start.js setPtsInk. How she usually grades is kept on the library (lib.me.grade) and as her last setup (gs.setup), so the
 // next new assignment starts from it; both change as one undo step. Choosing a way for the first time happens at once with Undo, where
 // the current app asks first. Boxes save when she leaves them (preact/compat turns onChange into every key). Loaded only on those settings pages (PARTS.setgrade).
@@ -48,7 +48,8 @@ export function GradingSettings() {
     me.grade = { ...me.grade, bands };
   });
   const tops = g ? rowsTop(g.setup) || ROW_TOP : ROW_TOP;
-  return <>
+  // the hidden mark comes first: between two cards it would take away the space that keeps them apart (.card + .card)
+  return <><span hidden data-sglib={L.me ? 1 : 0} />
     <Card title={t('setup.sg_way_h')}>
       <p class="mute">{t('setup.sg_way_about')}</p>
       <div class="sg-ways" role="radiogroup" aria-label={t('setup.sg_way_h')} onKeyDown={keys}>
@@ -70,7 +71,6 @@ export function GradingSettings() {
         <HeldInput class="input" type="number" min="0" max="100" step="1" value={b[0]} disabled={i === g.bands.length - 1} aria-label={t('setup.sg_band_from', { name: b[1] })} onChange={e => band(i, 'p', e.currentTarget.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} data-sgbp={i} />
         <span>%</span></div>)}</div>
     </Card>}
-    <span hidden data-sglib={L.me ? 1 : 0} />
   </>;
 }
 
