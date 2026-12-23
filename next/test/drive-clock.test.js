@@ -93,3 +93,13 @@ test('a linked tab finishes its startup check, then keeps the next check 20 seco
   tick(2000);
   assert.deepEqual(calls, ['version', 'version', 'version']);
 });
+
+test('coming back or a press skips our own wait after a failure, and keeps a pause Google asked for', async t => {
+  const { calls, clock, tick } = await fixture(t);
+  clock.backoff(); assert.ok(clock.waiting());
+  clock.hurry(); assert.ok(!clock.waiting());
+  clock.start(); clock.success(); calls.length = 0;
+  clock.backoff('8'); clock.hurry(); assert.ok(clock.waiting());
+  tick(7000); assert.deepEqual(calls, []);
+  tick(1500); assert.deepEqual(calls, ['sync']);
+});

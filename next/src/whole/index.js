@@ -37,7 +37,7 @@ export function startWhole() {
   provideSaving({
     google: () => ({ can: googleCan(), pickNow: googleCan() && (!G_REDIRECT || (gLive() && gHas(PICK_SCOPE))), email: G.email, state: D ? D.syncState() : '', asks: D && D.S.questions?.email === G.email ? D.S.questions.asks : null, at: +lsJson('gs.syncAt', 0) || 0, auto: gAuto(), paused: D ? D.paused() : false, redirect: G_REDIRECT }),
     signIn: async () => (await drive()).signIn(), signOut: () => { if (D) D.resetSync(); signOut(); }, setAuto,
-    syncNow: async choice => (await drive()).syncNow(choice),
+    syncNow: async choice => (await drive()).pressSync(choice),
     // papers waiting in Drive (whole/papers.js): fetched the first time a download is opened here
     inDrive: id => !!(G.email && (lsJson('gs.cloudP', null) || {})[id]),
     pull: async (id, onStep) => { await drive(); return (await import('./papers.js')).pull(id, onStep); },

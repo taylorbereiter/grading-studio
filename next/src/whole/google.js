@@ -40,7 +40,7 @@ export function gRedirect(scope, quiet) {
 let gisP = null;
 export function loadGis() {
   if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
-  return gisP || (gisP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = res; s.onerror = () => { gisP = null; rej(Object.assign(new Error('offline'), { why: 'offline' })); }; document.head.appendChild(s); }));
+  return gisP || (gisP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = res; s.onerror = () => { gisP = null; rej(Object.assign(new Error('offline'), { why: 'offline' })); }; setTimeout(s.onerror, 20000); document.head.appendChild(s); }));
 }
 export const gAuto = () => googleAuto.json(true) !== false;
 export function setAuto(v) { savePref('gs.gAuto', !!v); say(); }

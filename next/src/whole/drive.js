@@ -6,7 +6,7 @@
 // What comes in is written through the two sides' own writes (students/write.js take*, planning/write.js takePlan, whole/carry.js),
 // each marked from: 'sync' so it isn't taken for news.
 import { G, GOK, gcid, gAuto, gLive, G_REDIRECT, gRedirect, SYNC_SCOPE, onGoogle, changed } from './google.js';
-import { gToken, gRenew, whoAmI } from './google-request.js';
+import { gToken, gRenew, whoAmI, dropQuiet } from './google-request.js';
 import { gsync, resetQuota } from './drive-quota.js';
 import { syncListing, syncRevision, syncGrading, syncPlanner } from '../engines/merge.js';
 import { localState, addedDates, applyRow } from './apply.js';
@@ -343,7 +343,7 @@ async function poll() {
     else if (v !== checked && v !== parked || unconfirmed != null || retry) { clock.activity(); syncNow(); }
     else clock.watch();
   } catch (e) {
-    if (started !== generation) return;
+    if (started !== generation || e.why === 'dropped') return;   // whoever dropped it syncs next
     if (e.missing && e.missing === S.file) { S.file = null; syncNow(); }
     else failed(e);
   }
@@ -378,6 +378,8 @@ export function syncNow(choice) {
       } catch (e) {
         if (started !== generation) return;
         if (e.missing && e.missing === S.file && tries < 5) { S.file = null; continue; }
+        // a request that had gone quiet was given up: this round starts again, so two never run at once
+        if (e.why === 'dropped') { S.again = false; continue; }
         // the other device saved first: merge again with what it saved, a little later each time, and stop after a few tries
         if (e && e.status === 412 && tries < 5) { await new Promise(r => setTimeout(r, 500 * 2 ** tries + Math.random() * 500)); continue; }
         failed(e); return;
@@ -386,6 +388,8 @@ export function syncNow(choice) {
   })().finally(() => { S.busy = null; if (S.again) { S.again = false; syncNow(); } });
   return S.busy;
 }
+// A press on Sync now, and coming back: nothing old is waited for.
+export function pressSync(choice) { dropQuiet(); clock.hurry(); return syncNow(choice); }
 export function syncSoon() { if (!G.email || sampleOn()) return; if (!clock.waiting() && !paused()) setState('saving'); clock.save(); }
 export async function signIn() {
   if (sampleOn()) return 'sample';
@@ -515,7 +519,7 @@ export function startDrive() {
   if (started || typeof window === 'undefined') return; started = true;
   const back = () => {
     if (!visible()) return;
-    clock.activity();
+    clock.activity(); dropQuiet(); clock.hurry();
     if (gAuto() && !G_REDIRECT && G.token && G.exp - Date.now() < 15 * 60000 && !back.busy) { back.busy = true; gRenew().catch(() => {}).finally(() => { back.busy = false; syncNow(); }); return; }
     syncNow();
   };
