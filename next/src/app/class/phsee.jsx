@@ -7,7 +7,7 @@ import { Sheet } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { PARTS } from '../router.js';
 import { papers } from '../../students/index.js';
-import { engine as B } from '../../students/book.js';
+import { rosterPairs } from '../../students/book.js';
 import './lines.js';
 
 // A kept file's bytes: whole, or put together from its pieces (a big download, "id|file|piece"), as students/write.js keeps them.
@@ -22,7 +22,7 @@ export function PhSee({ col, c, n, score, onClose }) {
   useEffect(() => {
     let live = true; const urls = [];
     (async () => {
-      const d = col.d || {}, key = B.rosterPairs(c.names, Object.keys({ ...(d.s || {}), ...(d.read || {}) })).get(n) || n;
+      const d = col.d || {}, key = rosterPairs(c.names, Object.keys({ ...(d.s || {}), ...(d.read || {}) })).get(n) || n;
       const rec = await papers.get(col.dl);
       const mine = rec && Array.isArray(rec.entries) ? rec.entries.map((e, i) => [e, i]).filter(([e]) => e && (e.path.split('/')[0] === key || e.path.replace(/\.[^.]+$/, '') === key)) : [];
       if (!live) return;

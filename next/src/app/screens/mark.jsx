@@ -579,7 +579,8 @@ export default function MarkScreen({ route, classes }) {
       .then(O => live && O.openKept(id, { question: q => new Promise(done => setAsk({ q, done: v => { setAsk(null); done(v); } })), onStep: (n, of) => live && setDl({ n, of }) }))
       .then(r => { if (!live) return; setDl(null); if (!r) return history.length > 1 ? history.back() : go('home');
         release = setOpenWork(r.batch, saveOpen, unlock); setW(r);
-        const k = wantKey.current, at = k ? r.batch.students.findIndex(st => st.key === k) : -1; wantKey.current = null;
+        const want = keep('want'); if (want) keep('want', null);   // from a score in the gradebook (class/topaper.js)
+        const k = wantKey.current || (want && want.id === id ? want.key : null), at = k ? r.batch.students.findIndex(st => st.key === k) : -1; wantKey.current = null;
         const n = at >= 0 ? at : Math.min(r.cur || 0, r.batch.students.length - 1); setCur(n); if (at >= 0) use({ cur: at }); }, e => { unlock?.(); if (e.name !== 'NotKept') console.error(e); if (live) setErr(e); });   // papers not kept here: the page says so, nothing went wrong
     return () => { live = false; seam.ready = false; if (!release) unlock?.(); else release().catch(e => { if (!(e instanceof UnsavedPaper)) console.error(e); }); };
   }, [id, again]);

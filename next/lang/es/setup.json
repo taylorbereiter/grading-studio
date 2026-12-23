@@ -1166,7 +1166,7 @@
  },
  "setup.w_back_on": "Devuelto {d}",
  "setup.w_brought": "Trabajos traídos {d}",
- "setup.w_kept_not": "Los trabajos no se guardan en este navegador",
+ "setup.w_kept_not": "los trabajos no están en este navegador",
  "setup.w_grades": "Notas",
  "setup.w_insights": "Análisis",
  "setup.w_return": "Devolver",
@@ -1308,5 +1308,6 @@
  "setup.w_dfolder": "Una carpeta de Google Drive…",
  "setup.w_dfolder_sub": "No se leen las carpetas que contiene. Un ZIP de la carpeta lo trae todo de una vez.",
  "setup.w_dfolder_pick": "Elige la carpeta, o ábrela y selecciona sus trabajos",
- "setup.w_dscan": "Un escaneo de Google Drive…"
+ "setup.w_dscan": "Un escaneo de Google Drive…",
+ "setup.w_bring_back": "Volver a traer los trabajos"
 }

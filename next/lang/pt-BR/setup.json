@@ -1163,7 +1163,7 @@
  },
  "setup.w_back_on": "Devolvido em {d}",
  "setup.w_brought": "Trabalhos trazidos em {d}",
- "setup.w_kept_not": "Os trabalhos não ficam guardados neste navegador",
+ "setup.w_kept_not": "os trabalhos não estão neste navegador",
  "setup.w_grades": "Notas",
  "setup.w_insights": "Análise",
  "setup.w_return": "Devolver",
@@ -1305,5 +1305,6 @@
  "setup.w_dfolder": "Uma pasta do Google Drive…",
  "setup.w_dfolder_sub": "As pastas dentro dela não são lidas. Um ZIP da pasta traz tudo de uma vez.",
  "setup.w_dfolder_pick": "Escolha a pasta, ou abra-a e selecione os trabalhos",
- "setup.w_dscan": "Um escaneamento do Google Drive…"
+ "setup.w_dscan": "Um escaneamento do Google Drive…",
+ "setup.w_bring_back": "Trazer os trabalhos de volta"
 }

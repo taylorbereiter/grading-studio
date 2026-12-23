@@ -535,7 +535,6 @@
  "class.ph_no_scores": "pas encore de notes",
  "class.ph_out_of": "Sur combien de points ? Laissez vide pour saisir des pourcentages.",
  "class.ph_go": "Commencer",
- "class.ph_max": "Sur {n}",
  "class.ph_done": "{n} sur {of} faits",
  "class.ph_tap_fb": "Touchez un élève quand ses commentaires sont complets",
  "class.ph_saved": "Enregistré pendant la saisie",
@@ -1487,5 +1486,14 @@
   "one": "{n} note arrondie au demi-point le plus proche.",
   "other": "{n} notes arrondies au demi-point le plus proche."
  },
- "class.fm_kept": "Le travail formatif sert seulement au retour. Les notes sont gardées, mais ne comptent pas."
+ "class.fm_kept": "Le travail formatif sert seulement au retour. Les notes sont gardées, mais ne comptent pas.",
+ "class.outside_n": {
+  "one": "« {name} » n’est dans aucune période et ne compte donc pas encore.",
+  "other": "{n} devoirs ne sont dans aucune période et ne comptent donc pas encore."
+ },
+ "class.count_in_term": "Compter dans {term}",
+ "class.from_paper": "Cette note vient de la copie corrigée.",
+ "class.open_papers": "Ouvrir les copies",
+ "class.move_say": "Ses notes restent dans {name} et reviennent si vous l’y remettez.",
+ "class.move_bring": "Emporter ses notes saisies pour les devoirs communs aux deux classes"
 }

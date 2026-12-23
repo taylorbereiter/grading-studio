@@ -1167,7 +1167,7 @@
  },
  "setup.w_back_on": "{d}에 돌려줌",
  "setup.w_brought": "{d}에 가져온 제출물",
- "setup.w_kept_not": "제출물이 이 브라우저에 저장되어 있지 않아요",
+ "setup.w_kept_not": "제출물이 이 브라우저에 없어요",
  "setup.w_grades": "성적",
  "setup.w_insights": "분석",
  "setup.w_return": "돌려주기",
@@ -1309,5 +1309,6 @@
  "setup.w_dfolder": "Google Drive의 폴더…",
  "setup.w_dfolder_sub": "안에 있는 폴더는 읽지 않습니다. 폴더를 ZIP으로 만들면 한 번에 모두 가져옵니다.",
  "setup.w_dfolder_pick": "폴더를 고르거나, 열어서 안의 과제를 선택하세요",
- "setup.w_dscan": "Google Drive의 스캔 파일…"
+ "setup.w_dscan": "Google Drive의 스캔 파일…",
+ "setup.w_bring_back": "제출물 다시 가져오기"
 }

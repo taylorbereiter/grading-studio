@@ -4,7 +4,7 @@
 // are parts of their own (app/class/), loaded with the gradebook's engine when opened; To do keeps the "not built yet" state until
 // its part comes. #/class/new is a new class: its name and roster.
 import { h, Fragment } from 'preact';
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useMemo } from 'preact/hooks';
 import { Tabs, Icon, EmptyState, Progress, Button, IconButton, Menu, toast } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { href, go, PARTS } from '../router.js';
@@ -23,7 +23,18 @@ import { planCtx } from '../plan/ctx-on.js';
 import '../plan/lines.js';
 import { classesForHome } from '../../crossings.js';
 
-const TABS = ['course', 'work', 'people', 'grades', 'todo'];
+const TABS = ['work', 'grades', 'people', 'course', 'todo'];
+// The tab each class was last on, kept on this device: #/class/<id> opens there, and on Assignments the first time. The entry in the
+// browser's history keeps the tab it opened on, so Back goes to what was shown then and not to the tab used since.
+const LAST = 'gsn.classTab';
+const lastTabs = () => { try { const v = JSON.parse(localStorage.getItem(LAST)); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return null; } };
+const openTab = id => { const was = history.state && history.state.gsnTab, k = TABS.includes(was) ? was : (lastTabs() || {})[id]; return TABS.includes(k) ? k : 'work'; };
+function keepTab(id, tab, bare) {
+  try {
+    if (bare && (history.state || {}).gsnTab !== tab) history.replaceState({ ...history.state, gsnTab: tab }, '');
+    const all = lastTabs(); if (all && all[id] !== tab) localStorage.setItem(LAST, JSON.stringify({ ...all, [id]: tab }));
+  } catch {}
+}
 const keep = (k, v) => { try { if (v === undefined) return JSON.parse(sessionStorage.getItem('gsn.class.' + k)); sessionStorage.setItem('gsn.class.' + k, JSON.stringify(v)); } catch {} return null; };
 
 // The class's periods from one Monday for n weeks: [{ day, m, lesson }].
@@ -109,7 +120,7 @@ function CourseLine({ p, c, lib }) {
           <ul class="loose">{loose.slice(0, 8).map(l => <li><a class="link" href={href('lesson', l.id)} data-raw>{l.title || t('plan.untitled')}</a></li>)}</ul>
           {loose.length > 8 && <a class="link" href={href('calendar', 'loose')}>{t('plan.n_more', { n: loose.length - 8 })}</a>}</section>}
         {partners.length > 0 && <section class="side-sec" aria-labelledby="h-share"><h2 id="h-share" class="sub">{t('plan.shares_with')}</h2>
-          {partners.map(x => <p class="share"><span class="dot" style={{ '--cc': toneOf(x.color) }} /><b data-raw>{x.name}</b> {lib.find(k => k.name === x.name) && <a class="link" href={href('class', lib.find(k => k.name === x.name).id)}>{t('plan.open_course_line')}</a>}</p>)}
+          {partners.map(x => <p class="share"><span class="dot" style={{ '--cc': toneOf(x.color) }} /><b data-raw>{x.name}</b> {lib.find(k => k.name === x.name) && <a class="link" href={href('class', lib.find(k => k.name === x.name).id, 'course')}>{t('plan.open_course_line')}</a>}</p>)}
         </section>}
       </aside>
     </div>
@@ -121,7 +132,9 @@ export default function ClassPage({ route, classes }) {
   const p = usePlan();
   const lib = (classes || []).filter(x => !x.loose);
   const x = (classes || []).find(k => (k.id || '-') === route.params.id);
-  const tab = TABS.includes(route.params.tab) ? route.params.tab : 'course';
+  const bare = !TABS.includes(route.params.tab), tab0 = useMemo(() => (bare && route.params.id && route.params.id !== 'new' ? openTab(route.params.id) : ''), [route.path]);
+  const tab = !bare ? route.params.tab : x && x.loose && tab0 !== 'course' ? 'work' : tab0;
+  useEffect(() => { if (x && route.params.id !== 'new') keepTab(route.params.id, tab, bare); }, [route.path, tab, !!x]);
   // a tab of the previous version's class page (#/class/<id>/gradebook…): the new tab with that work (old-routes.js)
   useEffect(() => { if (route.params.tab && !TABS.includes(route.params.tab)) goNew(); }, [route.path]);
   const [pins, setPins] = useState([]), [pk, setPk] = useState(false), Pk = usePart('picker', pk), Cl = usePart('clink', !!x && !x.loose);
@@ -160,8 +173,8 @@ export default function ClassPage({ route, classes }) {
       {!x.loose && x.students > 0 && <Button size="sm" icon="shuffle" onClick={() => setPk(true)} data-pick-name>{t('plan.pr_pick')}</Button>}</div></header>
     {pk && Pk && <Pk.PickerFor classId={x.id} onClose={() => setPk(false)} />}
     {Cl && !x.loose && <Cl.KeptTabs onTabs={setPins} />}
-    <Tabs label={t('plan.class_tabs')} value={tab} onChange={v => { const pin = pins.find(k => k.id === v); if (pin) location.hash = href('class', route.params.id, ...pin.to.split('/')); else go('class', route.params.id, v === 'course' ? '' : v); }}
-      tabs={[{ id: 'course', label: t('plan.course_line') }, { id: 'work', label: t('plan.assignments') }, { id: 'people', label: t('plan.people'), count: x.students || null }, { id: 'grades', label: t('plan.grades') }, { id: 'todo', label: t('nav.todo') }, ...(x.loose ? [] : pins)]} />
+    <Tabs label={t('plan.class_tabs')} value={tab} onChange={v => { const pin = pins.find(k => k.id === v); if (pin) location.hash = href('class', route.params.id, ...pin.to.split('/')); else go('class', route.params.id, v); }}
+      tabs={[{ id: 'work', label: t('plan.assignments') }, { id: 'grades', label: t('plan.grades') }, { id: 'people', label: t('plan.people'), count: x.students || null }, { id: 'course', label: t('plan.course_line') }, { id: 'todo', label: t('nav.todo') }, ...(x.loose ? [] : pins)]} />
     {tab === 'work' ? (Work ? <Work.default classId={route.params.id} sub={route.params.sub} /> : <div class="loading" aria-busy="true" />)
       : tab === 'people' && !x.loose ? (People ? <People.default classId={route.params.id} sub={route.params.sub} more={route.params.more} /> : <div class="loading" aria-busy="true" />)
       : tab === 'grades' && !x.loose ? (Grades ? <Grades.default classId={route.params.id} sub={route.params.sub} /> : <div class="loading" aria-busy="true" />)

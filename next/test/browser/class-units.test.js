@@ -118,7 +118,7 @@ test('an assignment row: early returns shown on the row, and its details say how
   assert.equal(await p.$eval('[data-wdet="i5"] [data-wsay]', e => e.textContent), '3 of 5 scored · 1 partial · 1 missing or excused');
   const more = await p.$eval('[data-wdet="i5"]', e => e.textContent);
   assert.match(more, /2 students got theirs early/);
-  assert.match(more, /aren’t kept in this browser/, 'no papers here, so no ways to the marking steps');
+  assert.match(more, /papers not in this browser/, 'no papers here, so no ways to the marking steps');
   assert.equal(await p.$('[data-wdet="i5"] [data-wgo]'), null);
   // an assignment with no papers yet says so; the details close again
   await p.click('[data-wmore="i9"]');
@@ -404,6 +404,8 @@ test('Match files (D-002 D-005 D-028 B-009): a whole folder through the Mac app 
   const tags = await p.$$eval('[data-mrrow]', rs => rs.map(r => [r.querySelector('.bf-path').textContent, r.lastElementChild.textContent]));
   assert.deepEqual(tags, [['Speeches/Aria Testwell/speech.pdf', 'Matched by name'], ['Speeches/Bram Sample/speech.pdf', 'Matched by name']], 'folder names kept, so the names match');
   await p.click('[data-mrgo]');
+  // brought in with no assignment picked: which one it is for is asked, and none is fine
+  await p.waitForSelector('dialog[open] [data-arcard]', { timeout: 30000 }); await p.click('dialog[open] [data-argo]');
   await p.waitForFunction(() => /^#\/mark\//.test(location.hash) && window.__mark && window.__mark.ready, { timeout: 60000 });
   const got = await p.evaluate(() => { const b = window.__mark.state().batch; return { name: b.name, cls: b.classId, have: b.students.filter(s => s.files.length).map(s => s.key).sort() }; });
   assert.equal(got.name, 'Your download'); assert.equal(got.cls, 'c1'); assert.deepEqual(got.have, ['Aria Testwell', 'Bram Sample']);

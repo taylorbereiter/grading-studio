@@ -55,7 +55,7 @@ export function classBook(b, id) {
 }
 export { fullLibrary };
 // Scores waiting to be imported into a class just made from a Google Classroom file (class/classroom.jsx): its Grades tab opens
-// Import a gradebook with them.
-export const handoff = { rows: null, cls: '' };
+// Import a gradebook with them. added: an assignment imported from the class's Setup menu, for the Grades tab to show (bookedit.jsx where).
+export const handoff = { rows: null, added: null, cls: '' };
 // The test seam (next/test/browser/class-book.test.js): the same table of terms and scores is run through main's functions and these.
 if (typeof window !== 'undefined') window.__class = { readBook, B };

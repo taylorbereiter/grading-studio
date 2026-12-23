@@ -133,3 +133,11 @@ test('a name corrected on one device survives a sync with the other: the scores 
   const ph2 = edit(start, 'ph', Date.now() + 5, l => { l.classes[0].units[0].items[0].typed.s['Bram Sample'] = { v: 17, t: Date.now() + 5 }; });
   for (const [a, b] of [[lap, ph2], [ph2, lap]]) { const m = G.mergeLib(a, b); assert.equal(m.asks.length, 1); assert.equal(m.asks[0].student, 'Bram Sample'); assert.equal(val(m.lib, NEW), 15); }
 });
+
+test('the term the gradebook opens on: the one today is in, else the last one that began, else the first', () => {
+  const terms = [['q1', '2026-08-10', '2026-10-16'], ['q2', '2026-10-19', '2026-12-18'], ['q3', '2027-01-04', '2027-03-12'], ['q4', '2027-03-15', '2027-06-04']].map(([id, start, end]) => ({ id, name: id, start, end }));
+  const real = Date.now, on = (d, l = terms) => { Date.now = () => new Date(d + 'T12:00:00').getTime(); try { return M.B.bkTermNow(l); } finally { Date.now = real; } };
+  assert.deepEqual(['2026-08-10', '2026-10-16', '2026-10-17', '2026-12-23', '2027-01-04', '2027-07-15', '2026-07-01'].map(d => on(d)), ['q1', 'q1', 'q1', 'q2', 'q3', 'q4', 'q1']);
+  assert.equal(on('2026-12-23', [...terms].reverse()), 'q2', 'whatever order they are kept in');
+  assert.equal(on('2026-12-23', []), '');
+});

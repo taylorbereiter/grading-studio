@@ -124,13 +124,13 @@ function Units({ p, classes, sub }) {
   // library/units/<unit id> (a unit from the command bar): its Course line, or the sheet
   // (only once the classes are read: before that no Course line can be found)
   const did = useRef('');
-  useEffect(() => { const u = sub && (p.units || []).find(x => x.id === sub); if (!u || !classes || did.current === sub) return; did.current = sub; const to = lineFor(u.course); if (to) { toLine(u, to); location.replace(href('class', to.x.id || '-')); } else { open(u); history.replaceState(null, '', href('library', 'units')); } }, [sub, classes]);
+  useEffect(() => { const u = sub && (p.units || []).find(x => x.id === sub); if (!u || !classes || did.current === sub) return; did.current = sub; const to = lineFor(u.course); if (to) { toLine(u, to); location.replace(href('class', to.x.id || '-', 'course')); } else { open(u); history.replaceState(null, '', href('library', 'units')); } }, [sub, classes]);
   if (!courses.length) return <><EmptyState icon="cal" title={t('plan.no_units')} text={t('cal.units_text')} action={add} />{sheet}</>;
   return <>{add && <div class="row libtop"><span class="grow" />{add}</div>}{sheet}{courses.map(course => { const to = lineFor(course), us = p.units.filter(u => u.course === course && u.start).sort((a, b) => a.start.localeCompare(b.start));
     return <section class="libsec"><h2 class="t4" data-raw>{course}</h2>
       <ul class="list">{us.map(u => { const inner = <><span class="main"><b data-raw>{u.title}</b>
         <small>{t('plan.unit_dates', { from: day(u.start), to: day(E.unitEnd(u)), n: (u.weeks || []).length })}</small></span>{to && <span class="end"><Icon name="chr" /></span>}</>;
-        return <li>{to ? <a class="lrow" href={href('class', to.x.id || '-')} onClick={() => toLine(u, to)} data-lib-unit={u.id}>{inner}</a>
+        return <li>{to ? <a class="lrow" href={href('class', to.x.id || '-', 'course')} onClick={() => toLine(u, to)} data-lib-unit={u.id}>{inner}</a>
           : <button type="button" class="lrow" onClick={() => open(u)} data-lib-unit={u.id}>{inner}</button>}</li>; })}</ul>
     </section>; })}</>;
 }

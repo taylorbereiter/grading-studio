@@ -542,7 +542,6 @@
  "class.ph_no_scores": "아직 점수 없음",
  "class.ph_out_of": "몇 점 만점인가요? 비워 두면 백분율로 입력해요.",
  "class.ph_go": "시작",
- "class.ph_max": "{n}점 만점",
  "class.ph_done": "{of}명 중 {n}명 완료",
  "class.ph_tap_fb": "피드백을 마친 학생을 누르세요",
  "class.ph_saved": "입력하면 바로 저장돼요",
@@ -1508,5 +1507,14 @@
   "one": "점수 {n}개를 0.5점 단위로 반올림했어요.",
   "other": "점수 {n}개를 0.5점 단위로 반올림했어요."
  },
- "class.fm_kept": "형성 평가는 피드백용이에요. 점수는 남지만 성적에는 들어가지 않아요."
+ "class.fm_kept": "형성 평가는 피드백용이에요. 점수는 남지만 성적에는 들어가지 않아요.",
+ "class.outside_n": {
+  "one": "‘{name}’은(는) 어느 학기에도 없어 아직 성적에 반영되지 않습니다.",
+  "other": "과제 {n}개가 어느 학기에도 없어 아직 성적에 반영되지 않습니다."
+ },
+ "class.count_in_term": "{term}에 반영",
+ "class.from_paper": "이 점수는 채점한 제출물에서 온 거예요.",
+ "class.open_papers": "제출물 열기",
+ "class.move_say": "점수는 {name}에 남고, 다시 옮기면 돌아와요.",
+ "class.move_bring": "두 학급에 모두 있는 과제의 입력한 점수도 옮기기"
 }

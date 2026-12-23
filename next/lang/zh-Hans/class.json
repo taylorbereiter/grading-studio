@@ -542,7 +542,6 @@
  "class.ph_no_scores": "还没有分数",
  "class.ph_out_of": "满分多少分？留空则输入百分比。",
  "class.ph_go": "开始",
- "class.ph_max": "满分 {n}",
  "class.ph_done": "已完成 {n}/{of}",
  "class.ph_tap_fb": "学生的反馈完成后，点一下该学生",
  "class.ph_saved": "输入时自动保存",
@@ -1508,5 +1507,14 @@
   "one": "{n} 个分数已取整到最接近的半分。",
   "other": "{n} 个分数已取整到最接近的半分。"
  },
- "class.fm_kept": "形成性作业只给反馈。分数会保留，但不计入成绩。"
+ "class.fm_kept": "形成性作业只给反馈。分数会保留，但不计入成绩。",
+ "class.outside_n": {
+  "one": "“{name}”不在任何学期内，所以还不计分。",
+  "other": "{n} 份作业不在任何学期内，所以还不计分。"
+ },
+ "class.count_in_term": "计入{term}",
+ "class.from_paper": "这个分数来自已评分的作业。",
+ "class.open_papers": "打开作业",
+ "class.move_say": "分数会留在 {name}，移回来时就会恢复。",
+ "class.move_bring": "带上两个班级共有作业中手动输入的分数"
 }

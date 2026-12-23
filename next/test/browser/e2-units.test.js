@@ -40,7 +40,7 @@ test('E2-061 E2-062 E2-063 E2-105 E2-095: Library > Units makes a unit and opens
 
 test('E2-049 E2-050 E2-051: the unit starts on a Monday picked by its school week; a week with writing taken off comes back with Undo; the unit plan link opens', async () => {
   const p = await h.fresh();
-  await h.open(p, 'class/c1');
+  await h.open(p, 'class/c1/course');
   await p.waitForSelector('[data-focus="edit-unit"]');
   await p.click('[data-focus="edit-unit"]');
   await p.waitForSelector('dialog.sheet [data-unit-start]');
@@ -75,7 +75,7 @@ test('E2-049 E2-050 E2-051: the unit starts on a Monday picked by its school wee
 
 test('E2-111 E2-112 H-072: the unit’s side opens the rubric bank, lists the lessons tied to the unit, and takes a screenshot pasted anywhere on the page', async () => {
   const p = await h.fresh(1366, { lessons: LESSONS.map(l => l.id === 'L0' ? { ...l, unit: 'U2' } : l) });
-  await h.open(p, 'class/c1');
+  await h.open(p, 'class/c1/course');
   await p.waitForSelector('.ubank [data-bkopen]');
   assert.equal(await p.$eval('.ubank [data-bkopen]', a => a.getAttribute('href')), '#/library/rubrics');
   await p.waitForSelector('.ulessons [data-ulesson="L0"]');
@@ -93,7 +93,7 @@ test('E2-111 E2-112 H-072: the unit’s side opens the rubric bank, lists the le
 
 test('E2-053 E2-054 E2-059 E2-052 E2-057: a unit’s screenshot replaced and removed with Undo; files dropped on the files box are unit files, from the computer or Drive’s chooser', async () => {
   const p = await h.fresh();
-  await h.open(p, 'class/c1');
+  await h.open(p, 'class/c1/course');
   await p.waitForSelector('.ushots [data-shot-input]');
   // Google Drive's chooser is offered beside both: a line of the screenshot's menu, a button by the files
   await p.click('[data-focus="unit-add-shot"]'); await p.waitForSelector('.pop [role="menuitem"]');
@@ -138,7 +138,7 @@ test('E2-053 E2-054 E2-059 E2-052 E2-057: a unit’s screenshot replaced and rem
 
 test('E2-048: a unit sheet with changes asks before it closes by Esc, the backdrop, × or Cancel; leaving the page saves them; the current Planner reads them', async () => {
   const p = await h.fresh();
-  await h.open(p, 'class/c1');
+  await h.open(p, 'class/c1/course');
   const openSheet = async () => { await p.waitForSelector('[data-focus="edit-unit"]'); await p.click('[data-focus="edit-unit"]'); await p.waitForSelector('dialog.sheet [data-focus="unit-name"]'); };
   const typeName = async w => { await p.focus('dialog.sheet [data-focus="unit-name"] input, dialog.sheet input[data-focus="unit-name"]'); await p.keyboard.press('End'); await p.keyboard.type(w); };
   const name = () => p.$eval('dialog.sheet [data-focus="unit-name"] input, dialog.sheet input[data-focus="unit-name"]', i => i.value);

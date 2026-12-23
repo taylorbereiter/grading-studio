@@ -1167,7 +1167,7 @@
  },
  "setup.w_back_on": "Returned {d}",
  "setup.w_brought": "Papers brought in {d}",
- "setup.w_kept_not": "The papers aren’t kept in this browser",
+ "setup.w_kept_not": "papers not in this browser",
  "setup.w_grades": "Grades",
  "setup.w_insights": "Insights",
  "setup.w_return": "Return",
@@ -1309,5 +1309,6 @@
  "setup.w_dfolder": "A folder from Google Drive…",
  "setup.w_dfolder_sub": "Folders inside it aren’t read. A ZIP of the folder brings everything at once.",
  "setup.w_dfolder_pick": "Pick the folder, or open it and select its papers",
- "setup.w_dscan": "A scan from Google Drive…"
+ "setup.w_dscan": "A scan from Google Drive…",
+ "setup.w_bring_back": "Bring the papers back"
 }

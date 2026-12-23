@@ -3,9 +3,10 @@
 // is the current app's own: the lifted engine run on the library students/write.js hands in, as one undo step.
 import { h, Fragment } from 'preact';
 import { useState, useRef } from 'preact/hooks';
-import { Dialog, Sheet, Button, IconButton, Segmented, Select, TextInput, Checkbox, toast } from '../../ui/index.js';
+import { Dialog, Sheet, Button, Icon, IconButton, Segmented, Select, TextInput, Checkbox, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
-import { engine as B, change, classIn } from '../../students/book.js';
+import { href } from '../router.js';
+import { engine as B, change, classIn, rosterPairs } from '../../students/book.js';
 import { fmtNum, roundPct } from '../../engines/gcore.js';
 import { typeName } from './grades.jsx';
 import './lines.js';
@@ -25,13 +26,17 @@ const xcWhere = (to, labelOf) => (to === 'ic' ? t('class.xc_ic', { type: labelOf
 const xcChoices = labelOf => [{ value: 'term', label: t('class.xc_term') }].concat(B.bkIsType('ic') ? [{ value: 'ic', label: t('class.xc_ic', { type: labelOf('ic') }) }] : []);
 
 // A column's type, due date and term (bkSetCol): on its card, or for a download with no card, in the gradebook's own list.
-export function setCol(col, part) {
-  return change(t('class.u_col'), l => {
+export const setCol = (col, part) => setCols([col], part);
+export function setCols(cols, part, alone) {
+  return change(t('class.u_col'), l => { for (const col of cols) {
     const it = col.it && itemIn(l, col.it.id);
     if (it) Object.assign(it, part);
     else if (col.dl) { const book = l.book || (l.book = {}), dl = { ...(book.dl || {}) }; dl[col.dl] = { name: col.name, type: col.type, due: col.due, term: col.term, ...(dl[col.dl] || {}), ...part }; book.dl = dl; }
-  });
+  } }, alone);
 }
+
+// What the gradebook needs to show an assignment just saved: which one, and what decides its term (as bkLoad reads it).
+export const where = it => it && { id: it.id, due: it.due || B.isoDay(it.opened), term: it.term };
 
 // The column box: what bkColMenu shows, changed as she picks (the current app saves each choice at once too).
 export function ColDialog({ col, conf, labelOf, onClose, onEditTyped, onEntry }) {
@@ -46,8 +51,10 @@ export function ColDialog({ col, conf, labelOf, onClose, onEditTyped, onEntry })
       <TextInput type="date" label={t('class.due')} value={v.due} onInput={x => put({ due: x })} data-col-due />
       {terms.length > 0 && <Select label={t('class.term')} value={v.term} onChange={x => put({ term: x })} data-col-term
         options={[{ value: '', label: t('class.term_by_date', { term: byDate }) }].concat(terms.map(x => ({ value: x.id, label: x.name })))} />}
-      {col.typed && col.it && !col.d && <Button size="sm" icon="edit" onClick={() => { onClose(); onEditTyped(col.it.id); }} data-col-typed>{t(col.type === 'xc' ? 'class.edit_xc' : 'class.edit_typed')}</Button>}
-      {onEntry && col.type !== 'xc' && <Button size="sm" icon="menu" onClick={() => { onClose(); onEntry(col.key); }} data-col-entry>{t('class.mb_this')}</Button>}
+      <div class="cp-colb">
+        {col.dl && <a class="btn sm" href={href('mark', col.dl)} data-col-papers><Icon name="pen" />{t('class.open_papers')}</a>}
+        {col.typed && col.it && !col.d && <Button size="sm" icon="edit" onClick={() => { onClose(); onEditTyped(col.it.id); }} data-col-typed>{t(col.type === 'xc' ? 'class.edit_xc' : 'class.edit_typed')}</Button>}
+        {onEntry && col.type !== 'xc' && <Button size="sm" icon="menu" onClick={() => { onClose(); onEntry(col.key); }} data-col-entry>{t('class.mb_this')}</Button>}</div>
     </div>
   </Dialog>;
 }
@@ -189,7 +196,7 @@ export function AddSheet({ c, cols, conf, labelOf, itId, xc: wantXc, onClose }) 
       if (rec === undefined && /^l(ate)?$/i.test(v)) return { ...r, v: null, st: 'late' };
       if (!rec || rec.v == null) return rec;
       const { p, raw, ...was } = r; return kept(v, { ...was, ...rec });
-    }, list => new Map([...B.rosterPairs(c.names, list)].map(([n, q]) => [q, n])));
+    }, list => new Map([...rosterPairs(c.names, list)].map(([n, q]) => [q, n])));
     const o = { ...L.txt }; for (const n of got.put.keys()) delete o[n]; setTxt(o);
     setS(s => ({ ...s, ...Object.fromEntries(got.put) }));
     const round = [...got.put].filter(([n, r]) => wasRounded(got.said.get(n), r)).length, over = [...got.put].find(([, r]) => overMax(r, max)), some = l => l.slice(0, 5).join(', ') + (l.length > 5 ? ' +' + (l.length - 5) : '');
@@ -214,20 +221,21 @@ export function AddSheet({ c, cols, conf, labelOf, itId, xc: wantXc, onClose }) 
       if (out[n].p === undefined) delete out[n].p;
     }
     const unitTyped = t('class.unit_typed'), unit1 = t('class.unit_1');
+    let got = null;   // the assignment as saved, for the gradebook to show it (its date says which term it is in)
     const ok = await saveScores(itId ? [itId] : [], t(it ? 'class.u_typed' : 'class.u_add'), l => {
       const k = classIn(l, c.id); if (!k) return;
       const was = it && itemIn(l, it.id), typed = B.typedStamp(was && was.typed, { max, s: out });
       const card = !was && k.units.flatMap(u => u.items).find(x => !x.typed && !x.batchId && x.type !== 'xc' && x.name && x.name.trim().toLowerCase() === name.toLowerCase() && empty.some(e => e.id === x.id));
-      if (card) Object.assign(card, { type: card.type || a.type, due: card.due || a.due, typed });
-      else if (was) { const old = { name: was.name, type: was.type, due: was.due }; Object.assign(was, { name, type: a.type, due: a.due, typed }); if (xc) was.xcTo = a.xcTo; else delete was.xcTo;
+      if (card) { Object.assign(card, { type: card.type || a.type, due: card.due || a.due, typed }); got = card; }
+      else if (was) { got = was; const old = { name: was.name, type: was.type, due: was.due }; Object.assign(was, { name, type: a.type, due: a.due, typed }); if (xc) was.xcTo = a.xcTo; else delete was.xcTo;
         if (also && tw.length && was.group) for (const h of [...l.classes, l.loose].filter(Boolean)) for (const u of h.units || []) for (const x of u.items) if (x !== was && x.group === was.group) for (const k of ['name', 'type', 'due']) if (was[k] !== old[k]) { if (was[k] == null) delete x[k]; else x[k] = was[k]; } }
       else {
         let u = k.units.find(x => x.id === a.unit);
         if (!u) k.units.push(u = { id: uid(), name: k.units.length ? unitTyped : unit1, items: [] });
-        u.items.push({ id: uid(), name, classId: k.id, type: a.type, due: a.due, typed, ...(xc ? { xcTo: a.xcTo } : {}) });
+        u.items.push(got = { id: uid(), name, classId: k.id, type: a.type, due: a.due, typed, ...(xc ? { xcTo: a.xcTo } : {}) });
       }
     });
-    if (ok) onClose(true);
+    if (ok) onClose(where(got));
   };
   const has = r => !!r && r.v != null && r.v !== '', entered = c.names.filter(n => { const r = eff(n); return xc ? +(r || {}).v > 0 : fm ? !!r && (r.fb || has(r)) : has(r) || off(r); }).length;
   // Closing with something typed asks first, and a stray click beside the sheet does nothing (it covers half the gradebook)

@@ -216,7 +216,12 @@ function bkTabs(cols) {
   out.push(['*', 'Whole year']);
   return out;
 }
-function bkTermNow(terms) { const t = isoDay(Date.now()), x = terms.find(y => y.start <= t && t <= y.end); return x ? x.id : terms.length ? terms[terms.length - 1].id : ''; }
+// The term to open on: the one today falls in. Between two terms, and after the last one, the one that ended most recently (its grades
+// are the ones being finished, and a term not begun yet looks empty); before the first, the first.
+function bkTermNow(terms) {
+  const t = isoDay(Date.now()), by = terms.filter(y => y.start && y.start <= t).sort((a, b) => a.start.localeCompare(b.start)), x = terms.find(y => y.start <= t && t <= y.end) || by[by.length - 1] || terms[0];
+  return x ? x.id : '';
+}
 function bkDraw() {
   const body = $('#bkBody'), c = bkClass(); if (!body || !c || !bk.cols) return;
   for (const b of document.querySelectorAll('[data-bktab]')) b.setAttribute('aria-selected', String(b.dataset.bktab === bk.tab));

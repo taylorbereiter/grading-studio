@@ -1167,7 +1167,7 @@
  },
  "setup.w_back_on": "{d} 已發還",
  "setup.w_brought": "{d} 匯入的作業",
- "setup.w_kept_not": "作業沒有存在這個瀏覽器中",
+ "setup.w_kept_not": "作業不在這個瀏覽器中",
  "setup.w_grades": "成績",
  "setup.w_insights": "分析",
  "setup.w_return": "發還",
@@ -1309,5 +1309,6 @@
  "setup.w_dfolder": "Google Drive 中的資料夾…",
  "setup.w_dfolder_sub": "不會讀取其中的子資料夾。資料夾的 ZIP 可一次帶入全部。",
  "setup.w_dfolder_pick": "選擇資料夾，或打開它並選取其中的作業",
- "setup.w_dscan": "Google Drive 中的掃描檔…"
+ "setup.w_dscan": "Google Drive 中的掃描檔…",
+ "setup.w_bring_back": "重新匯入作業"
 }

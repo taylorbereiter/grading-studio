@@ -542,7 +542,6 @@
  "class.ph_no_scores": "noch keine Ergebnisse",
  "class.ph_out_of": "Von wie vielen Punkten? Leer lassen, um Prozente einzutragen.",
  "class.ph_go": "Starten",
- "class.ph_max": "Von {n}",
  "class.ph_done": "{n} von {of} erledigt",
  "class.ph_tap_fb": "Tippen Sie auf eine Person, wenn ihre Rückmeldung vollständig ist",
  "class.ph_saved": "Wird beim Tippen gespeichert",
@@ -1507,5 +1506,14 @@
   "one": "{n} Ergebnis wurde auf den nächsten halben Punkt gerundet.",
   "other": "{n} Ergebnisse wurden auf den nächsten halben Punkt gerundet."
  },
- "class.fm_kept": "Formative Arbeiten dienen nur der Rückmeldung. Die Ergebnisse bleiben erhalten, zählen aber nicht."
+ "class.fm_kept": "Formative Arbeiten dienen nur der Rückmeldung. Die Ergebnisse bleiben erhalten, zählen aber nicht.",
+ "class.outside_n": {
+  "one": "„{name}“ liegt in keinem Zeitraum und zählt daher noch nicht.",
+  "other": "{n} Aufgaben liegen in keinem Zeitraum und zählen daher noch nicht."
+ },
+ "class.count_in_term": "In {term} zählen",
+ "class.from_paper": "Dieses Ergebnis stammt aus der bewerteten Arbeit.",
+ "class.open_papers": "Arbeiten öffnen",
+ "class.move_say": "Die Ergebnisse bleiben in {name} und sind beim Zurückverschieben wieder da.",
+ "class.move_bring": "Eingetippte Ergebnisse für Aufgaben mitnehmen, die beide Klassen haben"
 }

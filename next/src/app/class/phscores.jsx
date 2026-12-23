@@ -29,13 +29,14 @@ function put(col, n, rec, label, { still, old } = {}) {
   }, true);
 }
 
-export function PhoneScores({ x, hold, onTable }) {
+// cols: the term's own. The assignment open is found among all of them, so it stays open whatever term is shown.
+export function PhoneScores({ x, cols, hold, onTable }) {
   const { c } = x, [key, setKey] = useState(() => keep('col:' + c.id)), [start, setStart] = useState(null);
   const open = k => { setKey(k); keep('col:' + c.id, k || ''); };
   const col = key && x.cols.find(k => k.key === key);
-  useLayoutEffect(() => { if (col || start) { hold(true); return () => hold(null); } }, [!!(col || start)]);
+  useLayoutEffect(() => { if (col || start) { hold(col ? 'one' : true); return () => hold(null); } }, [!!col, !!start]);
   if (col) return <One c={c} col={col} onBack={() => open(null)} />;
-  const rows = x.cols.slice().reverse().map(k => ({ k, n: countOf(c, k) })).sort((a, b) => (a.n >= c.names.length) - (b.n >= c.names.length));
+  const rows = cols.slice().reverse().map(k => ({ k, n: countOf(c, k) })).sort((a, b) => (a.n >= c.names.length) - (b.n >= c.names.length));
   const fresh = c.units.flatMap(u => u.items).filter(it => !x.cols.some(k => k.it && k.it.id === it.id) && it.type !== 'fm' && !it.done);
   const label = id => { const k = B.bkCats().find(y => y[0] === id); return typeName(id, k && k[2]); };
   return <section class="phs" data-phone-scores>
@@ -69,9 +70,8 @@ function One({ c, col, onBack }) {
   };
   return <section class="phs" data-ph-one={col.key}>
     {see && <see.P col={col} c={c} n={see.n} score={see.score} onClose={() => setSee(null)} />}
-    <div class="phtop"><Button size="sm" icon="chl" onClick={onBack} data-ph-back><span data-raw>{c.name}</span></Button></div>
-    <h2 class="phtitle" data-raw>{col.name}</h2>
-    <p class="mute small">{[max ? t('class.ph_max', { n: fmtNum(+max) }) : '', t('class.ph_done', { n: done, of: c.names.length }), fm ? t('class.ph_tap_fb') : t('class.ph_saved')].filter(Boolean).join(' · ')}</p>
+    <div class="phtop"><IconButton icon="chl" label={t('class.ph_asg')} onClick={onBack} data-ph-back /><h2 class="phtitle"><span data-raw>{col.name}</span>{max ? <small>/ {fmtNum(+max)}</small> : null}</h2></div>
+    <p class="mute small">{[t('class.ph_done', { n: done, of: c.names.length }), fm ? t('class.ph_tap_fb') : t('class.ph_saved')].filter(Boolean).join(' · ')}</p>
     {col.d && <p class="mute small">{t('class.ph_paper_say')}</p>}
     <div class="card phstus">{c.names.map(n => {
       const cell = col.cells.get(n), paper = col.d && cell && !cell.typed, r = s[n] || {}, st = (paper ? cell.st : r.st) || '';

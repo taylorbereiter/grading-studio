@@ -1160,7 +1160,7 @@
  },
  "setup.w_back_on": "Zurückgegeben am {d}",
  "setup.w_brought": "Arbeiten übernommen am {d}",
- "setup.w_kept_not": "Die Arbeiten werden nicht in diesem Browser gespeichert",
+ "setup.w_kept_not": "Arbeiten nicht in diesem Browser",
  "setup.w_grades": "Noten",
  "setup.w_insights": "Auswertung",
  "setup.w_return": "Zurückgeben",
@@ -1302,5 +1302,6 @@
  "setup.w_dfolder": "Einen Ordner aus Google Drive…",
  "setup.w_dfolder_sub": "Ordner darin werden nicht gelesen. Eine ZIP-Datei des Ordners bringt alles auf einmal.",
  "setup.w_dfolder_pick": "Wählen Sie den Ordner, oder öffnen Sie ihn und markieren Sie die Arbeiten darin",
- "setup.w_dscan": "Einen Scan aus Google Drive…"
+ "setup.w_dscan": "Einen Scan aus Google Drive…",
+ "setup.w_bring_back": "Arbeiten wieder hinzufügen"
 }

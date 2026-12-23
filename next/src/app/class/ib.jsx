@@ -9,7 +9,7 @@ import { t } from '../../i18n/t.js';
 import { href } from '../router.js';
 import { copyText } from '../../services/clipboard.js';
 import { engine as B, change, classIn } from '../../students/book.js';
-import { itemIn } from './bookedit.jsx';
+import { itemIn, where } from './bookedit.jsx';
 import { undo as undoLast } from '../../services/undo.js';
 import { roundPct } from '../../engines/gcore.js';
 import { initials, pct } from './grades.jsx';
@@ -30,7 +30,7 @@ function setLv(c, term, n, k, v) {
 const bandWord = v => { const b = B.ibBandName(v); return b === 'limited' ? t('class.band_limited') : b === 'adequate' ? t('class.band_adequate') : b === 'substantial' ? t('class.band_substantial') : b === 'excellent' ? t('class.band_excellent') : ''; };
 
 // An MYP class's gradebook (ibBookView).
-export function MypBook({ x, cols, all, term, termName, tab }) {
+export function MypBook({ x, cols, all, term, termName, tab, onAdded }) {
   const { c } = x, crit = B.ibCrit(c), bounds = B.ibBounds(c), icols = B.ibCols(c, cols), top = crit.length * B.IB_TOP;
   const [fit, setFit] = useState(null), [add, setAdd] = useState(null);
   const yr = B.ibCols(c, all).filter(k => !k.fm), few = crit.map(k => [k.k, yr.filter(y => y.crit.includes(k.k)).length]).filter(k => 2 > k[1]);
@@ -57,7 +57,7 @@ export function MypBook({ x, cols, all, term, termName, tab }) {
     </table></div>
     <p class="mute small">{t('class.myp_say')}</p>
     {fit != null && <FitSheet c={c} crit={crit} bounds={bounds} icols={icols} term={term} termName={termName} i={fit} onStep={setFit} onClose={() => setFit(null)} />}
-    {add && <AddLevels c={c} itId={add.itId} onClose={() => setAdd(null)} />}
+    {add && <AddLevels c={c} itId={add.itId} onClose={got => { setAdd(null); if (onAdded) onAdded(got); }} />}
   </>;
 }
 
@@ -113,13 +113,14 @@ function AddLevels({ c, itId, onClose }) {
       for (const k of a.crit) { const raw = r.l && r.l[k]; if (raw == null || raw === '') continue; const v = B.ibLevel(raw); if (v == null) return toast(t('class.level_whole', { n: B.IB_TOP })); l[k] = v; }
       if (Object.keys(l).length || r.st) s[n] = { l, ...(r.st ? { st: r.st } : {}) };
     }
+    let got = null;
     const ok = await saveScores(itId ? [itId] : [], t('class.u_levels'), l => {
       const k0 = classIn(l, c.id); if (!k0) return;
       const was = it0 && itemIn(l, it0.id), typed = B.typedStamp(was && was.typed, { lv: true, s }), type = a.fm ? 'fm' : was && was.type && was.type !== 'fm' ? was.type : 'sum', due = a.due || B.isoDay(Date.now());
-      if (was) Object.assign(was, { name: a.name.trim(), type, due, crit: a.crit.slice(), typed });
-      else { let u = k0.units[k0.units.length - 1]; if (!u) k0.units.push(u = { id: uid(), name: t('class.unit_1'), items: [] }); u.items.push({ id: uid(), name: a.name.trim(), classId: k0.id, type, due, crit: a.crit.slice(), typed }); }
+      if (was) got = Object.assign(was, { name: a.name.trim(), type, due, crit: a.crit.slice(), typed });
+      else { let u = k0.units[k0.units.length - 1]; if (!u) k0.units.push(u = { id: uid(), name: t('class.unit_1'), items: [] }); u.items.push(got = { id: uid(), name: a.name.trim(), classId: k0.id, type, due, crit: a.crit.slice(), typed }); }
     });
-    if (ok) onClose();
+    if (ok) onClose(where(got));
   };
   const del = async () => {
     if (!await saveScores([itId], t('class.u_levels_del'), l => {

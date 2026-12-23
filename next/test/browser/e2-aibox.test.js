@@ -37,7 +37,7 @@ test('E2-058: a unit\'s document goes in the assistant\'s box from the unit page
   t.after(() => p.ctx.close());
   await p.ctx.overridePermissions(h.srv.url.replace(/\/$/, ''), ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']);
   await putDoc(p);
-  await h.open(p, 'class/c1');
+  await h.open(p, 'class/c1/course');
   await until(p, () => document.querySelector('#h-unit') && document.querySelector('#h-unit').textContent === 'Unit 2: Poetry');
   await p.waitForSelector('[data-ufile-box="UD1"]');
   assert.equal(await p.$('[data-ufile-box="UF1"]'), null, 'a file that is not a document has no box button, as in the current Planner');
@@ -128,7 +128,7 @@ test('E2-072 E2-073: a right-click on the week, a lesson card, a slide, the unit
   assert.deepEqual((await boxNow(p, b => b.chips.length === 6)).chips, chips);
 
   // the unit page: selected words, from the unit
-  await h.open(p, 'class/c1');
+  await h.open(p, 'class/c1/course');
   await until(p, () => document.querySelector('#h-unit') && document.querySelector('#h-unit').textContent === 'Unit 2: Poetry');
   await selectIn(p, '#h-unit');
   await rightClick(p, '#h-unit');

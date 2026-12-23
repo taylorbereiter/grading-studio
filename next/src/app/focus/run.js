@@ -128,7 +128,7 @@ function goTo() {
 function lesOpen() {
   const r = E.fcRun(); if (!r || r.k !== 'l') return;
   const cur = router.current(); if (r.l && cur.chunk === 'lesson' && cur.params.id === r.l) return;
-  if (r.l) router.go('lesson', r.l); else if (r.nw) router.go('class', r.nw.c); else router.go('calendar');
+  if (r.l) router.go('lesson', r.l); else if (r.nw) router.go('class', r.nw.c, 'course'); else router.go('calendar');
 }
 let pre = '';
 function title() {

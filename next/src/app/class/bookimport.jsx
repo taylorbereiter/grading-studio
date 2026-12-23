@@ -6,13 +6,14 @@ import { h, Fragment } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
 import { Sheet, Button, Select, Checkbox, Segmented, toast, HeldInput } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
-import { engine as B, classIn } from '../../students/book.js';
+import { engine as B, classIn, rosterPairs } from '../../students/book.js';
 import { useScoreSave } from './score-save.js';
 import * as G from '../../engines/gbki.js';
 import { use as coreUse, state as coreState, fmtNum } from '../../engines/gcore.js';
 import { undo as undoLast } from '../../services/undo.js';
 import { PARTS } from '../router.js';
 import { typeName } from './grades.jsx';
+import { where } from './bookedit.jsx';
 import './lines.js';
 import { DriveButton } from '../drive-button.jsx';
 
@@ -50,7 +51,7 @@ export function ImportSheet({ x, rows: given, onClose }) {
     const r = G.bkiRead(rows || []);
     if (!r || r.err) return set({ err: t(r && r.err === 'none' ? 'class.bki_no_names' : 'class.bki_empty') });
     if (!r.cols.length) return set({ err: t('class.bki_no_scores') });
-    const pairs = B.rosterPairs(c.names, r.students.map(st => st.name));
+    const pairs = rosterPairs(c.names, r.students.map(st => st.name));
     r.match = new Map([...pairs].map(([n, k]) => [k, n]));
     const pick = {}, build = !c.names.length, cats = {};
     if (build) { const seen = new Set(); r.students.forEach((st, i) => { const k = G.normName(st.name); pick[i] = seen.has(k) ? '' : '+'; seen.add(k); }); }
@@ -115,6 +116,7 @@ export function ImportSheet({ x, rows: given, onClose }) {
     const bad = p.find(q => fixed(q.col) === undefined && !q.col.pct && !(q.col.max > 0));
     if (bad) return toast(t('class.bki_say_max', { name: bad.col.name }));
     const round = p.reduce((n, q) => n + q.round, 0), added = d.students.filter((st, i) => s.pick[i] === '+' && plusOk(i)).map(st => st.name), fill = s.info && (d.ids || d.mails) ? info().add : [];
+    const saved = [];
     const ok = await saveScores(p.filter(q => q.it).map(q => q.it.id), t('class.u_import'), l => {
       const k = classIn(l, c.id); if (!k) return;
       // new types first, as her own (lib.book.cats holds the whole list once it differs from the usual three)
@@ -136,15 +138,18 @@ export function ImportSheet({ x, rows: given, onClose }) {
           it.typed = B.typedStamp(it.typed, { max: q.max, s: out });
           if (!it.type) it.type = type;
           if (!it.due && col.due) it.due = col.due;
+          saved.push(it);
         } else {
           if (!u) { u = k.units.find(z => z.id === s.unit); if (!u) k.units.push(u = { id: uid(), name: t('class.bki_unit'), items: [] }); }
           u.items.push(it = { id: uid(), name, classId: k.id, type, due: col.due, typed: B.typedStamp(null, { max: q.max, s: q.s }) });
+          saved.push(it);
         }
       }
     });
     if (!ok) return;
     toast(t('class.bki_done', { n: p.length }) + (added.length ? ' ' + t('class.bki_done_stu', { n: added.length }) : '') + (round ? ' ' + t('class.rounded_n', { n: round }) : ''), { undo: undoLast });
-    onClose();
+    // the gradebook goes to the term they are in: one that counts in no term first, since that is the one to be told about
+    onClose(where(saved.find(it => !B.bkTermOf({ due: it.due || '', term: it.term || '' }, x.conf.terms)) || saved[0]));
   };
 
   if (!d) return <Sheet open wide title={t('class.bki_title', { name: c.name })} onClose={onClose} footer={<><span class="grow" /><Button onClick={onClose}>{t('common.cancel')}</Button></>}>

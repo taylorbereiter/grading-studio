@@ -90,7 +90,12 @@
 .book .colbtn:hover{background:var(--g50);color:var(--ink)}
 .book .colbtn:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .book td.ed{cursor:cell}
-.book td.ed:focus{outline:2px solid var(--acc);outline-offset:-2px}
+.book td.pap{cursor:pointer}
+.book td.pap>a{color:inherit;text-decoration:none}
+.book td.pap:hover>a,.book td.pap:focus>a{color:var(--acc-ink);text-decoration:underline}
+.book thead th.fresh{animation:fresh 3s ease-out}
+@keyframes fresh{0%,60%{background:var(--acc-soft);color:var(--acc-ink)}}
+.book td.ed:focus,.book td.pap:focus{outline:2px solid var(--acc);outline-offset:-2px}
 .cinw{display:flex;align-items:center;gap:4px}
 .cinw small{flex:none;color:var(--mute);white-space:nowrap}
 .book td .cin{flex:1;width:100%;min-width:56px;height:30px;border:1px solid var(--acc);border-radius:var(--r1);padding:0 6px;font:inherit;text-align:right;background:var(--s);color:var(--ink)}
@@ -98,7 +103,8 @@
 .book .cp-pick{margin-right:8px;vertical-align:middle}
 .cp-leftn{display:block;font-weight:400;font-size:var(--t1)}
 .cp-note{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:var(--r2);background:var(--s2);border:1px solid var(--line);font-size:var(--t2)}
-.cp-col{display:grid;gap:14px;min-width:min(420px,80vw)}
+.cp-col{display:grid;gap:14px;min-width:0;width:100%}
+.cp-colb{display:flex;flex-wrap:wrap;gap:8px}.cp-colb:empty{display:none}
 .cp-types{display:grid;gap:10px}
 .cp-tyrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .cp-setup{display:grid;grid-template-columns:1fr 1fr;gap:28px}
@@ -273,7 +279,9 @@ body.mbwin{margin:0;height:100vh;background:var(--s)}
 .phn small{color:var(--mute);font-size:var(--t1)}
 .phc{font-variant-numeric:tabular-nums;color:var(--mute);font-size:var(--t2)}
 .phc.done{color:var(--ok);font-weight:600}
-.phtitle{margin:0;font-size:var(--t5)}
+.phtop{display:flex;align-items:center;gap:6px}
+.phtitle{margin:0;font-size:var(--t4);min-width:0;overflow-wrap:anywhere}
+.phtitle small{margin-left:6px;font-weight:400;font-size:var(--t3);color:var(--mute);white-space:nowrap}
 .phstus{display:grid;padding:0;overflow:hidden}
 .phstu{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);min-height:56px}
 .phstu:last-child{border-bottom:0}

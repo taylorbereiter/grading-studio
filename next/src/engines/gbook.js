@@ -309,7 +309,10 @@ function bkTabs(cols) {
   return out;
 }
 // src/book.js
-function bkTermNow(terms) { const t = isoDay(Date.now()), x = terms.find(y => y.start <= t && t <= y.end); return x ? x.id : terms.length ? terms[terms.length - 1].id : ''; }
+function bkTermNow(terms) {
+  const t = isoDay(Date.now()), by = terms.filter(y => y.start && y.start <= t).sort((a, b) => a.start.localeCompare(b.start)), x = terms.find(y => y.start <= t && t <= y.end) || by[by.length - 1] || terms[0];
+  return x ? x.id : '';
+}
 // src/book.js
 function bkGroups(cols) {
   const g = bkCats().map(([t, , s]) => ({ t, s, cols: cols.filter(x => x.type === t) })).filter(x => x.cols.length);

@@ -5,12 +5,12 @@
 // The address carries the student's place on the roster (#/class/<id>/people/<n>), never a name, as the current app does.
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { Button, IconButton, Icon, EmptyState, Dialog, Sheet, TextInput, HeldInput, Segmented, Menu, CopyButton, Mic, toast } from '../../ui/index.js';
+import { Button, IconButton, Icon, EmptyState, Dialog, Sheet, TextInput, HeldInput, Segmented, Menu, Checkbox, CopyButton, Mic, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { href, go, PARTS } from '../router.js';
 import * as undoList from '../../services/undo.js';
 import { useBook, classBook } from './data.js';
-import { engine as B, change, classIn } from '../../students/book.js';
+import { engine as B, change, classIn, rosterPairs } from '../../students/book.js';
 import { whoIsWho, renameStudents } from '../../students/rename.js';
 import { initials, pct, typeName, leftOf, renameLeft } from './grades.jsx';
 import { usePart } from '../parts.js';
@@ -105,19 +105,37 @@ export function RosterDialog({ c, onClose }) {
 }
 
 // Move a student to another class: off this roster (details and days stay with this class's record, as the current app keeps them
-// for a student taken off), onto the end of the other one with their details.
+// for a student taken off), onto the end of the other one with their details. Their scores are in this class's assignments and stay
+// there. Where the other class has a linked copy of one (src/linked.js), a score typed here can go along to it: only where they have
+// none yet, and only when both are out of the same.
+const scored = r => !!r && ((r.v != null && r.v !== '') || !!r.st || !!r.fb);
+const outOf = it => it.typed.lv ? 'levels' : +it.typed.max || 0;
+function bring(a, b, n, write) {
+  let k = 0;
+  for (const u of a.units) for (const it of u.items) {
+    const r = it.group && it.typed && it.type !== 'xc' && (it.typed.s || {})[n]; if (!scored(r)) continue;
+    const to = b.units.flatMap(v => v.items).find(z => z.group === it.group); if (!to || (to.typed ? outOf(to) !== outOf(it) || scored((to.typed.s || {})[n]) : to.batchId)) continue;
+    k++; if (!write) continue;
+    const { t: at, ...rec } = r, was = to.typed;
+    to.typed = B.typedStamp(was, { ...(was || { max: it.typed.max || null, ...(it.typed.lv ? { lv: true } : {}) }), s: { ...((was && was.s) || {}), [n]: JSON.parse(JSON.stringify(rec)) } });
+  }
+  return k;
+}
 function MoveDialog({ lib, c, n, onClose }) {
-  const others = lib.classes.filter(k => k.id !== c.id);
+  const others = lib.classes.filter(k => k.id !== c.id), any = others.some(k => bring(c, k, n)), [along, setAlong] = useState(true);
   const move = async to => {
     await change(t('class.u_move', { name: n }), l => {
       const a = classIn(l, c.id), b = classIn(l, to); if (!a || !b || !a.names.includes(n)) return;
       const info = B.infoOf(a, n), was = a.names, wasInfo = a.info; a.names = was.filter(x => x !== n); B.keepInfo(a, was, []); B.keepAtt(a, was, wasInfo);
       if (!b.names.includes(n)) { const wb = b.names; b.names = [...wb, n]; if (Object.keys(info).length) B.setInfo(b, n, info); }
+      if (along) bring(a, b, n, true);
     }, true);
     onClose(true);
     toast(t('class.moved', { name: lib.classes.find(k => k.id === to).name }), { undo: () => undoList.undo() });
   };
   return <Dialog open title={t('class.move_t', { name: n })} onClose={() => onClose(false)} actions={<Button onClick={() => onClose(false)}>{t('common.cancel')}</Button>}>
+    {others.length > 0 && <p class="small" data-move-say>{t('class.move_say', { name: c.name })}</p>}
+    {any && <p data-move-along><Checkbox label={t('class.move_bring')} checked={along} onChange={setAlong} /></p>}
     {others.length ? <ul class="mvlist">{others.map(k => <li><Button variant="quiet" onClick={() => move(k.id)} data-move-to={k.id}><span data-raw>{k.name}</span></Button></li>)}</ul> : <p class="mute">{t('class.no_other_class')}</p>}
   </Dialog>;
 }
@@ -290,7 +308,7 @@ function Spellings({ c, n, other }) {
 function PasteIds({ c, onClose }) {
   const [v, setV] = useState('');
   const fill = async () => {
-    const rows = B.parseRosterRows(v, c.names).filter(r => r.id || r.email), pairs = B.rosterPairs(c.names, rows.map(r => r.name)), miss = []; let n = 0;
+    const rows = B.parseRosterRows(v, c.names).filter(r => r.id || r.email), pairs = rosterPairs(c.names, rows.map(r => r.name)), miss = []; let n = 0;
     await change(t('class.paste_ids_u'), l => { const k = classIn(l, c.id); if (!k) return; n = 0; miss.length = 0;
       for (const r of rows) { const who = k.names.find(x => pairs.get(x) === r.name); if (!who) { miss.push(r.name); continue; } B.setInfo(k, who, { ...(r.id ? { id: r.id } : {}), ...(r.email ? { email: r.email } : {}) }); n++; } }, true);
     onClose();

@@ -544,7 +544,6 @@
  "class.ph_no_scores": "no scores yet",
  "class.ph_out_of": "Out of how many points? Leave it empty to type percents.",
  "class.ph_go": "Start",
- "class.ph_max": "Out of {n}",
  "class.ph_done": "{n} of {of} done",
  "class.ph_tap_fb": "Tap a student when their feedback is complete",
  "class.ph_saved": "Saved as you type",
@@ -1510,5 +1509,14 @@
   "one": "{n} score was rounded to the nearest half point.",
   "other": "{n} scores were rounded to the nearest half point."
  },
- "class.fm_kept": "Formative work is feedback only. The scores are kept, but don’t count."
+ "class.fm_kept": "Formative work is feedback only. The scores are kept, but don’t count.",
+ "class.outside_n": {
+  "one": "“{name}” isn’t in any term, so it doesn’t count yet.",
+  "other": "{n} assignments aren’t in any term, so they don’t count yet."
+ },
+ "class.count_in_term": "Count in {term}",
+ "class.from_paper": "This score comes from the marked paper.",
+ "class.open_papers": "Open the papers",
+ "class.move_say": "Their scores stay with {name}, and come back if you move them back.",
+ "class.move_bring": "Bring their typed scores for assignments both classes have"
 }

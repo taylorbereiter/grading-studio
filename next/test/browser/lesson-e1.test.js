@@ -965,7 +965,7 @@ test('E1-062 E1-083: Beside on the Calendar\'s week, with each course\'s unit th
 
 test('E1-062 E1-080 E1-083: Beside on a unit\'s course line: the unit with its week, its own notebook page, and General notes and back', async () => {
   const p = await K.fresh();
-  await K.open(p, 'class/c1');
+  await K.open(p, 'class/c1/course');
   await p.waitForSelector('main [data-focus="unit-menu"]', { timeout: 10000 });
   await p.click('main [data-focus="unit-menu"]'); await p.waitForSelector('[role^="menuitem"]'); await K.item(p, 'Beside');
   await p.waitForSelector('aside.beside');

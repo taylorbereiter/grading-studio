@@ -1167,7 +1167,7 @@
  },
  "setup.w_back_on": "{d} に返却済み",
  "setup.w_brought": "{d} に取り込んだ提出物",
- "setup.w_kept_not": "提出物はこのブラウザーに保存されていません",
+ "setup.w_kept_not": "提出物はこのブラウザーにありません",
  "setup.w_grades": "成績",
  "setup.w_insights": "分析",
  "setup.w_return": "返却",
@@ -1309,5 +1309,6 @@
  "setup.w_dfolder": "Google Drive のフォルダ…",
  "setup.w_dfolder_sub": "中のフォルダは読み込まれません。フォルダの ZIP なら一度にすべて取り込めます。",
  "setup.w_dfolder_pick": "フォルダを選ぶか、開いて中の提出物を選択します",
- "setup.w_dscan": "Google Drive のスキャン…"
+ "setup.w_dscan": "Google Drive のスキャン…",
+ "setup.w_bring_back": "提出物をもう一度取り込む"
 }

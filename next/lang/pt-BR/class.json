@@ -543,7 +543,6 @@
  "class.ph_no_scores": "ainda sem notas",
  "class.ph_out_of": "De quantos pontos? Deixe vazio para digitar porcentagens.",
  "class.ph_go": "Começar",
- "class.ph_max": "De {n}",
  "class.ph_done": "{n} de {of} feitos",
  "class.ph_tap_fb": "Toque em um aluno quando os comentários dele estiverem completos",
  "class.ph_saved": "Salvo enquanto você digita",
@@ -1507,5 +1506,14 @@
   "one": "{n} nota foi arredondada para o meio ponto mais próximo.",
   "other": "{n} notas foram arredondadas para o meio ponto mais próximo."
  },
- "class.fm_kept": "Trabalho formativo é só para comentários. As notas são mantidas, mas não contam."
+ "class.fm_kept": "Trabalho formativo é só para comentários. As notas são mantidas, mas não contam.",
+ "class.outside_n": {
+  "one": "“{name}” não está em nenhum período, então ainda não conta.",
+  "other": "{n} atividades não estão em nenhum período, então ainda não contam."
+ },
+ "class.count_in_term": "Contar em {term}",
+ "class.from_paper": "Esta nota vem do trabalho corrigido.",
+ "class.open_papers": "Abrir os trabalhos",
+ "class.move_say": "As notas ficam em {name} e voltam se você mover o aluno de volta.",
+ "class.move_bring": "Levar as notas digitadas das atividades que as duas turmas têm"
 }

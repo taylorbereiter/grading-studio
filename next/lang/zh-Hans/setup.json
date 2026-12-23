@@ -1167,7 +1167,7 @@
  },
  "setup.w_back_on": "{d} 已发回",
  "setup.w_brought": "{d} 导入的作业",
- "setup.w_kept_not": "作业没有保存在这个浏览器中",
+ "setup.w_kept_not": "作业不在这个浏览器中",
  "setup.w_grades": "成绩",
  "setup.w_insights": "分析",
  "setup.w_return": "发回",
@@ -1309,5 +1309,6 @@
  "setup.w_dfolder": "Google Drive 中的文件夹…",
  "setup.w_dfolder_sub": "不会读取其中的子文件夹。文件夹的 ZIP 可一次带入全部。",
  "setup.w_dfolder_pick": "选择文件夹，或打开它并选中其中的作业",
- "setup.w_dscan": "Google Drive 中的扫描件…"
+ "setup.w_dscan": "Google Drive 中的扫描件…",
+ "setup.w_bring_back": "重新导入作业"
 }
