@@ -159,7 +159,7 @@ export default function ClassWork({ classId, sub }) {
       if (r && r.changed) toast(t('setup.c_changed_toast', { n: r.changed }), { ms: 7000 });
       arrived(r);
       if (r) go('mark', r.batch.id);
-    } catch (e) { console.error(e); if (!zipTrouble(e)) toast(e && e.name === 'NothingIn' ? t(e.take ? 'mark.not_papers' : 'setup.w_nothing') : e && e.name === 'CannotSave' ? t('mark.cannot') : t('setup.w_failed')); }
+    } catch (e) { console.error(e); if (!zipTrouble(e)) toast(e && e.name === 'NothingIn' ? t(e.take ? 'setup.not_papers' : 'setup.w_nothing') : e && e.name === 'CannotSave' ? t('mark.cannot') : t('setup.w_failed')); }
     finally { setBusy(null); load(); }
   };
   const pick = (it, el) => { want.current = it; fromDrive.current = null; el.current.value = ''; el.current.click(); };
@@ -202,11 +202,11 @@ export default function ClassWork({ classId, sub }) {
   const more = it => ({ label: t('setup.u_move'), icon: 'arrow', onSelect: () => setMove(it) });
   // Edit, and the keyboard's way to change the order (the current app's drag and drop): a card up or down in its unit, a unit up or
   // down in the class. Each one undo step.
-  const edit = it => ({ label: t('mark.cw_as_edit_menu'), sub: t('mark.cw_as_edit_sub'), icon: 'edit', onSelect: () => open('asg', { it }) });
+  const edit = it => ({ label: t('setup.cw_as_edit_menu'), sub: t('setup.cw_as_edit_sub'), icon: 'edit', onSelect: () => open('asg', { it }) });
   const step = (list, id, d) => { const i = list.findIndex(x => x.id === id), j = i + d; if (i < 0 || j < 0 || j >= list.length) return false; [list[i], list[j]] = [list[j], list[i]]; return true; };
-  const order = fn => lc('mark.cw_o_step', fn);
-  const itemSteps = (it, u) => { const i = u.items.indexOf(it); return [{ label: t('mark.cw_o_up'), icon: 'chu', disabled: i <= 0, onSelect: () => order(l => { const f = itemIn(l, it.id); if (f) step(f.u.items, it.id, -1); }) },
-    { label: t('mark.cw_o_down'), icon: 'chd', disabled: i >= u.items.length - 1, onSelect: () => order(l => { const f = itemIn(l, it.id); if (f) step(f.u.items, it.id, 1); }) }]; };
+  const order = fn => lc('setup.cw_o_step', fn);
+  const itemSteps = (it, u) => { const i = u.items.indexOf(it); return [{ label: t('setup.cw_o_up'), icon: 'chu', disabled: i <= 0, onSelect: () => order(l => { const f = itemIn(l, it.id); if (f) step(f.u.items, it.id, -1); }) },
+    { label: t('setup.cw_o_down'), icon: 'chd', disabled: i >= u.items.length - 1, onSelect: () => order(l => { const f = itemIn(l, it.id); if (f) step(f.u.items, it.id, 1); }) }]; };
   // a card dropped on a card goes before it; on a unit, at its end. It takes that unit's class.
   const dropCard = (id, unitId, before) => { if (id === before) return; order(l => { const f = itemIn(l, id), d = unitIn(l, unitId); if (!f || !d) return; f.u.items.splice(f.u.items.indexOf(f.it), 1); const at = before ? d.u.items.findIndex(x => x.id === before) : -1; d.u.items.splice(at < 0 ? d.u.items.length : at, 0, f.it); f.it.classId = d.c.id; }); };
   const dropUnit = (id, before) => { if (id === before) return; order(l => { const f = unitIn(l, id), d = unitIn(l, before); if (!f || !d) return; f.c.units.splice(f.c.units.indexOf(f.u), 1); d.c.units.splice(d.c.units.indexOf(d.u), 0, f.u); if (f.c !== d.c) for (const x of f.u.items) x.classId = d.c.id; }); };
@@ -215,9 +215,9 @@ export default function ClassWork({ classId, sub }) {
   // Bring in a rubric… (B-004): the rubric for the papers to come, from a file or Google Drive (class/rubricin.jsx)
   const [rbox, setRbox] = useState(null);
   const rubricIn = it => ({ label: t('setup.su_bring'), icon: 'grades', onSelect: () => PARTS.rubricin().then(R => setRbox({ R, it }), e => console.error(e)) });
-  const noPapers = it => [{ label: t('mark.cw_sn_menu'), icon: 'play', onSelect: () => open('notes', { it }) },
-    ...(it.batchId ? [] : [{ label: t('mark.cw_to_menu'), icon: 'edit', onSelect: () => PARTS.asg().then(A => A.typeOnly(lib, it)).then(r => { if (r != null) go('class', classId, 'grades', r || null); }, e => console.error(e)) }])];
-  const forget = (it, m) => ({ label: t('mark.cw_fg_menu'), icon: 'trash', onSelect: () => open('forget', { it, id: m.id }) });
+  const noPapers = it => [{ label: t('setup.cw_sn_menu'), icon: 'play', onSelect: () => open('notes', { it }) },
+    ...(it.batchId ? [] : [{ label: t('setup.cw_to_menu'), icon: 'edit', onSelect: () => PARTS.asg().then(A => A.typeOnly(lib, it)).then(r => { if (r != null) go('class', classId, 'grades', r || null); }, e => console.error(e)) }])];
+  const forget = (it, m) => ({ label: t('setup.cw_fg_menu'), icon: 'trash', onSelect: () => open('forget', { it, id: m.id }) });
   const links = it => (L ? L.linkItems(lib, classId, it) : []);
   // Make a quiz… (mark/quizmaker.jsx): questions with bubbles, printed with each student's name and scored from the scan
   const [qmk, setQmk] = useState(null);
@@ -226,7 +226,7 @@ export default function ClassWork({ classId, sub }) {
   return <section class="classwork" aria-labelledby="h-work">
     <h2 id="h-work" class="sr">{t('setup.w_title')}</h2>
     {L && <L.LinkedHead lib={lib} classId={classId} />}
-    {c === lib.loose && c.units.some(u => u.items.length) && <p class="mute" data-loose-say>{t('mark.cw_loose_say')}</p>}
+    {c === lib.loose && c.units.some(u => u.items.length) && <p class="mute" data-loose-say>{t('setup.cw_loose_say')}</p>}
     {match && match.ask && <match.B.FilesOrFolder kind="match" onClose={() => setMatch(m => (m && m.ask ? null : m))} onPick={list => setMatch({ ...match, ask: false, list })} />}
     {late && <late.B.FilesOrFolder kind="bring" noScan onClose={() => setLate(null)} onPick={list => { late.B.addAfter(late.it.batchId, list); go('mark', late.it.batchId); }} />}
     {match && !match.ask && <match.B.MatchRoster list={match.list} lib={lib} classId={classId} onClose={() => setMatch(null)} onGo={(entries, cls) => bring(match.it, entries, cls)} />}
@@ -243,9 +243,9 @@ export default function ClassWork({ classId, sub }) {
       onChange={e => { const f = e.currentTarget.files[0], it = want.current; if (f) PARTS.split().then(S => setSplit({ S, f, it }), er => console.error(er)); }} />
     {sortBox}
     {name && <NameUnit was={name} onDone={named} />}
-    {sure && <Dialog open title={t('mark.cw_ud_q', { name: sure.name })} onClose={() => setSure(null)}
+    {sure && <Dialog open title={t('setup.cw_ud_q', { name: sure.name })} onClose={() => setSure(null)}
       actions={<><Button onClick={() => setSure(null)}>{t('setup.u_cancel')}</Button><Button variant="primary" onClick={() => drop(sure)} data-udel-ok>{t('setup.u_del')}</Button></>}>
-      <p>{t('mark.cw_ud_say', { n: sure.items.length })}</p></Dialog>}
+      <p>{t('setup.cw_ud_say', { n: sure.items.length })}</p></Dialog>}
     {move && <MoveTo lib={lib} it={move} onDone={moved} />}
     {box && box.kind === 'asg' && <box.A.AssignmentDialog lib={lib} it={box.it} classId={classId} unitId={box.unitId} onClose={shut} />}
     {rbox && <rbox.R.RubricBox it={rbox.it} onClose={ok => { setRbox(null); if (ok) load(); }} />}
@@ -253,7 +253,7 @@ export default function ClassWork({ classId, sub }) {
     {box && box.kind === 'forget' && <box.A.Forget it={box.it} id={box.id} onClose={shut} />}
     {box && box.kind === 'ulink' && <box.A.UnitLink u={box.u} tool={tool} onClose={shut} />}
     {box && box.kind === 'unitto' && <box.A.UnitTo lib={lib} u={box.u} onClose={shut} />}
-    <div class="row gap"><Button size="sm" variant="primary" icon="plus" onClick={() => open('asg', { unitId: null })} data-newasg>{t('mark.cw_as_new')}</Button></div>
+    <div class="row gap"><Button size="sm" variant="primary" icon="plus" onClick={() => open('asg', { unitId: null })} data-newasg>{t('setup.cw_as_new')}</Button></div>
     {qmk && <qmk.Q.QuizMaker it={qmk.it} names={((lib.classes.find(k => String(k.id) === String(qmk.it.classId)) || {}).names || []).slice()} onClose={() => { setQmk(null); load(); }} />}
     {split && <split.S.Split file={split.f} asg={split.it} lib={lib} onClose={() => { setSplit(null); load(); }} />}
     {!units.length ? <EmptyState icon="inbox" title={t('setup.w_none')} />
@@ -264,10 +264,10 @@ export default function ClassWork({ classId, sub }) {
         {u.atlas && <a class="link small" href={u.atlas} target="_blank" rel="noopener noreferrer" data-uatlas={u.id}>{tool ? t('mark.cw_ul_open_n', { name: tool }) : t('mark.cw_ul_open')} ↗</a>}
         <Menu label={t('setup.u_more', { name: u.name })} trigger={b => <IconButton {...b} icon="dots" size="sm" label={t('setup.u_more', { name: u.name })} data-umenu={u.id} />}
           items={[{ label: t('setup.u_rename'), icon: 'edit', onSelect: () => setName(u) },
-            { label: t('mark.cw_o_up'), icon: 'chu', disabled: ui === 0, onSelect: () => order(l => { const f = unitIn(l, u.id); if (f) step(f.c.units, u.id, -1); }) },
-            { label: t('mark.cw_o_down'), icon: 'chd', disabled: ui === units.length - 1, onSelect: () => order(l => { const f = unitIn(l, u.id); if (f) step(f.c.units, u.id, 1); }) },
-            { label: t('mark.cw_uc_move'), icon: 'arrow', onSelect: () => open('unitto', { u }) },
-            { label: u.atlas ? (tool ? t('mark.cw_ul_change_n', { name: tool }) : t('mark.cw_ul_change')) : tool ? t('mark.cw_ul_add_n', { name: tool }) : t('mark.cw_ul_add'), icon: 'link', onSelect: () => open('ulink', { u }) },
+            { label: t('setup.cw_o_up'), icon: 'chu', disabled: ui === 0, onSelect: () => order(l => { const f = unitIn(l, u.id); if (f) step(f.c.units, u.id, -1); }) },
+            { label: t('setup.cw_o_down'), icon: 'chd', disabled: ui === units.length - 1, onSelect: () => order(l => { const f = unitIn(l, u.id); if (f) step(f.c.units, u.id, 1); }) },
+            { label: t('setup.cw_uc_move'), icon: 'arrow', onSelect: () => open('unitto', { u }) },
+            { label: u.atlas ? (tool ? t('setup.cw_ul_change_n', { name: tool }) : t('setup.cw_ul_change')) : tool ? t('mark.cw_ul_add_n', { name: tool }) : t('mark.cw_ul_add'), icon: 'link', onSelect: () => open('ulink', { u }) },
             { label: t('setup.u_del'), icon: 'trash', onSelect: () => (u.items.length ? setSure(u) : drop(u)) }]} /></div>
         {!u.items.length && <p class="mute wempty">{t('setup.u_empty')}</p>}
         {!!u.items.length && <ul class="wlist">{u.items.map(it => { const st = standing(lib, kept, it), open = st.m && canOpen(st.m);
@@ -277,7 +277,7 @@ export default function ClassWork({ classId, sub }) {
             <div class="wn"><span class="wnm"><IconButton icon={shown.has(it.id) ? 'chd' : 'chr'} size="sm" label={t('setup.w_more', { name: it.name })} aria-expanded={shown.has(it.id) ? 'true' : 'false'} onClick={() => flip(it.id)} data-wmore={it.id} />{open ? <a class="wname" href={href('mark', st.m.id)} data-wname={it.id}><b data-raw>{it.name}</b></a>
                 : it.typed && !it.batchId ? <a class="wname" href={href('class', classId, 'grades', 'type-' + it.id)} data-wname={it.id}><b data-raw>{it.name}</b></a>
                 : <button type="button" class="wname" onClick={e => { const b = e.currentTarget.closest('.wrow').querySelector('[data-bring-for]'); if (b) b.click(); }} data-wname={it.id}><b data-raw>{it.name}</b></button>}
-              {it.typed && it.type !== 'xc' && <span class="tag" data-wtyped>{t('mark.cw_typed')}</span>}</span>{L && <L.AlsoIn lib={lib} it={it} />}
+              {it.typed && it.type !== 'xc' && <span class="tag" data-wtyped>{t('setup.cw_typed')}</span>}</span>{L && <L.AlsoIn lib={lib} it={it} />}
               <small class="mute">{[kindOf(lib, it.type), it.due && t('setup.w_due', { d: date(new Date(it.due + 'T12:00'), { day: 'numeric', month: 'short' }) }), tm && tm.A.asgTime(tm.E, it.id)].filter(Boolean).join(' · ')}</small></div>
             <span class={'wst ' + st.cls}>{st.say || t(st.key, st.vars)}{!st.say && st.s && st.s.left ? ' · ' + (st.vars && !st.s.fm ? t('setup.w_not_scored', { n: st.s.left }) : t('home.left_of', { left: st.s.left, of: st.s.of })) : ''}
               {/* some got theirs early, one at a time */}
@@ -291,7 +291,7 @@ export default function ClassWork({ classId, sub }) {
               <Menu label={t('setup.u_item_more', { name: it.name })} trigger={b => <IconButton {...b} icon="dots" size="sm" label={t('setup.u_item_more', { name: it.name })} data-more-for={it.id} />} items={[edit(it), quiz(it), ...quizScan(it), more(it), ...itemSteps(it, u), ...links(it)]} /></span>}
             {shown.has(it.id) && <Details it={it} st={st} />}
           </li>; })}</ul>}
-        <div><Button size="sm" variant="quiet" icon="plus" onClick={() => open('asg', { unitId: u.id })} aria-label={t('mark.cw_as_plus_in', { name: u.name })} data-additem={u.id}>{t('mark.cw_as_plus')}</Button></div></div>)}
+        <div><Button size="sm" variant="quiet" icon="plus" onClick={() => open('asg', { unitId: u.id })} aria-label={t('setup.cw_as_plus_in', { name: u.name })} data-additem={u.id}>{t('setup.cw_as_plus')}</Button></div></div>)}
     {classId !== '-' && <div><Button size="sm" icon="plus" onClick={() => setName({ name: t('setup.u_new', { n: units.length + 1 }) })} data-addunit>{t('setup.u_add')}</Button></div>}
     <p class="mute hint">{t('setup.w_drop')}</p>
   </section>;

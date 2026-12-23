@@ -1317,5 +1317,30 @@
   "one": "1 copie attend un nom.",
   "other": "{n} copies attendent un nom."
  },
- "setup.op_name": "Indiquer les noms"
+ "setup.op_name": "Indiquer les noms",
+ "setup.pg_tools": "Page {n}",
+ "setup.cw_as_edit_menu": "Modifier le devoir…",
+ "setup.cw_as_edit_sub": "Nom, type, date de remise, séquence",
+ "setup.cw_as_new": "Nouveau devoir",
+ "setup.cw_as_plus": "+ Devoir",
+ "setup.cw_as_plus_in": "Nouveau devoir dans {name}",
+ "setup.cw_fg_menu": "Oublier ces copies…",
+ "setup.cw_o_down": "Descendre",
+ "setup.cw_o_step": "Changer l’ordre",
+ "setup.cw_o_up": "Monter",
+ "setup.cw_sn_menu": "Sans copies : exposés ou vidéos…",
+ "setup.cw_to_menu": "Sans copies : saisir seulement les notes…",
+ "setup.cw_uc_move": "Déplacer vers une autre classe…",
+ "setup.cw_ul_change": "Changer le lien du plan de séquence",
+ "setup.cw_ul_change_n": "Changer le lien {name}",
+ "setup.cw_typed": "Saisies",
+ "setup.cw_ud_q": "Supprimer « {name} » ?",
+ "setup.cw_ud_say": {
+  "one": "Son devoir part avec elle. Les corrections enregistrées restent dans ce navigateur.",
+  "other": "Ses {n} devoirs partent avec elle. Les corrections enregistrées restent dans ce navigateur."
+ },
+ "setup.cw_loose_say": "Devoirs sans classe. Faites-en glisser un sur une classe dans la barre latérale, ou utilisez « Déplacer vers… » dans son menu ⋯.",
+ "setup.sp_show": "Afficher à côté",
+ "setup.not_papers": "C’est un fichier à emporter, pas des copies. Pour l’importer, utilisez Importer du travail dans Réglages, Enregistrement et synchronisation.",
+ "setup.pdf_links": "Liens dans cette copie"
 }

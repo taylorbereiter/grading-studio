@@ -1336,5 +1336,30 @@
   "one": "{n} 份作业需要姓名。",
   "other": "{n} 份作业需要姓名。"
  },
- "setup.op_name": "填上姓名"
+ "setup.op_name": "填上姓名",
+ "setup.pg_tools": "第 {n} 页",
+ "setup.cw_as_edit_menu": "编辑作业…",
+ "setup.cw_as_edit_sub": "名称、类型、截止日期、单元",
+ "setup.cw_as_new": "添加作业",
+ "setup.cw_as_plus": "+ 作业",
+ "setup.cw_as_plus_in": "在“{name}”新建作业",
+ "setup.cw_fg_menu": "忘记这些书面作业…",
+ "setup.cw_o_down": "下移",
+ "setup.cw_o_step": "调整顺序",
+ "setup.cw_o_up": "上移",
+ "setup.cw_sn_menu": "没有书面作业：上台报告或视频…",
+ "setup.cw_to_menu": "没有作业：只输入分数…",
+ "setup.cw_uc_move": "移到另一个班级…",
+ "setup.cw_ul_change": "变更单元计划的链接",
+ "setup.cw_ul_change_n": "变更{name}的链接",
+ "setup.cw_typed": "手动输入",
+ "setup.cw_ud_q": "删除“{name}”？",
+ "setup.cw_ud_say": {
+  "one": "里面的 {n} 份作业会一起删除。已保存的批改仍留在这个浏览器里。",
+  "other": "里面的 {n} 份作业会一起删除。已保存的批改仍留在这个浏览器里。"
+ },
+ "setup.cw_loose_say": "没有班级的作业。把它拖到侧边栏中的班级上，或使用其 ⋯ 菜单中的“移动到…”。",
+ "setup.sp_show": "并排显示",
+ "setup.not_papers": "这是带走用的文件，不是作业。要带入它，请到设置的 保存和同步，点 带入工作成果。",
+ "setup.pdf_links": "这份作业中的链接"
 }

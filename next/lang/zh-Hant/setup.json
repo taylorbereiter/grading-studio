@@ -1336,5 +1336,30 @@
   "one": "{n} 份作業需要姓名。",
   "other": "{n} 份作業需要姓名。"
  },
- "setup.op_name": "填上姓名"
+ "setup.op_name": "填上姓名",
+ "setup.pg_tools": "第 {n} 頁",
+ "setup.cw_as_edit_menu": "編輯作業…",
+ "setup.cw_as_edit_sub": "名稱、類型、截止日期、單元",
+ "setup.cw_as_new": "新增作業",
+ "setup.cw_as_plus": "+ 作業",
+ "setup.cw_as_plus_in": "在「{name}」新增作業",
+ "setup.cw_fg_menu": "忘記這些書面作業…",
+ "setup.cw_o_down": "下移",
+ "setup.cw_o_step": "調整順序",
+ "setup.cw_o_up": "上移",
+ "setup.cw_sn_menu": "沒有書面作業：上台報告或影片…",
+ "setup.cw_to_menu": "沒有作業：只輸入分數…",
+ "setup.cw_uc_move": "移到另一個班級…",
+ "setup.cw_ul_change": "變更單元計畫的連結",
+ "setup.cw_ul_change_n": "變更{name}的連結",
+ "setup.cw_typed": "手動輸入",
+ "setup.cw_ud_q": "刪除「{name}」？",
+ "setup.cw_ud_say": {
+  "one": "裡面的 {n} 份作業會一起刪除。已儲存的批改仍留在這個瀏覽器裡。",
+  "other": "裡面的 {n} 份作業會一起刪除。已儲存的批改仍留在這個瀏覽器裡。"
+ },
+ "setup.cw_loose_say": "沒有班級的作業。把它拖到側邊欄中的班級上，或使用其 ⋯ 選單中的「移動到…」。",
+ "setup.sp_show": "並排顯示",
+ "setup.not_papers": "這是帶走用的檔案，不是作業。要帶入它，請到設定的 儲存和同步，按 帶入工作成果。",
+ "setup.pdf_links": "這份作業中的連結"
 }

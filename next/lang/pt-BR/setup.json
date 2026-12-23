@@ -1332,5 +1332,30 @@
   "one": "Falta o nome em 1 trabalho.",
   "other": "Falta o nome em {n} trabalhos."
  },
- "setup.op_name": "Colocar os nomes"
+ "setup.op_name": "Colocar os nomes",
+ "setup.pg_tools": "Página {n}",
+ "setup.cw_as_edit_menu": "Editar atividade…",
+ "setup.cw_as_edit_sub": "Nome, tipo, data de entrega, unidade",
+ "setup.cw_as_new": "Nova atividade",
+ "setup.cw_as_plus": "+ Atividade",
+ "setup.cw_as_plus_in": "Nova atividade em {name}",
+ "setup.cw_fg_menu": "Esquecer estes trabalhos…",
+ "setup.cw_o_down": "Mover para baixo",
+ "setup.cw_o_step": "Mudar a ordem",
+ "setup.cw_o_up": "Mover para cima",
+ "setup.cw_sn_menu": "Sem trabalhos: apresentações ou vídeos…",
+ "setup.cw_to_menu": "Sem trabalhos: só digitar as notas…",
+ "setup.cw_uc_move": "Mover para outra turma…",
+ "setup.cw_ul_change": "Alterar o link do plano de unidade",
+ "setup.cw_ul_change_n": "Alterar o link: {name}",
+ "setup.cw_typed": "Digitadas",
+ "setup.cw_ud_q": "Excluir “{name}”?",
+ "setup.cw_ud_say": {
+  "one": "A tarefa dela vai junto. As correções salvas ficam neste navegador.",
+  "other": "As {n} tarefas dela vão junto. As correções salvas ficam neste navegador."
+ },
+ "setup.cw_loose_say": "Tarefas sem turma. Arraste uma para uma turma na barra lateral ou use “Mover para…” no menu ⋯.",
+ "setup.sp_show": "Mostrar ao lado",
+ "setup.not_papers": "É um arquivo para levar, não trabalhos. Para trazê-lo, use Trazer trabalho em Configurações, Salvamento e sincronização.",
+ "setup.pdf_links": "Links neste trabalho"
 }

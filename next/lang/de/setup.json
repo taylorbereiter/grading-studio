@@ -1329,5 +1329,30 @@
   "one": "Bei 1 Arbeit fehlt der Name.",
   "other": "Bei {n} Arbeiten fehlt der Name."
  },
- "setup.op_name": "Namen zuordnen"
+ "setup.op_name": "Namen zuordnen",
+ "setup.pg_tools": "Seite {n}",
+ "setup.cw_as_edit_menu": "Aufgabe bearbeiten…",
+ "setup.cw_as_edit_sub": "Name, Typ, Abgabedatum, Einheit",
+ "setup.cw_as_new": "Neue Aufgabe",
+ "setup.cw_as_plus": "+ Aufgabe",
+ "setup.cw_as_plus_in": "Neue Aufgabe in {name}",
+ "setup.cw_fg_menu": "Diese Arbeiten vergessen…",
+ "setup.cw_o_down": "Nach unten",
+ "setup.cw_o_step": "Reihenfolge ändern",
+ "setup.cw_o_up": "Nach oben",
+ "setup.cw_sn_menu": "Ohne Arbeiten: Präsentationen oder Videos…",
+ "setup.cw_to_menu": "Ohne Arbeiten: nur Punkte eintippen…",
+ "setup.cw_uc_move": "In eine andere Klasse verschieben…",
+ "setup.cw_ul_change": "Link zum Einheitsplan ändern",
+ "setup.cw_ul_change_n": "Link ändern: {name}",
+ "setup.cw_typed": "Eingetippt",
+ "setup.cw_ud_q": "„{name}“ löschen?",
+ "setup.cw_ud_say": {
+  "one": "Die Aufgabe darin wird mitgelöscht. Gespeicherte Korrekturen bleiben in diesem Browser.",
+  "other": "Die {n} Aufgaben darin werden mitgelöscht. Gespeicherte Korrekturen bleiben in diesem Browser."
+ },
+ "setup.cw_loose_say": "Aufgaben ohne Klasse. Ziehen Sie eine auf eine Klasse in der Seitenleiste oder nutzen Sie „Verschieben nach…“ in ihrem ⋯-Menü.",
+ "setup.sp_show": "Daneben zeigen",
+ "setup.not_papers": "Das ist eine Mitnahmedatei, keine Arbeiten. Zum Übernehmen: Einstellungen, Speichern und Synchronisieren, Arbeit übernehmen.",
+ "setup.pdf_links": "Links in dieser Arbeit"
 }

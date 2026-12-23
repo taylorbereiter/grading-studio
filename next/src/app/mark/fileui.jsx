@@ -141,7 +141,7 @@ export function FileMenu({ st, path, name, d, on, auto }) {
   if (one) items.push({ label: t('setup.f_remove'), icon: 'trash', onSelect: remove });
   // Show beside (src/sidepane.js data-spshow, A-109): this file in the side pane, when it can go there
   const spk = d ? 'doc:' + (d.file || d.name) : 'file:' + path, sp = spRef && spRef.current;
-  if (sp && sp.has && sp.has(spk)) items.unshift({ label: t('mark.sp_show'), icon: 'slides', onSelect: () => spRef.current.open(spk) });
+  if (sp && sp.has && sp.has(spk)) items.unshift({ label: t('setup.sp_show'), icon: 'slides', onSelect: () => spRef.current.open(spk) });
   if (!items.length) return null;
   const link = !!(ask && ask.a && ask.a.link);
   return <span class="mk-fmenu">
@@ -346,7 +346,7 @@ export async function pdfAuto() { if (!pdfAlways() || C.pdfBusyNow()) return; co
 export function TurnChip({ pg }) {
   const re = !!(pg.file.sc && pg.file.sc[pg.idx] && pg.file.sc[pg.idx].re);
   const rv = useRove();
-  return <span class="rchip" role="toolbar" aria-label={t('mark.pg_tools', { n: pg.idx + 1 })} {...rv}><IconButton icon="turnl" size="sm" label={t('setup.f_turn_l')} onClick={() => C.turnPages(pg.file, [pg.idx], -1)} data-rot="-1" />
+  return <span class="rchip" role="toolbar" aria-label={t('setup.pg_tools', { n: pg.idx + 1 })} {...rv}><IconButton icon="turnl" size="sm" label={t('setup.f_turn_l')} onClick={() => C.turnPages(pg.file, [pg.idx], -1)} data-rot="-1" />
     <IconButton icon="turnr" size="sm" label={t('setup.f_turn_r')} onClick={() => C.turnPages(pg.file, [pg.idx], 1)} data-rot="1" />
     {!pg.file.virtual && <IconButton icon="flag" size="sm" label={t(re ? 'setup.rs_flag_off' : 'setup.rs_flag')} title={t(re ? 'setup.rs_flag_off' : 'setup.rs_flag')} aria-pressed={re ? 'true' : 'false'} class={re ? 'on' : ''}
       onClick={() => toast(t(C.scanFlag(pg) ? 'setup.rs_flagged' : 'setup.rs_unflagged'))} data-pgre />}

@@ -1336,5 +1336,30 @@
   "one": "1 paper needs a name.",
   "other": "{n} papers need a name."
  },
- "setup.op_name": "Name them"
+ "setup.op_name": "Name them",
+ "setup.pg_tools": "Page {n}",
+ "setup.cw_as_edit_menu": "Edit assignment…",
+ "setup.cw_as_edit_sub": "Name, type, due date, unit",
+ "setup.cw_as_new": "New assignment",
+ "setup.cw_as_plus": "+ Assignment",
+ "setup.cw_as_plus_in": "New assignment in {name}",
+ "setup.cw_fg_menu": "Forget these papers…",
+ "setup.cw_o_down": "Move down",
+ "setup.cw_o_step": "Change the order",
+ "setup.cw_o_up": "Move up",
+ "setup.cw_sn_menu": "No papers: presentations or videos…",
+ "setup.cw_to_menu": "No papers: just type the scores…",
+ "setup.cw_uc_move": "Move to another class…",
+ "setup.cw_ul_change": "Change the unit plan link",
+ "setup.cw_ul_change_n": "Change the {name} link",
+ "setup.cw_typed": "Typed in",
+ "setup.cw_ud_q": "Delete “{name}”?",
+ "setup.cw_ud_say": {
+  "one": "Its assignment goes with it. Saved marks for that download stay in this browser.",
+  "other": "Its {n} assignments go with it. Saved marks for those downloads stay in this browser."
+ },
+ "setup.cw_loose_say": "Assignments with no class. Drag one onto a class in the sidebar, or use Move to… in its ⋯ menu.",
+ "setup.sp_show": "Show beside",
+ "setup.not_papers": "That’s a take-home file, not papers. To bring it in, use Bring work in, in Settings, Saving and sync.",
+ "setup.pdf_links": "Links in this paper"
 }

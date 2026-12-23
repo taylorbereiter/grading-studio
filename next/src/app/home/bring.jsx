@@ -31,7 +31,7 @@ export function Bring({ job, onEnd }) {
         if (r && r.changed) toast(t('setup.c_changed_toast', { n: r.changed }), { ms: 7000 });
         arrived(r);
         if (r) go('mark', r.batch.id);
-      } catch (er) { console.error(er); if (!zipTrouble(er)) toast(er && er.name === 'NothingIn' ? t(er.take ? 'mark.not_papers' : 'setup.w_nothing') : er && er.name === 'CannotSave' ? t('mark.cannot') : t('setup.w_failed')); }
+      } catch (er) { console.error(er); if (!zipTrouble(er)) toast(er && er.name === 'NothingIn' ? t(er.take ? 'setup.not_papers' : 'setup.w_nothing') : er && er.name === 'CannotSave' ? t('mark.cannot') : t('setup.w_failed')); }
       finally { if (!on) onEnd(); }
     })();
   }, []);

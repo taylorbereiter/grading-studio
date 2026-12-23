@@ -168,7 +168,8 @@ test('Focus is in the sidebar under To do, from the first drawing on, and its pa
   await p.click('[data-fc-nav]'); await until(p, () => !document.querySelector('[data-fc-panel]'));
   // started, the session keeps to the bottom corner, clear of the work
   await p.click('[data-fc-nav]'); await p.waitForSelector('[data-fc-start]'); await p.click('[data-fc-start]');
-  await p.waitForSelector('[data-fc-panel="run"]'); assert.ok(720 - (await box(p, '[data-fc-panel="run"]')).bottom < 20);
+  const going = '[data-fc-panel="run"], [data-fc-panel="pill"]';   // on papers it starts folded to its pill
+  await p.waitForSelector(going); assert.ok(720 - (await box(p, going)).bottom < 20);
   await done();
 });
 test('the theme is picked in Settings, Display; Not backed up at the foot of the sidebar opens Saving and sync', async () => {

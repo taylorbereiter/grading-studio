@@ -1335,5 +1335,30 @@
   "one": "Falta el nombre en 1 trabajo.",
   "other": "Falta el nombre en {n} trabajos."
  },
- "setup.op_name": "Poner nombres"
+ "setup.op_name": "Poner nombres",
+ "setup.pg_tools": "Página {n}",
+ "setup.cw_as_edit_menu": "Editar tarea…",
+ "setup.cw_as_edit_sub": "Nombre, tipo, fecha de entrega, unidad",
+ "setup.cw_as_new": "Nueva tarea",
+ "setup.cw_as_plus": "+ Tarea",
+ "setup.cw_as_plus_in": "Nueva tarea en {name}",
+ "setup.cw_fg_menu": "Olvidar estos trabajos…",
+ "setup.cw_o_down": "Bajar",
+ "setup.cw_o_step": "Cambiar el orden",
+ "setup.cw_o_up": "Subir",
+ "setup.cw_sn_menu": "Sin trabajos: presentaciones o vídeos…",
+ "setup.cw_to_menu": "Sin trabajos: solo escribir las notas…",
+ "setup.cw_uc_move": "Mover a otra clase…",
+ "setup.cw_ul_change": "Cambiar el enlace del plan de unidad",
+ "setup.cw_ul_change_n": "Cambiar el enlace de {name}",
+ "setup.cw_typed": "Escritas a mano",
+ "setup.cw_ud_q": "¿Eliminar «{name}»?",
+ "setup.cw_ud_say": {
+  "one": "Su tarea se elimina con ella. Las correcciones guardadas se quedan en este navegador.",
+  "other": "Sus {n} tareas se eliminan con ella. Las correcciones guardadas se quedan en este navegador."
+ },
+ "setup.cw_loose_say": "Tareas sin clase. Arrastra una a una clase de la barra lateral o usa «Mover a…» en su menú ⋯.",
+ "setup.sp_show": "Mostrar al lado",
+ "setup.not_papers": "Es un archivo para llevar, no trabajos. Para traerlo, usa Traer trabajo en Ajustes, Guardado y sincronización.",
+ "setup.pdf_links": "Enlaces en este trabajo"
 }

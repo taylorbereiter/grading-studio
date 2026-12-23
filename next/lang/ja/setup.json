@@ -1336,5 +1336,30 @@
   "one": "名前が必要な答案が {n} 件あります。",
   "other": "名前が必要な答案が {n} 件あります。"
  },
- "setup.op_name": "名前を付ける"
+ "setup.op_name": "名前を付ける",
+ "setup.pg_tools": "{n}ページ",
+ "setup.cw_as_edit_menu": "課題を編集…",
+ "setup.cw_as_edit_sub": "名前、種類、締め切り、単元",
+ "setup.cw_as_new": "新しい課題",
+ "setup.cw_as_plus": "+ 課題",
+ "setup.cw_as_plus_in": "「{name}」に新しい課題",
+ "setup.cw_fg_menu": "この提出物を忘れる…",
+ "setup.cw_o_down": "下へ移動",
+ "setup.cw_o_step": "順番を変更",
+ "setup.cw_o_up": "上へ移動",
+ "setup.cw_sn_menu": "提出物なし：発表や動画…",
+ "setup.cw_to_menu": "提出物なし：点数だけ入力…",
+ "setup.cw_uc_move": "別のクラスへ移動…",
+ "setup.cw_ul_change": "単元計画のリンクを変更",
+ "setup.cw_ul_change_n": "{name}のリンクを変更",
+ "setup.cw_typed": "入力済み",
+ "setup.cw_ud_q": "「{name}」を削除しますか？",
+ "setup.cw_ud_say": {
+  "one": "中の {n} 件の課題も一緒に削除されます。保存した採点はこのブラウザに残ります。",
+  "other": "中の {n} 件の課題も一緒に削除されます。保存した採点はこのブラウザに残ります。"
+ },
+ "setup.cw_loose_say": "クラスのない課題です。サイドバーのクラスにドラッグするか、⋯ メニューの「移動…」を使ってください。",
+ "setup.sp_show": "横に表示",
+ "setup.not_papers": "これは持ち出し用ファイルで、答案ではありません。取り込むには、設定の 保存と同期 で 作業を取り込む を使ってください。",
+ "setup.pdf_links": "この答案のリンク"
 }

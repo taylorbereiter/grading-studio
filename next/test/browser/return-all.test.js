@@ -98,7 +98,7 @@ test('a student with no paper isn’t waited for, and an assignment she returned
   await fresh(a, 'mark/' + encodeURIComponent(a.id) + '/return', '[data-doreturn]'); await p.click('[data-doreturn]'); await p.waitForSelector('[data-unreturn]'); await p.evaluate(() => window.__mark.saved());
   await fresh(a, 'class/c1/work', '.wst.ret');
   assert.match(await text(p, '.wst'), /^Returned \w+ \d+ · 1 not scored$/);
-  await fresh(a, 'home', '[data-raw]'); await p.waitForFunction(() => /Nothing to mark, hand back or plan/.test(document.querySelector('main').innerText));
+  await fresh(a, 'home', '[data-raw]'); await p.waitForFunction(() => /Nothing to mark or hand back/.test(document.querySelector('main').innerText));
   assert.doesNotMatch(await text(p, 'main'), /\d of 5 left|Finish marking/);
   // scored, it's Returned and nothing more; work kept before the no-paper names were on its row gets them as it opens
   const row = async f => p.evaluate(async (id, f) => { const db = await new Promise(r => { const q = indexedDB.open('grading-studio-keep'); q.onsuccess = () => r(q.result); }); const o = db.transaction('meta', 'readwrite').objectStore('meta'), m = await new Promise(r => { o.get(id).onsuccess = e => r(e.target.result); }); if (f) { delete m.np; delete m.none; await new Promise(r => { o.put(m, id).onsuccess = r; }); } db.close(); return { n: m.n, np: m.np, none: m.none }; }, a.id, f);
