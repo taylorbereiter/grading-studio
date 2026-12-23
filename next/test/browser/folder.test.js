@@ -144,9 +144,9 @@ test('going back in time to the folder’s copy leaves a safety copy, which puts
   await p.click('[data-svhist] [data-gball]');
   await p.waitForSelector('dialog[open] [data-ok]');
   assert.match(await p.$eval('dialog[open]', e => e.textContent), /Go back to this copy from/);
-  const nav = p.waitForNavigation({ timeout: 30000 }).catch(() => null);
+  await p.evaluate(() => { window.stillHere = 1; });   // closing the question steps the browser's history, so wait for the page itself to be loaded again
   await p.click('dialog[open] [data-ok]');
-  await nav;
+  await p.waitForFunction(() => !window.stillHere, { timeout: 30000 });
   await p.waitForSelector('[data-svsafe] [data-svcopy]', { timeout: 30000 });
   assert.match(await p.$eval('[data-svsafe]', e => e.textContent), /Before going back/);
   assert.equal(await until(async () => (await say(p)) === 'ok', 30000), true, 'the folder is still linked after going back');
@@ -157,9 +157,9 @@ test('going back in time to the folder’s copy leaves a safety copy, which puts
   await p.waitForSelector('[data-svsafe] [data-gball]');
   await p.click('[data-svsafe] [data-gball]');
   await p.waitForSelector('dialog[open] [data-ok]');
-  const nav2 = p.waitForNavigation({ timeout: 30000 }).catch(() => null);
+  await p.evaluate(() => { window.stillHere = 1; });   // closing the question steps the browser's history, so wait for the page itself to be loaded again
   await p.click('dialog[open] [data-ok]');
-  await nav2;
+  await p.waitForFunction(() => !window.stillHere, { timeout: 30000 });
   await p.waitForSelector('[data-svsafe] [data-svcopy]', { timeout: 30000 });
   assert.match(await p.$eval('[data-svsafe]', e => e.textContent), /Before putting back/, 'how things were is kept first, so a wrong click can be undone');
   // stop using the folder: its files stay

@@ -848,8 +848,9 @@ test('E1-057 E1-058: a Word file\'s Edit a copy makes a document beside it; ↓ 
   assert.equal(d.name, 'Poem handout'); assert.equal(l.files.find(x => x.id === 'W1').name, 'Poem handout.docx', 'the Word file stays');
   const html = await p.evaluate(id => new Promise(r => { const q = indexedDB.open('gs-lessons'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('file:' + id); g.onsuccess = () => { q.result.close(); g.result.text().then(r); }; }; }), d.id);
   assert.equal(html, '<h1>Poem handout</h1><h2>Before you read</h2><p>Mark the <strong>stressed</strong> words.</p><ul><li>First reading</li><li>Second reading</li></ul><table><tr><td>Word</td><td>Why</td></tr></table>');
-  // the document comes down as .docx
+  // the document comes down as .docx (the address of the page under the document's sheet closes the sheet; the page may not be loaded again)
   await K.open(p, 'lesson/L2');
+  await p.waitForFunction(() => !document.querySelector('dialog[open]')); await p.evaluate(() => { window.__dl = []; });
   await p.waitForSelector('main [data-dl="' + d.id + '"]');
   await p.click('main [data-dl="' + d.id + '"]');
   assert.ok(await until(() => p.evaluate(() => window.__dl.length === 1)), 'the document downloads');
