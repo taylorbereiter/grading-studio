@@ -17,4 +17,5 @@ localStorage:gsp.timeCount
 # A download's row in the list of kept work (grading-studio-keep, meta) may gain np, the roster names with no paper in it, and none, how
 # many of those have nothing said about them, so Home and the class page do not wait for them. Both are worked out again from the papers
 # and the saved work each time the download is opened or saved. Rows without them count as before; older pages ignore them.
+grading-studio-keep/meta/*
 # gs.xkeep, gs.xsheet and gs.xdpi keep the Return tab's student folders, grade sheet and sharpness. Without them: on, on and 150.
