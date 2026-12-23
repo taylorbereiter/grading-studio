@@ -6,6 +6,7 @@
 // F full screen, Esc close.
 import { h, Fragment } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
+import { useBack } from '../../ui/popups.jsx';
 import { t } from '../../i18n/t.js';
 import { engine as B, fullLibrary } from '../../students/book.js';
 import { copyText } from '../../services/clipboard.js';
@@ -27,6 +28,7 @@ export function Picker({ classes, at = 0, mode: first = 'pick', onClose }) {
   const [ci, setCi] = useState(Math.max(0, Math.min(classes.length - 1, at))), c = classes[ci];
   const [mode, setMode] = useState(first === 'groups' ? 'groups' : 'pick'), [who, setWho] = useState(false), [shown, setShown] = useState(''), [say, setSay] = useState(''), [, bump] = useState(0);
   const m = memOf(c), here = c.names.filter(n => !m.away.has(n)), el = useRef(null), spin = useRef(0), back = useRef(document.activeElement), drag = useRef(null);
+  useBack(true, onClose);
   const redraw = () => bump(v => v + 1);
   const next = () => {
     clearInterval(spin.current);

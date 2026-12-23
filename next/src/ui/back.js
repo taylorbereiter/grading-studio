@@ -77,7 +77,7 @@ function popped() {
   else { put('replaceState', { gsBack: open.length + 1 }, url); later(0); first(() => move(to)); }
 }
 
-if (typeof window !== 'undefined' && window.addEventListener) {
+if (typeof document !== 'undefined' && typeof window !== 'undefined' && window.addEventListener) {   // (the unit tests load this without a page)
   window.addEventListener('popstate', popped);
   window.addEventListener('hashchange', () => { mine = null; if (!history.state && !going) put('replaceState', { gsAt: 1 }); });
   // A link pressed while something is open, or just closed, goes the same way as any other page asked for.

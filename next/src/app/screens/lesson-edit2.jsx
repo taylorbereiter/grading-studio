@@ -7,7 +7,7 @@
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef, useLayoutEffect } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import { Button, IconButton, Icon, TextInput, Sheet, Checkbox, toast, closeTop } from '../../ui/index.js';
+import { Button, IconButton, Icon, TextInput, Sheet, Checkbox, toast, closeTop, useBack } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import '../plan/les-lines.js';
 import '../plan/edit-lines.js';
@@ -247,6 +247,7 @@ const hint = combo => pieces(combo).join(isMac() ? ' ' : '+');
 // over everything, with the arrow keys, Home, End and Escape, and closed by a press anywhere else.
 function SlideMenu({ at, items, onClose }) {
   const box = useRef(null);
+  useBack(true, () => onClose(true));
   const real = () => [...box.current.querySelectorAll('.mi:not([aria-disabled="true"])')];
   useLayoutEffect(() => {
     const b = box.current, w = b.offsetWidth, hh = b.offsetHeight;

@@ -4,7 +4,7 @@
 // printed. Pick a name and Make groups open the name picker (picker.jsx). Opened from the People tab.
 import { h, Fragment } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
-import { Sheet, Button, Menu, IconButton, toast } from '../../ui/index.js';
+import { Sheet, Button, Menu, IconButton, toast, useBack } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import * as undoList from '../../services/undo.js';
 import { engine as B, change, classIn } from '../../students/book.js';
@@ -133,6 +133,7 @@ export function SeatingSheet({ x, onClose }) {
 // The chart on its own, as the students see it: the front of the room at the top, full screen where the browser allows.
 function Show({ c, s, onClose }) {
   const el = useRef(null);
+  useBack(true, onClose);
   useEffect(() => {
     const box = el.current; box.focus();
     let was = false; const full = () => { const on = document.fullscreenElement === box; if (was && !on) onClose(); was = on; };

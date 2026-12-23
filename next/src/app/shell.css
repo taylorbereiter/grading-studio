@@ -270,6 +270,7 @@ section.now .empty{padding-bottom:22px}
 @media (max-width:1023px) and (pointer:coarse){
   .hl .go,.hl .btn.icon{width:40px;height:40px}
   .setnav .nav{min-height:40px;flex-shrink:0}
+  .setbody .seg button,.setbody .row.gap .btn{min-height:40px}
   .tb{overflow-wrap:anywhere}
   .ph.hello [data-hg-in],.ph.hello [data-gphone]{display:none}
 }

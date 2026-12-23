@@ -3,8 +3,8 @@
 // Every change is one step Undo takes back, saved in the library as the current app saves it (students/todo.js todoChange), so
 // the current app opens the same list. Which view is shown is this browser's choice (gs.tdBy, as the current app keeps it).
 import { h, Fragment } from 'preact';
-import { useState, useEffect, useRef } from 'preact/hooks';
-import { Button, IconButton, Icon, Switch, Mic, Dialog, TextInput, HeldInput, toast } from '../../ui/index.js';
+import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { Button, IconButton, Icon, Switch, Mic, Dialog, TextInput, HeldInput, toast, useBack } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { href, go, PARTS } from '../router.js';
 import * as undoList from '../../services/undo.js';
@@ -206,6 +206,10 @@ function Adder({ ctx }) {
 
 // One line, opened at the side: everything about it, each change saved as she makes it.
 function Pane({ ctx, r, close }) {
+  // on a phone it covers the list from the bottom, so Back closes it like any sheet; beside the list it is part of the page
+  const pane = useRef(null), [over, setOver] = useState(false);
+  useLayoutEffect(() => setOver(getComputedStyle(pane.current).position === 'fixed'), []);
+  useBack(over, close);
   const [np, setNp] = useState(null);   // Someone new…: the School page's form, while it is open
   const { today, lib, cls } = ctx, it = r.it, c = r.own ? cls(it.c) : null;
   const setDay = d => (r.auto ? (d && d >= today ? autoPut(r.key, { d }) : toast(t('todo.needs_day'))) : put(r.id, { d, ...(d ? {} : { rep: '' }) }));
@@ -229,7 +233,7 @@ function Pane({ ctx, r, close }) {
   const ask = asking && <NewCat onClose={() => setAsking(null)} then={asking} />;
   if (r.auto) {
     const [bl, bh] = autoBtn(r);
-    return <section class="tdpane" data-td-pane={r.id}><IconButton icon="x" label={t('todo.close')} onClick={close} class="tdclose" />
+    return <section class="tdpane" ref={pane} data-td-pane={r.id}><IconButton icon="x" label={t('todo.close')} onClick={close} class="tdclose" />
       <h2 class="tdtitle" data-raw>{r.x}</h2><p class="tdm"><span class="tdtag">{t('todo.from_work')}</span>{raw(r.sub)}</p>{when}{catF}
       <p class="mute small">{t('todo.auto_say')}</p>
       <div class="tdacts"><a class="btn pri" href={bh}>{t(bl)}</a>{focusKey(r) && <Button icon="timer" onClick={() => startFocus(focusKey(r))} data-td-focus>{t('todo.focus_on')}</Button>}<span class="grow" /><Button onClick={() => tick(r)} data-td-hide>{t('todo.hide')}</Button></div>{ask}</section>;
@@ -240,7 +244,7 @@ function Pane({ ctx, r, close }) {
   const add = pid => put(r.id, { ppl: [...(it.ppl || []), pid] }), newOne = () => PARTS.schoolform().then(setNp, e => console.error(e));
   const pc = c && ctx.plan && ctx.plan.classes.find(p => E.tdKey(p.name) === E.tdKey(c.name));
   // the words and the note are held as typed and saved once, when she leaves the box or it is taken away (ui HeldInput)
-  return <section class="tdpane" data-td-pane={r.id}><IconButton icon="x" label={t('todo.close')} onClick={close} class="tdclose" />
+  return <section class="tdpane" ref={pane} data-td-pane={r.id}><IconButton icon="x" label={t('todo.close')} onClick={close} class="tdclose" />
     <HeldInput tag="textarea" class="tdtitle input" rows="2" maxLength={300} aria-label={t('todo.what')} value={it.x} data-td-x
       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
       onChange={e => { const x = e.currentTarget.value.replace(/\s+/g, ' ').trim(); if (x && x !== it.x) put(r.id, { x }); }} />

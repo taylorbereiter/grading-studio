@@ -4,7 +4,7 @@
 // Whose work it was (who, from) is shown to the teacher only, never on a picture, a sheet or Show to the class.
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
-import { Segmented, Select, Button, IconButton, Menu, Dialog, TextInput, EmptyState, Icon, CopyButton, toast, closeTop } from '../../ui/index.js';
+import { Segmented, Select, Button, IconButton, Menu, Dialog, TextInput, EmptyState, Icon, CopyButton, toast, closeTop, useBack } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { PARTS, href } from '../router.js';
 import { usePart } from '../parts.js';
@@ -215,6 +215,7 @@ export function CoverDialog({ r, onClose }) {
 export function Show({ list, at: start, onClose }) {
   const [at, setAt] = useState(start || 0), [zoom, setZoom] = useState(1), [note, setNote] = useState(true), box = useRef(null), st = useRef();
   st.current = { at, n: list.length };
+  useBack(true, onClose);
   useEffect(() => {
     const key = e => { const stop = () => { e.preventDefault(); e.stopPropagation(); };
       const k = e.key, s = st.current;

@@ -3,7 +3,7 @@
 // off, events and the semester come from the timetable setup. A lesson drags to another of its class's periods. Work due and the
 // teacher's own to-dos come from the grading side through crossings.js (names and days only).
 import { h, Fragment } from 'preact';
-import { useState, useEffect, useMemo, useRef } from 'preact/hooks';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { Segmented, IconButton, Button, Icon, Chip, Switch, EmptyState, Menu, toast } from '../../ui/index.js';
 import { t, date, dateRange, getLocale } from '../../i18n/t.js';
 import { href, go, swapTo, PARTS } from '../router.js';
@@ -140,10 +140,21 @@ function useDrop(p, dragging) {
   });
 }
 
+// On a phone the week is wider than its box. This week opens with today beside the class names; another week opens on its first day.
+function useToday(days) {
+  const box = useRef(null), moved = useRef(false), here = days.includes(today());
+  useLayoutEffect(() => {
+    const el = box.current, col = here && el.querySelector('.dh.now');
+    if (col && el.scrollWidth > el.clientWidth) { const row = col.parentNode; el.scrollLeft = col.offsetLeft - row.offsetLeft - row.firstElementChild.offsetWidth; moved.current = true; }
+    else if (moved.current) { el.scrollLeft = 0; moved.current = false; }
+  }, [days[0], days.length]);
+  return box;
+}
+
 function ByClass({ p, days, dayInfo, shown, workIdx, clsIdx, layers, dragging, setDragging, busy, setBusy, onTool, ai, links }) {
   const drop = useDrop(p, dragging), now = today();
-  const classes = p.setup.classes.filter(c => shown(c.id));
-  return <div class="cal byclass" role="table" aria-label={t('plan.by_class')} style={{ '--days': days.length }}>
+  const classes = p.setup.classes.filter(c => shown(c.id)), box = useToday(days);
+  return <div class="cal byclass" ref={box} role="table" aria-label={t('plan.by_class')} style={{ '--days': days.length }}>
     <div class="cr hd" role="row"><span role="columnheader" />{dayInfo.map(({ d, off, dt }) => <span role="columnheader" class={'dh' + (d === now ? ' now' : '') + (off ? ' off' : '')}><span data-raw>{date(dt, { weekday: 'short' })}</span> <b class="num">{dt.getDate()}</b></span>)}</div>
     {eventRow(p, days, layers, workIdx)}
     {classes.map(c => {
@@ -182,8 +193,8 @@ function ByTime({ p, days, dayInfo, shown, workIdx, clsIdx, layers, dragging, se
   const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => { const iv = setInterval(() => setNowTick(Date.now()), 60000); return () => clearInterval(iv); }, []);
   const nowD = new Date(nowTick), nowM = nowD.getHours() * 60 + nowD.getMinutes();
-  const anyDue = layers.work && days.some(d => workIdx.dueByDay.has(d));
-  return <div class="cal bytime" style={{ '--days': days.length }}>
+  const anyDue = layers.work && days.some(d => workIdx.dueByDay.has(d)), box = useToday(days);
+  return <div class="cal bytime" ref={box} style={{ '--days': days.length }}>
     <div class="cr hd"><span />{dayInfo.map(({ d, off, dt }) => <span class={'dh' + (d === now ? ' now' : '') + (off ? ' off' : '')}><span data-raw>{date(dt, { weekday: 'short' })}</span> <b class="num">{dt.getDate()}</b></span>)}</div>
     {eventRow(p, days, layers, workIdx) || null}
     {anyDue && <div class="cr ev"><span class="rh mute">{t('plan.work_due')}</span>{days.map(d => <span class="cc">{(workIdx.dueByDay.get(d) || []).map(x => <DueChip x={x} clsIdx={clsIdx} />)}</span>)}</div>}

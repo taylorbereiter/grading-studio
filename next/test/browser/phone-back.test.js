@@ -226,3 +226,27 @@ test('Rubric setup: a row added is asked about, and Back never leaves marking', 
   await setup(); await press(p, '[data-suadd]'); await press(p, '[data-susave]'); await nOpen(p, 0); assert.equal(await p.evaluate(() => window.__mark.state().setup.criteria.length), 3);
   assert.deepEqual(errors, []); await ctx.close();
 });
+
+test('what covers the screen without being a dialog closes on Back too: the name picker, and a to-do opened on a phone', async () => {
+  const { p, ctx, errors, at, back } = await open(true), start = await at();
+  await press(p, '[data-pick-name]'); await p.waitForSelector('.pk');
+  assert.equal((await at()).step, 1);
+  await back(); await p.waitForFunction(() => !document.querySelector('.pk'));
+  assert.deepEqual([(await at()).i, (await at()).hash], [start.i, GRADES]);
+  // Close, its own button, leaves no step behind it
+  await press(p, '[data-pick-name]'); await p.waitForSelector('.pk'); await at();
+  await press(p, '[data-pk="close"]'); await p.waitForFunction(() => !document.querySelector('.pk'));
+  assert.deepEqual([(await at()).i, (await at()).step], [start.i, 0]);
+
+  await p.evaluate(() => { location.hash = '#/todo'; }); await p.waitForSelector('[data-td-new]', { timeout: 20000 });
+  await p.type('[data-td-new]', 'Copy the made-up handout'); await p.keyboard.press('Enter');
+  await p.waitForSelector('[data-td-row] .tdmain'); const page = await at();
+  await press(p, '[data-td-row] .tdmain'); await p.waitForSelector('[data-td-pane]');
+  assert.equal((await at()).step, 1);
+  await back(); await p.waitForFunction(() => !document.querySelector('[data-td-pane]'));
+  assert.deepEqual([(await at()).i, (await at()).hash], [page.i, '#/todo']);
+  // beside the list on a computer it is part of the page, so Back leaves the page as it always has
+  await p.setViewport({ width: 1440, height: 900 }); await p.reload(); await p.waitForSelector('[data-td-row] .tdmain'); await press(p, '[data-td-row] .tdmain'); await p.waitForSelector('[data-td-pane]');
+  assert.equal((await at()).step, 0);
+  assert.deepEqual(errors, []); await ctx.close();
+});

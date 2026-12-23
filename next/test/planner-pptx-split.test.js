@@ -183,7 +183,7 @@ test('downloadAll and downloadWeek fail closed with error toast when loadPlanPpt
         b.onLoad({ filter: /^st-ui$/, namespace: 'lt' }, () => ({
           contents: `
             export const toast = m => { (globalThis.__toasts = globalThis.__toasts || []).push(m); };
-            export const Sheet = () => null, Dialog = () => null, Button = () => null, IconButton = () => null, Icon = () => null, TextInput = () => null, Checkbox = () => null, Segmented = () => null, Menu = () => null, Chip = () => null, EmptyState = () => null;
+            export const Sheet = () => null, Dialog = () => null, closeTop = () => {}, Button = () => null, IconButton = () => null, Icon = () => null, TextInput = () => null, Checkbox = () => null, Segmented = () => null, Menu = () => null, Chip = () => null, EmptyState = () => null;
           `,
           loader: 'js',
         }));

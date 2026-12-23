@@ -5,7 +5,7 @@
 // student's name; left and right move between clips, Esc closes. Setup > Clips to show the class plays them all in turn.
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { Button, IconButton, toast } from '../../ui/index.js';
+import { Button, IconButton, toast, useBack } from '../../ui/index.js';
 import { state } from '../../engines/gcore.js';
 import * as V from '../../engines/gmedia.js';
 import { t } from '../../i18n/t.js';
@@ -81,6 +81,7 @@ export function ClipStage({ first, onClose }) {
   const [at, setAt] = useState(Math.max(0, all.findIndex(c => c.id === first))), box = useRef(null);
   const c = all[at], cur = useRef();
   cur.current = { at, n: all.length, onClose };
+  useBack(true, onClose);
   // one listener for the stage's life, set before the first paint, so an arrow never reaches the marking screen's next-student key
   useLayoutEffect(() => {
     const key = e => {
