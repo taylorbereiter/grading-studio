@@ -179,9 +179,10 @@
 .sv .stage .slidebox{box-shadow:var(--sh-r2)}
 .svbar{display:flex;align-items:center;gap:10px;margin:14px 0}
 .sv .notes{display:flex;gap:8px;color:var(--ink2);white-space:pre-wrap}
-.strip{list-style:none;margin:16px 0 0;padding:0 0 6px;display:flex;gap:10px;overflow-x:auto}
-.strip button{padding:0;border:2px solid transparent;border-radius:calc(var(--r2) + 2px);background:none;cursor:pointer}
-.strip button.on{border-color:var(--acc)}
+/* the slides under a lesson's slide; .strip is the notice over every page (shell.css) */
+.slidestrip{list-style:none;margin:16px 0 0;padding:0 0 6px;display:flex;align-items:center;gap:10px;overflow-x:auto}
+.slidestrip button{padding:0;border:2px solid transparent;border-radius:calc(var(--r2) + 2px);background:none;cursor:pointer}
+.slidestrip button.on{border-color:var(--acc)}
 .home .first{display:block;margin-top:14px;width:max-content}
 
 /* Present */
@@ -270,6 +271,7 @@
 .expages button{width:100px;display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:var(--r2);box-shadow:0 0 0 1px var(--line)}
 /* settings: timetable */
 .ttset,.ttclasses{display:flex;flex-direction:column;gap:14px}
+.ttset .empty .btn{height:auto;min-height:var(--h3);max-width:100%;padding-block:6px;white-space:normal}
 .ccrow,.mrow,.drow{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .ccrow .dot.big{margin-bottom:12px}
 .ccrow>.field,.drow>.field{flex:1;min-width:160px}
@@ -660,7 +662,7 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
 .ed-bar{padding:2px 0}
 .slidemenu{min-width:232px}
 .look{transition:background-color var(--d1),box-shadow var(--d1)}
-.strip button{transition:border-color var(--d1)}
+.slidestrip button{transition:border-color var(--d1)}
 
 /* The lesson editor, slide first (as Google Slides and Keynote have it): the slide has the whole width beside the slides down the
    side. Right above it, one bar of tools for it; the slide itself big on a quiet desk, lifted off it; under it, its bar and its
@@ -715,7 +717,6 @@ dialog.sheet:has(.docwrap.with-beside){margin-left:16px;margin-right:calc(var(--
   .lessonpage .lside .btn,.svbar .btn,.ed-top .btn,.ed-form .btn{white-space:normal;height:auto;min-height:36px;max-width:100%}
   .svbar,.ed-bar,.ed-top .edstat{flex-wrap:wrap;gap:6px}
   .svbar .num{white-space:nowrap}
-  .sv .strip{flex-wrap:nowrap}
   .sv .stage{padding:10px 0}
   .ed-grid{gap:14px}
   .ed-desk{padding:10px}

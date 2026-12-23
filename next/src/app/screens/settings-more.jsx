@@ -185,9 +185,9 @@ export function MarkingMore() {
   {/* Tablet and pencil (src/touch.js, src/app.html setTouch): what a finger does on the paper, and the pencil's wider line (gs.touch, gs.press) */}
   <Card title={t('prefs.tch_h')}>
     <p class="mute">{t('prefs.tch_about')}</p>
-    <span data-sttouch><Select label={t('prefs.tch_finger')} value={touch === 'move' || touch === 'draw' ? touch : 'auto'} onChange={v => { if (v === 'auto') prefs.del('gs.touch'); else prefs.set('gs.touch', v); re(); }}
+    <div class="st-col"><span data-sttouch><Select label={t('prefs.tch_finger')} value={touch === 'move' || touch === 'draw' ? touch : 'auto'} onChange={v => { if (v === 'auto') prefs.del('gs.touch'); else prefs.set('gs.touch', v); re(); }}
       options={[{ value: 'auto', label: t('prefs.tch_auto') }, { value: 'move', label: t('prefs.tch_move') }, { value: 'draw', label: t('prefs.tch_draw') }]} /></span>
-    <span data-stpress><Switch label={t('prefs.tch_press')} checked={on('gs.press')} onChange={v => set('gs.press', v)} /></span>
+    <span data-stpress><Switch label={t('prefs.tch_press')} checked={on('gs.press')} onChange={v => set('gs.press', v)} /></span></div>
     <p class="hint">{t('prefs.tch_two')}</p>
   </Card></>;
 }

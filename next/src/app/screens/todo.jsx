@@ -118,7 +118,7 @@ function autoTitle(r, cls) {
 }
 function autoSub(r, cls) {
   const c = cls(r.classId), cn = c ? c.name : '';
-  if (r.kind === 'mark') return [cn, r.fm ? t('todo.s_feedback') + (r.done ? ' · ' + t('todo.s_left', { left: r.left, of: r.of }) : '') : r.began ? t('todo.s_left', { left: r.left, of: r.of }) : t('todo.s_not_started', { n: r.of })].filter(Boolean).join(' · ');
+  if (r.kind === 'mark') return [cn, r.fm ? t('todo.s_feedback') + (r.scored ? ' · ' + t('todo.s_left', { left: r.left, of: r.of }) : '') : r.began ? t('todo.s_left', { left: r.left, of: r.of }) : t('todo.s_not_started', { n: r.of })].filter(Boolean).join(' · ');
   if (r.kind === 'back') return [cn, t('todo.s_ready', { n: r.of })].filter(Boolean).join(' · ');
   if (r.kind === 'plan') return [r.start, r.lesson || t('todo.s_nothing_planned')].filter(Boolean).join(' · ');
   return cn;

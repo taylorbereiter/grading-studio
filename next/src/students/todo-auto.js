@@ -20,7 +20,7 @@ export async function autoLines(now = Date.now(), had = {}) {
   if (!ch.off.mark) for (const m of g.mark) {
     if (!C.canOpen(m)) continue;
     const st = C.stateOf(lib, kept, m), w = C.whereOf(lib, kept, m.id);
-    add('mark', 'mark:' + m.id, today, 'x', { open: m.id, name: String(m.name || ''), classId: w.cls ? String(w.cls.id) : '', fm: !!(w.it && w.it.type === 'fm'), began: !!(st.done || m.partial), left: st.left, of: st.of, done: st.done });
+    add('mark', 'mark:' + m.id, today, 'x', { open: m.id, name: String(m.name || ''), classId: w.cls ? String(w.cls.id) : '', fm: !!(w.it && w.it.type === 'fm'), began: !!(st.done || m.partial), left: st.left, of: st.of, scored: st.done });   // scored, never done: a line's done is the time it was ticked (engines/gtodo.js tdGroups)
   }
   if (!ch.off.back) for (const m of g.back) {
     if (!C.canOpen(m)) continue;
