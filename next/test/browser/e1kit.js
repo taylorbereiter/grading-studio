@@ -54,7 +54,8 @@ function kit() {
   K.lessonInDb = (p, id) => p.evaluate(id => new Promise((res, rej) => { const r = indexedDB.open('gs-lessons'); r.onsuccess = () => { const q = r.result.transaction('lessons').objectStore('lessons').get(id); q.onsuccess = () => { r.result.close(); res(q.result || null); }; q.onerror = () => rej(q.error); }; r.onerror = () => rej(r.error); }), id);
   // The current Planner, opened on the same saved work, reads the lesson; the fields named read the same there.
   K.sameInPlanner = async (p, id, mine, keys = ['title', 'slots', 'slides', 'fmt']) => {
-    await p.goto(K.srv.url + 'planner.html');
+    // Closing Present or a sheet steps back in the browser a moment later, and that step can cut this one short: then go again.
+    await p.goto(K.srv.url + 'planner.html').catch(e => { if (!/ERR_ABORTED/.test(e.message)) throw e; return p.goto(K.srv.url + 'planner.html'); });
     await p.waitForFunction(id => { const P = window.__planner; return P && Array.isArray(P.L.lessons) && P.L.lessons.some(l => l.id === id); }, { timeout: 20000 }, id);
     const theirs = await p.evaluate(id => JSON.parse(JSON.stringify(window.__planner.L.lessons.find(l => l.id === id))), id);
     const out = {}; for (const k of keys) out[k] = [theirs[k], mine[k]]; return out;

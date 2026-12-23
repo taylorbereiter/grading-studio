@@ -41,7 +41,8 @@ function pack85(buf) {
   }
   return out;
 }
-const squeeze = s => pack85(Buffer.from(require('fflate').deflateSync(Buffer.from(s, 'utf8'), { level: 9 })));
+// Node's own packer at its hardest (as for the photo decoder below): the same words, about 2% smaller than fflate's; fflate reads both.
+const squeeze = s => pack85(require('zlib').deflateRawSync(Buffer.from(s, 'utf8'), { level: 9, memLevel: 9 }));
 // pdf.js's worker waits as text until a paper is opened, so the grading page keeps it squeezed (src/app/start.js unpacks it).
 rep('/*@@WORKERZ@@*/', squeeze(fs.readFileSync(nm + 'pdfjs-dist/build/pdf.worker.min.js', 'utf8')));
 // The main code is in src/app/, one file per part of the app, joined in the order src/app/order.json gives. They share one scope, as when they were one file.

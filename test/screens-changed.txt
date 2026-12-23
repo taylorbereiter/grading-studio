@@ -259,3 +259,15 @@ class-assignments
 # The switch 2.0.0: the previous version moves to classic/. About lists what is new, has the On this device, Grading Studio opens in
 # choice (New version, Previous version), and the version line reads 2.0.0.
 *
+#
+# Files ready and papers left count the same way everywhere: a student with a score or a comment is ready to go back even with no
+# mark on the page (Return's count, the number on the Return tab, the grade sheet), and a paper that was never handed in is not
+# counted as left to mark (Home, Find, To do). The Keys list says Escape keeps typed words.
+mark
+mark-*
+grades
+grades-sheet
+insights*
+return
+home*
+todo
