@@ -126,6 +126,7 @@ export function openNote(pg, m, isNew) {
   const close = save => {
     mic.stop(); pop.remove(); use({ activeEditor: null });
     if (pg.pending === m) pg.pending = null;
+    if (pop.dataset.kept) state().saveSoon();   // its words were saved while it was open (marking.js saveNow): the last save is how it ends
     const text = ta.value.trim(), now = { color: m.color, hc: m.hc, ly: m.ly };
     Object.assign(m, was); for (const k of ['hc', 'ly']) if (m[k] === undefined) delete m[k];   // the step Ctrl Z goes back to holds the colors it had when it opened
     if (!save) { K.redrawAll(); return; }

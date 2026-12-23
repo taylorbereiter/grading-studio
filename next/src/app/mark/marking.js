@@ -6,8 +6,9 @@
 import { saveFailed, saveWorked, guardExit } from '../saving/trouble.js';
 import { displayScale, releaseCanvas } from './canvas.js';
 import * as K from '../../engines/gmark.js';
-import { use, state, COLORS, setCheckInk, rowSteps, rowTop, roundPct, pointsFor, gradeOf, totalInk } from '../../engines/gcore.js';
+import { use, state, COLORS, setCheckInk, rowSteps, rowTop, roundPct, pointsFor, gradeOf, noScore, totalInk } from '../../engines/gcore.js';
 import { bboxOf, stampBox, drawStamp } from '../../engines/gpaint.js';
+import { shownName } from '../../engines/ganon.js';
 import { prefs } from '../../students/prefs.js';
 import { PARTS } from '../router.js';
 import { editText, openNote } from './editors.js';
@@ -98,7 +99,7 @@ export function menuDo(act, k) {
 }
 // Scoring, as the current app's score panel does it (src/app/panels.js): each change is one undo step (gradeSnap), stamped with when
 // it changed (scoreTouched / touchGrade), and saved. The row the number keys score next starts on the first row with no score.
-let rowOn = -1, rowOf = null, rowKeyed = -1, ptsVisit = null, slideFor = null;
+let rowOn = -1, rowOf = null, rowKeyed = -1, keyedAt = 0, ptsVisit = null, ptsWas = null, slideFor = null;
 const open = () => { const s = state(); return s.batch && s.batch.students[s.cur]; };
 export function rowInHand() {
   const st = open(), s = state(); if (!st) return -1;
@@ -118,11 +119,18 @@ export function setRow(i, v, { toggle = true, slide } = {}) {
   saveSoon(); tell();
 }
 export function setPoints(raw, box) {
-  const st = open(); if (!st) return;
-  if (ptsVisit !== box) { K.gradeSnap(st); ptsVisit = box; }   // one step for a visit to the box, not one a keystroke
-  const v = String(raw).trim().replace(',', '.'), m = v.match(/^(\d+(?:\.\d+)?)\s*%$/);   // "73%" is a percent that stays the score; a plain number is points
-  if (m) { st.grade.pk = roundPct(+m[1]); const pp = pointsFor(st.grade.pk); st.grade.points = pp == null ? '' : String(pp); } else { delete st.grade.pk; st.grade.points = v; }
+  const st = open(); if (!st) return true;
+  let v = String(raw).normalize('NFKC').trim().replace(',', '.');
+  const m = v.match(/^(\d+(?:\.\d+)?)\s*%$/), of = v.match(/^(.+?)\s*\/\s*([\d.]+)$/);   // "73%" is a percent that stays the score; a plain number is points
+  if (of && +of[2] === +state().setup.outOf) v = of[1];   // "7/12" on a paper out of 12 is 7
+  // anything else (or half typed) can't be scored: the score she had before this visit to the box stays
+  const ok = !v || !!m || /^-?(\d+\.?\d*|\.\d+)$/.test(v), g = st.grade, begun = ptsVisit === box;
+  if (!ok && !begun) return false;
+  if (!begun) { ptsWas = { pk: g.pk, points: g.points }; K.gradeSnap(st); ptsVisit = box; }   // one step for a visit to the box, not one a keystroke
+  if (m) { g.pk = roundPct(+m[1]); const pp = pointsFor(g.pk); g.points = pp == null ? '' : String(pp); }
+  else { delete g.pk; if (ok) g.points = v.replace(/\.$/, ''); else { g.points = ptsWas.points; if (ptsWas.pk != null) g.pk = ptsWas.pk; } }
   K.scoreTouched(st); saveSoon(); tell();
+  return ok;
 }
 // the points box left, or a score slider taken up again (pressed, or reached with the keyboard): the next change is a step of its own
 export const leftPoints = () => { ptsVisit = slideFor = null; };
@@ -135,20 +143,36 @@ export function setComment(text, { quiet, dictated } = {}) {
   saveSoon(quiet && was === 'saving');
   if (!quiet || was !== 'saving') tell();
 }
-// The next paper that still needs a score; null when everyone has one.
-export function nextUnscored() { const before = state().cur; K.nextUnscored(); return state().cur !== before || null; }
+// Next to score: the next paper that still needs one (feedback, for formative work). When there is no other, it says whether everyone is
+// done or this paper is the one left, with its first row without a score in hand.
+export function goNext() {
+  const before = state().cur; K.nextUnscored(); if (state().cur !== before) return;
+  const s = state(), st = open(); if (!st) return;
+  if (K.fmNow()) return uiToast(t(st.grade.fb || noScore(st) ? 'mark.everyone_fb' : 'mark.last_fb'));
+  if (gradeOf(st).done) return uiToast(t('mark.everyone_scored'));
+  const i = s.setup.mode === 'rubric' ? s.setup.criteria.findIndex((_, k) => st.grade.rubric[k] == null) : -1;
+  if (i >= 0) pickRow(i);
+  uiToast(t('mark.last_score', { c: i >= 0 ? s.setup.criteria[i] : shownName(st, s.cur) }));
+}
 // A number scores the row in hand and moves to the next row; a full stop right after adds or takes off the half (src/app/panels.js
 // scoreKey). Returns what happened, for the screen to say: 'scored', 'none' (every row scored), 'over' (the row stops lower), 'nohalf'.
-export function scoreKey(key) {
+// row: the row whose slider has the keyboard, when one has.
+export function scoreKey(key, row) {
   const st = open(), s = state(); if (!st || s.setup.mode !== 'rubric') return null;
   const n = s.setup.criteria.length; if (!n) return null;
+  // 1 and then 0, one straight after the other, is a 10 on a row out of 10: the same step, and the next row is left alone
+  rowInHand();
+  if (key === '0' && rowKeyed >= 0 && Date.now() - keyedAt < 1000 && st.grade.rubric[rowKeyed] === 1 && rowTop(s.setup, rowKeyed) === 10) {
+    st.grade.rubric[rowKeyed] = 10; K.scoreTouched(st, rowKeyed); saveSoon(); tell(); return 'scored';
+  }
+  if (row != null && key !== '.') pickRow(row);
   const i = rowInHand();
   if (/^[0-9]$/.test(key)) {
     if (+key > Math.max(...s.setup.criteria.map((_, k) => rowTop(s.setup, k)))) return null;
     if (i < 0) return 'none';
     if (+key > rowTop(s.setup, i)) return 'over';
     K.gradeSnap(st); st.grade.rubric[i] = +key; K.scoreTouched(st, i);
-    rowKeyed = i; rowOn = Math.min(i + 1, n - 1); rowOf = st;
+    rowKeyed = i; rowOn = Math.min(i + 1, n - 1); rowOf = st; keyedAt = Date.now();
     saveSoon(); tell(); return 'scored';
   }
   if (key === '.' && rowKeyed >= 0) {
@@ -187,7 +211,19 @@ export function endOnce() { const o = state().once; if (!o) return; use({ once: 
 let groupSync = () => {}, edit;
 export const useGroupSync = f => { groupSync = f; };
 export const onEdit = f => { edit = f; };
-function saveSoon(quiet) { groupSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; K.saveNow(); }, 500); const prev = saveState; saveState = 'saving'; edit?.(); if (!quiet || prev !== 'saving') tell(); }
+// Every save holds the words in a comment or text box still open on the paper, without closing it, so a phone that drops the app loses
+// none of them. They go on the paper only while the record is made (writeWork copies it before it waits); the box is still what decides.
+function saveNow(leaving) {
+  const s = state(), a = s.activeEditor, pg = a && (a.pg || s.pages.find(p => p.editing)), m = pg && (a.m || pg.editing);
+  const box = m && pg.wrap && pg.wrap.querySelector(a.note ? '.pop textarea' : 'textarea.ed'), text = box ? box.value.trimEnd() : '';
+  if (!box || (a.note && !text)) return K.saveNow(leaving);
+  const l = pg.marks(), was = m.text, i = l.indexOf(m);
+  m.text = a.note ? text.trim() : text;
+  if (!text) l.splice(i, i < 0 ? 0 : 1); else if (i < 0) l.push(m);
+  if (a.note) box.closest('.pop').dataset.kept = 1;
+  try { return K.saveNow(leaving); } finally { m.text = was; if (!text) { if (i >= 0) l.splice(i, 0, m); } else if (i < 0) l.splice(l.indexOf(m), 1); }
+}
+function saveSoon(quiet) { groupSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; saveNow(); }, 500); const prev = saveState; saveState = 'saving'; edit?.(); if (!quiet || prev !== 'saving') tell(); }
 let W0 = null, leaving = false;
 // The record saveNow builds holds her live scores and marks (g is st.grade, f a file's marks). The save stamps what it holds, then writes
 // it after a wait (the full copy) and hands it on (the folder and Drive queues, which write it later still): a copy, taken here, keeps
@@ -221,7 +257,7 @@ async function writeWork(b, data) {
 // Tried again (src/saving.js saveRetry): a download still open is saved as it is now; one she has closed, as she left it.
 const again = (b, data) => async () => {
   if (state().batch !== b) return writeWork(b, data);
-  clearTimeout(saveT); saveT = null; saveState = 'saving'; K.saveNow();
+  clearTimeout(saveT); saveT = null; saveState = 'saving'; saveNow();
   while (saveState === 'saving') await new Promise(r => setTimeout(r, 30));
 };
 // Waits for a save that is due and any under way (for leaving the screen, and for the checks).
@@ -231,7 +267,7 @@ export async function saveNowDone() {
   await Promise.all([...flushers].map(f => f()));
   // A cancelled exit may leave only a quick copy. A storage guard
   // may have cleared too. A retry still goes through every guard.
-  if (saveT || saveState === 'partly' || saveState === 'not' || saveState.startsWith('cannot:')) { clearTimeout(saveT); saveT = null; K.saveNow(); }
+  if (saveT || saveState === 'partly' || saveState === 'not' || saveState.startsWith('cannot:')) { clearTimeout(saveT); saveT = null; saveNow(); }
   while (saveState === 'saving') await new Promise(r => setTimeout(r, 30));
   return saveState === 'saved';
 }
@@ -262,13 +298,16 @@ function reach(pg) {
 
 // The hooks: called by the lifted code when it would, in the current app, redraw a panel, open an editor or say something.
 // The page closing or reloading with a save still waiting (or a box still being typed in): saved at once, as the current app does.
-function onLeave() {
+// hidden: only out of sight, so an open box stays open for when she comes back.
+function onLeave(hidden) {
+  if (hidden) for (const f of flushers) f();   // Word edits waiting out their pause go now too
   if (!saveT && saveState !== 'saving' && !state().activeEditor) return;
   leaving = true;
-  try { K.commitEditors(); clearTimeout(saveT); saveT = null; K.saveNow(true); }
+  try { if (!hidden) K.commitEditors(); clearTimeout(saveT); saveT = null; saveNow(true); }
   finally { leaving = false; }
   // A cancelled exit need not fire focus. A frozen page resumes its
   // timers on return. Promote only this quick copy, never a later edit.
+  if (hidden && saveState !== 'partly') saveNow();   // no room for the quick copy: the full one, while the page still runs
   const seq = saveSeq;
   setTimeout(() => { if (seq === saveSeq && saveState === 'partly') saveNowDone(); }, 250);
   return saveState === 'partly';

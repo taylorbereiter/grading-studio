@@ -194,7 +194,7 @@ export function start({ toast, openStudent, changed, zoom }) {
     reg({ id: 'mark-zoom-in', keys: ['mod+=', 'mod++'], label: 'mark.zoom_in', run: () => zoomAt(Math.round((zoom.get() + 0.1) * 10) / 10) }),
     reg({ id: 'mark-zoom-out', keys: ['mod+-', 'mod+_'], label: 'mark.zoom_out', run: () => zoomAt(Math.round((zoom.get() - 0.1) * 10) / 10) }),
     reg({ id: 'mark-zoom-100', keys: 'mod+0', label: 'mark.zoom_100', run: () => zoomAt(1) }),
-    reg({ id: 'mark-del', keys: ['delete', 'backspace'], label: 'mark.delete_mark', when: () => !!state().selected, run: () => M.deleteSelected() }),
+    reg({ id: 'mark-del', keys: ['delete', 'backspace'], label: 'mark.delete_mark', when: () => { const s = state().selected; return !!s && !(s.fresh && s.mark.t === 'text'); }, run: () => M.deleteSelected() }),
   ];
   return () => { removeEventListener('keyup', up); removeEventListener('wheel', wheel); removeEventListener('pointerdown', pdown); offs.forEach(f => f()); };
 }

@@ -10,7 +10,7 @@ import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { Button, IconButton, Menu, Sheet, ShortcutList, toast } from '../../ui/index.js';
 import { state, use, noScore, gradeOf, ibSetup } from '../../engines/gcore.js';
-import { shownName, anonOn, viewable, namesNow } from '../../engines/gdraw.js';
+import { shownName, anonOn, viewable, namesNow, batchClass } from '../../engines/gdraw.js';
 import { notesFileOf } from '../../engines/gmedia.js';
 import { t } from '../../i18n/t.js';
 import { addCommand } from '../../services/commands.js';
@@ -44,7 +44,7 @@ export const transcripts = () => import('./transcripts.jsx');
 export const topbar = () => import('./topbar.jsx');
 // the roster name of the student on screen (src/people.js personOf): null when the class's roster doesn't know them
 function rosterName(st) {
-  const b = state().batch, c = b && b.classId != null ? (library.json(null) || { classes: [] }).classes.find(k => k.id === b.classId) : null;
+  const here = batchClass(), c = here && (library.json(null) || { classes: [] }).classes.find(k => k.id === here.id);
   if (!c) return null;
   if (st.gap && c.names.includes(st.key)) return { c, n: st.key };
   const n = (namesNow().roster.get(st.key) || [])[0];

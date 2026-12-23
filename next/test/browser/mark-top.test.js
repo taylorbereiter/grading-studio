@@ -81,7 +81,7 @@ async function opened(p, id) {
   if (await p.$('[data-repx]')) await p.click('[data-repx]');
 }
 // the download belongs to Grade 9 English and its Narrative essay (in Unit 1: Stories) for these checks, as one opened from the card
-const asCard = p => p.evaluate(() => { const b = window.__mark.state().batch; b.classId = 'c1'; b.assignment = { id: 'i3', name: 'Narrative essay' }; });
+const asCard = p => p.evaluate(() => { const b = window.__mark.state().batch; b.classId = null; b.assignment = { id: 'i3', name: 'Narrative essay', classId: 'c1' }; });
 const redraw = async p => { await p.click('[data-st="1"]'); await p.click('[data-st="0"]'); await p.waitForFunction(() => window.__mark.state().cur === 0); };
 const listShown = p => p.$eval('.mk-list', e => getComputedStyle(e).visibility === 'visible' && e.getBoundingClientRect().right > 20);
 const peeking = p => p.evaluate(() => 'mkpeek' in document.documentElement.dataset);
@@ -248,7 +248,7 @@ test('full screen from the top bar, the paper clear of the tool dock, no Back fr
 
 // The current app's top bar and More menu, where the new app keeps them (A-116 A-118 A-121 A-126): What opened is in Setup (and the
 // list's menu); where her work is saved and Reconnect are Find's Where your work is saved, in Settings > Saving; the × goes back to
-// the class page
+// its class's assignments
 test('A-116 A-118 A-121 A-126: Setup has What opened; Find has Where your work is saved; the close button goes back to the class', async () => {
   const errors = [], ctx = await browser.createBrowserContext();
   const { p, id } = await both(ctx, errors, await standardFiles());
@@ -260,7 +260,7 @@ test('A-116 A-118 A-121 A-126: Setup has What opened; Find has Where your work i
   assert.equal(await p.evaluate(() => location.hash), '#/settings/saving');
   await opened(p, id); await asCard(p); await redraw(p);
   await p.click('.mk-top [aria-label="Close marking"]');
-  await p.waitForFunction(() => location.hash === '#/class/c1', { timeout: 30000 });
+  await p.waitForFunction(() => location.hash === '#/class/c1/work', { timeout: 30000 });
   assert.deepEqual(errors, []);
   await ctx.close();
 });

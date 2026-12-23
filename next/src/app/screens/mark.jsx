@@ -16,10 +16,11 @@ import { assistant } from '../../services/assistant.js';
 import { openPages, peekPages, fitScale } from '../mark/paper.js';
 import { paperView, renderPage } from '../mark/paper-view.js';
 import { installTouch, listenForInput } from '../mark/touch.js';
+import { giveBackKeys } from '../mark/focus.js';
 import { use, gradeOf, maxPoints, fmtNum, state, rowSteps, rowTop, setupOver, DEFAULT_SETUP, SCALE12, SCALE_FIVES, noScore, xcSay, mcSay, ibSetup, quizOn } from '../../engines/gcore.js';
 import { prefs } from '../../students/prefs.js';
 import { onSaved } from '../../shared/saved.js';
-import { shownName, anonOn, anonOrder, quizLabel } from '../../engines/gdraw.js';
+import { shownName, anonOn, anonOrder, quizLabel, batchClass } from '../../engines/gdraw.js';
 import { fileLabel, fileTag } from '../mark/anonfile.js';
 import '../mark/lines.js';
 import { LiveStatus } from '../mark/live-status.jsx';
@@ -88,10 +89,10 @@ function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, f
   const rows = order.map(i => ({ st: batch.students[i], i, name: shownName(batch.students[i], i) })).filter(r => !q || r.name.toLowerCase().includes(q.toLowerCase()));
   const way = v => { setPts(v); if (v) prefs.set('gs.listPts', true); else prefs.del('gs.listPts'); };
   const count = k => batch.students.filter(st => LF_MATCH[k](st, batch, fm)).length;
-  // Enter in the find box opens the first match; Esc clears it
+  // Enter in the find box opens the first match; Esc clears it. Both leave the box, so the number keys score the student she found.
   const findKey = e => {
-    if (e.key === 'Enter' && rows[0]) { e.preventDefault(); onPick(rows[0].i); TB?.closeList(); e.currentTarget.blur(); }
-    if (e.key === 'Escape') { e.preventDefault(); if (!q) TB?.closeList(); setQ(''); e.currentTarget.blur(); }
+    if (e.key === 'Enter' && rows[0]) { e.preventDefault(); onPick(rows[0].i); TB?.closeList(); setQ(''); e.target.blur(); }
+    if (e.key === 'Escape') { e.preventDefault(); if (!q) TB?.closeList(); setQ(''); e.target.blur(); }
   };
   return <aside class={'mk-list' + (fold ? ' fold' : '')} aria-label={t('mark.students')}>
     <div class="mk-lhead mute"><span>{anonOn() ? t('mark.hn_head') : t('mark.papers', { n: batch.students.filter(st => st.files.length).length })}</span>{missing > 0 && <span>{t('mark.missing_n', { n: missing })}</span>}</div>
@@ -411,21 +412,24 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
 
 // The score, as the current app's panel has it: a row for each criterion with its steps (or points), the total and percent,
 // Missing / Excused / Late, the comment, and Next to score. Until the marking tools have loaded it shows the score and can't change it.
-// Enter presses Next to score only from nowhere in particular (or a score slider), never over a button she has focused.
+// Enter presses Next to score only from nowhere in particular (a score slider, the paper, or the heading, where the keyboard starts
+// when the papers open), never over a button she has reached with the keyboard.
 // a number key scores from anywhere but a box she types in; a score slider counts as nowhere in particular
 const keyable = () => { const a = document.activeElement; return !a || !(a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || a.classList.contains('srange'); };
-const free = () => { const a = document.activeElement; return !a || a === document.body || (a.classList && (a.classList.contains('srange') || a.classList.contains('mk-paper'))); };
+const free = () => { const a = document.activeElement; return !a || a === document.body || (a.classList && a.matches('.srange,.mk-paper,.mk-title')); };
+const ptsBox = () => document.querySelector('.mk-pts input');
 // an anchor paper's tag in the list (src/anchors.js anchorTag)
 const AN = { high: 'mark.an_high', mid: 'mark.an_mid', low: 'mark.an_low' };
 const STATUS = [['missing', () => t('mark.missing')], ['excused', () => t('mark.excused')], ['late', () => t('mark.late')]];
 function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onCalc, onSolo, onSetup, onFold }) {
   // pointing at a score shows what it means, in place of the words for the score given (src/rubrics.js levelPreview)
-  const [peek, setPeek] = useState(null), sbody = useRef(null);
+  // tap: a press on a row's slider that hasn't moved it: on the score given, it takes the score off again; a drag from there moves it
+  const [peek, setPeek] = useState(null), sbody = useRef(null), tap = useRef(null);
   useEffect(() => { if (sbody.current) sbody.current.scrollTop = 0; }, [batch, cur]);
   const st = batch.students[cur]; if (!st) return null;
   const g = gradeOf(st), max = maxPoints(), name = shownName(st, cur), su = state().setup, M = MK && MK.M, off = !M;
   const file = st.files[0], row = M ? M.rowInHand() : -1, gr = st.grade;
-  const next = () => { if (!M) return onNext(); if (!M.nextUnscored()) toast(t('mark.everyone_scored')); };
+  const next = () => (M ? M.goNext() : onNext());
   const stamp = r => { if (!state().pages.length) return toast(t('mark.stamp_open')); if (M.scoreStamp(r)) toast(t('mark.stamp_where')); };
   // the points box: up and down go to the last or next student, not half a point; Enter leaves the box
   const ptsKey = e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.currentTarget.blur(); (e.key === 'ArrowDown' ? onNext : onPrev)(); } };
@@ -442,20 +446,21 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
       <div class="mk-fb"><Button aria-pressed={gr.fb ? 'true' : 'false'} icon={gr.fb ? 'check' : undefined} disabled={off} onClick={() => M.setFb(!gr.fb)} kbd="F" data-fb>{t(gr.fb ? 'mark.fb_done' : 'mark.fb_mark')}</Button>
         {!gr.fb && !last && <Button variant="primary" disabled={off} onClick={() => { M.setFb(true); onNext(); }} kbd="Shift F" data-fbnext>{t('mark.fb_next')}</Button>}</div></>
     : <>{FU && M && <FU.IbAsk />}{PM && M ? <PM.ScoreHead onSetup={onSetup} /> : <h3 class="mk-h vh">{t('mark.score')}</h3>}
-    {su.mode === 'rubric' ? <div class="mk-crits">{su.criteria.map((c, i) => { const v = gr.rubric[i], steps = rowSteps(su, i), top = rowTop(su, i), k = steps.indexOf(v);
+    {su.mode === 'rubric' ? <div class="mk-crits">{su.criteria.map((c, i) => { const v = gr.rubric[i], steps = rowSteps(su, i), top = rowTop(su, i), k = steps.indexOf(v), many = steps.length > 12;
       const pct = k < 0 ? 0 : steps.length > 1 ? (k / (steps.length - 1)) * 100 : 100, pk = peek && peek.i === i && lvl(i, peek.v), say = pk || lvl(i, v);
-      return <div class={'mk-crit' + (i === row ? ' on' : '') + (v == null ? ' unset' : '')} data-row={i} style={{ '--f': pct / 100 }}>
+      return <div class={'mk-crit' + (i === row ? ' on' : '') + (v == null ? ' unset' : '') + (many ? ' many' : '')} data-row={i} style={{ '--f': pct / 100 }}>
         <div class="cn"><button type="button" class="nm" tabindex="-1" onClick={() => M && M.pickRow(i)} data-raw>{c}</button>{v != null && M && <IconButton icon="stamp" size="sm" label={t('mark.stamp_row', { c })} tabindex="-1" onClick={() => stamp(i)} data-critstamp={i} />}<em>{v == null ? <small>{'– / ' + top}</small> : <>{fmtNum(v)}<small>{' / ' + top}</small></>}</em></div>
         <div class="strack"><input type="range" class={'srange' + (v == null ? ' unset' : '')} min="0" max={steps.length - 1} step="1" value={Math.max(0, k)} disabled={off}
           aria-label={t('mark.row_score', { c })} aria-valuetext={v == null ? t('mark.not_scored') : t('mark.v_of', { v: fmtNum(v), of: top }) + (say ? ', ' + say : '')}
-          onInput={e => M.setRow(i, steps[+e.currentTarget.value], { toggle: false, slide: true })} onPointerDown={M && M.leftPoints} onFocus={M && M.leftPoints}
+          onInput={e => { tap.current = null; M.setRow(i, steps[+e.currentTarget.value], { toggle: false, slide: true }); }} onPointerDown={e => { M.leftPoints(); tap.current = { i, x: e.clientX }; }} onFocus={M && M.leftPoints}
+          onClick={e => { const a = tap.current, r = e.currentTarget.getBoundingClientRect(), tw = many ? 22 : 46; tap.current = null;
+            if (a && a.i === i && k >= 0 && e.detail < 2 && Math.abs(e.clientX - a.x) < 4 && Math.abs(e.clientX - r.left - tw / 2 - (r.width - tw) * pct / 100) <= tw / 2) M.setRow(i, v); }}
           onKeyDown={e => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); if (v != null) M.setRow(i, v); }
-            if (e.key === 'Enter' && prefs.get('gs.enterNext', null) !== false) { e.preventDefault(); e.currentTarget.blur(); next(); } }} />
-        <div class="sticks" role="group" aria-label={t('mark.row_score', { c })}>{steps.map((w, j) => <button type="button" class={w % 1 ? 'half' : ''} style={{ '--at': steps.length > 1 ? j / (steps.length - 1) : 0 }} data-v={w} tabindex="-1" aria-pressed={v === w ? 'true' : 'false'} disabled={off} onClick={() => M.setRow(i, w)} onMouseEnter={() => setPeek({ i, v: w })} onMouseLeave={() => setPeek(null)}>{fmtNum(w)}</button>)}</div></div>
+            if (e.key === 'Enter' && prefs.get('gs.enterNext', null) !== false) { e.preventDefault(); e.currentTarget.blur(); if (!solo) next(); } }} />
+        <div class="sticks" role="group" aria-label={t('mark.row_score', { c })}>{steps.map((w, j) => <button type="button" class={w % 1 ? 'half' : ''} style={{ '--at': steps.length > 1 ? j / (steps.length - 1) : 0, '--st': 1 / Math.max(1, steps.length - 1) }} data-v={w} tabindex="-1" aria-pressed={v === w ? 'true' : 'false'} disabled={off} onClick={() => M.setRow(i, w)} onMouseEnter={() => setPeek({ i, v: w })} onMouseLeave={() => setPeek(null)}>{fmtNum(w)}</button>)}</div></div>
         {say && <p class={'lvl mute' + (pk ? ' peek' : '')} title={say} data-raw data-lvl={i}>{say}</p>}
       </div>; })}</div>
-      : <div class="mk-pts"><input type="text" inputmode="decimal" aria-label={t('mark.points')} value={gr.pk != null && gr.pk !== '' ? gr.pk + '%' : gr.points} disabled={off}
-          onInput={e => M.setPoints(e.currentTarget.value, e.currentTarget)} onBlur={() => M && M.leftPoints()} onKeyDown={ptsKey} /><span class="mute">{t('mark.out_of_pts', { n: su.outOf })}</span></div>}
+      : <div class="mk-pts"><PointsBox key={st.key} gr={gr} M={M} onKeyDown={ptsKey} /><span class="mute">{t('mark.out_of_pts', { n: su.outOf })}</span></div>}
     {FU && M && ibSetup() ? <FU.IbTotal st={st} onStamp={() => stamp(null)} /> : <div class={'total' + (g.total == null ? ' none' : '')}><b>{g.total != null ? fmtNum(g.total) : '–'}</b><span class="mute">{max ? t('mark.out_of', { n: fmtNum(max) }) : ''}</span>
       <span class="grow" /><span class="pct">{g.pct != null ? fmtNum(g.pct) + '%' : ''}</span>
       {M && g.total != null && !noScore(st) && <IconButton icon="stamp" size="sm" label={t('mark.stamp_tip')} onClick={() => stamp(null)} data-stampscore />}</div>}
@@ -471,6 +476,14 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
       {fm ? <><IconButton icon="chr" variant="plain" label={t('mark.next')} onClick={onNext} disabled={last} data-next-plain />{M && batch.students.some(x => x !== st && !noScore(x) && !x.grade.fb) && <Button variant="quiet" size="sm" kbd="N" onClick={next} data-nextfb data-rovehome>{t('mark.next_fb')}</Button>}</>
         : <><Button variant="primary" kbd="Enter" onClick={next} data-next data-rovehome>{t('mark.next_score')}</Button><IconButton icon="chr" variant="plain" label={t('mark.next')} onClick={onNext} disabled={last} data-next-plain /></>}</Rove>}
   </aside>;
+}
+
+// The points box shows what she types as she types it; what can't be read as a score leaves the one she had, and says so as she leaves.
+function PointsBox({ gr, M, onKeyDown }) {
+  const [typed, setTyped] = useState(null), bad = useRef(false);
+  return <input type="text" inputmode="decimal" aria-label={t('mark.points')} value={typed ?? (gr.pk != null && gr.pk !== '' ? gr.pk + '%' : gr.points)} disabled={!M} onKeyDown={onKeyDown}
+    onInput={e => { setTyped(e.currentTarget.value); bad.current = !M.setPoints(e.currentTarget.value, e.currentTarget); }}
+    onBlur={() => { if (M) M.leftPoints(); setTyped(null); if (bad.current) toast(t('mark.pts_how')); bad.current = false; }} />;
 }
 
 // The comment for the student: a long text box, so it has dictation like every other (ui Mic); words go in where the cursor is.
@@ -538,6 +551,7 @@ function RubricAsk({ ask }) {
 
 export default function MarkScreen({ route, classes }) {
   useEffect(listenForInput, []);
+  useEffect(giveBackKeys, []);
   const id = route.params.id, tab = TABS.includes(route.params.tab) ? route.params.tab : 'mark';
   const [w, setW] = useState(null), [err, setErr] = useState(null), [cur, setCur] = useState(0), [ask, setAsk] = useState(null);
   const [zoom, setZoom] = useState(() => keep('zoom') || 1), [, tick] = useState(0), zr = useRef(zoom), zoomAnchor = useRef(null); zr.current = zoom;
@@ -581,7 +595,8 @@ export default function MarkScreen({ route, classes }) {
         release = setOpenWork(r.batch, saveOpen, unlock); setW(r);
         const k = wantKey.current, at = k ? r.batch.students.findIndex(st => st.key === k) : -1; wantKey.current = null;
         const n = at >= 0 ? at : Math.min(r.cur || 0, r.batch.students.length - 1); setCur(n); if (at >= 0) use({ cur: at }); }, e => { unlock?.(); if (e.name !== 'NotKept') console.error(e); if (live) setErr(e); });   // papers not kept here: the page says so, nothing went wrong
-    return () => { live = false; seam.ready = false; if (!release) unlock?.(); else release().catch(e => { if (!(e instanceof UnsavedPaper)) console.error(e); }); };
+    // a comment or text box still open on the paper is finished first, so its words are in the last save however she leaves
+    return () => { live = false; seam.ready = false; if (release && MK) MK.M.commit(); if (!release) unlock?.(); else release().catch(e => { if (!(e instanceof UnsavedPaper)) console.error(e); }); };
   }, [id, again]);
   // other windows: their saves come in when she comes back here, a download forgotten there closes here (mark/windows.js)
   useEffect(() => watchWindows({
@@ -637,20 +652,22 @@ export default function MarkScreen({ route, classes }) {
       register({ id: 'mark-prev', keys: ['arrowup', 'arrowleft'], label: 'mark.prev', when: () => onMark && !solo && !(MK && MK.M.pickedNow()), run: () => step(-1) }),
       register({ id: 'mark-side', keys: 'b', label: 'mark.sp_key', group: 'mark.score', when: () => onMark && !solo && !!spCtl.current, run: () => spCtl.current.toggle() }),
       register({ id: 'mark-calc', keys: '=', label: 'mark.calc', when: () => onMark && !!MK && !Calc && !MK.M.resizable(), run: openCalc }),
-      register({ id: 'mark-unscored', keys: 'n', label: 'mark.next_score', when: () => onMark && !!MK && !solo, run: () => { if (!MK.M.nextUnscored()) toast(t('mark.everyone_scored')); } }),
+      register({ id: 'mark-unscored', keys: 'n', label: 'mark.next_score', when: () => onMark && !!MK && !solo, run: () => MK.M.goNext() }),
       register({ id: 'mark-list', keys: '[', label: 'mark.list_keep', when: () => onMark && !solo, run: () => (TB && TB.pin()) || setFold(!foldR.current) }),
       register({ id: 'mark-panel', keys: ']', label: 'mark.panel_fold', when: () => onMark, run: () => setPanel(!noRR.current) }),
       register({ id: 'mark-solo', keys: 'i', label: 'mark.solo_start', when: () => onMark && !solo, run: soloStart }),
       // F turns Feedback complete on or off; Shift F sets it on and goes to the next student
       register({ id: 'mark-fb', keys: 'f', label: 'mark.fb_key', group: 'mark.score', when: () => onMark && !!MK && MK.M.fmNow() && !noScore(w.batch.students[cur]), run: e => { if (!e.shiftKey) return MK.M.setFb(!w.batch.students[cur].grade.fb); MK.M.setFb(true); if (!solo) step(1); } }),
       // on a score slider too, as the current app's scoreKey(e, onRange): the number scores that row, and the next row's slider takes the keyboard
-      register({ id: 'mark-score', keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '.'], label: 'mark.key_score', group: 'mark.score', inInputs: true, when: () => onMark && !!MK && state().setup.mode === 'rubric' && keyable(), run: e => {
-        const sl = e.target.closest && e.target.closest('.srange') && e.target.closest('[data-row]'); if (sl && e.key !== '.') MK.M.pickRow(+sl.dataset.row);
-        const r = MK.M.scoreKey(e.key);
+      register({ id: 'mark-score', keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '.'], label: 'mark.key_score', group: 'mark.score', inInputs: true, when: () => onMark && !!MK && !MK.M.fmNow() && (state().setup.mode === 'rubric' || !!ptsBox()) && keyable(), run: e => {
+        // one total for the paper: the number starts typing in its box
+        if (state().setup.mode !== 'rubric') { const b = ptsBox(); b.focus(); b.value = e.key; b.dispatchEvent(new Event('input', { bubbles: true })); return; }
+        const sl = e.target.closest && e.target.closest('.srange') && e.target.closest('[data-row]');
+        const r = MK.M.scoreKey(e.key, sl ? +sl.dataset.row : null);
         if (sl) setTimeout(() => { const n = document.querySelector('.mk-crit[data-row="' + MK.M.rowInHand() + '"] .srange'); if (n) n.focus({ preventScroll: true }); });
         if (r === 'none') toast(t('mark.every_row')); else if (r === 'over') toast(t('mark.row_top', { n: rowTop(state().setup, MK.M.rowInHand()) })); else if (r === 'nohalf') toast(t('mark.no_half'));
       } }),
-      register({ id: 'mark-enter', keys: 'enter', label: 'mark.next_score', group: 'mark.score', when: () => onMark && !!MK && free() && prefs.get('gs.enterNext', null) !== false, run: () => { if (!MK.M.nextUnscored()) toast(t('mark.everyone_scored')); } }),
+      register({ id: 'mark-enter', keys: 'enter', label: 'mark.next_score', group: 'mark.score', when: () => onMark && !!MK && !solo && free() && prefs.get('gs.enterNext', null) !== false, run: () => MK.M.goNext() }),
     ];
     // with Only this student on, nothing that could show someone else answers: finding, the list, the command bar
     const shut = e => { if (solo && (e.key === '/' || e.key === '[' || e.key === '?' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k'))) e.preventDefault(); };
@@ -659,9 +676,9 @@ export default function MarkScreen({ route, classes }) {
   }, [w, cur, lf, fold, noR, solo, fm, tab, Calc]);
   // leaving the Mark tab lets go of a picked mark (and closes a box being typed in), so nothing out of sight stays in hand
   useEffect(() => { if (tab !== 'mark' && !solo && MK) { MK.M.commit(); MK.M.letGo(); } }, [tab, !!MK]);
-  const cls = w && w.batch.classId != null ? (w.lib.classes || []).find(c => c.id === w.batch.classId) : null;
+  const cls = w ? batchClass() : null;   // the class she put the papers in, or its assignment card's
   const marked = w ? w.batch.students.filter(isMarked).length : 0, n = w ? w.batch.students.filter(st => !st.gap || st.files.length).length : 0;
-  const close = () => (cls ? go('class', cls.id) : go('home'));
+  const close = () => (cls ? go('class', cls.id, 'work') : go('home'));
   const openSetup = () => PARTS.setup().then(m => setSu(m), e => console.error(e));
   // Setup (the current app's More menu, This assignment): Rubric setup, Bring in files (several late papers at once, each sorted to its
   // student: mark/bringin.jsx) and Partners and videos (mark/partners.jsx)
@@ -706,7 +723,7 @@ export default function MarkScreen({ route, classes }) {
     {solo && w && w.batch.students[cur] && <SoloBar st={w.batch.students[cur]} name={shownName(w.batch.students[cur], cur)} asg={w.batch.name} onEnd={soloEnd} />}
     <header class="mk-top">
       {!solo && <IconButton icon="x" label={t('mark.close')} onClick={close} />}
-      <h1 class="mk-title">{cls && <span class="dot" />}{cls && <b data-raw>{cls.name}</b>}<span data-raw class="asg">{w ? w.batch.name : ''}</span></h1>
+      <h1 class="mk-title">{cls && <span class="dot" />}{cls && (solo ? <b data-raw>{cls.name}</b> : <a href={href('class', cls.id, 'work')} tabindex="-1" data-raw>{cls.name}</a>)}<span data-raw class="asg">{w ? w.batch.name : ''}</span></h1>
       {!solo && <Tabs label={t('mark.tabs')} value={tab} onChange={v => go('mark', id, v === 'mark' ? '' : v)}
         tabs={TABS.filter(k => k !== 'examples' || exN || tab === k).map(k => ({ id: k, label: TAB_LINE[k](), count: k === 'examples' && exN ? exN : null }))} />}
       <LiveStatus />
@@ -736,7 +753,7 @@ export default function MarkScreen({ route, classes }) {
     {err ? <EmptyState icon="inbox" title={t(err.name === 'NotKept' ? 'mark.not_kept' : 'mark.page_bad')} text={err.name === 'NotKept' ? t('mark.not_kept_text') : ''} />
       : !w ? (dl ? <p class="mk-dl mute" role="status" data-mkdl>{t('mark.from_drive', { n: dl.n, of: dl.of })}</p> : <div class="loading" aria-busy="true" aria-label={t('mark.opening')} />)
       : tab === 'examples' && !solo ? (EX ? <div class="mk-outwrap"><EX.AsgExamples batch={w.batch} twins={twinsOf(state().lib, w.batch.assignment)} label={quizLabel} /></div> : <div class="loading" aria-busy="true" />)
-      : tab !== 'mark' && !solo ? (out && MK ? <div class="mk-outwrap"><out.Out tab={tab} sub={route.params.sub} ai={assistant().name} E={out.E} cur={cur} onOpen={openOn} onShare={openShare} onSheet={() => go('mark', id, 'grades')} rescans={FU ? FU.rescanList() : []} onRescans={() => setRescans(true)} onCovers={checkCovers} view={askV} /></div> : <div class="loading" aria-busy="true" aria-label={t('mark.reading')} />)
+      : tab !== 'mark' && !solo ? (out && MK ? <div class="mk-outwrap"><out.Out tab={tab} cls={cls} sub={route.params.sub} ai={assistant().name} E={out.E} cur={cur} onOpen={openOn} onShare={openShare} onSheet={() => go('mark', id, 'grades')} rescans={FU ? FU.rescanList() : []} onRescans={() => setRescans(true)} onCovers={checkCovers} view={askV} /></div> : <div class="loading" aria-busy="true" aria-label={t('mark.reading')} />)
       : <><div class="mk-body">
         {!solo && <StudentList batch={w.batch} cur={cur} onPick={pick} onReport={rep ? () => setRepList(true) : null} lf={lf} setLf={setLf} fold={fold} setFold={setFold} fm={fm} onHide={MK ? () => hideNames() : null} onShuffle={() => hideNames(true)} />}
         <div class="mk-mid" data-view-open={viewOpen ? '' : undefined}>

@@ -18,7 +18,9 @@ export async function retryAll() { for (const [, v] of [...bad]) { try { await v
 // A screen's "save what is waiting now": run before this window reloads.
 export const addFlush = f => { flushes.add(f); return () => flushes.delete(f); };
 // A last edit cannot wait for an asynchronous flush. Try to keep it before
-// the browser asks about leaving, with pagehide as the mobile fallback.
+// the browser asks about leaving, with pagehide as the mobile fallback. A phone
+// can also drop an app in the background without either, so what is waiting is
+// saved as the page goes out of sight too: save(true), and nothing is closed.
 export function guardExit(save, flush) {
   if (flushes.has(flush)) return;
   addFlush(flush);
@@ -28,6 +30,7 @@ export function guardExit(save, flush) {
   };
   addEventListener('beforeunload', leave);
   addEventListener('pagehide', leave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) try { save(true); } catch (err) { console.error(err); } });
 }
 // Saves everything waiting; true when nothing is left unsaved, so the window may reload.
 export async function saveBeforeReload() { for (const f of [...flushes]) { try { await f(); } catch (e) { console.error(e); } } return !bad.size; }

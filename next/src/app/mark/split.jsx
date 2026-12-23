@@ -32,8 +32,8 @@ const clean = s => s.replace(/[\\/:*?"<>|]+/g, ' ').trim();
 async function start(file, asg, into, lib) {
   const pdfjs = await libs(), data = new Uint8Array(await file.arrayBuffer());
   const doc = await pdfjs.getDocument({ data: data.slice(), isEvalSupported: false }).promise;
-  const bb = state().batch, classes = (lib && lib.classes) || [];
-  const c = into ? (bb && bb.classId != null ? classes.find(k => k.id === bb.classId) : null) || null
+  const classes = (lib && lib.classes) || [];
+  const c = into ? D.batchClass()
     : asg && asg.classId ? classes.find(k => k.id === asg.classId) || null : classes.find(k => (k.names || []).length) || null;
   if (!into) use({ lib });
   const size = +prefs.get('gs.spsize', 1);

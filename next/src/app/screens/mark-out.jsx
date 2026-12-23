@@ -36,9 +36,8 @@ function WhoSheet({ cid, n, onClose }) {
 }
 // Return's check sends a grade to confirm here, on the grade sheet
 let sheetNext = false;
-export function Grades({ E, onOpen, sub, view: ask }) {
+export function Grades({ E, onOpen, sub, view: ask, cls }) {
   const [, tick] = useState(0), s = state(), su = s.setup, rub = su.mode === 'rubric', ib = E.X.ibSetup(), b = s.batch;
-  const cls = b.classId != null ? (s.lib.classes || []).find(c => c.id === b.classId) : null;
   const banded = !ib && !!(E.X.meGrade() || {}).bands, rows = E.rows();
   const save = (name, blob) => E.saveFile(name, blob);
   const copyAll = async k => { const r = E.copyText(k); await copy(r.text); toast(t('setup.copied_rows', { n: r.n })); };
@@ -285,10 +284,10 @@ export function Return({ E, cur, onOpen, onCovers, onShare, onSheet, rescans = [
 }
 
 // The tab, read once the papers have been read (a grade written on a paper counts), as the current app reads them first.
-export default function Out({ tab, sub, E, cur, onOpen, onShare, onSheet, rescans, onRescans, ai, onCovers, view }) {
+export default function Out({ tab, sub, E, cur, onOpen, onShare, onSheet, rescans, onRescans, ai, onCovers, view, cls }) {
   const [ok, setOk] = useState(false);
   useEffect(() => { let live = true; E.readPapers().then(() => live && setOk(true), e => { console.error(e); if (live) setOk(true); }); return () => { live = false; }; }, [E]);
   if (!ok) return <div class="loading" aria-busy="true" aria-label={t('mark.reading')} />;
-  const P = { E, cur, onOpen, onShare, onSheet, rescans, onRescans, sub, ai, onCovers, view };
+  const P = { E, cur, onOpen, onShare, onSheet, rescans, onRescans, sub, ai, onCovers, view, cls };
   return tab === 'grades' ? <Grades {...P} /> : tab === 'insights' ? <Insights {...P} /> : tab === 'return' ? <Return {...P} /> : <EmptyState title="" />;
 }
