@@ -28,6 +28,7 @@ import { UnitLink } from '../class/assignment.jsx';
 import { LinkDialog } from '../class/classlink.jsx';
 import './lines.js';
 import './top-lines.js';
+import './arrive-lines.js';
 
 // the full screen marks, drawn to the icon set's 16 grid (the current app's #fullBtn)
 ICONS.gsfull = '<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>';
@@ -183,6 +184,8 @@ export function items({ batch, cls, share, dlg }) {
   const L = lib(), out = [], aid = batch.assignment && batch.assignment.id, k = batchClass();
   // which class the papers are from (src/app/screens.js renderClassSel)
   if ((L.classes || []).length) out.push({ label: k ? t('top.su_cls', { name: k.name }) : t('top.su_cls_none'), icon: 'people', onSelect: () => PARTS.cardlink().then(x => dlg(x.ClassBox), e => console.error(e)) });
+  // papers on no assignment, also once the line that says so is put away
+  if ((L.classes || []).length && !aid) out.push({ label: t('arrive.ln_go'), icon: 'link', onSelect: () => PARTS.cardlink().then(x => dlg(x.LinkBox), e => console.error(e)) });
   if (cls) out.push({ label: t('mark.cmd_book'), sub: t('top.book_tip'), icon: 'grades', onSelect: () => go('class', cls.id, 'grades') });
   const u = aid ? unitOf(L, aid) : null, tool = String((L.me || {}).unit || '').trim();
   if (u) out.push(u.atlas ? { label: tool ? t('mark.cw_ul_open_n', { name: tool }) : t('mark.cw_ul_open'), sub: t('top.su_link_tip'), icon: 'link', onSelect: () => visit(u.atlas) }

@@ -872,6 +872,8 @@ button.mk-swrow{cursor:pointer}button.mk-swrow:hover,.mk-swrow.on{background:var
 .mk-sprub .splvb.on{border-color:var(--acc);background:var(--acc-soft);color:var(--acc-ink)}
 .mk-tnbank{display:flex;justify-content:flex-end;margin-top:4px}
 /* The Grade sheet (mark/sheet.jsx) */
+/* the sheet's own buttons rest above the Grade sheet (PDF) bar, never under it */
+@media (min-width:1024px) and (min-height:560px){.mk-out .mk-sheet .of{bottom:54px}}
 .mk-sheet .gs-opts{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}
 .mk-sheet .gs-note{background:var(--warn-soft);padding:8px 10px;border-radius:var(--r2)}
 .mk-sheet .gs-tbl td{vertical-align:top}
@@ -1546,9 +1548,7 @@ html.still .pdflk-play{animation:none}
   .mk-paper .pop.on-paper.split>.row,.mk-paper .wpop.split:has(>.chips:empty) textarea{grid-column:1/-1}
   :root .mk-paper .pop.on-paper.split textarea{min-width:0;height:100%;padding-block:0;line-height:1.125}
 }
-/* Little room for the paper: only the way to link them, with the whole line as its tip. */
-@media (max-width:639px),(max-height:559px){
-  .mk-loose{padding:4px 8px}
-  .mk-loose>.grow{flex:1;font-size:var(--t1)}
-}
-@media (max-height:640px){.mk-loose>.grow{display:none}}
+/* On a phone the line is smaller. On a short cover the paper and the score need its room, so while marking it is left to the Setup
+   menu (Link to an assignment…); Grades, Insights and Return still have it. */
+@media (max-width:639px){.mk-loose{padding:4px 8px}.mk-loose>.grow{flex:1;font-size:var(--t1)}}
+@media (max-width:1023px) and (max-height:660px){.markscreen[data-tab=mark] .mk-loose{display:none}}

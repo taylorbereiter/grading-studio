@@ -124,8 +124,8 @@ test('the line can be put away, and a new assignment can be made for the papers 
   await press(p, '[data-lnx]'); await p.waitForFunction(() => !document.querySelector('[data-loose]'));
   await p.reload(); await opened(p); await new Promise(r => setTimeout(r, 800));
   assert.equal(await p.$('[data-loose]'), null, 'nor after a refresh');
-  await p.evaluate(() => localStorage.removeItem('gs.openSeen')); await p.reload(); await opened(p);
-  await press(p, '[data-lnopen]'); await press(p, '[data-lnnew]'); await p.waitForSelector('[data-asg-dlg] input');
+  // the Setup menu still has the way to link them
+  await setup(p, /^Link to an assignment/); await press(p, '[data-lnnew]'); await p.waitForSelector('[data-asg-dlg] input');
   assert.equal(await p.$eval('[data-asg-dlg] input', e => e.value), 'Narrative essay', 'named as the papers are');
   await press(p, '[data-asg-ok]'); await linked(p, true); await saved(p);
   const b = await batch(p), f = cardIn(await lib(p), b.asg);
