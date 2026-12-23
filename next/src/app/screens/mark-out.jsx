@@ -7,6 +7,7 @@ import { useState, useEffect, useMemo } from 'preact/hooks';
 import { Button, IconButton, Checkbox, Segmented, Icon, Progress, Card, EmptyState, toast } from '../../ui/index.js';
 import { copyText } from '../../services/clipboard.js';
 import { t } from '../../i18n/t.js';
+import { Waiting } from '../mark/waiting.jsx';
 import { state, fmtNum, fmtPct, maxPoints, gradeOf } from '../../engines/gcore.js';
 import { shownName, anonOn, namesNow } from '../../engines/ganon.js';
 import { library } from '../../students/index.js';
@@ -282,7 +283,7 @@ export function Return({ E, cur, onOpen, onCovers, onShare, onSheet, rescans = [
 export default function Out({ tab, sub, E, cur, onOpen, onShare, onSheet, rescans, onRescans, ai, onCovers, view, cls }) {
   const [ok, setOk] = useState(false);
   useEffect(() => { let live = true; E.readPapers().then(() => live && setOk(true), e => { console.error(e); if (live) setOk(true); }); return () => { live = false; }; }, [E]);
-  if (!ok) return <div class="loading" aria-busy="true" aria-label={t('mark.reading')} />;
+  if (!ok) return <Waiting text={t('mark.reading')} />;
   const P = { E, cur, onOpen, onShare, onSheet, rescans, onRescans, sub, ai, onCovers, view, cls };
   return tab === 'grades' ? <Grades {...P} /> : tab === 'insights' ? <Insights {...P} /> : tab === 'return' ? <Return {...P} /> : <EmptyState title="" />;
 }

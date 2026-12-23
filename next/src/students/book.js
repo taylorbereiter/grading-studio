@@ -7,6 +7,7 @@ import { setupOver } from '../engines/gcore.js';
 import { useStore } from '../engines/gstore.js';
 import { prefs } from './prefs.js';
 import { library, meta, gradingSetup } from './index.js';
+import { workRows } from './workrows.js';
 import { libraryChange } from './undo.js';
 import { setupRecord, mailApp, googleEmail, manageBacLinks } from '../planning/index.js';
 import { savePref } from '../planning/write.js';
@@ -30,10 +31,13 @@ export function hand(lib, keptMeta) { useStore(prefs); for (const c of lib.class
 // the roster's own library, which something else on the page (Home's counts, the sidebar) may have replaced with a newer reading since.
 export function rosterPairs(names, keys) { const l = homeOf.get(names); if (l) hand(l); return B.rosterPairs(names, keys); }
 
-// Every column of every class: { lib, cols }. Reading the saved work takes a moment, so a screen reads it once and keeps it until a save.
+// Every column of every class: { lib, cols }. A screen reads it once and keeps it until a save. Saved work that can't be read is an
+// error, never a book without it: the scores on papers would be missing from every grade.
 export async function readBook() {
-  const lib = hand(fullLibrary(), await keptRows());
-  return { lib, cols: await B.bkLoad() };
+  const kept = await keptRows();
+  const rows = await workRows(kept).catch(e => { console.error(e); return new Promise(r => setTimeout(r, 400)).then(() => workRows(kept)); });   // once more, as opening papers does (mark/open.js workAt)
+  const lib = hand(fullLibrary(), kept);   // nothing waits between here and bkLoad reading it, so another caller's library can't get in
+  return { lib, cols: await B.bkLoad(rows) };
 }
 // One class's columns, each with its cells (a Map from roster name to cell) and its term, oldest first.
 export function classCols(lib, c, cols) { hand(lib); B.bkUse({ cls: c.id }); return B.bkClassCols(c, cols); }

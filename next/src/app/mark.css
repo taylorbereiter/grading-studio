@@ -248,6 +248,8 @@ body:has(.shell.marking .mk-paper) .fcpill>span[data-raw]{display:none}
 .mk-cmt{width:100%;min-height:96px;font:inherit;padding:10px 12px;border:1px solid var(--line-2);border-radius:var(--r2);background:var(--s);color:var(--ink);resize:vertical}
 
 /* Grades, Insights and Return (screens/mark-out.jsx) */
+.mk-wait{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
+.mk-wait p{margin:0;font-variant-numeric:tabular-nums}.mk-wait .prog{width:min(280px,70vw)}
 .mk-outwrap{flex:1;min-height:0;overflow:auto;padding:24px 32px 40px}
 .mk-out{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 .mk-out .oh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}

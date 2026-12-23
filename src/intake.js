@@ -28,7 +28,15 @@ function trueKind(kind, name, data) {
   return kind;
 }
 // Whether Chrome can read the whole picture. The PDF maker reads only the top of a JPEG, and a cut-off PNG can freeze it, so a damaged one is caught here first.
-const picReads = d => createImageBitmap(new Blob([d])).then(b => { b.close(); return true; }, () => false);
+// A picture found whole is remembered by its own bytes (their SHA-256) while this page is open, so opening the same papers again doesn't decode every photo again.
+const picsWhole = new Set();
+async function picReads(d) {
+  const key = window.crypto && crypto.subtle ? await crypto.subtle.digest('SHA-256', d).then(h => new Uint32Array(h).join(), () => '') : '';
+  if (key && picsWhole.has(key)) return true;
+  const ok = await createImageBitmap(new Blob([d])).then(b => { b.close(); return true; }, () => false);
+  if (ok && key) picsWhole.add(key);
+  return ok;
+}
 // A picture as a one-page PDF, or hurt: it's damaged. turn: how far a phone says its JPEG should be turned, kept apart from the bytes (see photoTurns). was: this picture never opened before.
 async function pictureToPdf(data, name) {
   const real = realType(data), named = isImg(name), more = IMG_MORE.test(name);

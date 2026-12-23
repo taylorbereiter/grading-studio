@@ -7,6 +7,7 @@ import { writeMany } from '../shared/idb.js';
 import { saved } from '../shared/saved.js';
 import * as tabs from '../shared/tabs.js';
 import { viewLock } from '../shared/paper-lock.js';
+import { staleRow } from './workrows.js';
 
 // A download's merged marks and scores: the full copy, the other windows told (this one too: hold.seen), the quick copy dropped.
 const changedWork = () => Object.assign(new Error('Changed while syncing'), { status: 412 });
@@ -56,6 +57,7 @@ async function putIncoming(id, data, from, unchanged = watchCopy(id)) {
         else work.put(prior, id);
       };
     });
+    staleRow(id);   // read in between, it was the row just taken back
     throw changedWork();
   }
   const st = tabs.stamp(id, data.t);
