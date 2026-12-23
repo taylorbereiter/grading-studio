@@ -34,6 +34,12 @@
  "mark.zoom": "{n} %",
  "mark.score": "Bewertung",
  "mark.no_score": "Noch keine Bewertung",
+ "mark.so_far": {
+  "one": "bisher · noch {n} Zeile",
+  "other": "bisher · noch {n} Zeilen"
+ },
+ "mark.rows_of": "{n} von {of} Zeilen",
+ "mark.not_counted": "{s}. Die Bewertungen hier bleiben erhalten, zählen aber nicht.",
  "mark.out_of": "/ {n}",
  "mark.which_rubric": "Welches Bewertungsraster soll verwendet werden?",
  "mark.which_rubric_text": "Die Aufgabenkarte und die gespeicherte Arbeit dieses Downloads haben verschiedene Raster, daher kämen unterschiedliche Bewertungen heraus.",

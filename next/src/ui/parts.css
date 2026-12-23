@@ -274,7 +274,7 @@ dialog.cmd{width:min(600px,calc(100vw - 24px));border-radius:var(--r4);margin:13
 /* toast */
 .toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:max-content;max-width:calc(100vw - 24px)}
 .toast{background:var(--inv);color:var(--inv-fg);border-radius:10px;padding:8px 8px 8px 14px;display:flex;gap:12px;align-items:center;font-size:var(--t2);box-shadow:var(--sh-f);pointer-events:auto;animation:toastin var(--d3) var(--spring) both;min-height:40px}
-.toast.plain{padding-right:14px}
+.toast.plain{padding-right:14px;pointer-events:none}
 .toast button{color:var(--inv-fg);font-weight:500;padding:4px 9px;border-radius:var(--r1);box-shadow:inset 0 0 0 1px var(--inv-fg)}
 .toast button:hover{background:rgba(var(--hv),.12)}
 .toast button.x{box-shadow:none;padding:4px}
@@ -319,10 +319,10 @@ dialog.cmd{width:min(600px,calc(100vw - 24px));border-radius:var(--r4);margin:13
 .lk small{display:block;font-size:var(--t1);color:var(--mute)}
 
 /* shortcut list */
-.keys{display:grid;grid-template-columns:1fr auto;font-size:var(--t2)}
+.keys{display:grid;grid-template-columns:minmax(45%,1fr) auto;font-size:var(--t2)}
 .keys .kg{grid-column:1/-1;font-size:var(--t1);color:var(--mute);padding:14px 0 4px;font-weight:500}
 .keys>span{padding:6px 0;border-bottom:1px solid var(--line)}
-.keys>span.k{display:flex;gap:4px;justify-content:flex-end;align-items:center;padding-left:16px}
+.keys>span.k{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:center;padding-left:16px}
 
 /* phone width: the same parts, narrower */
 @media (max-width:640px){

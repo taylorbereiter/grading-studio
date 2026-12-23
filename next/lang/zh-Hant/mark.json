@@ -34,6 +34,12 @@
  "mark.zoom": "{n}%",
  "mark.score": "分數",
  "mark.no_score": "尚無分數",
+ "mark.so_far": {
+  "one": "目前 · 還有 {n} 列",
+  "other": "目前 · 還有 {n} 列"
+ },
+ "mark.rows_of": "{n} / {of} 列",
+ "mark.not_counted": "{s}。這裡的分數會保留，但不計入。",
  "mark.out_of": "/ {n}",
  "mark.which_rubric": "要使用哪個評分規準？",
  "mark.which_rubric_text": "作業卡和這個下載檔中儲存的評分規準不同，算出來的分數會不一樣。",

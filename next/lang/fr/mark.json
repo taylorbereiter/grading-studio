@@ -34,6 +34,12 @@
  "mark.zoom": "{n} %",
  "mark.score": "Note",
  "mark.no_score": "Pas encore de note",
+ "mark.so_far": {
+  "one": "pour l’instant · reste {n} ligne",
+  "other": "pour l’instant · reste {n} lignes"
+ },
+ "mark.rows_of": "{n} lignes sur {of}",
+ "mark.not_counted": "{s}. Les notes ci-dessus sont gardées mais ne comptent pas.",
  "mark.out_of": "/ {n}",
  "mark.which_rubric": "Quelle grille utiliser ?",
  "mark.which_rubric_text": "La fiche du devoir et le travail enregistré de ce téléchargement ont des grilles différentes, donc leurs notes ne seraient pas les mêmes.",

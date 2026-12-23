@@ -34,6 +34,12 @@
  "mark.zoom": "{n} %",
  "mark.score": "Nota",
  "mark.no_score": "Aún sin nota",
+ "mark.so_far": {
+  "one": "por ahora · falta {n} fila",
+  "other": "por ahora · faltan {n} filas"
+ },
+ "mark.rows_of": "{n} de {of} filas",
+ "mark.not_counted": "{s}. Las notas de aquí se conservan, pero no cuentan.",
  "mark.out_of": "/ {n}",
  "mark.which_rubric": "¿Qué rúbrica debe usar?",
  "mark.which_rubric_text": "La ficha de la tarea y el trabajo guardado de esta descarga tienen rúbricas distintas, así que sus notas saldrían diferentes.",

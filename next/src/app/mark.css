@@ -59,6 +59,9 @@
 .mk-side .total{display:flex;align-items:baseline;gap:6px;border-top:1px solid var(--line);padding-top:16px}
 .mk-side .total.none b{color:var(--mute);font-weight:400}
 .mk-side .total .mute{font-size:var(--t4)}
+.mk-side .total .sofar{font-size:var(--t3)}
+.mk-side .total[data-kept]{min-height:69px;align-items:center;box-sizing:border-box}
+.mk-side .total[data-kept] p{margin:0;font-size:var(--t2)}
 .mk-side .total b{font-size:40px;font-weight:600;letter-spacing:-.02em}
 .mk-side .total .pct{font-size:var(--t5);color:var(--ink2)}
 .mk-side .total [data-stampscore]{align-self:center}
@@ -68,7 +71,7 @@
 .mk-side .foot .btn{flex:1;height:44px;font-size:var(--t3)}
 .mk-side .foot .btn.icon{flex:none;width:52px}
 .mk-side .foot .btn kbd{background:rgba(255,255,255,.18);color:inherit;border:0}
-@media (max-width:1100px){.mk-body{grid-template-columns:184px minmax(0,1fr) 288px}}
+@media (max-width:1100px){.mk-body{grid-template-columns:184px minmax(0,1fr) 288px}.mk-side .foot{padding:12px;gap:8px}.mk-side .foot .btn.icon{width:44px}.mk-side .foot kbd{display:none}}
 @media (max-width:760px){
   .mk-top{flex-wrap:wrap;gap:8px;padding:8px 12px}.mk-prog .prog{display:none}
   .mk-body{display:flex;flex-direction:column}
@@ -106,7 +109,26 @@
   /* Stamp stays in reach as the other tools scroll past, even on the cover. */
   .mk-tools{scroll-padding-top:46px}
   .mk-tools [data-tool=stamp]{order:-1;position:sticky;top:0;z-index:1;background:var(--s);box-shadow:0 0 0 2px var(--s)}
+  /* So does Undo, at the foot; its line says there are more tools under it. */
+  .mk-tools{scroll-padding-bottom:46px}
+  .mk-tools [data-undo]{position:sticky;bottom:0;z-index:1;border-radius:0;background:var(--s);box-shadow:0 0 0 2px var(--s),0 -3px 0 0 var(--line)}
+  .mk-tools [data-undo]:disabled{opacity:1;color:var(--g400)}
 }
+/* A message leaves the zoom buttons and the foot of the score panel clear. */
+body:has(.shell.marking) .toasts{bottom:72px}
+body:has(.shell.marking .mk-opened) .toasts{bottom:138px}
+/* The focus timer while a paper is open: its chip in the paper's lower right corner, its panel in the upper right (--mk-in is where the
+   paper is, screens/mark.jsx), never over the tools, the zoom buttons or the scores. The chip leaves out the name of the work: it is
+   the work on screen. */
+body:has(.shell.marking .mk-paper) .fcpanel{inset:var(--mk-in,60px 350px 0 280px);width:auto;max-width:340px;height:fit-content;max-height:calc(100dvh - 120px);margin:8px 14px auto auto}
+body:has(.shell.marking .mk-paper) .fcpanel.fold{width:fit-content;margin:auto 14px 14px auto}
+body:has(.shell.marking .mk-tset) .fcpanel.fold{margin-bottom:58px}
+body:has(.shell.marking .mk-paper) .fcpill>span[data-raw]{display:none}
+/* What the tool in hand can be set to, on a small touch screen: a strip beside the foot of the tools. */
+.mk-tset{position:absolute;left:54px;bottom:50px;z-index:3;display:flex;align-items:center;gap:4px;max-width:calc(100% - 60px);overflow-x:auto;scrollbar-width:none;padding:4px 8px;border-radius:var(--r3);background:var(--s);box-shadow:var(--sh-r)}
+.mk-tset :is(.mk-sw,.mk-w,.mk-hlm){flex-direction:row;padding:0}
+.mk-del{position:absolute;z-index:3;display:none;height:42px;line-height:1.2;box-shadow:var(--sh-r2)}
+@media (pointer:coarse){.mk-del{display:inline-flex}}
 .mk-paper .pg[data-tool=select] canvas{cursor:default}
 .mk-paper .pg[data-tool=text] canvas{cursor:text}
 .mk-paper .pg canvas{cursor:crosshair}
@@ -205,13 +227,19 @@
   .mk-crit.many .sticks button:first-child[aria-pressed=true]+button{clip-path:inset(0 0 0 5px)}
   .mk-crit.many .sticks button:first-child:has(+[aria-pressed=true]){clip-path:inset(0 5px 0 0)}
 }
-.mk-crit [data-critstamp]{opacity:0;transition:opacity var(--d)}
-.mk-crit:hover [data-critstamp],.mk-crit [data-critstamp]:focus-visible{opacity:1}
-@media (hover:none){.mk-crit [data-critstamp]{opacity:1}}
+/* A row takes the same room scored or not (the stamp button and the line for what a score means are there from the start), so the rows
+   under it stay where she is about to press. */
+.mk-crit .cn [data-critstamp]{opacity:0;margin-block:-4px;align-self:center;transition:opacity var(--d)}
+.mk-crit:hover [data-critstamp]:enabled,.mk-crit [data-critstamp]:focus-visible{opacity:1}
+@media (hover:none){.mk-crit .cn [data-critstamp]{opacity:1}.mk-crit .cn [data-critstamp]:disabled{opacity:.3}}
 .mk-crit .lvl{margin:6px 0 0;font-size:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mk-pts{display:flex;align-items:center;gap:8px}
 .mk-pts input{width:96px;font:inherit;font-size:var(--t5);padding:6px 8px;border:1px solid var(--line-2);border-radius:var(--r2);background:var(--s);color:var(--ink)}
 .mk-stat{display:flex;gap:6px;flex-wrap:wrap}
+.mk-stat .chip[aria-pressed=true]{background:var(--acc-soft);color:var(--acc-ink);font-weight:600;box-shadow:inset 0 0 0 1px var(--acc)}
+.mk-stat .chip .i{color:inherit}
+/* Missing or Excused: the scores given stay, set aside */
+.mk-side .aside{opacity:.42;filter:grayscale(1)}
 .mk-cbox{display:block;position:relative}
 .mk-cbox .mk-cmt{padding-right:44px}
 .mk-cmt{width:100%;min-height:96px;font:inherit;padding:10px 12px;border:1px solid var(--line-2);border-radius:var(--r2);background:var(--s);color:var(--ink);resize:vertical}
@@ -306,6 +334,7 @@ dialog.dlg:has(.mk-cc) footer .cc-hint{font-size:var(--t2);max-width:46%}
 .mk-ins .cs-cm{font-size:var(--t2);white-space:pre-wrap}
 .mk-ins .cs-nav{display:flex;align-items:center;gap:8px;justify-content:center;font-size:var(--t2)}
 .mk-ins .cs-pg{min-height:240px}
+.mk-ins .charts>.card{margin-top:0}
 .mk-ins .charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .mk-ins .bars{display:flex;align-items:flex-end;gap:4px;height:160px;padding-bottom:18px}
 .mk-ins .bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
@@ -396,7 +425,7 @@ dialog.dlg:has(.mk-cc) footer .cc-hint{font-size:var(--t2);max-width:46%}
 .wbar .sw{width:24px;height:24px;border:1px solid var(--line-2);border-radius:6px;line-height:1;color:var(--mute);cursor:pointer}
 @media (max-width:760px){.wdoc{flex-direction:column}.wnotes{flex:none;width:100%}.dpage{padding:24px 20px}}
 /* What opened (src/intake.js #openRep) */
-.mk-opened{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:30;display:flex;gap:10px;align-items:center;max-width:min(720px,calc(100vw - 32px));padding:10px 12px 10px 16px;background:var(--s);color:var(--ink);border:1px solid var(--line-2);border-radius:var(--r3);box-shadow:var(--sh-r2);font-size:var(--t2)}
+.mk-opened{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:6;display:flex;gap:10px;align-items:center;max-width:min(720px,calc(100vw - 32px));padding:10px 12px 10px 16px;background:var(--s);color:var(--ink);border:1px solid var(--line-2);border-radius:var(--r3);box-shadow:var(--sh-r2);font-size:var(--t2)}
 .mk-opened .grow{flex:1}
 .mk-report-slot:empty{display:none}
 .mk-report-slot .mk-opened{max-height:none}
@@ -707,6 +736,7 @@ dialog.dlg:has(.mk-su)>.body{max-height:calc(88vh - 120px);overflow:auto}
 .mk-su .su-rows{display:flex;flex-direction:column;gap:10px}
 .mk-su .su-rowline{display:flex;gap:8px;align-items:flex-end}
 .mk-su .su-rowline>.field:first-child{flex:1}
+@media (max-width:640px){.mk-su .su-rowline{flex-wrap:wrap}.mk-su .su-rowline>.field:first-child{min-width:0}.mk-su .su-rowline>.field:nth-child(2){order:1;flex:1 0 100%}}
 .mk-su .lved summary{cursor:pointer;font-size:var(--t2);color:var(--acc-ink);margin-top:4px}
 .mk-su .lvin{display:flex;gap:8px;align-items:flex-start;margin-top:6px}
 .mk-su .lvin b{width:22px;text-align:right;padding-top:6px}
@@ -1400,6 +1430,8 @@ html.still .pdflk-play{animation:none}
   .mk-sw .sw{width:28px;height:28px}
   .mk-w button{height:36px;width:38px}
   .mk-crit{--th:44px}
+  .mk-crit .cn{align-items:center}
+  body:has(.mk-tset) .mk-paper{padding-bottom:64px}
   .mk-crit .strack{height:auto;margin-top:4px}
   .mk-crit .srange{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
   .mk-crit .srange:focus-visible+.sticks{outline:2px solid var(--acc)}

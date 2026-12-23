@@ -34,6 +34,12 @@
  "mark.zoom": "{n}%",
  "mark.score": "Score",
  "mark.no_score": "No score yet",
+ "mark.so_far": {
+  "one": "so far · {n} row left",
+  "other": "so far · {n} rows left"
+ },
+ "mark.rows_of": "{n} of {of} rows",
+ "mark.not_counted": "{s}. The scores here are kept but not counted.",
  "mark.out_of": "/ {n}",
  "mark.which_rubric": "Which rubric should this use?",
  "mark.which_rubric_text": "The assignment card and this download’s saved work have different rubrics, so their scores would come out differently.",

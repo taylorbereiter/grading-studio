@@ -34,6 +34,12 @@
  "mark.zoom": "{n}%",
  "mark.score": "Nota",
  "mark.no_score": "Ainda sem nota",
+ "mark.so_far": {
+  "one": "até agora · falta {n} linha",
+  "other": "até agora · faltam {n} linhas"
+ },
+ "mark.rows_of": "{n} de {of} linhas",
+ "mark.not_counted": "{s}. As notas daqui ficam guardadas, mas não contam.",
  "mark.out_of": "/ {n}",
  "mark.which_rubric": "Qual rubrica usar?",
  "mark.which_rubric_text": "O cartão da atividade e o trabalho salvo deste download têm rubricas diferentes, então as notas sairiam diferentes.",

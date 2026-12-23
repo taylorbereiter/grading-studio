@@ -34,6 +34,12 @@
  "mark.zoom": "{n}%",
  "mark.score": "点数",
  "mark.no_score": "点数はまだ",
+ "mark.so_far": {
+  "one": "ここまで · 残り {n} 行",
+  "other": "ここまで · 残り {n} 行"
+ },
+ "mark.rows_of": "{of} 行中 {n} 行",
+ "mark.not_counted": "{s}。ここの点数は残りますが、集計には入りません。",
  "mark.out_of": "/ {n}",
  "mark.which_rubric": "どのルーブリックを使いますか？",
  "mark.which_rubric_text": "課題カードとこのダウンロードに保存された内容でルーブリックが違うため、点数の出方が変わります。",

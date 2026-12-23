@@ -8,20 +8,22 @@ import { Icon } from './icons.js';
 const hostOf = el => (el && el.closest && el.closest('dialog[open]')) || document.fullscreenElement || document.body;
 
 // Puts a floating box under (or over, when there is no room) the element it belongs to, inside the window.
-function place(box, anchor, gap = 6) {
+// side: beside it, to the right, for a button in an upright strip, whose next button is the one under it.
+function place(box, anchor, gap = 6, side) {
   if (!box || !anchor) return;
   const a = anchor.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, W = innerWidth;
   const v = W < 1024 && window.visualViewport?.scale === 1 && window.visualViewport;
   const y = v ? v.offsetTop : 0, H = v ? y + v.height : innerHeight;
   let top = a.bottom + gap; if (top + h > H - 8 && a.top - gap - h > y + 8) top = a.top - gap - h;
+  if (side) top = a.top + (a.height - h) / 2;
   if (W < 1024) top = Math.min(top, H - h - 8);
-  box.style.top = Math.max(y + 8, top) + 'px'; box.style.left = Math.min(Math.max(8, a.left), W - w - 8) + 'px';
+  box.style.top = Math.max(y + 8, top) + 'px'; box.style.left = Math.min(Math.max(8, side ? a.right + gap + 2 : a.left), W - w - 8) + 'px';
 }
 
 // A tooltip for one control: shown on hover after a moment and at once on keyboard focus; Escape hides it.
 export function Tooltip({ text, kbd, children }) {
   const [on, setOn] = useState(false), id = useId(), wrap = useRef(), box = useRef(), timer = useRef();
-  useLayoutEffect(() => { if (on) place(box.current, wrap.current.firstElementChild || wrap.current); }, [on]);
+  useLayoutEffect(() => { if (on) place(box.current, wrap.current.firstElementChild || wrap.current, 6, wrap.current.closest('[aria-orientation=vertical]')); }, [on]);
   useEffect(() => () => clearTimeout(timer.current), []);
   const show = later => { clearTimeout(timer.current); timer.current = setTimeout(() => setOn(true), later ? 450 : 0); };
   const hide = () => { clearTimeout(timer.current); setOn(false); };

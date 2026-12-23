@@ -7,7 +7,7 @@ import { saveFailed, saveWorked, guardExit } from '../saving/trouble.js';
 import { displayScale, releaseCanvas } from './canvas.js';
 import * as K from '../../engines/gmark.js';
 import { use, state, COLORS, setCheckInk, rowSteps, rowTop, roundPct, pointsFor, gradeOf, noScore, totalInk } from '../../engines/gcore.js';
-import { bboxOf, stampBox, drawStamp } from '../../engines/gpaint.js';
+import { bboxOf, stampBox, drawStamp, rotOf } from '../../engines/gpaint.js';
 import { shownName } from '../../engines/ganon.js';
 import { prefs } from '../../students/prefs.js';
 import { PARTS } from '../router.js';
@@ -48,14 +48,21 @@ export const commit = () => K.commitEditors();
 let stepping = false;
 const entries = [];
 // a setting may not show where it is, so its step is named for what comes back (src/app/paper.js swapStep: "Undone: lighting")
-const WHAT = { lighting: 'mark.l_title', setup: 'mark.su_title', 'marked as returned': 'mark.r_marked', 'marked as not returned': 'mark.r_unmarked', 'typed notes': 'mark.tn_title', 'rescan flag': 'mark.rs_title', 'video turn': 'mark.v_turn', clips: 'mark.cl_menu' };
-const LABEL = u => (WHAT[u.what] ? t(WHAT[u.what]) : u.grade ? t('mark.step_score') : u.file || u.group ? t('mark.step_marks') : t('mark.step_change'));
+const WHAT = { lighting: 'mark.l_title', setup: 'mark.su_title', 'marked as returned': 'mark.r_marked', 'marked as not returned': 'mark.r_unmarked', 'typed notes': 'mark.tn_title', 'rescan flag': 'mark.rs_title', 'video turn': 'mark.v_turn', clips: 'mark.cl_menu', comment: 'mark.t_note' };
+// a page turned (mark/change.js turnPages takes its step with the page's turn in it)
+const turned = u => u.rot !== undefined && rotOf(u.file, u.idx) !== u.rot;
+const LABEL = u => (WHAT[u.what] ? t(WHAT[u.what]) : turned(u) ? t('mark.v_turn') : u.grade ? t('mark.step_score') : u.file || u.group ? t('mark.step_marks') : t('mark.step_change'));
 function steps() {
   const a = [];
   const own = (fn) => () => { stepping = true; try { fn(); } finally { stepping = false; } tell(); };
   a.push = function (...us) {
     const n = Array.prototype.push.apply(this, us);
-    if (!stepping) for (const u of us) entries.push(undoList.record({ label: LABEL(u), undo: own(K.undo), redo: own(K.redo) }));
+    if (!stepping) for (const u of us) {
+      const label = LABEL(u), e = undoList.record({ label, redo: own(K.redo) });
+      // taken back on another student's paper, the screen goes there, so the line says whose it was (as the list shows the name now)
+      e.undo = own(() => { const i = whose(u), far = i >= 0 && i !== state().cur; e.far = far; e.ms = far ? 5000 : 2000; e.label = far ? label + ' (' + shownName(state().batch.students[i], i) + ')' : label; K.undo(); });
+      entries.push(e);
+    }
     return n;
   };
   a.pop = function () {
@@ -65,7 +72,9 @@ function steps() {
   };
   return a;
 }
-export const undo = () => undoList.undo();
+const whose = u => (u.group ? whose(u.group[0]) : state().batch.students.findIndex(s => s === u.grade || (u.file && s.files.includes(u.file))));
+// The toolbar's Undo says something only when it changed another student's paper; Ctrl Z always does (shell.jsx).
+export const undo = () => { const e = undoList.undo(); if (e && e.far) uiToast(t('undo.undone', { what: e.label }), { tag: 'undo', ms: e.ms }); };
 // This screen's entries in the app's list, in the order they were made (mark/change.js impForget takes some out with their steps).
 export const ownSteps = () => entries;
 export const redo = () => undoList.redo();
@@ -135,13 +144,23 @@ export function setPoints(raw, box) {
 // the points box left, or a score slider taken up again (pressed, or reached with the keyboard): the next change is a step of its own
 export const leftPoints = () => { ptsVisit = slideFor = null; };
 export function setStatus(k) { const st = open(); if (!st) return; K.gradeSnap(st); K.setStatus(st, k); tell(); }
+let typing = null;
 export function setComment(text, { quiet, dictated } = {}) {
   const st = open(); if (!st) return;
-  if (dictated && !dictated.snapped && text !== st.grade.comment) { K.gradeSnap(st); dictated.snapped = true; }
+  const snap = () => { K.pushUndo({ ...K.gradeStep(st), what: 'comment' }); return state().undoStack.at(-1); }, was0 = st.grade.comment || '';
+  // one step for what is typed in one visit to the box (quiet), one for each go at dictating, one for each saved comment put in
+  if (dictated) { if (!dictated.snapped && text !== was0) { snap(); dictated.snapped = true; } typing = null; }
+  else if (!quiet) { snap(); typing = null; }
+  else if (!typing || typing.u !== state().undoStack.at(-1) || typing.u.grade !== st) typing = { u: snap(), was: was0 };
   st.grade.comment = text; K.touchGrade(st);
   const was = saveState;
   saveSoon(quiet && was === 'saving');
   if (!quiet || was !== 'saving') tell();
+}
+// the comment box left: the next visit is a step of its own, and a visit that changed nothing takes its step back out
+export function leftComment() {
+  const v = typing, u = state().undoStack; typing = null;
+  if (v && v.u === u.at(-1) && (v.u.grade.grade.comment || '') === v.was) { u.pop(); tell(); }
 }
 // Next to score: the next paper that still needs one (feedback, for formative work). When there is no other, it says whether everyone is
 // done or this paper is the one left, with its first row without a score in hand.
@@ -280,6 +299,8 @@ export function bind(pg, wrap) {
   if (pg.bound || c._boundPg) return;
   pg.bound = true; c._boundPg = pg;
   K.bindPage(pg); reach(pg);
+  // a mark picked, or let go: the screen has Delete beside it for a finger (screens/mark-tools.jsx DeletePicked)
+  let was = null; c.addEventListener('pointerup', () => { const now = state().selected; if (now !== was) { was = now; tell(); } });
 }
 // A tap with Stamp reaches the whole right-click menu (inventory 294). A finger or
 // pencil pausing at the start of a stroke belongs to the tool that's already in hand.

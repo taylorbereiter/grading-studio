@@ -41,7 +41,9 @@ const twinsOf = (lib, a) => (a && a.group ? [...((lib && lib.classes) || []), ..
 const keep = (k, v) => { try { if (v === undefined) return JSON.parse(sessionStorage.getItem('gsn.mark.' + k)); sessionStorage.setItem('gsn.mark.' + k, JSON.stringify(v)); } catch {} return null; };
 
 // What a student's row says: their score as a percent, or missing / excused / late.
-// A percent unless she switched the list to points (gs.listPts); a part score is its points so far, and extra credit follows ("85% +2%").
+// A percent unless she switched the list to points (gs.listPts); a paper with rows still to score says how many are in (a bare 4
+// among percents reads as a finished score), any other part score is its points so far, and extra credit follows ("85% +2%").
+const rowsIn = st => state().setup.criteria.filter((_, i) => st.grade.rubric[i] != null).length;
 function rowScore(st, pts, fm) {
   const g = gradeOf(st), s = st.grade.status;
   if (s === 'missing') return { text: t('mark.missing'), tone: 'warn' };
@@ -51,6 +53,7 @@ function rowScore(st, pts, fm) {
   // an MYP task: each criterion's level in turn, as the current app's list has them (src/ib.js ibListSay)
   if (ibSetup() && g.total != null) { const su = state().setup; return { text: su.ib.map((k, i) => (k ? (st.grade.rubric[i] == null ? '–' : fmtNum(st.grade.rubric[i])) : null)).filter(x => x !== null).join(' '), done: !!g.done }; }
   if (g.total == null) return g.pct != null ? { text: fmtNum(g.pct) + '%', done: !!g.done } : null;
+  if (g.partial && state().setup.mode === 'rubric') return { text: t('mark.rows_of', { n: rowsIn(st), of: state().setup.criteria.length }) };
   const x = !!(g.xc || g.mc) && g.base != null, pc = x ? g.bpct : g.pct, tot = x ? g.base : g.total, of = g.outOf != null ? g.outOf : maxPoints();
   const more = !x ? '' : (g.xc ? ' +' + (!pts && !g.partial ? xcSay(g) : fmtNum(g.xc) + (g.xcU === 'pct' ? '%' : '')) : '') + (g.mc ? ' \u2212' + (!pts && !g.partial ? mcSay(g) : fmtNum(g.mc) + (g.mcU === 'pct' ? '%' : '')) : '');
   if (!pts && !g.partial && pc != null) return { text: fmtNum(pc) + '%' + more, done: !!g.done };
@@ -131,7 +134,7 @@ function Page({ pg, room, tall, zoom, FU, PL, view }) {
   }, [pg]);
   useLayoutEffect(() => {
     if (room) view.fit(pg, fitScale(pg, room, tall, (state().disp || {}).fit, zoom));
-  }, [pg, room, tall, zoom]);
+  }, [pg, room, tall, zoom, pg.W, pg.H]);   // a turn taken back changes the page's shape, not the page
   return <>{FU && pg.impTop && <FU.ImpNote pg={pg} />}{FU && <FU.ScanNote pg={pg} />}<div ref={wrap} class={'pg' + (pg.out ? ' out' : '')} data-tool={state().tool}>
     <canvas ref={ref} width="0" height="0" data-page={fileTag(state().batch.students[state().cur], pg.file.path) + '|' + pg.idx} />
     {bad ? <span role="status" class="mute" style={{ position: 'absolute', inset: '10% 0 auto', textAlign: 'center' }}>{t('mark.page_bad')}</span> : PL && <PL.PageLinks pg={pg} stamping={MK?.M.stampTool()} />}
@@ -215,7 +218,8 @@ function hush(box) {
     if (/youtube/.test(o)) w.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), o); else if (/vimeo/.test(o)) w.postMessage(JSON.stringify({ method: 'pause' }), o); } catch {}
 }
 const spHasVideo = tabs => tabs.some(x => x.kind === 'video') && tabs.some(x => x.kind !== 'video' && !x.tool);
-const spChoose = tabs => { const c = spConf(); return tabs.find(x => x.kind === c.tab) || tabs.find(x => x.kind === 'video') || tabs.find(x => x.kind === 'rubric') || tabs[0]; };
+// (one at a time, the student's own file comes before the rubric: the scores are in the panel already)
+const spChoose = (tabs, one) => { const f = k => tabs.find(x => x.kind === k); return f(spConf().tab) || f('video') || (one && tabs.find(x => !x.tool)) || f('rubric') || tabs[0]; };
 const spWanted = tabs => { const c = spConf(); return tabs.length > 0 && (!!c.on || (!c.noVid && spHasVideo(tabs))); };
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -317,7 +321,7 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
   // a finger moves the page once a pencil has been used, two pinch to zoom, a palm does nothing (src/touch.js)
   const zr = useRef(zoom); zr.current = zoom;
   useEffect(() => area.current && installTouch(area.current, { zoom: () => zr.current, setZoom: onZoom, commit: () => { if (MK) MK.M.commit(); },
-    stamping: () => MK?.M.stampTool(),
+    stamping: () => MK?.M.stampTool(), double: (canvas, at) => import('../mark/textfit.js').then(m => m.textFit(area.current, canvas, at, zr.current, onZoom), e => console.error(e)),
     selecting: () => { const s = state(); return s.tool === 'select' && !s.selected && !s.activeEditor && !s.scorePlacing && !MK?.M.stampTool(); } }), []);
   useEffect(() => {
     const el = area.current; if (!el) return;
@@ -351,6 +355,8 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
       if (pos.w && (pos.w !== el.clientWidth || pos.h !== h) && top > 0) {
         reading.current = pos.line?.canvas.isConnected ? pos.line : lineAt(top, left);
       }
+      // where the paper is, for the focus timer, which keeps to its right side and off the tools (mark.css)
+      const b = el.getBoundingClientRect(); document.documentElement.style.setProperty('--mk-in', b.top + 'px ' + (innerWidth - b.right) + 'px ' + (innerHeight - b.bottom) + 'px ' + b.left + 'px');
       setSize(prev => (prev[0] === w && prev[1] === h ? prev : [w, h]));
     };
     measure();
@@ -363,22 +369,32 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
   }, []);
   // until the effect above has run for a newly opened student, what was got is the last student's
   const fresh = !!was.current && was.current[0] === batch && was.current[1] === cur, gotNow = fresh ? got : null;
+  // Zoomed in past the whole page, the next paper opens at the same place side to side (read here, before the last paper leaves the
+  // page), so she doesn't slide every paper past its margin again.
+  const keepX = useRef(null);
+  if (!fresh && was.current && area.current && zoom > 1 && keepX.current == null) keepX.current = area.current.scrollLeft / area.current.scrollWidth;
+  useLayoutEffect(() => {
+    const el = area.current, x = keepX.current;
+    if (zoom <= 1) keepX.current = null;
+    else if (x != null && gotNow && el.scrollWidth > el.clientWidth + 1) { keepX.current = null; el.scrollLeft = lastScroll.current.left = x * el.scrollWidth; }
+  });
   if (!fresh || was.current[2] !== ver) seam.ready = false;   // the pages are opening again: not ready until they have
   // the side pane: what it can show, whether it is open and on what, and where it sits
   const [mine, setMine] = useState(null), [, spAgain] = useState(0);
   const twoT = st && gotNow ? spTabs(st, gotNow, state().setup) : [], oneT = st && gotNow ? oneTabs(st, gotNow, state().setup) : [];
   const one = !!spConf().one && oneT.length > 0, tabs = one ? oneT : twoT;
-  const base = mine && st && mine.k === st.key ? mine : { k: st && st.key, shown: spWanted(tabs), key: (spChoose(tabs) || {}).key };
-  const sel = base.shown ? tabs.find(x => x.key === base.key) || spChoose(tabs) : null;
+  const base = mine && st && mine.k === st.key ? mine : { k: st && st.key, shown: spWanted(tabs), key: (spChoose(tabs, one) || {}).key };
+  const sel = base.shown ? tabs.find(x => x.key === base.key) || spChoose(tabs, one) : null;
   const spOpen = key => {
     if (!tabs.length) { toast(t('mark.sp_nothing')); return; }
     spSet({ on: true, noVid: null });
-    const k = key && tabs.some(x => x.key === key) ? key : (sel || spChoose(tabs)).key;
+    const k = key && tabs.some(x => x.key === key) ? key : (sel || spChoose(tabs, one)).key;
     if (key) spSet({ tab: tabs.find(x => x.key === k).kind });
     setMine({ k: st.key, shown: true, key: k });
   };
   const spClose = () => { spSet({ on: null, noVid: spHasVideo(tabs) ? true : spConf().noVid }); setMine({ ...base, shown: false }); };
-  const spPick = key => { const x = tabs.find(y => y.key === key); if (!x) return; spSet({ tab: x.kind }); setMine({ k: st.key, shown: true, key }); };
+  const spGo = x => { spSet({ tab: x.kind }); setMine({ k: st.key, shown: true, key: x.key }); }, fromRub = useRef(false);
+  const spPick = key => { const x = tabs.find(y => y.key === key); if (!x) return; fromRub.current = false; spGo(x); };
   // One at a time: whatever is put away stops playing
   useEffect(() => { if (one && sel && area.current) for (const el of area.current.querySelectorAll(':scope > .sp-off')) hush(el); }, [one, sel && sel.key, st && st.key]);
   if (ctl) ctl.current = { toggle: () => (sel ? spClose() : spOpen()), open: spOpen, has: k => tabs.some(x => x.key === k) };
@@ -392,8 +408,11 @@ function Paper({ batch, cur, zoom, ver, FU, ctl, onSp, onZoom, onSetup, order, z
   const tallOf = k => at === 'top' && inSp(k) ? px - 24 : H;
   const cl = k => at === 'one' ? (inSp(k) ? ' sp-on' : ' sp-off') : inSp(k) ? ' in-sp' : '';
   const spSize = v => { spSet(at === 'top' ? { h: v } : { w: v }); spAgain(n => n + 1); };
-  // One at a time and back keep the side she chose; going one at a time first shows what was beside the paper, or the video
-  const spAt = k => { if (k === 'one') spSet({ one: true }); else if (k === 'two') spSet({ one: null }); else spSet({ one: null, at: k === 'right' ? null : k }); spAgain(n => n + 1); };
+  // One at a time and back keep the side she chose; going one at a time first shows what was beside the paper, or the video. With the
+  // rubric beside it, that is the paper itself, and the rubric is beside it again after (unless she has picked a tab since)
+  const spAt = k => { const file = oneT.find(x => !x.tool);
+    if (k === 'one' && sel.tool && file) { spGo(file); fromRub.current = true; } else if (k !== 'one' && fromRub.current) { fromRub.current = false; spGo(sel.tool ? sel : { kind: 'rubric', key: 'rubric' }); }
+    if (k === 'one') spSet({ one: true }); else if (k === 'two') spSet({ one: null }); else spSet({ one: null, at: k === 'right' ? null : k }); spAgain(n => n + 1); };
   const n = st ? st.files.length + 5 : 0;
   return <div class={'mk-paper' + (at ? ' sp-' + at : '')} ref={area} tabindex="-1" style={at ? { '--sp-px': px + 'px', '--sp-h': H + 'px', gridTemplateRows: side ? 'repeat(' + n + ', auto)' : undefined } : undefined}>
     {st && PM && <PM.ReadingCards key="rd" st={st} />}{!st ? null : !st.files.length ? <><EmptyState icon="inbox" title={t('mark.nothing_in')} />{FU && <FU.FilesFoot key={st.key} st={st} name={shownName(st, cur)} />}</>
@@ -434,6 +453,8 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
   // the points box: up and down go to the last or next student, not half a point; Enter leaves the box
   const ptsKey = e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.currentTarget.blur(); (e.key === 'ArrowDown' ? onNext : onPrev)(); } };
   const lvl = (i, v) => (v == null ? '' : String((su.levels && su.levels[i] && su.levels[i][v]) || ''));
+  // Missing or Excused over scores already given: they stay, set aside
+  const aside = noScore(st), kept = aside && (rowsIn(st) > 0 || (gr.points != null && gr.points !== '')), left = g.partial && su.mode === 'rubric' ? su.criteria.length - rowsIn(st) : 0;
 
   return <aside class="mk-side" aria-label={t('mark.score')}><div ref={sbody} class="mk-sbody">
     <div class="who"><Avatar name={name} /><div><h2 class="t4" data-raw>{name}</h2>
@@ -446,10 +467,10 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
       <div class="mk-fb"><Button aria-pressed={gr.fb ? 'true' : 'false'} icon={gr.fb ? 'check' : undefined} disabled={off} onClick={() => M.setFb(!gr.fb)} kbd="F" data-fb>{t(gr.fb ? 'mark.fb_done' : 'mark.fb_mark')}</Button>
         {!gr.fb && !last && <Button variant="primary" disabled={off} onClick={() => { M.setFb(true); onNext(); }} kbd="Shift F" data-fbnext>{t('mark.fb_next')}</Button>}</div></>
     : <>{FU && M && <FU.IbAsk />}{PM && M ? <PM.ScoreHead onSetup={onSetup} /> : <h3 class="mk-h vh">{t('mark.score')}</h3>}
-    {su.mode === 'rubric' ? <div class="mk-crits">{su.criteria.map((c, i) => { const v = gr.rubric[i], steps = rowSteps(su, i), top = rowTop(su, i), k = steps.indexOf(v), many = steps.length > 12;
-      const pct = k < 0 ? 0 : steps.length > 1 ? (k / (steps.length - 1)) * 100 : 100, pk = peek && peek.i === i && lvl(i, peek.v), say = pk || lvl(i, v);
+    {su.mode === 'rubric' ? <div class={'mk-crits' + (aside ? ' aside' : '')}>{su.criteria.map((c, i) => { const v = gr.rubric[i], steps = rowSteps(su, i), top = rowTop(su, i), k = steps.indexOf(v), many = steps.length > 12;
+      const pct = k < 0 ? 0 : steps.length > 1 ? (k / (steps.length - 1)) * 100 : 100, pk = peek && peek.i === i && lvl(i, peek.v), say = pk || lvl(i, v), words = Object.values((su.levels && su.levels[i]) || {}).some(Boolean);
       return <div class={'mk-crit' + (i === row ? ' on' : '') + (v == null ? ' unset' : '') + (many ? ' many' : '')} data-row={i} style={{ '--f': pct / 100 }}>
-        <div class="cn"><button type="button" class="nm" tabindex="-1" onClick={() => M && M.pickRow(i)} data-raw>{c}</button>{v != null && M && <IconButton icon="stamp" size="sm" label={t('mark.stamp_row', { c })} tabindex="-1" onClick={() => stamp(i)} data-critstamp={i} />}<em>{v == null ? <small>{'– / ' + top}</small> : <>{fmtNum(v)}<small>{' / ' + top}</small></>}</em></div>
+        <div class="cn"><button type="button" class="nm" tabindex="-1" onClick={() => M && M.pickRow(i)} data-raw>{c}</button>{M && <IconButton icon="stamp" size="sm" label={t('mark.stamp_row', { c })} tabindex="-1" disabled={v == null} onClick={() => stamp(i)} data-critstamp={i} />}<em>{v == null ? <small>{'– / ' + top}</small> : <>{fmtNum(v)}<small>{' / ' + top}</small></>}</em></div>
         <div class="strack"><input type="range" class={'srange' + (v == null ? ' unset' : '')} min="0" max={steps.length - 1} step="1" value={Math.max(0, k)} disabled={off}
           aria-label={t('mark.row_score', { c })} aria-valuetext={v == null ? t('mark.not_scored') : t('mark.v_of', { v: fmtNum(v), of: top }) + (say ? ', ' + say : '')}
           onInput={e => { tap.current = null; M.setRow(i, steps[+e.currentTarget.value], { toggle: false, slide: true }); }} onPointerDown={e => { M.leftPoints(); tap.current = { i, x: e.clientX }; }} onFocus={M && M.leftPoints}
@@ -458,16 +479,16 @@ function ScorePanel({ batch, cur, onNext, onPrev, FU, fm, first, last, solo, onC
           onKeyDown={e => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); if (v != null) M.setRow(i, v); }
             if (e.key === 'Enter' && prefs.get('gs.enterNext', null) !== false) { e.preventDefault(); e.currentTarget.blur(); if (!solo) next(); } }} />
         <div class="sticks" role="group" aria-label={t('mark.row_score', { c })}>{steps.map((w, j) => <button type="button" class={w % 1 ? 'half' : ''} style={{ '--at': steps.length > 1 ? j / (steps.length - 1) : 0, '--st': 1 / Math.max(1, steps.length - 1) }} data-v={w} tabindex="-1" aria-pressed={v === w ? 'true' : 'false'} disabled={off} onClick={() => M.setRow(i, w)} onMouseEnter={() => setPeek({ i, v: w })} onMouseLeave={() => setPeek(null)}>{fmtNum(w)}</button>)}</div></div>
-        {say && <p class={'lvl mute' + (pk ? ' peek' : '')} title={say} data-raw data-lvl={i}>{say}</p>}
+        {(say || words) && <p class={'lvl mute' + (pk ? ' peek' : '')} title={say} data-raw data-lvl={say ? i : undefined}>{say || '\u00a0'}</p>}
       </div>; })}</div>
-      : <div class="mk-pts"><PointsBox key={st.key} gr={gr} M={M} onKeyDown={ptsKey} /><span class="mute">{t('mark.out_of_pts', { n: su.outOf })}</span></div>}
-    {FU && M && ibSetup() ? <FU.IbTotal st={st} onStamp={() => stamp(null)} /> : <div class={'total' + (g.total == null ? ' none' : '')}><b>{g.total != null ? fmtNum(g.total) : '–'}</b><span class="mute">{max ? t('mark.out_of', { n: fmtNum(max) }) : ''}</span>
-      <span class="grow" /><span class="pct">{g.pct != null ? fmtNum(g.pct) + '%' : ''}</span>
+      : <div class={'mk-pts' + (aside ? ' aside' : '')}><PointsBox key={st.key} gr={gr} M={M} onKeyDown={ptsKey} /><span class="mute">{t('mark.out_of_pts', { n: su.outOf })}</span></div>}
+    {kept ? <div class="total" data-kept><p class="mute">{t('mark.not_counted', { s: STATUS.find(x => x[0] === gr.status)[1]() })}</p></div> : FU && M && ibSetup() ? <FU.IbTotal st={st} onStamp={() => stamp(null)} /> : <div class={'total' + (g.total == null ? ' none' : '')}><b>{g.total != null ? fmtNum(g.total) : '–'}</b><span class={'mute' + (left ? ' sofar' : '')}>{left ? t('mark.so_far', { n: left }) : max ? t('mark.out_of', { n: fmtNum(max) }) : ''}</span>
+      <span class="grow" /><span class="pct">{g.pct != null && !g.partial ? fmtNum(g.pct) + '%' : ''}</span>
       {M && g.total != null && !noScore(st) && <IconButton icon="stamp" size="sm" label={t('mark.stamp_tip')} onClick={() => stamp(null)} data-stampscore />}</div>}
     {g.total == null && <p class="mute nosc">{t('mark.no_score')}</p>}</>}
-    <CommentBox key={st.key} st={st} off={off} onInput={(v, dictated) => M.setComment(v, { quiet: !dictated, dictated })} />
+    <CommentBox key={st.key} st={st} off={off} onInput={(v, dictated) => M.setComment(v, { quiet: !dictated, dictated })} onLeave={() => M && M.leftComment()} />
     {M && <CommentChips getText={() => st.grade.comment || ''} onAdd={c => { const cur0 = st.grade.comment || ''; M.setComment(cur0.trim() ? cur0.replace(/\s+$/, '') + ' ' + c : c); }} />}
-    <Rove class="mk-stat" role="group" aria-label={t('mark.mark_as')}>{STATUS.map(([k, l]) => <button type="button" class="chip" aria-pressed={gr.status === k ? 'true' : 'false'} disabled={off} data-status={k} onClick={() => M.setStatus(k)}>{l()}</button>)}{FU && M && <FU.ScoreMore st={st} />}</Rove>
+    <Rove class="mk-stat" role="group" aria-label={t('mark.mark_as')}>{STATUS.map(([k, l]) => <button type="button" class="chip" aria-pressed={gr.status === k ? 'true' : 'false'} disabled={off} data-status={k} onClick={() => M.setStatus(k)}>{gr.status === k && <Icon name="check" size="xs" />}{l()}</button>)}{FU && M && <FU.ScoreMore st={st} />}</Rove>
     {FU && M && <FU.Anchors st={st} />}
     {FU && M && <FU.PastWork st={st} />}
     {TN && M && <TN.NotesPart st={st} />}</div>
@@ -488,13 +509,13 @@ function PointsBox({ gr, M, onKeyDown }) {
 
 // The comment for the student: a long text box, so it has dictation like every other (ui Mic); words go in where the cursor is.
 // Local text state keeps typing instant without re-rendering the entire 30-student marking screen on every keystroke.
-function CommentBox({ st, off, onInput }) {
+function CommentBox({ st, off, onInput, onLeave }) {
   const ta = useRef(null);
   const val = st.grade.comment || '';
   // Assigning a saved value also puts an untouched caret at the end. Leave the caret alone during input.
   useLayoutEffect(() => { const v = st.grade.comment || ''; if (ta.current && ta.current.value !== v) ta.current.value = v; }, [st, val]);
   return <span class="dfield mk-cbox"><textarea ref={ta} class="mk-cmt" aria-label={t('mark.comment_for')} placeholder={t('mark.comment_for_ph')} disabled={off} data-raw
-    onInput={e => onInput(e.currentTarget.value, e.dictated)} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur(); }} />{!off && <Mic target={() => ta.current} />}</span>;
+    onInput={e => onInput(e.currentTarget.value, e.dictated)} onBlur={onLeave} onKeyDown={e => { if (e.key === 'Escape') e.currentTarget.blur(); }} />{!off && <Mic target={() => ta.current} />}</span>;
 }
 // Her saved comments, one click from the comment box (src/markscreen.js cmtChips): the first three as chips, the rest and saving this
 // one under Saved comments. They are the comment bank the current app keeps (gs.bank), changed through students/write.js.
@@ -742,7 +763,7 @@ export default function MarkScreen({ route, classes }) {
     {setupDlg && setupDlg.k === 'pv' && <setupDlg.P.Partners onClose={() => setSetupDlg(null)} />}
     {setupDlg && setupDlg.k === 'sh' && <setupDlg.S.Share ctx={{ ...cvCtx, ai: assistant() }} kind={setupDlg.kind === 'back' ? null : setupDlg.kind} back={setupDlg.kind === 'back'} onClose={() => setSetupDlg(null)} />}
     {setupDlg && setupDlg.k === 'tb' && <setupDlg.D onClose={() => setSetupDlg(null)} />}
-    {w && TB && <TB.Full fm={() => !!(MK && MK.M.fmNow())} />}
+    {PM && <PM.Keys />}{w && TB && <TB.Full fm={() => !!(MK && MK.M.fmNow())} />}
     {setupDlg && setupDlg.k === 'cl' && <setupDlg.Cl.ClipStage onClose={() => setSetupDlg(null)} />}
     {setupDlg && setupDlg.k === 'qm' && <setupDlg.Q.QuickMark onClose={() => setSetupDlg(null)} onBoxes={() => quick(true)} onOpen={pick} />}
     {setupDlg && setupDlg.k === 'qr' && <setupDlg.R.QuizLook onClose={() => setSetupDlg(null)} onAgain={() => quizScan(true)} />}

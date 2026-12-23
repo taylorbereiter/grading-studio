@@ -2,22 +2,25 @@
 // choose a tool, and the current app's own marking code behind them (mark/marking.js, engines/gmark.js).
 import { h, Fragment } from 'preact';
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { IconButton, Icon } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { register } from '../../services/shortcuts.js';
 import { state, COLORS, HL } from '../../engines/gcore.js';
-import { drawStamp, STICKERS } from '../../engines/gpaint.js';
+import { bboxOf, drawStamp, STICKERS } from '../../engines/gpaint.js';
 import * as K from '../../engines/gmark.js';
 import { prefs } from '../../students/prefs.js';
 import * as M from '../mark/marking.js';
 import { useRove } from '../mark/rove.js';
 import { PARTS } from '../router.js';
 import { colorName } from '../mark/editors.js';
+import { useMatches } from '../layout.js';
 import { keepTyping } from '../mark/focus.js';
 import '../mark/lines.js';
 
 export { M };
 // The tools down the left of the paper, as the current app has them: the tools, what the tool in hand can be set to, undo and redo.
+const TOUCH = '(max-width:1023px) and (pointer:coarse)';
 const TOOLS = [['select', 'cursor', 'v'], ['pen', 'pen', 'p'], ['hl', 'hl', 'h'], ['oval', 'oval', 'o'], ['text', 'text', 't'], ['note', 'comment', 'c'], ['check', 'check', 'k'], ['erase', 'eraser', 'e']];
 const TOOL_LINE = { select: 'mark.t_select', pen: 'mark.t_pen', hl: 'mark.t_hl', oval: 'mark.t_oval', text: 'mark.t_text', note: 'mark.t_note', check: 'mark.t_check', erase: 'mark.t_erase' };
 const WIDTHS = [[1.2, () => t('mark.w_fine')], [2, () => t('mark.w_medium')], [3.5, () => t('mark.w_bold')]];
@@ -29,23 +32,35 @@ function Tools() {
   const s = state(), bar = M.stampTool() ? 'stamp' : s.once ? s.once.prev : s.tool;
   const sw = (list, on, pick, label) => <ToolSet class="mk-sw" label={label}>{Object.entries(list).map(([k, v]) =>
     <button type="button" class="sw" style={'background:' + v} aria-pressed={k === on ? 'true' : 'false'} title={colorName(k)} aria-label={colorName(k)} data-sw={k} onClick={() => pick(k)} />)}</ToolSet>;
-  const rv = useRove(true);
+  const rv = useRove(true), sets = bar !== 'select' && bar !== 'erase' && bar !== 'stamp', beside = useMatches(TOUCH);
   // Start in Select on compact touch screens. The tool in hand stays in hand through a resize.
-  useEffect(() => { if (matchMedia('(max-width:1023px) and (pointer:coarse)').matches && state().tool !== 'select') M.chooseTool('select'); }, []);
-  return <div class="mk-tools" role="toolbar" aria-label={t('mark.tools')} aria-orientation="vertical" {...rv}>
-    {TOOLS.map(([k, icon, key]) => <IconButton icon={icon} label={t(TOOL_LINE[k])} kbd={key.toUpperCase()} aria-pressed={bar === k ? 'true' : 'false'} data-tool={k} onClick={() => M.chooseTool(k)} />)}
-    <IconButton icon="stamp" label={t('mark.t_stamp')} aria-pressed={bar === 'stamp' ? 'true' : 'false'} onClick={() => M.setStampTool(bar !== 'stamp')} data-tool="stamp" />
-    {bar !== 'select' && bar !== 'erase' && bar !== 'stamp' && <span class="sep" />}
-    {bar === 'hl' ? sw(HL, s.hlColor, M.chooseHl, t('mark.hl_color')) : bar === 'check' ? sw(COLORS, s.checkInk, M.chooseCheck, t('mark.check_color')) : bar !== 'select' && bar !== 'erase' && bar !== 'stamp' ? sw(COLORS, s.inkColor, M.chooseInk, t('mark.ink')) : null}
+  useEffect(() => { if (matchMedia(TOUCH).matches && state().tool !== 'select') M.chooseTool('select'); }, []);
+  // what the tool in hand can be set to: under the tools, or on a small touch screen in a strip of its own beside them, where the
+  // colors show at once and don't push Undo off the end
+  const set = sets && <>
+    {bar === 'hl' ? sw(HL, s.hlColor, M.chooseHl, t('mark.hl_color')) : bar === 'check' ? sw(COLORS, s.checkInk, M.chooseCheck, t('mark.check_color')) : sw(COLORS, s.inkColor, M.chooseInk, t('mark.ink'))}
     {bar === 'hl' && <ToolSet class="mk-hlm" label={t('mark.hl_how')}>{HL_HOW.map(([k, line, tip]) => <button type="button" aria-pressed={M.hlHow() === k ? 'true' : 'false'} title={t(tip)} data-hlm={k} onClick={() => M.setHlHow(k)}>{t(line)}</button>)}</ToolSet>}
     {bar === 'hl' && M.hlHow() !== 'box' && <ToolSet class="mk-w mk-hlw" label={t('mark.hl_width')}>{HL_W.map(([w, l]) => <button type="button" aria-pressed={M.hlWidth() === w ? 'true' : 'false'} title={l()} aria-label={l()} data-hlw={w} onClick={() => M.setHlWidth(w)}><i style={'--w:' + w / 3} /></button>)}</ToolSet>}
-    {bar === 'pen' && <ToolSet class="mk-w" label={t('mark.width')}>{WIDTHS.map(([w, l]) => <button type="button" aria-pressed={s.penW === w ? 'true' : 'false'} title={l()} aria-label={l()} data-w={w} onClick={() => M.chooseWidth(w)}><i style={'--w:' + w} /></button>)}</ToolSet>}
+    {bar === 'pen' && <ToolSet class="mk-w" label={t('mark.width')}>{WIDTHS.map(([w, l]) => <button type="button" aria-pressed={s.penW === w ? 'true' : 'false'} title={l()} aria-label={l()} data-w={w} onClick={() => M.chooseWidth(w)}><i style={'--w:' + w} /></button>)}</ToolSet>}</>;
+  return <>{beside && sets && <div class="mk-tset">{set}</div>}<div class="mk-tools" role="toolbar" aria-label={t('mark.tools')} aria-orientation="vertical" {...rv}>
+    {TOOLS.map(([k, icon, key]) => <IconButton icon={icon} label={t(TOOL_LINE[k])} kbd={key.toUpperCase()} aria-pressed={bar === k ? 'true' : 'false'} data-tool={k} onClick={() => M.chooseTool(k)} />)}
+    <IconButton icon="stamp" label={t('mark.t_stamp')} aria-pressed={bar === 'stamp' ? 'true' : 'false'} onClick={() => M.setStampTool(bar !== 'stamp')} data-tool="stamp" />
+    {!beside && sets && <><span class="sep" />{set}</>}
     <span class="sep" />
     <IconButton icon="undo" label={t('mark.undo')} kbd="mod+z" disabled={!s.undoStack.length} onClick={M.undo} data-undo />
     <IconButton icon="redo" label={t('mark.redo')} kbd="mod+y" disabled={!s.redoStack.length} onClick={M.redo} data-redo />
     <span class="sep" />
     <IconButton icon="crop" label={t('mark.t_snip')} kbd="S" onClick={snip} data-snip />
-  </div>;
+  </div></>;
+}
+// Delete beside a picked mark, for a finger, which has no Delete key (mark.css shows it on a touch screen only). Placed in parts of the
+// page, so it stays with the mark at any zoom; above the mark where the page ends.
+function DeletePicked() {
+  const s = state(), p = s.selected, pg = p && p.page, b = pg && pg.wrapEl && !p.fresh && !s.activeEditor && !pg.editing && bboxOf(p.mark, pg.W);
+  if (!b) return null;
+  const y = (b.y + b.h) / pg.H, low = y > 0.88;
+  return createPortal(<button type="button" class="btn mk-del" style={{ left: 'clamp(0px,' + b.x / (pg.W + pg.side) * 100 + '%,100% - 104px)', top: (low ? b.y / pg.H : y) * 100 + '%', transform: low ? 'translateY(calc(-100% - 12px))' : 'translateY(12px)' }}
+    onClick={M.deleteSelected} data-delpicked><Icon name="trash" />{t('mark.delete')}</button>, pg.wrapEl);
 }
 
 // A small picture of a mark for the menu, drawn as on the paper (src/stamps.js stampPicture).
@@ -138,7 +153,7 @@ function StampMenu() {
   </>;
 }
 const flyAt = el => { if (!el) return ''; const r = el.getBoundingClientRect(); const left = r.right + 4 + 330 > innerWidth ? r.left - 334 : r.right + 4; return 'left:' + Math.max(8, left) + 'px;top:' + Math.max(8, r.top) + 'px'; };
-function Marking() { return <><Tools /><StampMenu /></>; }
+function Marking() { return <><Tools /><StampMenu /><DeletePicked /></>; }
 export { Marking as Tools };
 // Starts marking on the open paper: the hooks, the keys, and the pages already on screen. Returns what stops it again.
 let say = () => {};

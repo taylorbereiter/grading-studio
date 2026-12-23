@@ -81,8 +81,14 @@ export function PaperMore({ st, cur, onSolo, onSetup }) {
     {box && box.k === 'stranger' && <Stranger st={st} onClose={() => setBox(null)} />}
     {box && box.k === 'mkey' && <MarkKeySheet onClose={() => setBox(null)} />}
     {box && box.k === 'rd' && R && <R.ReadingsDialog st={st} cur={cur} onClose={() => setBox(null)} />}
-    {box && box.k === 'keys' && <Sheet open title={t('keys.title')} onClose={() => setBox(null)}><div data-pmkeys><ShortcutList /></div></Sheet>}
   </>;
+}
+// Every key, over the paper: from ? (shell.jsx asks first, so she isn't taken off to Help) and from All keys in the menu. The marking
+// screen draws it on its own, so it opens with the score panel folded away too.
+export function Keys() {
+  const [on, set] = useState(false);
+  useEffect(() => { const f = e => { e.preventDefault(); set(true); }; addEventListener('gsnkeys', f); return () => removeEventListener('gsnkeys', f); }, []);
+  return on ? <Sheet open title={t('keys.title')} onClose={() => set(false)}><div data-pmkeys><ShortcutList /></div></Sheet> : null;
 }
 function moreItems(st, cur, { onSolo, onSetup, open, R }) {
   const name = shownName(st, cur), g = gradeOf(st), fm = state().batch.assignment && state().batch.assignment.type === 'fm', rub = state().setup.mode === 'rubric';
@@ -105,7 +111,7 @@ function moreItems(st, cur, { onSolo, onSetup, open, R }) {
     { sep: true },
     ...(onSetup && !fm ? [{ id: 'edit', label: rub ? t('top.pm_edit') : t('mark.su_menu'), icon: 'edit', onSelect: onSetup }] : []),
     { id: 'mkey', label: t('setup.sg_mk_h'), icon: 'stamp', onSelect: () => open({ k: 'mkey' }) },
-    { id: 'keys', label: t('top.pm_keys'), icon: 'keyboard', kbd: '?', onSelect: () => open({ k: 'keys' }) },
+    { id: 'keys', label: t('top.pm_keys'), icon: 'keyboard', kbd: '?', onSelect: () => dispatchEvent(new Event('gsnkeys', { cancelable: true })) },
   ];
 }
 

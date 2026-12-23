@@ -34,6 +34,12 @@
  "mark.zoom": "{n}%",
  "mark.score": "점수",
  "mark.no_score": "아직 점수 없음",
+ "mark.so_far": {
+  "one": "지금까지 · {n}줄 남음",
+  "other": "지금까지 · {n}줄 남음"
+ },
+ "mark.rows_of": "{of}줄 중 {n}줄",
+ "mark.not_counted": "{s}. 여기 점수는 남아 있지만 계산에는 들어가지 않아요.",
  "mark.out_of": "/ {n}",
  "mark.which_rubric": "어떤 루브릭을 쓸까요?",
  "mark.which_rubric_text": "과제 카드와 이 내려받은 파일에 저장된 루브릭이 달라서 점수가 다르게 나올 수 있어요.",

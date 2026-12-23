@@ -7,7 +7,7 @@
 //     'auto', 'move' or 'draw').
 // While the pencil is down, and for a moment after it lifts, a touch on the page is the side of her hand and does nothing. Nothing
 // here runs for a mouse or a trackpad. installTouch(area, { zoom, setZoom, commit }) is called by the marking screen's paper; it returns
-// the function that takes it all away again.
+// the function that takes it all away again. Two quick taps on the paper with Select in hand call double(canvas, where).
 import { prefs } from '../../students/prefs.js';
 import { input, keepTyping } from './focus.js';
 import { gripDragged, watchEditors } from './editor-view.js';
@@ -89,7 +89,7 @@ export function touchMenu(e) {
   return e.pointerType ? e.pointerType === 'touch' || e.pointerType === 'pen' : e.sourceCapabilities?.firesTouchEvents ?? input.touch;
 }
 
-export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) {
+export function installTouch(P, { zoom, setZoom, commit, selecting, stamping, double }) {
   const stopWatching = watchEditors(P);
   const tch = { f: new Map(), mode: '', z0: 1, d0: 0, glide: 0, v: [0, 0], last: 0, far: 0 };
   const fingerMoves = () => { const m = touchMode(); return m === 'move' || (m === 'auto' && penSeen); };
@@ -122,7 +122,7 @@ export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) 
     if (e.target.tagName !== 'CANVAS') return;   // anywhere else the browser scrolls and taps as usual
     // The side of her hand: while the pencil is down and just after, or a touch far wider than a fingertip.
     if (penDown > 0 || performance.now() - penUpAt < 500 || Math.max(e.width || 0, e.height || 0) > 60) { e.stopPropagation(); e.preventDefault(); return; }
-    tch.f.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    tch.f.set(e.pointerId, { x: e.clientX, y: e.clientY, at: { x: e.clientX, y: e.clientY, t: e.timeStamp } });
     if (tch.f.size === 2) {
       // A second finger: whatever the first one began to draw is taken back, and the two move and zoom the page.
       dropAll(); tch.mode = 'two'; tch.z0 = zoom(); tch.d0 = dist(); tch.v = [0, 0];
@@ -170,7 +170,12 @@ export function installTouch(P, { zoom, setZoom, commit, selecting, stamping }) 
           action.contains(document.elementFromPoint(e.clientX, e.clientY))) tch.tap = action;
     }
     if (e.pointerType === 'pen') { penDown = Math.max(0, penDown - 1); penUpAt = performance.now(); return; }
+    const f = tch.f.get(e.pointerId), was = tch.once; tch.once = null;
     if (!tch.f.delete(e.pointerId)) return;
+    const near = (q, ms, d) => q && e.timeStamp - q.t < ms && Math.hypot(e.clientX - q.x, e.clientY - q.y) < d;
+    if (e.type === 'pointerup' && !tch.f.size && (!tch.mode || (tch.mode === 'one' && tch.far < 8)) && near(f.at, 300, 10) && selecting()) {
+      if (near(was, 450, 30)) double(e.target, { x: e.clientX, y: e.clientY }); else tch.once = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    }
     if (tch.mode === 'one' && e.type === 'pointerup' && e.timeStamp - tch.last < 80) glide();
     if (tch.mode) e.stopPropagation();
     if (!tch.f.size) tch.mode = '';
