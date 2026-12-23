@@ -744,6 +744,44 @@ function wCommentDrop(w, id) {
   wCommentsKeep(w);
 }
 // src/wordnotes.js
+function wCommentState(w, id) {
+  const c = wCommentEls(w).find(x => wId(x) === id); if (!c) return null;
+  const ps = [...w.doc.getElementsByTagNameNS(W_NS, 'p')];
+  const spot = k => {
+    const e = [...w.doc.getElementsByTagNameNS(W_NS, k)].find(x => wId(x) === id); if (!e) return null;
+    const p = wParaOf(e); if (!p) return null;
+    let n = 0; for (const r of wRunsIn(p)) if (r.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING && !r.contains(e)) n += wRunText(r).length;
+    return [ps.indexOf(p), n];
+  };
+  const ref = spot('commentReference'), xs = new XMLSerializer();
+  const run = [...w.doc.getElementsByTagNameNS(W_NS, 'commentReference')].find(x => wId(x) === id);
+  return { xml: xs.serializeToString(c), a: spot('commentRangeStart') || ref, b: spot('commentRangeEnd') || ref,
+    run: run && run.parentNode.localName === 'r' && [...run.parentNode.children].every(x => x === run || x.localName === 'rPr') ? xs.serializeToString(run.parentNode) : null };
+}
+// src/wordnotes.js
+const wParaOf = e => { while (e && e.localName !== 'p') e = e.parentNode; return e && e.nodeType === 1 ? e : null; };
+// src/wordnotes.js
+const wRunsIn = p => [...p.getElementsByTagNameNS(W_NS, 'r')].filter(r => wParaOf(r) === p);
+// src/wordnotes.js
+function wCommentPut(w, id, was) {
+  const c = wCommentEls(w).find(x => wId(x) === id);
+  if (!was) { if (c) wCommentDrop(w, id); return; }
+  if (!wCommentsMade(w)) return;
+  const node = (doc, xml) => doc.importNode(new DOMParser().parseFromString(xml, 'application/xml').documentElement, true);
+  const el = node(w.cdoc, was.xml);
+  if (c) { c.parentNode.replaceChild(el, c); wCommentsKeep(w); return; }
+  w.cdoc.documentElement.appendChild(el); wCommentsKeep(w);
+  if (!was.a || !was.b) return;   // it had no place in the text to begin with
+  const ps = [...w.doc.getElementsByTagNameNS(W_NS, 'p')], pa = ps[was.a[0]], pb = ps[was.b[0]]; if (!pa || !pb) return;
+  // the run that starts, or ends, nearest to that much text
+  const near = (p, off, end) => { let n = 0, best = null, d = Infinity; for (const r of wRunsIn(p)) { const l = wRunText(r).length; if (!l) continue; const at = end ? n + l : n; if (Math.abs(at - off) < d) { d = Math.abs(at - off); best = r; } n += l; } return best; };
+  const words = pa !== pb || was.a[1] < was.b[1], s = words ? near(pa, was.a[1], false) : null, e = near(pb, was.b[1], true);
+  const start = wMarker(w, 'commentRangeStart', id), end = wMarker(w, 'commentRangeEnd', id);
+  if (e) e.parentNode.insertBefore(end, e.nextSibling); else pb.appendChild(end);
+  if (s && (!e || !(s.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_PRECEDING))) s.parentNode.insertBefore(start, s); else end.parentNode.insertBefore(start, end);
+  end.parentNode.insertBefore(was.run ? node(w.doc, was.run) : wRefRun(w, id), end.nextSibling);
+}
+// src/wordnotes.js
 function wNotesPaint(w, page, aside) {
   const { runs, order, para } = wCommentMap(w), num = id => order.indexOf(id) + 1, last = new Map();
   for (const b of page.querySelectorAll('.wcref')) b.remove();
@@ -780,4 +818,4 @@ function wordCanPdf(f) { return !!f && f.kind === 'docx' && !f.virtual && !f.rub
 const ibTaskLevels = st => setup.ib.map((k, i) => [k, noScore(st) ? null : st.grade.rubric[i]]).filter(x => x[0]);
 // src/ib.js
 function ibStampText(st) { return ibTaskLevels(st).filter(x => x[1] != null).map(([k, v]) => k + ' ' + fmtNum(v)).join('   '); }
-export { openWord, wordBytes, renderWord, wApplyPara, wToggle, wShadeCell, CELL_COLORS, wordScore, wordCanPdf, wCommentAdd, wCommentDrop, wCommentSet, wCommentEls, wCommentText, wCommentMap, wPickWords, wId, wComments, wCommentsKeep, wSplitSpan, wNotesPaint, rubricModel, rubricScore, isShaded, RUB_HL, fillTotalBlank, wordLineHers, rubricToGrade, wordScoreGone, scaleDiffers, wordTabOn, tryOfFile, liftStatus, ownGrade, hasOwnScore, wordFound, wordTableRead, readKey, rubricKey };
+export { openWord, wordBytes, renderWord, wApplyPara, wToggle, wShadeCell, CELL_COLORS, wordScore, wordCanPdf, wCommentAdd, wCommentDrop, wCommentSet, wCommentEls, wCommentText, wCommentMap, wPickWords, wId, wComments, wCommentsKeep, wSplitSpan, wNotesPaint, wCommentState, wCommentPut, rubricModel, rubricScore, isShaded, RUB_HL, fillTotalBlank, wordLineHers, rubricToGrade, wordScoreGone, scaleDiffers, wordTabOn, tryOfFile, liftStatus, ownGrade, hasOwnScore, wordFound, wordTableRead, readKey, rubricKey };

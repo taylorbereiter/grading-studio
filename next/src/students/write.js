@@ -280,6 +280,16 @@ async function putPapers(id, rec) {
 // { data, orig, t } under "download id|file path", so the edit comes back next time. Taking it back off is noted with the work's
 // own save (the caller marks it gone with noteGone, as the current app does), so a copy elsewhere doesn't bring it back.
 export async function keepEdit(id, path, rec) { check(id); await edits.put({ data: rec.data, orig: rec.orig || null, t: rec.t }, id + '|' + path); saved({ kind: 'edit', id, side: 'students' }); }
+// The same, ready beforehand for a page that may close: keep(…) is under way before it returns. null when it can't be had.
+export async function readyEdit() {
+  const r = await edits.ready(); if (!r) return null;
+  return { close: r.close, async keep(id, path, rec) {
+    check(id);
+    const end = r.put({ data: rec.data, orig: rec.orig || null, t: rec.t }, id + '|' + path);
+    if (!end) return keepEdit(id, path, rec);
+    await end; saved({ kind: 'edit', id, side: 'students' });
+  } };
+}
 export async function dropEdit(id, path) { check(id); await edits.del(id + '|' + path); saved({ kind: 'edit', id, side: 'students' }); }
 
 /* a file she added to a student (src/app/kept.js addFiles), kept in this browser under "download id|student|file path" */

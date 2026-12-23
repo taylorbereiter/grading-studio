@@ -164,6 +164,43 @@ function wCommentDrop(w, id) {
   }
   wCommentsKeep(w);
 }
+// One comment as it is now: its own XML, and where its words start and end (the paragraph, and how much text comes before in it).
+// Undo keeps this and not the whole file, so taking a comment back never takes back words typed or boxes shaded since.
+function wCommentState(w, id) {
+  const c = wCommentEls(w).find(x => wId(x) === id); if (!c) return null;
+  const ps = [...w.doc.getElementsByTagNameNS(W_NS, 'p')];
+  const spot = k => {
+    const e = [...w.doc.getElementsByTagNameNS(W_NS, k)].find(x => wId(x) === id); if (!e) return null;
+    const p = wParaOf(e); if (!p) return null;
+    let n = 0; for (const r of wRunsIn(p)) if (r.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING && !r.contains(e)) n += wRunText(r).length;
+    return [ps.indexOf(p), n];
+  };
+  const ref = spot('commentReference'), xs = new XMLSerializer();
+  const run = [...w.doc.getElementsByTagNameNS(W_NS, 'commentReference')].find(x => wId(x) === id);
+  return { xml: xs.serializeToString(c), a: spot('commentRangeStart') || ref, b: spot('commentRangeEnd') || ref,
+    run: run && run.parentNode.localName === 'r' && [...run.parentNode.children].every(x => x === run || x.localName === 'rPr') ? xs.serializeToString(run.parentNode) : null };
+}
+const wParaOf = e => { while (e && e.localName !== 'p') e = e.parentNode; return e && e.nodeType === 1 ? e : null; };
+const wRunsIn = p => [...p.getElementsByTagNameNS(W_NS, 'r')].filter(r => wParaOf(r) === p);
+// Puts a comment back as it was (null: it wasn't there). Its words are found again by their place in the paragraph.
+function wCommentPut(w, id, was) {
+  const c = wCommentEls(w).find(x => wId(x) === id);
+  if (!was) { if (c) wCommentDrop(w, id); return; }
+  if (!wCommentsMade(w)) return;
+  const node = (doc, xml) => doc.importNode(new DOMParser().parseFromString(xml, 'application/xml').documentElement, true);
+  const el = node(w.cdoc, was.xml);
+  if (c) { c.parentNode.replaceChild(el, c); wCommentsKeep(w); return; }
+  w.cdoc.documentElement.appendChild(el); wCommentsKeep(w);
+  if (!was.a || !was.b) return;   // it had no place in the text to begin with
+  const ps = [...w.doc.getElementsByTagNameNS(W_NS, 'p')], pa = ps[was.a[0]], pb = ps[was.b[0]]; if (!pa || !pb) return;
+  // the run that starts, or ends, nearest to that much text
+  const near = (p, off, end) => { let n = 0, best = null, d = Infinity; for (const r of wRunsIn(p)) { const l = wRunText(r).length; if (!l) continue; const at = end ? n + l : n; if (Math.abs(at - off) < d) { d = Math.abs(at - off); best = r; } n += l; } return best; };
+  const words = pa !== pb || was.a[1] < was.b[1], s = words ? near(pa, was.a[1], false) : null, e = near(pb, was.b[1], true);
+  const start = wMarker(w, 'commentRangeStart', id), end = wMarker(w, 'commentRangeEnd', id);
+  if (e) e.parentNode.insertBefore(end, e.nextSibling); else pb.appendChild(end);
+  if (s && (!e || !(s.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_PRECEDING))) s.parentNode.insertBefore(start, s); else end.parentNode.insertBefore(start, end);
+  end.parentNode.insertBefore(was.run ? node(w.doc, was.run) : wRefRun(w, id), end.nextSibling);
+}
 // The comments on screen: the words lit, a number after them, and a card in the margin beside them.
 function wNotesPaint(w, page, aside) {
   const { runs, order, para } = wCommentMap(w), num = id => order.indexOf(id) + 1, last = new Map();
@@ -197,7 +234,6 @@ function wNotesPaint(w, page, aside) {
 }
 // The comment box, below the words. done(text) on Done (empty text deletes), done(null) on Esc.
 function wNotePop(host, near, text, isNew, done) {
-  for (const p of host.querySelectorAll('.pop')) p.remove();
   const pop = document.createElement('div'); pop.className = 'pop wpop';
   pop.innerHTML = '<div class="lbl">' + (isNew ? 'New comment' : 'Comment') + '</div><textarea placeholder="Type a comment… Enter to finish, Shift Enter for a new line"></textarea>' +
     '<div class="lbl" data-bank>My saved comments</div><div class="chips"></div>' +
@@ -214,8 +250,11 @@ function wNotePop(host, near, text, isNew, done) {
   pop.style.left = clamp(N.left - H.left, 0, Math.max(0, H.width - pop.offsetWidth)) + 'px';
   pop.style.top = (N.bottom - H.top + 8) + 'px';
   ta.focus({ preventScroll: true });
+  // The box is the editor in hand, as a comment on a PDF page is, so whatever closes that one (another student, a tool, leaving) keeps this one's words too.
   let over = false;
-  const close = v => { if (over) return; over = true; pop.remove(); done(v); };
+  const me = { commit: () => close(ta.value.trim()), word: true };
+  const close = v => { if (over) return; over = true; if (activeEditor === me) activeEditor = null; pop.remove(); done(v); };
+  activeEditor = me;
   pop.addEventListener('mousedown', e => e.stopPropagation());
   pop.addEventListener('mouseup', e => e.stopPropagation());
   pop.addEventListener('keydown', e => {
@@ -236,23 +275,42 @@ function wNotePop(host, near, text, isNew, done) {
   });
   return pop;
 }
+// A comment added, changed or deleted is one undo step: that one comment as it was and as it became. from: how it stands before the
+// step; when it is gone (the file went back to the original since), nothing happens.
+function wNoteStep(st, f, id, was, now) { pushUndo(actStep(() => wNoteGo(st, f, id, now, was), () => wNoteGo(st, f, id, was, now), 'comment')); }
+function wNoteGo(st, f, id, from, to) {
+  const i = batch.students.indexOf(st); if (i < 0 || !st.files.includes(f)) return;
+  const card = i === cur && [...document.querySelectorAll('#paper .docx')].find(e => e.wordF === f && e.wordNotePut);
+  if (card) return card.wordNotePut(id, from, to);
+  const w = openWord(f.data); if (from && !wCommentState(w, id)) return;
+  wCommentPut(w, id, to);
+  if (!f.orig) f.orig = f.data;
+  f.data = wordBytes(w); f.edited = Date.now(); f.size2 = f.data.length; wordScore(f); keepEdit(st, f);
+  if (i !== cur) openStudent(i);
+}
 // Hooks one Word card up: the Comment tool or the Comment button on selected words, a right-click, and clicking a comment to change it.
 // flush puts any typing in progress into the document first; save writes the file.
-function wireWordNotes(w, el, page, aside, editing, flush, save) {
+function wireWordNotes(w, el, page, aside, editing, flush, save, st) {
   if (wComments(w) === false) { const b = el.querySelector('[data-wnote]'); if (b) b.remove(); return; }
   const host = el.querySelector('.wdoc');
   const paint = () => wNotesPaint(w, page, aside);
   paint();
+  const f = el.wordF;
   const open = id => {
+    commitEditors();   // a box still open is kept first
     const c = wCommentEls(w).find(x => wId(x) === id); if (!c) return;
+    const was = wCommentState(w, id);
     const near = page.querySelector('.wcref[data-cm="' + CSS.escape(id) + '"]') || aside.querySelector('[data-cm="' + CSS.escape(id) + '"]');
     wNotePop(host, near, wCommentText(c), false, async v => {
       if (v == null || v === wCommentText(c)) return;
       if (v) { wCommentSet(w, c, v); wCommentsKeep(w); } else wCommentDrop(w, id);
+      wNoteStep(st, f, id, was, wCommentState(w, id));
       paint(); await save();
     });
   };
+  el.wordNotePut = (id, from, to) => { if (from && !wCommentState(w, id)) return; flush(); wCommentPut(w, id, to); paint(); save(); };   // undo and redo with this card on screen
   const add = at => {
+    commitEditors();   // the words for the next comment are already picked, and keeping the last one leaves them where they are
     flush();
     let lit = [];
     if (!at.para) {   // split first (the end, then the start), so the comment covers exactly the words
@@ -269,7 +327,9 @@ function wireWordNotes(w, el, page, aside, editing, flush, save) {
     wNotePop(host, near, '', true, async v => {
       for (const s of lit) s.classList.remove('wpend');
       if (!v) return;
-      if (!wCommentAdd(w, at, v)) return toast('This Word file’s comments couldn’t be read, so a new one can’t be added here. Download it to comment in Word.');
+      const id = wCommentAdd(w, at, v);
+      if (!id) return toast('This Word file’s comments couldn’t be read, so a new one can’t be added here. Download it to comment in Word.');
+      wNoteStep(st, f, id, null, wCommentState(w, id));
       paint(); await save();
     });
   };

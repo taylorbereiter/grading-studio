@@ -103,7 +103,7 @@
  "look.not_kept": "The theme is shown here but not kept, because another window is working with your saved work.",
  "keys.fold": "Hide or show the sidebar",
  "keys.title": "Keyboard shortcuts",
- "keys.about": "Every shortcut the app has, from the same list the app uses.",
+ "keys.about": "The keys that work on every screen. While marking, press ? to see the marking keys too.",
  "sample.title": "Sample",
  "sample.text": "Everything here is made up. Your own work is kept apart.",
  "sample.leave": "Leave the sample",

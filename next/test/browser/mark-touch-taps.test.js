@@ -99,7 +99,8 @@ for (const size of [sizes[0], sizes[2]]) test('touch ' + size[0] + ' | one tap a
           if (action === 'mic') await p.waitForFunction(() => window.say);
           if (action === 'chip') assert.equal(await p.$eval(card + ' textarea', e => e.value), 'Explain why');
           if (action === 'save') await p.waitForFunction(txt => __mark.state().bank.includes(txt), {}, label);
-          await p.$eval(card + ' textarea', e => e.focus({ preventScroll: true }));
+          // Escape keeps a new comment that has words, so empty it: the next highlight needs the same place free.
+          await p.$eval(card + ' textarea', e => { e.value = ''; e.focus({ preventScroll: true }); });
           await p.keyboard.press('Escape');
           await p.waitForSelector(card, { hidden: true });
         }

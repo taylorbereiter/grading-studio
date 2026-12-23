@@ -127,3 +127,42 @@ test('Comments already in a Word file show in the margin, and a new one gets its
   assert.deepEqual(page.errors, []);
   await close();
 });
+
+test('A comment on a Word paper is kept when its box is left without Done, and is one step for Undo', async () => {
+  const { page, close } = await openApp(browser);
+  await openZip(page, zip, 'River essay.zip');
+  const index = key => page.evaluate(key => window.__gs.state().batch.students.findIndex(s => s.key === key), key);
+  const i = await index('Dov Madeup'), said = async () => ((await parts(page, 'Dov Madeup', 'Dov Madeup/Reflection.docx')).cm || '').match(/preserve">[^<]*/g)?.map(s => s.slice(10)) || [];
+  const start = async (word, text) => { await page.mouse.click(...await wordsAt(page, 'Reflection.docx', word)); await page.waitForSelector('.wpop textarea'); await page.type('.wpop textarea', text); };
+  const here = () => page.waitForFunction(() => document.querySelectorAll('#paper .docx [data-ri]').length >= 2);
+  await goToStudent(page, i); await here();
+  await page.keyboard.press('c');
+  await start('river', 'Then other words');
+  await page.mouse.click(...await wordsAt(page, 'Reflection.docx', 'The')); await settle(page);   // the next comment starts, and this one is kept
+  assert.deepEqual(await said(), ['Then other words']);
+  assert.equal(await page.$eval('.wpend', e => e.textContent), 'The');
+  await page.keyboard.press('Escape'); assert.equal(await page.$('.wpend'), null, 'left empty, the words are not left tinted');
+  await start('forward', 'Then another student');
+  await goToStudent(page, await index('Eve Pretend')); await settle(page);
+  assert.deepEqual(await said(), ['Then other words', 'Then another student']);
+  // Undo from there brings the Word paper up and takes back that comment only; Redo puts it back
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  const key = async k => { await page.keyboard.down('Control'); await page.keyboard.press(k); await page.keyboard.up('Control'); await settle(page); };
+  await key('z'); assert.equal(await page.evaluate(() => window.__gs.state().cur), i); assert.deepEqual(await said(), ['Then other words']);
+  await here(); await key('z'); assert.deepEqual(await said(), []);
+  await key('y'); await key('y'); assert.deepEqual(await said(), ['Then other words', 'Then another student']);
+  assert.deepEqual(await page.$$eval('#paper .docx .wnote span', ns => ns.map(n => n.firstChild.textContent)), ['Then other words', 'Then another student']);
+  // Close with a box still open
+  await start('moving', 'Then Close'); await page.click('#closeBtn'); await page.waitForSelector('#vHome [data-kopen]');
+  const again = async () => {
+    await page.click('#vHome [data-kopen]'); await page.waitForFunction(() => { const a = document.querySelector('#app'); return a && !a.hidden && window.__gs.state().batch; });
+    await goToStudent(page, i); await here();
+  };
+  await again(); assert.deepEqual((await said()).sort(), ['Then Close', 'Then another student', 'Then other words']);
+  // a reload with a box still open
+  await page.keyboard.press('c'); await start('always', 'Then a reload'); await page.reload();
+  await page.waitForSelector('#vHome [data-kopen], #app:not([hidden]) #paper .docx'); if (await page.$('#vHome [data-kopen]') && await page.$eval('#app', a => a.hidden)) await again(); else { await goToStudent(page, i); await here(); }
+  assert.ok((await said()).includes('Then a reload'));
+  assert.deepEqual(page.errors, []);
+  await close();
+});

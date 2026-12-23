@@ -80,7 +80,13 @@ export async function start(key, len, one) {
   const c = E.fcConf();
   ui.open = false; E.fcS.len = 0;
   safe(() => E.fcStart(len || (/^les:/.test(key || '') ? c.llen : c.len), key || '', one || false));
+  tuck(key);
   draw();
+}
+// While papers are being marked the session shows as its chip, clear of the tools (mark.css); a press opens the panel.
+export function tuck(key) {
+  const r = E.fcRun();
+  if (r && r.k !== 'l' && !r.fold && (/^mark:/.test(key || '') || router.current().chunk === 'mark')) { r.fold = true; E.fcRunSet(r); }
 }
 export function open() { ui.open = true; draw(); setTimeout(() => { const b = root.querySelector('[data-fc-start]'); if (b) b.focus(); }, 30); }
 export function close() { ui.open = false; safe(() => E.fcClose()); draw(); }

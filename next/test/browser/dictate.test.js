@@ -130,13 +130,13 @@ const overall = '.mk-cbox .mic';
 const comment = p => p.$eval('.mk-cmt', e => e.value);
 const steps = p => p.evaluate(() => window.__mark.state().undoStack.length);
 
-test('two final phrases, one overall comment undo and no change to typing undo', async t => {
+test('two final phrases are one overall comment undo, and the typing before them is another', async t => {
   const p = await paper(t), n = await steps(p);
   await p.type('.mk-cmt', 'Good start.');
-  assert.equal(await steps(p), n);
+  assert.equal(await steps(p), n + 1, 'one step for one visit to the box');
   await openMic(p, overall);
   await p.evaluate(() => { rec.say('i see progress comma'); rec.say(' keep going'); rec.onend(); });
-  assert.equal(await steps(p), n + 1, 'one app-level undo snapshot for both phrases');
+  assert.equal(await steps(p), n + 2, 'one app-level undo snapshot for both phrases');
   await p.waitForSelector('.mk-cbox [aria-pressed="false"][aria-label="Dictate"]');
   assert.equal(await p.$('.dictation-preview'), null);
   assert.equal(await comment(p), 'Good start. I see progress, keep going.');

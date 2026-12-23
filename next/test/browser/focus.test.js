@@ -60,7 +60,9 @@ test('a focus session from To do: it opens the papers it suggests, counts a pape
   // it suggests the papers waiting, and Start opens them
   await p.click('[data-fc-aside] [data-fc-start]');
   await p.waitForFunction(id => location.hash === '#/mark/' + encodeURIComponent(id), { timeout: 20000 }, id);
-  await p.waitForSelector('[data-fc-panel="run"]', { timeout: 20000 });
+  // over the marking screen it starts folded, off the tools; a press opens it
+  await p.waitForSelector('[data-fc-panel="pill"]', { timeout: 20000 });
+  await p.click('[data-fc-unfold]'); await p.waitForSelector('[data-fc-panel="run"]', { timeout: 20000 });
   const r0 = await ls(p, 'gsp.focusRun');
   assert.equal(r0.st, 'run'); assert.equal(r0.w, 'mark:' + id); assert.equal(r0.len, 10 * 60, 'her session length, 10 minutes by default');
   // away from the tab for a few minutes while the clock runs: on the way back the panel says how long, and Keep going carries on
@@ -209,7 +211,7 @@ test('Home: the folder question with Not now for a week; the look back at the we
   assert.equal(await p.$eval('[data-wk-g]', e => +e.dataset.wkG), 3600, 'an hour of grading since Monday');
   assert.equal(await p.$eval('[data-wk-p]', e => +e.dataset.wkP), 4, 'four papers marked');
   const pick = await p.$eval('[data-home="needs"] [data-kind="pick"]', e => e.textContent);
-  assert.ok(pick.includes('Pick up where you left off') && pick.includes('Sonnets: the turn'), pick);
+  assert.ok(pick.includes('Carry on planning') && pick.includes('Sonnets: the turn'), pick);
   // no folder yet: Home asks first, and Not now puts it away for a week in this browser (src/safe.js)
   await p.waitForSelector('[data-home="folder"] [data-fask-later]');
   await p.click('[data-fask-later]');
@@ -264,7 +266,9 @@ test('C-005 C-006 C-007 C-008 C-009 C-011 C-012 C-068 B-042: Focus in the sideba
   await p.waitForFunction((P, n) => document.querySelector(P + '.fcsg b').textContent === n + ' papers', {}, P, n1);
   await p.click(P + '[data-fc-start]');
   await p.waitForFunction(id => location.hash === '#/mark/' + encodeURIComponent(id), { timeout: 20000 }, id);
-  await p.waitForSelector('[data-fc-panel="run"]', { timeout: 20000 });
+  // over the marking screen it starts folded, off the tools; a press opens it
+  await p.waitForSelector('[data-fc-panel="pill"]', { timeout: 20000 });
+  await p.click('[data-fc-unfold]'); await p.waitForSelector('[data-fc-panel="run"]', { timeout: 20000 });
   const r = await ls(p, 'gsp.focusRun');
   assert.equal(r.len, 5 * 60); assert.deepEqual(r.sg, { k: 'papers', n: n1 });
   // C-068: the time left in the sidebar (on any screen with one, so not the marking screen); a press folds the panel, another unfolds it

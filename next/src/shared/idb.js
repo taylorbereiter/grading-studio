@@ -93,6 +93,24 @@ export async function del(dbName, store, key) {
   mayWrite(dbName + '/' + store);
   await withStore(dbName, store, 'readwrite', o => o.delete(key));
 }
+// The one exception to "never hold a connection": a page that is closing or reloading has no time left to open one, so an editor
+// that is open right now may ask for it beforehand. Each put is one whole transaction, sent off before the call returns, so it lands
+// though the page goes. It gives way at once to the current app's deletes and upgrades (null, or a put that says false, from then on:
+// the caller writes the usual way), and the editor closes it when it is done.
+export async function readyPut(dbName, store) {
+  const db = await openExisting(dbName); if (!db) return null;
+  let live = db.objectStoreNames.contains(store);
+  const close = () => { live = false; db.close(); };
+  if (!live) { close(); return null; }
+  db.onversionchange = close; db.onclose = () => { live = false; };
+  return { close, put(value, key) {
+    if (!live) return false;
+    mayWrite(dbName + '/' + store);
+    const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).put(value, key);
+    const end = done(tx); if (tx.commit) tx.commit();
+    return end;
+  } };
+}
 // One write over several stores of one database, as one transaction (src/examples.js exPut writes a record and its pictures
 // together): fn gets { store name: object store }.
 export async function writeMany(dbName, stores, fn) {

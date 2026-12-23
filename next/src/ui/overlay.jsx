@@ -74,7 +74,8 @@ export function Dialog({ open, title, onClose, children, actions }) {
   </dialog>;
 }
 
-// Toasts: a short line at the bottom, with Undo when the thing can be taken back. toast(text, { undo, action, ms }).
+// Toasts: a short line at the bottom, with Undo when the thing can be taken back. toast(text, { undo, action, ms, tag }).
+// tag: one line for each tag, said again in the same box, so pressing undo six times doesn't pile up six boxes.
 let push = null, seq = 0;
 const waiting = [];
 export function toast(text, o = {}) {
@@ -90,7 +91,7 @@ export function ToastHost() {
   if (!box.current) { box.current = document.createElement('div'); box.current.style.display = 'contents'; }
   useEffect(() => {
     push = x => {
-      setList(l => [...l.slice(-2), x]);
+      setList(l => [...l.filter(y => !x.tag || y.tag !== x.tag).slice(-2), x]);
       setTimeout(() => setList(l => l.filter(y => y.id !== x.id)), x.ms || (x.undo ? 8000 : 4000));
     };
     waiting.splice(0).forEach(push);
@@ -105,7 +106,7 @@ export function ToastHost() {
   }, []);
   const drop = id => setList(l => l.filter(y => y.id !== id));
   return createPortal(<div class="toasts" role="region" aria-label={t('toast.region')}>
-    {list.map(x => <div class={'toast' + (x.undo || x.action ? '' : ' plain')} key={x.id} role="status" aria-live="polite">
+    {list.map(x => <div class={'toast' + (x.undo || x.action ? '' : ' plain')} key={x.tag || x.id} role="status" aria-live="polite">
       <span>{x.text}</span>
       {x.undo && <button type="button" onClick={() => { drop(x.id); x.undo(); }}>{t('common.undo')}</button>}
       {x.action && <button type="button" onClick={() => { drop(x.id); x.action.run(); }}>{x.action.label}</button>}

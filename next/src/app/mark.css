@@ -3,11 +3,13 @@
 .shell.marking .side,.shell.marking .tabbar,.shell.marking .unfold{display:none}
 .markscreen{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--bg)}
 .mk-top{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--s);flex:none}
-.mk-title{display:flex;align-items:center;gap:8px;font-size:var(--t4);font-weight:600;margin:0;min-width:0;white-space:nowrap;outline:0}
+.mk-title{flex-shrink:20;display:flex;align-items:center;gap:8px;font-size:var(--t4);font-weight:600;margin:0;min-width:0;white-space:nowrap;outline:0}
 .mk-title:focus,.mk-title:focus-visible{outline:0;box-shadow:none}
 .mk-title .dot{background:var(--acc)}
 .mk-title .asg{font-weight:400;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
-.mk-title b{font-weight:500}
+.mk-title b,.mk-title a{font-weight:500;color:inherit;text-decoration:none;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mk-title .dot{flex:none}
+.mk-title a:hover{text-decoration:underline}
 /* Mark, Grades, Insights, Return: a segmented switch */
 .mk-top .tabs{display:inline-flex;gap:2px;padding:3px;border-radius:var(--r2);background:var(--s2);box-shadow:inset 0 0 0 1px var(--line);border:0}
 .mk-top .tabs .tab{height:30px;padding:0 14px;border-radius:calc(var(--r2) - 2px);border:0;margin:0;color:var(--mute);font-weight:500}
@@ -57,6 +59,9 @@
 .mk-side .total{display:flex;align-items:baseline;gap:6px;border-top:1px solid var(--line);padding-top:16px}
 .mk-side .total.none b{color:var(--mute);font-weight:400}
 .mk-side .total .mute{font-size:var(--t4)}
+.mk-side .total .sofar{font-size:var(--t3)}
+.mk-side .total[data-kept]{min-height:69px;align-items:center;box-sizing:border-box}
+.mk-side .total[data-kept] p{margin:0;font-size:var(--t2)}
 .mk-side .total b{font-size:40px;font-weight:600;letter-spacing:-.02em}
 .mk-side .total .pct{font-size:var(--t5);color:var(--ink2)}
 .mk-side .total [data-stampscore]{align-self:center}
@@ -66,7 +71,7 @@
 .mk-side .foot .btn{flex:1;height:44px;font-size:var(--t3)}
 .mk-side .foot .btn.icon{flex:none;width:52px}
 .mk-side .foot .btn kbd{background:rgba(255,255,255,.18);color:inherit;border:0}
-@media (max-width:1100px){.mk-body{grid-template-columns:184px minmax(0,1fr) 288px}}
+@media (max-width:1100px){.mk-body{grid-template-columns:184px minmax(0,1fr) 288px}.mk-side .foot{padding:12px;gap:8px}.mk-side .foot .btn.icon{width:44px}.mk-side .foot kbd{display:none}}
 @media (max-width:760px){
   .mk-top{flex-wrap:wrap;gap:8px;padding:8px 12px}.mk-prog .prog{display:none}
   .mk-body{display:flex;flex-direction:column}
@@ -85,6 +90,7 @@
 /* Grades: a long comment keeps to one line in the table; all of it is copied on a click and shown in full on hover */
 
 .mk-out td.cm .cp{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-tools [aria-disabled=true]{opacity:.4}
 .mk-sw .sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--s),0 0 0 4px var(--acc)}
 .mk-w button{width:26px;height:22px;border:0;border-radius:var(--r2);background:none;display:grid;place-items:center}
 .mk-w button[aria-pressed=true]{background:var(--acc-soft)}
@@ -104,7 +110,26 @@
   /* Stamp stays in reach as the other tools scroll past, even on the cover. */
   .mk-tools{scroll-padding-top:46px}
   .mk-tools [data-tool=stamp]{order:-1;position:sticky;top:0;z-index:1;background:var(--s);box-shadow:0 0 0 2px var(--s)}
+  /* So does Undo, at the foot; its line says there are more tools under it. */
+  .mk-tools{scroll-padding-bottom:46px}
+  .mk-tools [data-undo]{position:sticky;bottom:0;z-index:1;border-radius:0;background:var(--s);box-shadow:0 0 0 2px var(--s),0 -3px 0 0 var(--line)}
+  .mk-tools [data-undo]:disabled{opacity:1;color:var(--g400)}
 }
+/* A message leaves the zoom buttons and the foot of the score panel clear. */
+body:has(.shell.marking) .toasts{bottom:72px}
+body:has(.shell.marking .mk-opened) .toasts{bottom:138px}
+/* The focus timer while a paper is open: its chip in the paper's lower right corner, its panel in the upper right (--mk-in is where the
+   paper is, screens/mark.jsx), never over the tools, the zoom buttons or the scores. The chip leaves out the name of the work: it is
+   the work on screen. */
+body:has(.shell.marking .mk-paper) .fcpanel{inset:var(--mk-in,60px 350px 0 280px);width:auto;max-width:340px;height:fit-content;max-height:calc(100dvh - 120px);margin:8px 14px auto auto}
+body:has(.shell.marking .mk-paper) .fcpanel.fold{width:fit-content;margin:auto 14px 14px auto}
+body:has(.shell.marking .mk-tset) .fcpanel.fold{margin-bottom:58px}
+body:has(.shell.marking .mk-paper) .fcpill>span[data-raw]{display:none}
+/* What the tool in hand can be set to, on a small touch screen: a strip beside the foot of the tools. */
+.mk-tset{position:absolute;left:54px;bottom:50px;z-index:3;display:flex;align-items:center;gap:4px;max-width:calc(100% - 60px);overflow-x:auto;scrollbar-width:none;padding:4px 8px;border-radius:var(--r3);background:var(--s);box-shadow:var(--sh-r)}
+.mk-tset :is(.mk-sw,.mk-w,.mk-hlm){flex-direction:row;padding:0}
+.mk-del{position:absolute;z-index:3;display:none;height:42px;line-height:1.2;box-shadow:var(--sh-r2)}
+@media (pointer:coarse){.mk-del{display:inline-flex}}
 .mk-paper .pg[data-tool=select] canvas{cursor:default}
 .mk-paper .pg[data-tool=text] canvas{cursor:text}
 .mk-paper .pg canvas{cursor:crosshair}
@@ -114,6 +139,7 @@
 .mk-paper .ed{position:absolute;border:1px dashed var(--acc);background:rgba(255,255,255,.85);resize:none;overflow:hidden;padding:0;margin:0;line-height:1.25;font-family:Helvetica,Arial,sans-serif;outline:none;min-width:20px;color-scheme:light;white-space:pre-wrap;overflow-wrap:anywhere;letter-spacing:normal}
 .mk-paper .edh{position:absolute;width:10px;height:28px;margin:-14px 0 0 -5px;border-radius:5px;background:#fff;border:2px solid var(--acc);cursor:ew-resize;touch-action:none;z-index:4}
 .mk-paper .edbar{position:absolute;z-index:4;display:flex;align-items:center;gap:2px;background:#1E2024;color:#fff;border-radius:var(--r2);padding:3px 4px;font-size:var(--t1);line-height:1.4;box-shadow:var(--sh-r2);white-space:nowrap;transform:translateY(-100%);margin-top:-6px}
+.mk-paper .edbar.below{transform:none;margin-top:0}
 .mk-paper .edbar button{background:none;border:0;color:#fff;padding:3px 7px;border-radius:5px;font-size:var(--t1);font-weight:600}
 .mk-paper .edbar button:hover{background:rgba(255,255,255,.15)}
 .mk-paper .edbar b{min-width:22px;text-align:center;font-weight:600}
@@ -122,10 +148,11 @@
 .mk-paper .edbar .edsep{width:1px;height:16px;background:rgba(255,255,255,.25);margin:0 3px}
 .mk-paper .edbar .edsw{width:16px;height:16px;padding:0;margin:0 2px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
 .mk-paper .edbar .edsw.on{box-shadow:0 0 0 2px #1E2024,0 0 0 4px #fff}
-.mk-paper .pop{position:absolute;z-index:5;width:290px;background:var(--s);color:var(--ink);border:1px solid var(--line-2);border-radius:var(--r3);box-shadow:var(--sh-r2);padding:10px;display:flex;flex-direction:column;gap:8px;line-height:1.4;font-size:var(--t2)}
+.mk-paper .pop{position:absolute;z-index:5;width:310px;background:var(--s);color:var(--ink);border:1px solid var(--line-2);border-radius:var(--r3);box-shadow:var(--sh-r2);padding:10px;display:flex;flex-direction:column;gap:8px;line-height:1.4;font-size:var(--t2)}
 .mk-paper .pop textarea{width:100%;min-height:76px;border:1px solid var(--line-2);border-radius:7px;padding:7px 8px;font:inherit;background:var(--s);color:var(--ink);resize:vertical}
 .mk-paper .pop .lbl{font-size:var(--t1);color:var(--mute);font-weight:600}
 .mk-paper .pop .row{display:flex;gap:6px;align-items:center}
+.mk-paper .pop>.row{flex-wrap:wrap}
 .mk-paper .pop .row .sp{flex:1}
 .mk-paper .pop .ncol .lbl{min-width:62px}
 .mk-paper .pop .nsw{width:18px;height:18px;border-radius:50%;border:0;padding:0;flex:none;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
@@ -187,13 +214,35 @@
 .mk-crit .sticks button.half::before{content:'';display:block;width:4px;height:4px;margin:auto;border-radius:50%;background:var(--line-3)}
 .mk-crit .sticks button[aria-pressed=true]{color:var(--white);font-weight:700;font-size:var(--t3);pointer-events:none}
 .mk-crit .sticks button.half[aria-pressed=true]::before{display:none}
-.mk-crit [data-critstamp]{opacity:0;transition:opacity var(--d)}
-.mk-crit:hover [data-critstamp],.mk-crit [data-critstamp]:focus-visible{opacity:1}
-@media (hover:none){.mk-crit [data-critstamp]{opacity:1}}
+.mk-crit.many{--tw:22px;--th:42px}
+/* A row with many steps (0 to 10 with halves) has about 13px for each: the whole numbers take the top of the band and the half points
+   the bottom, so each can be twice as wide and none lies over the next. The block with the score given stays clear for a drag. */
+@media not all and (max-width:1023px) and (pointer:coarse){
+  .mk-crit.many .sticks button{--in:calc((100% - var(--tw)) * var(--st));min-width:0;width:calc(2 * var(--in));height:60%;padding:0;text-align:center}
+  .mk-crit.many .sticks button.half{top:60%;height:40%}
+  .mk-crit.many .sticks button:first-child{width:calc(1.5 * var(--in));margin-left:calc(-.25 * var(--in))}
+  .mk-crit.many .sticks button:nth-child(2){width:calc(1.5 * var(--in));margin-left:calc(.25 * var(--in))}
+  .mk-crit.many .sticks button[aria-pressed=true]{top:0;width:var(--tw);height:100%;margin:0}
+  .mk-crit.many .sticks button[aria-pressed=true]+button{clip-path:inset(0 0 0 calc(var(--tw) / 2))}
+  .mk-crit.many .sticks button:has(+[aria-pressed=true]){clip-path:inset(0 calc(var(--tw) / 2) 0 0)}
+  .mk-crit.many .sticks .half[aria-pressed=true]+button{text-align:right}
+  .mk-crit.many .sticks button:has(+.half[aria-pressed=true]){text-align:left}
+  .mk-crit.many .sticks button:first-child[aria-pressed=true]+button{clip-path:inset(0 0 0 5px)}
+  .mk-crit.many .sticks button:first-child:has(+[aria-pressed=true]){clip-path:inset(0 5px 0 0)}
+}
+/* A row takes the same room scored or not (the stamp button and the line for what a score means are there from the start), so the rows
+   under it stay where she is about to press. */
+.mk-crit .cn [data-critstamp]{opacity:0;margin-block:-4px;align-self:center;transition:opacity var(--d)}
+.mk-crit:hover [data-critstamp]:enabled,.mk-crit [data-critstamp]:focus-visible{opacity:1}
+@media (hover:none){.mk-crit .cn [data-critstamp]{opacity:1}.mk-crit .cn [data-critstamp]:disabled{opacity:.3}}
 .mk-crit .lvl{margin:6px 0 0;font-size:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mk-pts{display:flex;align-items:center;gap:8px}
 .mk-pts input{width:96px;font:inherit;font-size:var(--t5);padding:6px 8px;border:1px solid var(--line-2);border-radius:var(--r2);background:var(--s);color:var(--ink)}
 .mk-stat{display:flex;gap:6px;flex-wrap:wrap}
+.mk-stat .chip[aria-pressed=true]{background:var(--acc-soft);color:var(--acc-ink);font-weight:600;box-shadow:inset 0 0 0 1px var(--acc)}
+.mk-stat .chip .i{color:inherit}
+/* Missing or Excused: the scores given stay, set aside */
+.mk-side .aside{opacity:.42;filter:grayscale(1)}
 .mk-cbox{display:block;position:relative}
 .mk-cbox .mk-cmt{padding-right:44px}
 .mk-cmt{width:100%;min-height:96px;font:inherit;padding:10px 12px;border:1px solid var(--line-2);border-radius:var(--r2);background:var(--s);color:var(--ink);resize:vertical}
@@ -288,6 +337,7 @@ dialog.dlg:has(.mk-cc) footer .cc-hint{font-size:var(--t2);max-width:46%}
 .mk-ins .cs-cm{font-size:var(--t2);white-space:pre-wrap}
 .mk-ins .cs-nav{display:flex;align-items:center;gap:8px;justify-content:center;font-size:var(--t2)}
 .mk-ins .cs-pg{min-height:240px}
+.mk-ins .charts>.card{margin-top:0}
 .mk-ins .charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .mk-ins .bars{display:flex;align-items:flex-end;gap:4px;height:160px;padding-bottom:18px}
 .mk-ins .bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
@@ -338,6 +388,8 @@ dialog.dlg:has(.mk-cc) footer .cc-hint{font-size:var(--t2);max-width:46%}
 /* a Word paper (src/app.html .docx, .dpage, .wnote): the page stays white paper in every theme, as a PDF page does */
 .mk-paper .wordwrap{margin:0 auto 14px}
 .docx .fhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:1040px;margin:0 auto 8px}
+/* room at the end for the file's ••• menu, which sits over the row */
+.fwrap .docx .fhead{padding-right:36px}
 .docx .fhead .nm{font-weight:600;color:var(--ink)}.docx .fhead .grow,.wbar .grow,.rinfo .grow{flex:1}
 /* the page is drawn as a Word file would be, so none of the app's own letter spacing; Convert to PDF draws it the same in both apps */
 .dpage{background:#fff;color:#151922;max-width:816px;margin:0 auto 14px;padding:48px 56px;box-shadow:var(--sh-r);border-radius:2px;font-family:Calibri,Carlito,Arial,sans-serif;font-size:var(--dfs,15px);line-height:var(--dlh,1.45);overflow-x:auto;letter-spacing:normal;font-feature-settings:normal}
@@ -369,16 +421,17 @@ dialog.dlg:has(.mk-cc) footer .cc-hint{font-size:var(--t2);max-width:46%}
 .dpage .wcm{background:rgba(215,38,61,.11);box-shadow:inset 0 -2px 0 rgba(215,38,61,.75);cursor:pointer}
 .dpage .wpend{background:rgba(215,38,61,.2)}
 .dpage .wcref{color:#D7263D;font-weight:700;font-size:.7em;margin:0 1px 0 2px;cursor:pointer;user-select:none}
-.wdoc .pop{position:absolute;z-index:20;width:290px;background:var(--s);color:var(--ink);border:1px solid var(--line-2);border-radius:var(--r3);box-shadow:var(--sh-r2);padding:10px;display:flex;flex-direction:column;gap:8px;line-height:1.4;font-size:var(--t2)}
+.wdoc .pop{position:absolute;z-index:20;width:310px;background:var(--s);color:var(--ink);border:1px solid var(--line-2);border-radius:var(--r3);box-shadow:var(--sh-r2);padding:10px;display:flex;flex-direction:column;gap:8px;line-height:1.4;font-size:var(--t2)}
 .wdoc .pop textarea{width:100%;min-height:76px;border:1px solid var(--line-2);border-radius:7px;padding:7px 8px;font:inherit;background:var(--s);color:var(--ink);resize:vertical}
 .wdoc .pop .lbl{font-size:var(--t1);color:var(--mute);font-weight:600}
 .wdoc .pop .row{display:flex;gap:6px;align-items:center}.wdoc .pop .row .sp{flex:1}
 .wdoc .pop .chips{display:flex;flex-wrap:wrap;gap:4px}
 .wbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:816px;margin:0 auto 8px;padding:8px 10px;background:var(--s);border:1px solid var(--line);border-radius:var(--r2);font-size:var(--t2);color:var(--mute)}
+.wbar[hidden]{display:none}
 .wbar .sw{width:24px;height:24px;border:1px solid var(--line-2);border-radius:6px;line-height:1;color:var(--mute);cursor:pointer}
 @media (max-width:760px){.wdoc{flex-direction:column}.wnotes{flex:none;width:100%}.dpage{padding:24px 20px}}
 /* What opened (src/intake.js #openRep) */
-.mk-opened{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:30;display:flex;gap:10px;align-items:center;max-width:min(720px,calc(100vw - 32px));padding:10px 12px 10px 16px;background:var(--s);color:var(--ink);border:1px solid var(--line-2);border-radius:var(--r3);box-shadow:var(--sh-r2);font-size:var(--t2)}
+.mk-opened{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:6;display:flex;gap:10px;align-items:center;max-width:min(720px,calc(100vw - 32px));padding:10px 12px 10px 16px;background:var(--s);color:var(--ink);border:1px solid var(--line-2);border-radius:var(--r3);box-shadow:var(--sh-r2);font-size:var(--t2)}
 .mk-opened .grow{flex:1}
 .mk-report-slot:empty{display:none}
 .mk-report-slot .mk-opened{max-height:none}
@@ -398,7 +451,14 @@ dialog.dlg:has(.mk-cc) footer .cc-hint{font-size:var(--t2);max-width:46%}
 .mk-rpl>div{border:1px solid var(--line);border-radius:var(--r2);padding:8px 10px;min-width:0;display:flex;flex-direction:column;gap:2px}.mk-rpl b{overflow-wrap:anywhere}
 .mk-mvlist{list-style:none;margin:8px 0 0;padding:0;max-height:300px;overflow:auto}.mk-mvlist li .btn{width:100%;justify-content:flex-start}
 .mk-pdfwhich{display:grid;gap:6px;margin:0 0 12px}
-.pg .rchip{position:absolute;top:6px;right:6px;z-index:3;display:flex;gap:2px;padding:2px;border-radius:var(--rf);background:var(--sf);box-shadow:var(--sh-r);opacity:0;transition:opacity var(--d)}.pg:hover .rchip,.pg .rchip:focus-within{opacity:.95}@media (hover:none){.pg .rchip{opacity:.92}}
+/* A page's own buttons sit in the gap above it, clear of the page and the comments beside it. The strip under them (::before) keeps the
+   pointer on the page while it goes up to them. */
+.mk-paper .pg:has(.rchip){margin-top:16px}
+.pg .rchip{position:absolute;bottom:calc(100% + 1px);right:0;z-index:3;display:flex;gap:2px;padding:1px;border-radius:var(--rf);background:var(--sf);box-shadow:var(--sh-r);opacity:0;transition:opacity var(--d)}
+.rchip::before{content:'';position:absolute;inset:0 0 -3px;z-index:-1}
+.pg .rchip .btn.icon{width:26px;height:26px}
+@media (pointer:coarse){.mk-paper .pg:has(.rchip){margin-top:28px}.pg .rchip .btn.icon{width:36px;height:36px}}
+.pg:hover .rchip,.pg .rchip:focus-within{opacity:.95}@media (hover:none){.pg .rchip{opacity:.92}}
 .mk-pttext{width:100%;box-sizing:border-box;height:220px;margin:10px 0 0}
 .carrytag{font-size:var(--t1);font-weight:600;color:var(--warn);background:var(--warn-soft);border-radius:var(--rf);padding:2px 8px}.mk-carry ul{margin:0;padding-left:18px}.mk-carry li{overflow-wrap:anywhere}.mk-carry h3{font-size:var(--t2);margin:12px 0 2px}.mk-row .bang{color:var(--warn);font-weight:700;margin-left:4px}
 .classwork .wopen{display:inline-flex;gap:4px;align-items:center}
@@ -689,6 +749,7 @@ dialog.dlg:has(.mk-su)>.body{max-height:calc(88vh - 120px);overflow:auto}
 .mk-su .su-rows{display:flex;flex-direction:column;gap:10px}
 .mk-su .su-rowline{display:flex;gap:8px;align-items:flex-end}
 .mk-su .su-rowline>.field:first-child{flex:1}
+@media (max-width:640px){.mk-su .su-rowline{flex-wrap:wrap}.mk-su .su-rowline>.field:first-child{min-width:0}.mk-su .su-rowline>.field:nth-child(2){order:1;flex:1 0 100%}}
 .mk-su .lved summary{cursor:pointer;font-size:var(--t2);color:var(--acc-ink);margin-top:4px}
 .mk-su .lvin{display:flex;gap:8px;align-items:flex-start;margin-top:6px}
 .mk-su .lvin b{width:22px;text-align:right;padding-top:6px}
@@ -818,14 +879,14 @@ button.mk-swrow{cursor:pointer}button.mk-swrow:hover,.mk-swrow.on{background:var
 .mk-snip .snipbox{position:fixed;border:2px solid var(--acc);border-radius:var(--r1);box-shadow:0 0 0 9999px rgba(20,25,40,.28);pointer-events:none}
 .mk-snip .snipbar{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(620px,calc(100vw - 32px));box-sizing:border-box;background:var(--sf);color:var(--ink);border-radius:var(--r3);box-shadow:var(--sh-f);padding:10px 12px;cursor:default;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .mk-snip:has(.snipbox) .snipbar{opacity:.35;pointer-events:none}
-.mk-snip .snipt{display:flex;flex-direction:column;gap:2px;flex:1 1 240px;min-width:0}
+.mk-snip .snipt{display:flex;flex-direction:column;gap:2px;flex:1 1 200px;min-width:0}
 .mk-snip .snipt span{color:var(--ink2);font-size:var(--t2)}
-.mk-snip .snipacts{display:flex;align-items:center;gap:8px;flex:none}
-.mk-snip .snipmk{display:flex;align-items:center;gap:6px;font-size:var(--t2);color:var(--ink2);cursor:pointer;margin-right:4px}
+.mk-snip .snipmk{display:flex;align-items:center;gap:6px;font-size:var(--t2);color:var(--ink2);cursor:pointer}
 .mk-snip .snipmk input{accent-color:var(--acc);margin:0}
-.mk-snip .snipthen{display:flex;gap:2px;margin-right:6px}
+.mk-snip .snipthen{display:flex;flex-wrap:wrap;gap:2px}
 .mk-snip .snipthen .btn.on{background:var(--acc-soft);color:var(--acc-ink);box-shadow:0 0 0 1px var(--acc)}
 .mk-snip .snipnote{flex:1 0 100%;margin:0;font-size:var(--t3)}
+@media (max-width:480px){.mk-snip .snipthen{order:1}.mk-snip .snipnote{order:2}}
 /* The side pane (screens/mark.jsx SideBar): the paper becomes a grid and the file shown beside keeps its place in the page */
 .mk-paper.sp-right,.mk-paper.sp-left{display:grid;grid-template-columns:minmax(0,1fr) var(--sp-px);column-gap:16px;align-content:start;align-items:start}
 .mk-paper.sp-left{grid-template-columns:var(--sp-px) minmax(0,1fr)}
@@ -1302,7 +1363,7 @@ html.still .pdflk-play{animation:none}
   .mk-top{gap:6px;padding:4px 8px}
   .mk-title{flex:1;flex-direction:column;align-items:flex-start;gap:0;font-size:var(--t2)}
   .mk-title .dot,.mk-top>.grow,.mk-prog .prog{display:none}
-  .mk-title b,.mk-title .asg{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .mk-title b,.mk-title a,.mk-title .asg{max-width:100%;overflow:hidden;text-overflow:ellipsis}
   .mk-top .tabs{min-width:0}
   .mk-top .tabs .tab{flex:1 0 auto;justify-content:center;padding:0 9px;height:40px}
   .mk-top .mk-save{margin:0;max-width:25%;overflow-wrap:anywhere}
@@ -1383,6 +1444,8 @@ html.still .pdflk-play{animation:none}
   .mk-sw .sw{width:28px;height:28px}
   .mk-w button{height:36px;width:38px}
   .mk-crit{--th:44px}
+  .mk-crit .cn{align-items:center}
+  body:has(.mk-tset) .mk-paper{padding-bottom:64px}
   .mk-crit .strack{height:auto;margin-top:4px}
   .mk-crit .srange{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
   .mk-crit .srange:focus-visible+.sticks{outline:2px solid var(--acc)}
@@ -1392,8 +1455,8 @@ html.still .pdflk-play{animation:none}
   .mk-crit .sticks button[aria-pressed=true]{background:var(--acc);pointer-events:auto}
   .mk-side .chip,.mk-lbar .chip{min-height:36px}
   /* A touch screen has no hover to reveal the paper underneath these controls. */
-  .mk-paper .pg:has(.rchip){margin-bottom:46px}
-  .mk-paper .pg .rchip{top:calc(100% + 4px);right:0;opacity:1;border-radius:var(--r2)}
+  .mk-paper .pg:has(.rchip){margin:0 0 46px}
+  .mk-paper .pg .rchip{bottom:auto;top:calc(100% + 4px);right:0;opacity:1;border-radius:var(--r2)}
   .mk-paper .rchip .btn.icon{flex:none;width:38px;height:38px}
   .mk-paper .pg:has(.mk-lchip){margin-bottom:88px}
   .mk-paper .pg .mk-lchip{bottom:auto;top:calc(100% + 50px);left:0}
