@@ -21,6 +21,7 @@
  "mark.next": "Próximo aluno",
  "mark.prev": "Aluno anterior",
  "mark.opening": "Abrindo os trabalhos…",
+ "mark.opening_n": "Abrindo os trabalhos: {n} de {of}",
  "mark.not_kept": "Os trabalhos desta atividade não ficam guardados neste navegador.",
  "mark.not_kept_text": "Abra uma vez no app atual, ou solte o download lá de novo, e ela também abre aqui.",
  "mark.nothing_in": "Nada entregue ainda.",

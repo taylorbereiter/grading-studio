@@ -32,7 +32,8 @@ export async function autoLines(now = Date.now(), had = {}) {
     add('plan', p.key, p.day, p.lesson ? 'w' : 'x', { in: p.in, pid: p.classId, pname: p.className, color: p.color, classId: gc ? String(gc.id) : '', start: p.start, lesson: p.lesson, day: p.day });
   }
   if (!ch.off.miss && lib.classes.some(c => c.names.length)) {
-    const by = await (await import('./book.js')).missingByClass();
+    // saved work that can't be read leaves these lines out, and the rest of the day still shows
+    const by = await (await import('./book.js')).missingByClass().catch(e => { console.error(e); return {}; });
     for (const c of lib.classes) if (by[c.id]) add('miss', 'miss:' + c.id, today, by[c.id], { classId: String(c.id), n: by[c.id] });
   }
   return out;

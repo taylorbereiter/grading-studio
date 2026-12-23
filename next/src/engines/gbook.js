@@ -225,8 +225,8 @@ function bkTypedCell(ty, r, sc) {
   return { pct: p.pct, total: p.total, max, st: r.st || '', typed: true, fb: true, ...(was.length ? { tries: triesSay(p) } : {}) };
 }
 // src/book.js
-async function bkLoad() {
-  const all = await earlierWork('', d => hasWork(d) || !!(d && d.read)).catch(e => { console.error(e); return []; });
+async function bkLoad(rows) {
+  const all = rows || await earlierWork('', d => hasWork(d) || !!(d && d.read)).catch(e => { console.error(e); return []; });
   const conf = bkConf(), byKey = new Map();
   for (const [id, d] of all) {
     const m = keptMeta.get(id) || {};

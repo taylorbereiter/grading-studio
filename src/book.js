@@ -98,9 +98,9 @@ function bkTypedCell(ty, r, sc) {
   const was = (r.tries || []).filter(x => x != null && !isNaN(+x)).map(x => one(+x)), p = was.length ? withTries(p0, was, max, true) : p0;
   return { pct: p.pct, total: p.total, max, st: r.st || '', typed: true, fb: true, ...(was.length ? { tries: triesSay(p) } : {}) };
 }
-// Every column for every class, from saved work. Read once each time the gradebook opens.
-async function bkLoad() {
-  const all = await earlierWork('', d => hasWork(d) || !!(d && d.read)).catch(e => { console.error(e); return []; });
+// Every column for every class, from saved work. Read once each time the gradebook opens. rows: the saved work, by a caller that has read it already.
+async function bkLoad(rows) {
+  const all = rows || await earlierWork('', d => hasWork(d) || !!(d && d.read)).catch(e => { console.error(e); return []; });
   const conf = bkConf(), byKey = new Map();
   for (const [id, d] of all) {
     const m = keptMeta.get(id) || {};

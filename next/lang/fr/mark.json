@@ -21,6 +21,7 @@
  "mark.next": "Élève suivant",
  "mark.prev": "Élève précédent",
  "mark.opening": "Ouverture des copies…",
+ "mark.opening_n": "Ouverture des copies : {n} sur {of}",
  "mark.not_kept": "Les copies de ce devoir ne sont pas conservées dans ce navigateur.",
  "mark.not_kept_text": "Ouvrez-le une fois dans l’appli actuelle, ou déposez-y à nouveau le téléchargement, et il s’ouvrira ici aussi.",
  "mark.nothing_in": "Rien n’a encore été rendu.",

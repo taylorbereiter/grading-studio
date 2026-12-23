@@ -174,7 +174,13 @@ const GS_TAIL = '%GradingStudio-editable';
 // src/app/open.js
 const hasGsTail = d => !!d && d.length > 64 && new TextDecoder().decode(d.subarray(d.length - 64)).includes(GS_TAIL);
 // src/app/open.js
-const hasAttached = d => !!d && d.length > 64 && new TextDecoder('latin1').decode(d).includes('/EmbeddedFile');
+const ATTACHED = [...'/EmbeddedFile'].map(c => c.charCodeAt(0));
+// src/app/open.js
+function hasAttached(d) {
+  if (!d || d.length <= 64) return false;
+  for (let i = d.indexOf(ATTACHED[0]); i >= 0; i = d.indexOf(ATTACHED[0], i + 1)) if (ATTACHED.every((c, k) => d[i + k] === c)) return true;
+  return false;
+}
 // src/app/open.js
 const gsExportLike = d => hasGsTail(d) || hasAttached(d);
 // src/app/open.js
@@ -629,7 +635,15 @@ function trueKind(kind, name, data) {
   return kind;
 }
 // src/intake.js
-const picReads = d => createImageBitmap(new Blob([d])).then(b => { b.close(); return true; }, () => false);
+const picsWhole = new Set();
+// src/intake.js
+async function picReads(d) {
+  const key = window.crypto && crypto.subtle ? await crypto.subtle.digest('SHA-256', d).then(h => new Uint32Array(h).join(), () => '') : '';
+  if (key && picsWhole.has(key)) return true;
+  const ok = await createImageBitmap(new Blob([d])).then(b => { b.close(); return true; }, () => false);
+  if (ok && key) picsWhole.add(key);
+  return ok;
+}
 // src/intake.js
 async function pictureToPdf(data, name) {
   const real = realType(data), named = isImg(name), more = IMG_MORE.test(name);

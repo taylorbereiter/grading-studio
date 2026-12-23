@@ -15,6 +15,7 @@ import { PARTS } from '../router.js';
 import { flushOpen, openHold, UnsavedPaper } from '../openwork.js';
 import { saving } from '../../services/saving.js';
 import { savedStamp } from '../../shared/tabs.js';
+import { PHONE } from '../../shared/phone.js';
 import './lines.js';
 import '../engine-lines.js';   // the engines' own words in the language, before any paper is opened
 import { heicSay } from './heic.js';
@@ -85,27 +86,42 @@ function apartPaths(raw) {
 const unzipped = (raw, one) => { const l = raw.map(r => (r.zip && (!one || one(r.zip)) ? { ...r, path: r.path.slice(r.zip.length + 1) } : { ...r })); apartPaths(l); return l; };
 // A download's name without what Google Drive and the browser add to it: "Essay-20261223T081500Z-3-001", "Essay (1)".
 const tidyLabel = s => s.replace(/-\d{8}T\d{6}Z(-\d+)*$/, '').replace(/\s*\(\d+\)$/, '').trim() || s;
-// Each student's files, and the list of what is kept in this browser (every file, the house files too).
-async function studentsOf(raw) {
+// How many files are made ready at once. Each photo being checked is a whole decoded picture in memory (about 50 MB), so a phone does two.
+const AT_ONCE = PHONE ? 2 : 6;
+const photo = (path, d) => /\.(png|jpe?g)$/i.test(path) && !!d && (d[0] === 0xff && d[1] === 0xd8 || d[0] === 0x89 && d[1] === 0x50);   // by its bytes too: an iPhone photo is often called .jpg
+// Each student's files, and the list of what is kept in this browser (every file, the house files too). onPaper(n, of): how many
+// students' papers are ready so far.
+async function studentsOf(raw, onPaper) {
   await E.srcRead(raw);
   await E.spellLikeSaved(raw);
   // a photo of a paper becomes a PDF page (makeFile, pictureToPdf), which needs pdf-lib: loaded first when there is one
   if (!state().PDFLib && raw.some(r => /\.(png|jpe?g|gif|webp|bmp|heic|heif|tiff?|avif)$/i.test(r.path))) use({ PDFLib: await PARTS.pdflib() });
   heicSay(raw.map(r => r.path));
-  const map = E.groupRaw(raw), keys = [...map.keys()].sort(E.natural), students = [], keepList = [];
+  const map = E.groupRaw(raw), keys = [...map.keys()].sort(E.natural), students = [], keepList = [], jobs = [];
   // Read raw File objects in parallel instead of sequentially awaiting every file across 30+ students
   const needRead = raw.filter(r => !r.data && r.file);
   if (needRead.length) await Promise.all(needRead.map(async r => { r.data = new Uint8Array(await r.file.arrayBuffer()); }));
   for (const key of keys) {
-    const files = [];
+    const files = [], st = { left: 0 };
     for (const r of map.get(key).sort((a, b) => E.natural(a.path, b.path))) {
       const data = r.data || null;
       keepList.push({ path: r.path, data });
-      if (!E.houseFile(r.path)) files.push(await E.makeFile(r.path, data));
+      if (!E.houseFile(r.path)) jobs.push({ path: r.path, data, files, at: st.left++, st });
     }
-    if (!files.length && map.get(key).every(r => E.houseFile(r.path))) continue;
+    if (!st.left) continue;
     students.push({ key, files, grade: { rubric: [], points: '', comment: '' }, layout: null, inc: {} });
   }
+  // Photos are checked a few at once, and each lands in its own place, so the order is the same. Everything else takes turns: an
+  // iPhone photo's decoder holds one picture at a time (src/intake.js heicToPdf).
+  const of = students.length; let next = 0, done = 0, turn = Promise.resolve();
+  const work = async () => {
+    while (next < jobs.length) {
+      const j = jobs[next++], make = () => E.makeFile(j.path, j.data);
+      j.files[j.at] = await (photo(j.path, j.data) ? make() : (turn = turn.then(make)));
+      if (!--j.st.left && onPaper) onPaper(++done, of);
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, work));
   return { students, keepList };
 }
 
@@ -172,7 +188,8 @@ async function lateFor(raw, assignment) {
 
 // question(q): how the screen asks which rubric to use when the card and the saved work disagree (returns 'a', 'b' or null).
 // onStep(n, of): papers coming down from her Google Drive, the first time a download is opened on this device (src/app/drive.js dvPull).
-export async function openKept(id, { question, onStep } = {}) {
+// onPaper(n, of): students' papers made ready to show.
+export async function openKept(id, { question, onStep, onPaper } = {}) {
   let lib;
   try { lib = await begin(); }
   catch (e) {
@@ -188,7 +205,7 @@ export async function openKept(id, { question, onStep } = {}) {
   if (!rec) throw new NotKept(id);
   let { raw, label } = await rawOf(rec.entries, rec.label);
   if (!raw.length) throw new NotKept(id);
-  const { students } = await studentsOf(raw);
+  const { students } = await studentsOf(raw, onPaper);
   const r = await assemble({ raw, label, students, lib, assignment: E.cardOfKept(id), question });
   // work just carried over from an older copy says so once, as the download opens (carrySay)
   if (r && carriedNow === id) { r.carried = true; carriedNow = null; }

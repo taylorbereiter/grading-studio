@@ -22,6 +22,7 @@ import { onSaved } from '../../shared/saved.js';
 import { shownName, anonOn, anonOrder, quizLabel } from '../../engines/gdraw.js';
 import { fileLabel, fileTag } from '../mark/anonfile.js';
 import '../mark/lines.js';
+import { Waiting } from '../mark/waiting.jsx';
 import { LiveStatus } from '../mark/live-status.jsx';
 import { flushOpen, setOpenWork, UnsavedPaper } from '../openwork.js';
 import { protectWork } from '../../shared/paper-lock.js';
@@ -536,6 +537,12 @@ function RubricAsk({ ask }) {
     <p>{t('mark.which_rubric_text')}</p></Dialog>;
 }
 
+// What a download is called before it is open: its card in the library, or its own line (m) when no card points at it.
+function cardOf(id, m) {
+  const l = prefs.get('gs.lib', null) || {}, mine = m && m.id === id ? m : {};
+  for (const c of [...(l.classes || []), l.loose]) for (const u of (c && c.units) || []) for (const it of u.items || []) if (it.batchId === id || (mine.asg && it.id === mine.asg)) return { cls: c === l.loose ? null : c, name: it.name };
+  return { cls: null, name: mine.name || '' };
+}
 export default function MarkScreen({ route, classes }) {
   useEffect(listenForInput, []);
   const id = route.params.id, tab = TABS.includes(route.params.tab) ? route.params.tab : 'mark';
@@ -573,10 +580,10 @@ export default function MarkScreen({ route, classes }) {
   // again: the download opened once more from storage (another window saved it), on the student she was on (wantKey)
   const [again, setAgain] = useState(0), wantKey = useRef(null), [dl, setDl] = useState(null);
   useEffect(() => {
-    let live = true, release, unlock; setW(null); setErr(null); seam.read = false; seam.ready = false;
+    let live = true, release, unlock; setW(null); setErr(null); setDl(null); seam.read = false; seam.ready = false;
     // the opener (mark/open.js, with the lifted opening code) loads as a part of its own, so it isn't in this screen's own load
     protectWork(id).then(done => { unlock = done; if (!live) return done(); return PARTS.bring(); })
-      .then(O => live && O.openKept(id, { question: q => new Promise(done => setAsk({ q, done: v => { setAsk(null); done(v); } })), onStep: (n, of) => live && setDl({ n, of }) }))
+      .then(O => live && O.openKept(id, { question: q => new Promise(done => setAsk({ q, done: v => { setAsk(null); done(v); } })), onStep: (n, of) => live && setDl({ n, of, say: 'mark.from_drive' }), onPaper: (n, of) => live && setDl({ n, of, say: 'mark.opening_n' }) }))
       .then(r => { if (!live) return; setDl(null); if (!r) return history.length > 1 ? history.back() : go('home');
         release = setOpenWork(r.batch, saveOpen, unlock); setW(r);
         const k = wantKey.current, at = k ? r.batch.students.findIndex(st => st.key === k) : -1; wantKey.current = null;
@@ -660,6 +667,8 @@ export default function MarkScreen({ route, classes }) {
   // leaving the Mark tab lets go of a picked mark (and closes a box being typed in), so nothing out of sight stays in hand
   useEffect(() => { if (tab !== 'mark' && !solo && MK) { MK.M.commit(); MK.M.letGo(); } }, [tab, !!MK]);
   const cls = w && w.batch.classId != null ? (w.lib.classes || []).find(c => c.id === w.batch.classId) : null;
+  const [line, setLine] = useState(null), soon = useMemo(() => cardOf(id, line), [id, line]), title = w ? { cls, name: w.batch.name } : soon;
+  useEffect(() => { if (!soon.name) import('../../students/index.js').then(S => S.meta.get(id)).then(m => m && setLine(m)).catch(e => console.error(e)); }, [id]);
   const marked = w ? w.batch.students.filter(isMarked).length : 0, n = w ? w.batch.students.filter(st => !st.gap || st.files.length).length : 0;
   const close = () => (cls ? go('class', cls.id) : go('home'));
   const openSetup = () => PARTS.setup().then(m => setSu(m), e => console.error(e));
@@ -706,7 +715,7 @@ export default function MarkScreen({ route, classes }) {
     {solo && w && w.batch.students[cur] && <SoloBar st={w.batch.students[cur]} name={shownName(w.batch.students[cur], cur)} asg={w.batch.name} onEnd={soloEnd} />}
     <header class="mk-top">
       {!solo && <IconButton icon="x" label={t('mark.close')} onClick={close} />}
-      <h1 class="mk-title">{cls && <span class="dot" />}{cls && <b data-raw>{cls.name}</b>}<span data-raw class="asg">{w ? w.batch.name : ''}</span></h1>
+      <h1 class="mk-title">{title.cls && <span class="dot" />}{title.cls && <b data-raw>{title.cls.name}</b>}<span data-raw class="asg">{title.name}</span></h1>
       {!solo && <Tabs label={t('mark.tabs')} value={tab} onChange={v => go('mark', id, v === 'mark' ? '' : v)}
         tabs={TABS.filter(k => k !== 'examples' || exN || tab === k).map(k => ({ id: k, label: TAB_LINE[k](), count: k === 'examples' && exN ? exN : null }))} />}
       <LiveStatus />
@@ -734,9 +743,9 @@ export default function MarkScreen({ route, classes }) {
     <RubricAsk ask={ask} />
     {FU && rescans && <FU.Rescans onClose={() => setRescans(false)} onGo={tab === 'mark' ? pick : openOn} />}
     {err ? <EmptyState icon="inbox" title={t(err.name === 'NotKept' ? 'mark.not_kept' : 'mark.page_bad')} text={err.name === 'NotKept' ? t('mark.not_kept_text') : ''} />
-      : !w ? (dl ? <p class="mk-dl mute" role="status" data-mkdl>{t('mark.from_drive', { n: dl.n, of: dl.of })}</p> : <div class="loading" aria-busy="true" aria-label={t('mark.opening')} />)
+      : !w ? <Waiting text={dl ? t(dl.say, { n: dl.n, of: dl.of }) : t('mark.opening')} {...dl} />
       : tab === 'examples' && !solo ? (EX ? <div class="mk-outwrap"><EX.AsgExamples batch={w.batch} twins={twinsOf(state().lib, w.batch.assignment)} label={quizLabel} /></div> : <div class="loading" aria-busy="true" />)
-      : tab !== 'mark' && !solo ? (out && MK ? <div class="mk-outwrap"><out.Out tab={tab} sub={route.params.sub} ai={assistant().name} E={out.E} cur={cur} onOpen={openOn} onShare={openShare} onSheet={() => go('mark', id, 'grades')} rescans={FU ? FU.rescanList() : []} onRescans={() => setRescans(true)} onCovers={checkCovers} view={askV} /></div> : <div class="loading" aria-busy="true" aria-label={t('mark.reading')} />)
+      : tab !== 'mark' && !solo ? (out && MK ? <div class="mk-outwrap"><out.Out tab={tab} sub={route.params.sub} ai={assistant().name} E={out.E} cur={cur} onOpen={openOn} onShare={openShare} onSheet={() => go('mark', id, 'grades')} rescans={FU ? FU.rescanList() : []} onRescans={() => setRescans(true)} onCovers={checkCovers} view={askV} /></div> : <Waiting text={t('mark.reading')} />)
       : <><div class="mk-body">
         {!solo && <StudentList batch={w.batch} cur={cur} onPick={pick} onReport={rep ? () => setRepList(true) : null} lf={lf} setLf={setLf} fold={fold} setFold={setFold} fm={fm} onHide={MK ? () => hideNames() : null} onShuffle={() => hideNames(true)} />}
         <div class="mk-mid" data-view-open={viewOpen ? '' : undefined}>

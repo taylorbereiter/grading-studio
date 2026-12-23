@@ -21,6 +21,7 @@
  "mark.next": "Nächste Person",
  "mark.prev": "Vorherige Person",
  "mark.opening": "Arbeiten werden geöffnet…",
+ "mark.opening_n": "Arbeiten werden geöffnet: {n} von {of}",
  "mark.not_kept": "Die Arbeiten zu dieser Aufgabe sind nicht in diesem Browser gespeichert.",
  "mark.not_kept_text": "Öffnen Sie sie einmal in der aktuellen App oder ziehen Sie den Download dort erneut hinein, dann öffnet sie sich auch hier.",
  "mark.nothing_in": "Noch nichts abgegeben.",

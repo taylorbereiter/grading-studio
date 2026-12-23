@@ -21,6 +21,7 @@
  "mark.next": "下一位學生",
  "mark.prev": "上一位學生",
  "mark.opening": "正在開啟作業…",
+ "mark.opening_n": "正在開啟作業：{n}/{of}",
  "mark.not_kept": "這份作業的檔案沒有存在這個瀏覽器中。",
  "mark.not_kept_text": "在目前的應用程式中開啟一次，或再把下載的檔案拖進去，這裡也就能開啟了。",
  "mark.nothing_in": "還沒有人繳交。",

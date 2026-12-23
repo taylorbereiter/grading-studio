@@ -21,6 +21,7 @@
  "mark.next": "Estudiante siguiente",
  "mark.prev": "Estudiante anterior",
  "mark.opening": "Abriendo los trabajos…",
+ "mark.opening_n": "Abriendo los trabajos: {n} de {of}",
  "mark.not_kept": "Los trabajos de esta tarea no se guardan en este navegador.",
  "mark.not_kept_text": "Ábrela una vez en la app actual, o vuelve a soltar ahí la descarga, y también se abrirá aquí.",
  "mark.nothing_in": "Aún no se ha entregado nada.",
