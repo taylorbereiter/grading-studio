@@ -208,7 +208,7 @@
  "setup.sg_pts_pen": "✗ と同じ",
  "setup.sg_pts_credit": "得点に応じて",
  "setup.sg_pts_credit_say": "満点：2/2 · 部分点：1/2 · なし：0/2。合計と点数スタンプは赤のままです。",
- "setup.sg_unit_h": "自分の設定",
+ "setup.sg_unit_h": "単元計画ツール",
  "setup.sg_unit_label": "単元計画ツールの名前",
  "setup.sg_unit_about": "各単元の計画リンクに表示する言葉です。たとえば学校で使う単元計画ツールの名前。画面上の表示だけで、ツールとは連携しません。",
  "setup.sg_unit_done": "単元計画リンクの表示を {name} にしました。",

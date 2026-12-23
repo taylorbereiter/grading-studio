@@ -56,6 +56,7 @@
  "plan.n_not_planned": "{n} sin planificar",
  "plan.n_more": "+{n} más",
  "plan.no_timetable_text": "Añade tus clases y cuándo se reúnen, y cada lección encuentra su sitio aquí.",
+ "plan.tt_use_mine": "Usar mis clases: {names}",
  "plan.set_up_timetable": "Configura tu horario",
  "plan.view": "Mostrar el calendario",
  "plan.today": "Hoy",

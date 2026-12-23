@@ -56,6 +56,7 @@
  "plan.n_not_planned": "{n} nicht geplant",
  "plan.n_more": "+{n} weitere",
  "plan.no_timetable_text": "Fügen Sie Ihre Klassen und deren Zeiten hinzu, und jede Stunde findet hier ihren Platz.",
+ "plan.tt_use_mine": "Meine Klassen übernehmen: {names}",
  "plan.set_up_timetable": "Stundenplan einrichten",
  "plan.view": "Kalender anzeigen",
  "plan.today": "Heute",

@@ -121,7 +121,9 @@ export default function ClassPage({ route, classes }) {
   const p = usePlan();
   const lib = (classes || []).filter(x => !x.loose);
   const x = (classes || []).find(k => (k.id || '-') === route.params.id);
-  const tab = TABS.includes(route.params.tab) ? route.params.tab : 'course';
+  // The Course line needs the timetable: a class that isn't on it opens on its assignments, and the Course line tab says what to do.
+  const off = !!p && !!x && !timetableClass(p, x.name);
+  const tab = TABS.includes(route.params.tab) ? route.params.tab : off && !route.params.tab ? 'work' : 'course';
   // a tab of the previous version's class page (#/class/<id>/gradebook…): the new tab with that work (old-routes.js)
   useEffect(() => { if (route.params.tab && !TABS.includes(route.params.tab)) goNew(); }, [route.path]);
   const [pins, setPins] = useState([]), [pk, setPk] = useState(false), Pk = usePart('picker', pk), Cl = usePart('clink', !!x && !x.loose);
@@ -157,10 +159,11 @@ export default function ClassPage({ route, classes }) {
       <p class="mute meta">{x.students > 0 && <span>{t('home.students', { n: x.students })}</span>}{days.length > 0 && <span data-raw>{days.join(', ')}</span>}
         {partners.length > 0 && <span><Icon name="link" size="xs" />{t('plan.shares_lessons', { names: partners.map(k => k.name).join(', ') })}</span>}</p></div>
       <div class="row gap">{Cl && <Cl.ClassLink classId={x.id} />}{Cl && <Cl.ClassSetup classId={x.id} />}
-      {!x.loose && x.students > 0 && <Button size="sm" icon="shuffle" onClick={() => setPk(true)} data-pick-name>{t('plan.pr_pick')}</Button>}</div></header>
+      {!x.loose && x.students > 0 && <Button size="sm" icon="shuffle" onClick={() => setPk(true)} data-pick-name>{t('plan.pr_pick')}</Button>}
+      {Cl && !x.loose && !x.students && tab !== 'people' && <Cl.AddRoster classId={x.id} />}</div></header>
     {pk && Pk && <Pk.PickerFor classId={x.id} onClose={() => setPk(false)} />}
     {Cl && !x.loose && <Cl.KeptTabs onTabs={setPins} />}
-    <Tabs label={t('plan.class_tabs')} value={tab} onChange={v => { const pin = pins.find(k => k.id === v); if (pin) location.hash = href('class', route.params.id, ...pin.to.split('/')); else go('class', route.params.id, v === 'course' ? '' : v); }}
+    <Tabs label={t('plan.class_tabs')} value={tab} onChange={v => { const pin = pins.find(k => k.id === v); if (pin) location.hash = href('class', route.params.id, ...pin.to.split('/')); else go('class', route.params.id, v === 'course' && !off ? '' : v); }}
       tabs={[{ id: 'course', label: t('plan.course_line') }, { id: 'work', label: t('plan.assignments') }, { id: 'people', label: t('plan.people'), count: x.students || null }, { id: 'grades', label: t('plan.grades') }, { id: 'todo', label: t('nav.todo') }, ...(x.loose ? [] : pins)]} />
     {tab === 'work' ? (Work ? <Work.default classId={route.params.id} sub={route.params.sub} /> : <div class="loading" aria-busy="true" />)
       : tab === 'people' && !x.loose ? (People ? <People.default classId={route.params.id} sub={route.params.sub} more={route.params.more} /> : <div class="loading" aria-busy="true" />)

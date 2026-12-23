@@ -48,6 +48,7 @@
  "plan.n_not_planned": "{n} não planejadas",
  "plan.n_more": "+{n} mais",
  "plan.no_timetable_text": "Adicione suas turmas e os horários delas, e cada aula encontra seu lugar aqui.",
+ "plan.tt_use_mine": "Usar minhas turmas: {names}",
  "plan.set_up_timetable": "Configure seu horário",
  "plan.view": "Mostrar o calendário",
  "plan.today": "Hoje",

@@ -12,14 +12,6 @@
  "update.getting_n": "バージョン {v} を準備しています… {of} 個中 {n} 個のファイル",
  "update.newest": "最新のバージョン（{v}）を使っています。",
  "update.failed": "今は確認できませんでした。新しいバージョンが完全に届きませんでした。数分後にもう一度お試しください。",
- "settings.classes": "クラスと学期",
- "settings.grading": "評価方法と尺度",
- "settings.marking": "採点",
- "settings.focus": "集中と目標",
- "settings.ai": "AI と作業する",
- "settings.saving": "保存と同期",
- "settings.display": "表示",
- "settings.about": "情報と更新",
  "settings.about_page": "どれもあとで変更できます。",
  "settings.theme_about": "変わるのは色だけです。レイアウトと操作は同じです。「ミッドナイト」はダークテーマです。",
  "settings.install_h": "アプリとしてインストール",
@@ -29,6 +21,5 @@
  "settings.lang_miss": "{name} を今は読み込めなかったため、今回は英語で表示しています。次にインターネットにつながった状態で開くと元に戻ります。",
  "update.opens_in": "このデバイスで開く Grading Studio",
  "update.opens_new": "新しいバージョン",
- "update.opens_previous": "以前のバージョン",
  "update.opens_text": "どちらも同じ保存データを使います。いつでも戻せます。"
 }

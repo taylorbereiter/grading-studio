@@ -56,6 +56,7 @@
  "plan.n_not_planned": "未計画 {n} 件",
  "plan.n_more": "ほか {n} 件",
  "plan.no_timetable_text": "クラスと授業の曜日・時間を追加すると、すべての授業がここに並びます。",
+ "plan.tt_use_mine": "自分のクラスを使う：{names}",
  "plan.set_up_timetable": "時間割を設定",
  "plan.view": "カレンダーの表示",
  "plan.today": "今日",

@@ -56,6 +56,7 @@
  "plan.n_not_planned": "{n}개 계획 안 됨",
  "plan.n_more": "+{n}개 더",
  "plan.no_timetable_text": "학급과 수업 시간을 추가하면 모든 수업이 여기에 자리를 잡아요.",
+ "plan.tt_use_mine": "내 학급 사용: {names}",
  "plan.set_up_timetable": "시간표 설정",
  "plan.view": "달력 보기",
  "plan.today": "오늘",

@@ -11,6 +11,7 @@ import { usePlan } from '../plan.js';
 import { saveKv } from '../../planning/write.js';
 import { plannerKv } from '../../planning/plan.js';
 import { saveFailed } from '../plan/save.js';
+import { classesForHome } from '../../crossings.js';
 import '../plan/lines.js';
 import '../plan/cal-lines.js';
 import { DriveButton } from '../drive-button.jsx';
@@ -102,6 +103,9 @@ export function TimetableSettings() {
   const p = usePlan();
   const [d, setD] = useState(null), [base, setBase] = useState(null), [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false);
   const now = useRef({}); now.current = { d, base, dirty };
+  // The classes she grades, offered while the timetable has none, so only the times are left to fill in.
+  const [mine, setMine] = useState([]);
+  useEffect(() => { let live = true; classesForHome().then(l => live && setMine(l.filter(c => !c.loose && c.name.trim())), e => console.error(e)); return () => { live = false; }; }, []);
   useEffect(() => { if (p && !dirty) { const s = copy(p.setup || { classes: [] }); setD(s); setBase(copy(s)); } }, [p]);
   useEffect(() => {
     // a class left with no name keeps the name it had, and a new one with none is left out
@@ -134,7 +138,8 @@ export function TimetableSettings() {
   return <div class="ttset">
     <div class="row gap"><Button size="sm" variant="quiet" icon="download" onClick={() => file('save')} data-setup-save>{t('cal.setup_save')}</Button>
       <Button size="sm" variant="quiet" icon="upload" onClick={() => file('load')} data-setup-load>{t('cal.setup_load')}</Button></div>
-    {!(d.classes || []).length && <EmptyState icon="cal" title={t('home.no_timetable')} text={t('plan.no_timetable_text')} />}
+    {!(d.classes || []).length && <EmptyState icon="cal" title={t('home.no_timetable')} text={t('plan.no_timetable_text')}
+      action={mine.length > 0 && <Button variant="primary" onClick={() => put({ ...d, classes: mine.map((c, i) => ({ id: nid(), name: c.name.trim(), course: '', color: CLASS_COLORS[i % 8], meets: [] })) })} data-ttmine>{t('plan.tt_use_mine', { names: mine.map(c => c.name.trim()).join(', ') })}</Button>} />}
     {(d.classes || []).length > 0 && <div class="ttclasses">{d.classes.map((c, i) => <ClassCard c={c} onChange={x => put({ ...d, classes: d.classes.map((y, j) => j === i ? x : y) })} onRemove={() => put({ ...d, classes: d.classes.filter((_, j) => j !== i) })} />)}</div>}
     <div><Button icon="plus" onClick={() => put({ ...d, classes: [...(d.classes || []), { id: nid(), name: '', course: '', color: CLASS_COLORS[(d.classes || []).length % 8], meets: [] }] })} data-focus="add-class">{t('plan.add_class')}</Button></div>
     <Card title={t('plan.semester')}><div class="drow">

@@ -1,4 +1,4 @@
-// Settings > Grading and scales, Marking and Classes and terms in the new app (stage 4, part c): how she usually grades, the usual
+// Settings > Grading, scales and terms, Marking and Classes and setup in the new app (stage 4, part c): how she usually grades, the usual
 // row scale, where each letter starts, the points colour and the unit plan tool's name; the current app reads the same. npm run next:browser.
 // Every student here is made up.
 const { test, before, after } = require('node:test');

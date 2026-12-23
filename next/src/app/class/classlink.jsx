@@ -5,9 +5,9 @@
 // sidebar. Each opens the box that already does it; nothing here saves on its own except Move up and Move down (one undo step each).
 import { h, Fragment } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
-import { Button, IconButton, Dialog, TextInput, Menu, Switch, toast } from '../../ui/index.js';
+import { Button, IconButton, Icon, Dialog, TextInput, Menu, Switch, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
-import { go, PARTS } from '../router.js';
+import { go, href, PARTS } from '../router.js';
 import { useBook, classBook, fullLibrary } from './data.js';
 import { classIn, classLink, setClassLink, linkUrl, change } from '../../students/book.js';
 import { ME_OLD } from '../screens/settings-me.js';   // a library from before she was asked keeps the first teacher's words
@@ -80,3 +80,5 @@ export function ClassSetup({ classId }) {
     {C && (k === 'imp' ? <C x={classBook(b, classId)} onClose={shut} /> : k === 'lk' ? <C lib={b.lib} classId={classId} onClose={shut} /> : <C c={c} onClose={shut} />)}
   </>;
 }
+// A class with no students yet: the way to its roster, from whichever tab is open.
+export const AddRoster = ({ classId }) => <a class="btn sm" href={href('class', classId, 'people')} data-add-roster><Icon name="people" size="sm" />{t('class.add_roster')}</a>;
