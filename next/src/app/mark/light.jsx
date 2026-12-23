@@ -11,6 +11,7 @@ import * as D from '../../engines/gdraw.js';
 import { fieldSnap } from '../../engines/gmark.js';
 import { t } from '../../i18n/t.js';
 import { libs } from './paper.js';
+import { shownName } from './who.js';
 import * as C from './change.js';
 import './lines.js';
 import './setup-lines.js';
@@ -45,7 +46,7 @@ export function LightPanel({ onClose }) {
     if (e.key !== 'Escape' || !free || state().selected || document.querySelector('dialog[open]')) return; e.preventDefault(); e.stopPropagation(); shut.current(); };
     addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true); }, []);
   if (!bb || !st) return null;
-  const L = D.lightFor(st), o = D.lightOpts(), only = D.lightKey(st) !== '*', name = D.shownName(st, state().cur);
+  const L = D.lightFor(st), o = D.lightOpts(), only = D.lightKey(st) !== '*', name = shownName(st, state().cur);
   const set = (v, join) => { snap(join); bb.light ||= {}; if (only) bb.light[st.key] = v; else bb.light['*'] = v; apply(); };
   const opt = (k, v) => { snap(); bb.lightOpt = { ...D.lightOpts(), [k]: v }; apply(); };
   const offs = Object.entries(bb.lightPg || {}).filter(([, v]) => v === false).map(([k]) => k), offHere = offs.filter(k => k.startsWith(st.key + '|')).length;

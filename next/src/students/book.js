@@ -54,9 +54,9 @@ export async function missingByClass() {
 }
 
 // A change to the library made by the current app's own lines (a lifted mutator such as bkPut, keepInfo, attSet): run on the copy
-// the save hands in, found again there by id, as one undo step.
-export function change(label, fn, alone) {
-  return libraryChange(label, l => { hand(l); fn(l); }, alone);
+// the save hands in, found again there by id, as one undo step. also: what goes back and forward with it (undo.js libraryChange).
+export function change(label, fn, alone, also) {
+  return libraryChange(label, l => { hand(l); fn(l); }, alone, also);
 }
 // The Planner's timetable as attendance reads it (src/today.js plan, src/attend.js attMeets): each class's name and meeting days,
 // and the days off. The grading side may read the planning side; nothing about students goes the other way.

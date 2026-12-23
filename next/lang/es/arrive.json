@@ -66,5 +66,9 @@
  "arrive.ln_say": "Estos trabajos no están vinculados a una tarea, así que sus notas no cuentan en el libro de calificaciones.",
  "arrive.ln_go": "Vincular a una tarea…",
  "arrive.ln_none": "Ninguna tarea de esta clase espera trabajos.",
- "arrive.ln_done": "Vinculado a {name}"
+ "arrive.ln_done": "Vinculado a {name}",
+ "arrive.sc_t": "¿Un trabajo o toda la clase?",
+ "arrive.sc_say": "«{name}» tiene {n} páginas y su nombre no coincide con ningún estudiante. ¿Es el trabajo de un estudiante o un escaneo de toda la clase?",
+ "arrive.sc_split": "Dividirlo por estudiante",
+ "arrive.sc_one": "Un trabajo"
 }

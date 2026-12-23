@@ -8,7 +8,7 @@ import { h, Fragment } from 'preact';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { Button, Segmented, toast, useModal, HeldInput } from '../../ui/index.js';
 import { state, fmtNum } from '../../engines/gcore.js';
-import { shownName } from '../../engines/gdraw.js';
+import { shownName } from './who.js';
 import * as Z from '../../engines/gquiz.js';
 import * as S from '../../engines/gsetup.js';
 import { prefs } from '../../students/prefs.js';

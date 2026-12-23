@@ -17,6 +17,7 @@ import { libs } from './paper.js';
 import { prefs } from '../../students/prefs.js';
 import { heicSay } from './heic.js';
 import { fileLabel } from './anonfile.js';
+import { shownName } from './who.js';
 import * as undoList from '../../services/undo.js';
 
 const prefsGet = k => !!prefs.get(k, false);
@@ -145,7 +146,7 @@ export function sameCopies(st, f) {
 }
 export const groupPaperOf = (st, f) => { const g = groupOfSt(st); return !!(g && g.p && g.p[st.key] === f.path); };
 // partners' names joined in the language (ggroup groupNames joins them with an English "and")
-export const namesOf = list => { const a = list.map(x => D.shownName(x, b().students.indexOf(x))); try { return new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(a); } catch { return a.join(', '); } };
+export const namesOf = list => { const a = list.map(x => shownName(x, b().students.indexOf(x))); try { return new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(a); } catch { return a.join(', '); } };
 // The new link, a video file (kept in this browser where the current app keeps them) or a video picked in Drive, as the file that
 // takes a video link's place, named as the old link (openReplace named, vkPut, drvBytes).
 export function linkFile(old, url) { return new File([V.linkBytes(url)], V.linkTitle(old) + '.url'); }

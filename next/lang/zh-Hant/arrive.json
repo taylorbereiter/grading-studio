@@ -66,5 +66,9 @@
  "arrive.ln_say": "這批檔案還沒有連結到作業，所以分數不會計入成績冊。",
  "arrive.ln_go": "連結到作業…",
  "arrive.ln_none": "這個班級沒有等待檔案的作業。",
- "arrive.ln_done": "已連結到{name}"
+ "arrive.ln_done": "已連結到{name}",
+ "arrive.sc_t": "是一份作業，還是全班的？",
+ "arrive.sc_say": "「{name}」有 {n} 頁，檔名沒有對應到任何學生。這是一位學生的作業，還是全班的掃描檔？",
+ "arrive.sc_split": "依學生拆分",
+ "arrive.sc_one": "一份作業"
 }

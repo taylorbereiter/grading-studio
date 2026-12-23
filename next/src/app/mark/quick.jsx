@@ -11,7 +11,8 @@ import { Button, IconButton, Segmented, toast, useModal, Mic } from '../../ui/in
 import { input, refocus } from './focus.js';
 import { revealEditor } from './touch.js';
 import { state, use, fmtNum, COLORS, NOTE_COLORS, PTS_AMBER, ptsColor, percentFor, setCheckInk, totalInk } from '../../engines/gcore.js';
-import { shownName, lightForPage, lightCanvas } from '../../engines/gdraw.js';
+import { lightForPage, lightCanvas } from '../../engines/gdraw.js';
+import { shownName } from './who.js';
 import { copyPicture, canvasPng } from '../../engines/gsnip.js';
 import * as Z from '../../engines/gquiz.js';
 import { prefs } from '../../students/prefs.js';

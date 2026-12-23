@@ -66,5 +66,9 @@
  "arrive.ln_say": "Ces copies ne sont associées à aucun devoir : leurs notes ne comptent pas dans le carnet de notes.",
  "arrive.ln_go": "Associer à un devoir…",
  "arrive.ln_none": "Aucun devoir de cette classe n’attend de copies.",
- "arrive.ln_done": "Associé à {name}"
+ "arrive.ln_done": "Associé à {name}",
+ "arrive.sc_t": "Une copie ou toute la classe ?",
+ "arrive.sc_say": "« {name} » a {n} pages et son nom ne correspond à aucun élève. Est-ce la copie d’un élève ou un scan de toute la classe ?",
+ "arrive.sc_split": "Découper par élève",
+ "arrive.sc_one": "Une copie"
 }

@@ -1312,5 +1312,10 @@
   "one": "1 Datei wurde nicht hinzugefügt: {names}",
   "other": "{n} Dateien wurden nicht hinzugefügt: {names}"
  },
- "setup.w_late_add": "Verspätete Arbeiten hinzufügen…"
+ "setup.w_late_add": "Verspätete Arbeiten hinzufügen…",
+ "setup.op_need": {
+  "one": "Bei 1 Arbeit fehlt der Name.",
+  "other": "Bei {n} Arbeiten fehlt der Name."
+ },
+ "setup.op_name": "Namen zuordnen"
 }

@@ -19,7 +19,8 @@ import { installTouch, listenForInput } from '../mark/touch.js';
 import { use, gradeOf, maxPoints, fmtNum, state, rowSteps, rowTop, setupOver, DEFAULT_SETUP, SCALE12, SCALE_FIVES, noScore, xcSay, mcSay, ibSetup, quizOn } from '../../engines/gcore.js';
 import { prefs } from '../../students/prefs.js';
 import { onSaved } from '../../shared/saved.js';
-import { shownName, anonOn, anonOrder, quizLabel } from '../../engines/gdraw.js';
+import { anonOn, anonOrder, quizLabel } from '../../engines/gdraw.js';
+import { shownName, listOrder, unnamed, fileSays } from '../mark/who.js';
 import { fileLabel, fileTag } from '../mark/anonfile.js';
 import '../mark/lines.js';
 import { LiveStatus } from '../mark/live-status.jsx';
@@ -72,12 +73,12 @@ const LF_MATCH = {
 };
 const LF_LINE = { all: () => t('mark.lf_all'), todo: fm => t(fm ? 'mark.lf_finish' : 'mark.lf_todo'), flag: () => t('mark.lf_flag'), nopaper: () => t('mark.lf_nopaper'), late: () => t('mark.lf_late'), out: () => t('mark.lf_out') };
 // The students the list shows, in order: Previous, Next and the arrow keys walk these. The open one always stays.
-// With names hidden, the papers go in the shuffled order (src/app/anon.js anonOrder).
-const shownOrder = (b, lf, cur, fm) => (anonOn() ? anonOrder() : b.students.map((st, i) => i)).filter(i => lf === 'all' || i === cur || LF_MATCH[lf](b.students[i], b, fm));
+// Papers that need a name come first (mark/who.js); with names hidden, the papers go in the shuffled order (src/app/anon.js anonOrder).
+const shownOrder = (b, lf, cur, fm) => listOrder().filter(i => lf === 'all' || i === cur || LF_MATCH[lf](b.students[i], b, fm));
 const isMarked = st => { const g = gradeOf(st); return !!g.done && !st.gap; };
 
 const useAway = (on, ref, off) => useEffect(() => { if (!on) return; const h = e => { if (ref.current && !ref.current.contains(e.target)) off(); }; document.addEventListener('pointerdown', h, true); return () => document.removeEventListener('pointerdown', h, true); }, [on]);
-function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, fm, onHide, onShuffle }) {
+function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, fm, onHide, onShuffle, onWho }) {
   const [q, setQ] = useState(''), box = useRef(null), rowsRef = useRef(null), menuRef = useRef(null), [pts, setPts] = useState(() => !!prefs.get('gs.listPts', false)), [menu, setMenu] = useState(false);
   const findNow = () => { if (fold) setFold(false); setTimeout(() => { const i = box.current && box.current.querySelector('input'); if (i) i.focus(); }); };
   useEffect(() => register({ id: 'mark-find', keys: '/', label: 'mark.find', run: findNow }), [fold]);
@@ -85,7 +86,8 @@ function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, f
   useAway(menu, menuRef, () => setMenu(false));
   const missing = batch.students.filter(st => st.grade.status === 'missing' || !st.files.length).length;
   const order = shownOrder(batch, lf, cur, fm);
-  const rows = order.map(i => ({ st: batch.students[i], i, name: shownName(batch.students[i], i) })).filter(r => !q || r.name.toLowerCase().includes(q.toLowerCase()));
+  const rows = order.map(i => ({ st: batch.students[i], i, name: shownName(batch.students[i], i) })).filter(r => !q || (anonOn() ? r.name : r.name + '\n' + r.st.key).toLowerCase().includes(q.toLowerCase()));
+  const need = unnamed(), says = fileSays();
   const way = v => { setPts(v); if (v) prefs.set('gs.listPts', true); else prefs.del('gs.listPts'); };
   const count = k => batch.students.filter(st => LF_MATCH[k](st, batch, fm)).length;
   // Enter in the find box opens the first match; Esc clears it
@@ -106,13 +108,13 @@ function StudentList({ batch, cur, onPick, onReport, lf, setLf, fold, setFold, f
       <span class="grow" />
       <IconButton icon={fold ? 'chr' : 'chl'} size="sm" label={t(fold ? 'mark.list_keep' : 'mark.list_fold')} kbd="[" onClick={() => setFold(!fold)} data-listfold={fold ? '' : undefined} />
     </div>
-    <ol ref={rowsRef} class="mk-rows">{rows.map(({ st, i, name }) => { const sc = rowScore(st, pts, fm), fl = flagged(st, batch);
-      return <li><button type="button" class={'mk-row' + (i === cur ? ' on' : '')} aria-current={i === cur ? 'true' : undefined} onClick={() => { onPick(i); TB?.closeList(); }} data-st={i} title={fold ? name : undefined}>
-        <Avatar name={name} size="sm" /><span class="nm" data-raw>{name}</span>{fl && <span class="bang" title={t('mark.lf_flagged')} aria-label={t('mark.lf_flagged')}>!</span>}
+    <ol ref={rowsRef} class="mk-rows">{rows.map(({ st, i, name }, k) => { const sc = rowScore(st, pts, fm), fl = flagged(st, batch), who = need.includes(i), file = says(st);
+      return <>{who && !k && <li class="mk-need" data-need>{t('mark.nd_h', { n: need.length })}</li>}<li class={who ? 'need' : undefined}><button type="button" class={'mk-row' + (i === cur ? ' on' : '')} aria-current={i === cur ? 'true' : undefined} onClick={() => { onPick(i); TB?.closeList(); }} data-st={i} title={!anonOn() && name !== st.key ? name + ' (' + st.key + ')' : fold ? name : undefined}>
+        <Avatar name={name} size="sm" /><span class="nm" data-raw>{name}{file && <small class="mute">{file}</small>}</span>{fl && <span class="bang" title={t('mark.lf_flagged')} aria-label={t('mark.lf_flagged')}>!</span>}
         {st.grade.status === 'late' && <span class="pill">{t('mark.late')}</span>}
         {AN[st.grade.anchor] && <span class="pill anch" title={t('mark.an_tag', { lv: t(AN[st.grade.anchor]) })} data-anchtag>{t(AN[st.grade.anchor]).toLowerCase()}</span>}
         {sc && <span class={'sc ' + (sc.tone || '')}>{sc.done && <Icon name="check" size="xs" />}{sc.text}</span>}
-      </button></li>; })}
+      </button>{who && <button type="button" class="link" onClick={() => { onWho(i); TB?.closeList(); }} data-askwho={i}>{t('mark.nd_who')}</button>}</li></>; })}
       {lf !== 'all' && !q && rows.length <= 1 && <li class="mute mk-lfnone">{t('mark.lf_none')} <button type="button" class="link" onClick={() => setLf('all')}>{t('mark.lf_everyone')}</button></li>}</ol>
     {onHide && <div class="mk-lfoot">
       <button type="button" class="hn-sw" role="switch" aria-checked={anonOn() ? 'true' : 'false'} title={t('mark.hn_sw_tip')} onClick={onHide} data-anonsw>{t('mark.hn_sw')}<i /></button>
@@ -667,6 +669,8 @@ export default function MarkScreen({ route, classes }) {
   // student: mark/bringin.jsx) and Partners and videos (mark/partners.jsx)
   const [setupDlg, setSetupDlg] = useState(null);
   // Share with your assistant (mark/share.jsx), from this menu and from Insights; the assistant's name is handed in with ctx
+  // A paper that needs a name: shown, and who it is from asked beside it (mark/stranger.jsx); from the opening line, one after another
+  const askWho = (i, all) => { pick(i); PARTS.stranger().then(m => setSetupDlg({ k: 'tb', D: m.nameThem(w.batch.students[i], all && (n => pickRef.current(n))) }), e => console.error(e)); };
   const openShare = kind => PARTS.share().then(S => setSetupDlg({ k: 'sh', S, kind: typeof kind === 'string' ? kind : null }), e => console.error(e));
   // Grade sheet and Consistency from Find: the tab, and the view on it (screens/mark-out.jsx), at its own address (grades/sheet, insights/consistency)
   const [askV, setAskV] = useState(null), view = (k, v) => { setAskV({ v }); go('mark', id, k, { sheet: 'sheet', cons: 'consistency' }[v]); };
@@ -738,7 +742,7 @@ export default function MarkScreen({ route, classes }) {
       : tab === 'examples' && !solo ? (EX ? <div class="mk-outwrap"><EX.AsgExamples batch={w.batch} twins={twinsOf(state().lib, w.batch.assignment)} label={quizLabel} /></div> : <div class="loading" aria-busy="true" />)
       : tab !== 'mark' && !solo ? (out && MK ? <div class="mk-outwrap"><out.Out tab={tab} sub={route.params.sub} ai={assistant().name} E={out.E} cur={cur} onOpen={openOn} onShare={openShare} onSheet={() => go('mark', id, 'grades')} rescans={FU ? FU.rescanList() : []} onRescans={() => setRescans(true)} onCovers={checkCovers} view={askV} /></div> : <div class="loading" aria-busy="true" aria-label={t('mark.reading')} />)
       : <><div class="mk-body">
-        {!solo && <StudentList batch={w.batch} cur={cur} onPick={pick} onReport={rep ? () => setRepList(true) : null} lf={lf} setLf={setLf} fold={fold} setFold={setFold} fm={fm} onHide={MK ? () => hideNames() : null} onShuffle={() => hideNames(true)} />}
+        {!solo && <StudentList batch={w.batch} cur={cur} onPick={pick} onReport={rep ? () => setRepList(true) : null} lf={lf} setLf={setLf} fold={fold} setFold={setFold} fm={fm} onHide={MK ? () => hideNames() : null} onShuffle={() => hideNames(true)} onWho={askWho} />}
         <div class="mk-mid" data-view-open={viewOpen ? '' : undefined}>
           {MK && <MK.Tools />}
           <Paper batch={w.batch} cur={cur} zoom={zoom} ver={ver} FU={FU} ctl={spCtl} onSp={setSp} onZoom={zoomTo} onSetup={openSetup} order={order} zoomAnchor={zoomAnchor}
@@ -754,8 +758,8 @@ export default function MarkScreen({ route, classes }) {
       </div>
       {Calc && MK && <Calc M={MK.M} onClose={() => setCalc(null)} />}
       {CV && cvDlg && cvDlg.k === 'anon' && <CV.AnonDialog ctx={cvCtx} onClose={() => setCvDlg(null)} onCheck={i => setCvDlg({ k: 'check', start: i, back: 'anon' })} />}
-      {rep && <rep.OpenedBar key={w.batch.id} folded={noR} onList={() => setRepList(true)} />}
+      {rep && <rep.OpenedBar key={w.batch.id} folded={noR} onList={() => setRepList(true)} onName={i => askWho(i, true)} />}
       {FU && carried && <FU.CarryBox onClose={() => setCarried(false)} />}
-      {rep && repList && <rep.OpenedList onClose={() => setRepList(false)} onGo={pick} />}</>}
+      {rep && repList && <rep.OpenedList onClose={() => setRepList(false)} onGo={pick} onName={i => askWho(i, true)} />}</>}
   </div>;
 }

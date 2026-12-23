@@ -63,5 +63,6 @@
  "top.su_cls": "Klasse: {name}",
  "top.su_cls_none": "Klasse wählen…",
  "top.su_cls_say": "Alle auf ihrer Liste erscheinen hier. Gehören die Arbeiten zu einer Aufgabe, kommt auch sie in diese Klasse.",
- "top.st_which": "Aus welcher Klasse sind diese Arbeiten?"
+ "top.st_which": "Aus welcher Klasse sind diese Arbeiten?",
+ "top.st_new": "{name} auf die Liste setzen"
 }

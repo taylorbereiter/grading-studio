@@ -63,5 +63,6 @@
  "top.su_cls": "학급: {name}",
  "top.su_cls_none": "학급 선택…",
  "top.su_cls_say": "명단의 모든 학생이 목록에 들어가요. 제출물이 과제에 연결되어 있으면 과제도 그 학급으로 옮겨져요.",
- "top.st_which": "어느 학급의 제출물인가요?"
+ "top.st_which": "어느 학급의 제출물인가요?",
+ "top.st_new": "{name} 학생을 명단에 추가"
 }

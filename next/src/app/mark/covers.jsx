@@ -12,6 +12,7 @@ import { state, pdfjsLib } from '../../engines/gcore.js';
 import { coverRx, fileByPath, vpRot, sideFor, viewBytes, anonOrder } from '../../engines/gdraw.js';
 import * as X from '../../engines/gexport.js';
 import * as N from '../../engines/gnames.js';
+import { shownName } from './who.js';
 import { libs } from './paper.js';
 import { displayScale, pagePoint, validBox } from './canvas.js';
 import { previews } from './previews.js';
@@ -58,7 +59,7 @@ export function AnonDialog({ ctx, onClose, onCheck }) {
       <p>{t('paper.hn_p1')}</p>
       <p><b>{t('paper.hn_cover_h')}</b> {t('paper.hn_cover')} <span data-hncount>{countLine(true)}</span></p>
       {words.length > 0 && <div class="mk-warn" data-hnword><b>{off ? t('paper.hn_word_off', { n: words.length }) : t('paper.hn_word_on', { n: words.length })}</b> {t('paper.hn_word_turn', { n: words.length })}
-        <ul>{words.map(x => <li><button type="button" class="link" onClick={() => { onClose(); ctx.open(x.i); }} data-raw>{x.st.key}</button> <span data-raw>{x.f.name}</span></li>)}</ul></div>}
+        <ul>{words.map(x => <li><button type="button" class="link" onClick={() => { onClose(); ctx.open(x.i); }} data-raw>{shownName(x.st, x.i)}</button> <span data-raw>{x.f.name}</span></li>)}</ul></div>}
       {!off && (flags == null ? <p class="mute">{t('paper.hn_looking')}</p> : flags.length > 0 && <div class="mk-warn" data-hnflags><b>{t('paper.hn_flags', { n: flags.length })}</b>
         <ul>{flags.map(x => <li><button type="button" class="link" onClick={() => onCheck(x.i)} data-raw>{N.coverName(x.st, x.k)}</button> {x.say}</li>)}</ul></div>)}
     </div>

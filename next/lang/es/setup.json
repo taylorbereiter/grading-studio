@@ -1318,5 +1318,10 @@
   "one": "No se añadió 1 archivo: {names}",
   "other": "No se añadieron {n} archivos: {names}"
  },
- "setup.w_late_add": "Añadir trabajos entregados tarde…"
+ "setup.w_late_add": "Añadir trabajos entregados tarde…",
+ "setup.op_need": {
+  "one": "Falta el nombre en 1 trabajo.",
+  "other": "Falta el nombre en {n} trabajos."
+ },
+ "setup.op_name": "Poner nombres"
 }

@@ -8,7 +8,8 @@ import { Button, IconButton, Checkbox, Segmented, Icon, Progress, Card, EmptySta
 import { copyText } from '../../services/clipboard.js';
 import { t } from '../../i18n/t.js';
 import { state, fmtNum, fmtPct, maxPoints, gradeOf } from '../../engines/gcore.js';
-import { shownName, anonOn, namesNow } from '../../engines/ganon.js';
+import { anonOn, namesNow } from '../../engines/ganon.js';
+import { shownName, fileSays } from '../mark/who.js';
 import { library } from '../../students/index.js';
 import { classLink } from '../../students/classlink.js';
 import '../mark/top-lines.js';
@@ -39,7 +40,7 @@ let sheetNext = false;
 export function Grades({ E, onOpen, sub, view: ask }) {
   const [, tick] = useState(0), s = state(), su = s.setup, rub = su.mode === 'rubric', ib = E.X.ibSetup(), b = s.batch;
   const cls = b.classId != null ? (s.lib.classes || []).find(c => c.id === b.classId) : null;
-  const banded = !ib && !!(E.X.meGrade() || {}).bands, rows = E.rows();
+  const banded = !ib && !!(E.X.meGrade() || {}).bands, rows = E.rows(), says = fileSays();
   const save = (name, blob) => E.saveFile(name, blob);
   const copyAll = async k => { const r = E.copyText(k); await copy(r.text); toast(t('setup.copied_rows', { n: r.n })); };
   const [view, setView] = useState(() => (sheetNext ? ((sheetNext = false), 'sheet') : sub === 'sheet' ? 'sheet' : 'table')), [SH, setSH] = useState(null), [only, setOnly] = useState(false), [who, setWho] = useState(null);
@@ -69,7 +70,7 @@ export function Grades({ E, onOpen, sub, view: ask }) {
         ? <tr class="gap"><td class="n">{r.n}</td><td class="nm"><span data-raw>{r.missing}</span><Who n={r.missing} onWho={setWho} /> <span class="mute">{t('setup.g_no_folder')}</span></td>
           {rub && su.criteria.map(() => <td />)}<td />{!ib && <td />}{banded && <td />}<td /><td /></tr>
         : <tr data-i={r.i}><td class="n">{r.n}</td>
-          <td class="nm"><button type="button" class="link" onClick={() => onOpen(r.i)} data-raw>{shownName(r.st, r.i)}</button><Who n={rosterOf(cls, r.st)} onWho={setWho} />
+          <td class="nm"><button type="button" class="link" onClick={() => onOpen(r.i)} data-raw>{shownName(r.st, r.i)}</button><Who n={rosterOf(cls, r.st)} onWho={setWho} />{says(r.st) && <small class="mute" data-raw> {r.st.key}</small>}
             {r.none && <span class="mute"> {t('setup.g_none_in')}</span>}{r.off && <span class="pill warn">{t('setup.g_off')}</span>}</td>
           {r.rows.map(v => <Cell v={v} cls="c" />)}
           <Cell v={ib ? '' : r.total} cls="c">{ib ? '' : r.totalText}{r.status && <span class="stag">{r.status.toLowerCase()}</span>}</Cell>

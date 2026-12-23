@@ -66,5 +66,9 @@
  "arrive.ln_say": "These papers aren’t linked to an assignment, so their scores won’t count in the gradebook.",
  "arrive.ln_go": "Link to an assignment…",
  "arrive.ln_none": "No assignment in this class is waiting for papers.",
- "arrive.ln_done": "Linked to {name}"
+ "arrive.ln_done": "Linked to {name}",
+ "arrive.sc_t": "One paper, or the whole class?",
+ "arrive.sc_say": "“{name}” has {n} pages, and its name matches no student. Is it one student’s paper, or a scan of the whole class?",
+ "arrive.sc_split": "Split it by student",
+ "arrive.sc_one": "One paper"
 }

@@ -63,5 +63,6 @@
  "top.su_cls": "Classe : {name}",
  "top.su_cls_none": "Choisir la classe…",
  "top.su_cls_say": "Tous les élèves de sa liste s’affichent. Si les copies sont liées à un devoir, il passe aussi dans cette classe.",
- "top.st_which": "De quelle classe sont ces copies ?"
+ "top.st_which": "De quelle classe sont ces copies ?",
+ "top.st_new": "Ajouter {name} à la liste"
 }
