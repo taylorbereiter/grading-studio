@@ -67,7 +67,7 @@ export function FocusNav({ ui, draw }) {
   const s = on ? E.fcClock(r.st !== 'brk' && r.one ? E.fcElapsed(r) : E.fcLeft(r)) : r && r.st === 'up' ? '0:00' : c.goal ? gn + '/' + c.goal.n : '';
   const tip = on ? (r.st === 'brk' ? t('focus.break') : r.st === 'paused' ? t('focus.paused') : t('focus.focusing')) + ': ' + s
     : c.goal ? (c.goal.k === 'min' ? t('focus.goal_of_min', { n: gn, of: c.goal.n }) : t('focus.goal_of', { n: gn, of: c.goal.n })) + ', ' + (c.goal.per === 'week' ? t('focus.goal_week') : t('focus.goal_today')) : t('focus.nav_tip');
-  const press = () => { const x = E.fcRun(); if (x) { x.fold = !x.fold && (x.st === 'run' || x.st === 'paused' || x.st === 'brk'); E.fcRunSet(x); } else ui.open = !ui.open; draw(); };
+  const press = e => { const x = E.fcRun(); if (x) { x.fold = !x.fold && (x.st === 'run' || x.st === 'paused' || x.st === 'brk'); E.fcRunSet(x); } else { ui.open = !ui.open; ui.top = e.currentTarget.getBoundingClientRect().top; } draw(); };
   return <button type="button" class={'nav fcnav' + (on && r.st === 'brk' ? ' brk' : '') + (met && !on ? ' met' : '')} title={tip} aria-expanded={String((!!r && !(on && r.fold)) || (!r && ui.open))} onClick={press} data-fc-nav={s}>
     {on || c.goal ? <Ring frac={on ? E.fcFrac(r) : Math.min(1, gn / c.goal.n)} size={18} w={2} cls={met && !on ? 'met' : ''} /> : <Icon name="timer" />}<span>{t('focus.title')}</span>
     {s ? <span class={'ct num' + (on ? ' run' : '')} data-raw>{s}</span> : null}</button>;
@@ -79,7 +79,7 @@ export function Panel({ ui, close, start, draw }) {
   const fold = () => { const x = E.fcRun(); if (x) { x.fold = true; set(x); } };
   // Esc inside a running session's panel folds it down to the pill (src/planner/plfocus.js)
   const esc = { onKeyDown: e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); fold(); } } };
-  if (!r) return <aside class="fcpanel" aria-label={t('focus.title')} data-fc-panel="start"><Head cap={t('focus.title')} onClose={close} /><Start /></aside>;
+  if (!r) return <aside class={'fcpanel' + (ui.top != null ? ' at' : '')} style={ui.top != null ? { '--at': ui.top + 'px' } : undefined} aria-label={t('focus.title')} data-fc-panel="start"><Head cap={t('focus.title')} onClose={close} /><Start /></aside>;
   if (r.fold && (r.st === 'run' || r.st === 'paused' || r.st === 'brk')) {
     const n = c.goal && r.k !== 'l' ? E.fcGoalNow(c) : 0;
     return <aside class="fcpanel fold" aria-label={t('focus.title')} data-fc-panel="pill"><button type="button" class={'fcpill' + (r.st === 'brk' ? ' brk' : '')} title={t('focus.unfold')} data-fc-unfold onClick={() => { const x = E.fcRun(); x.fold = false; set(x); }}>

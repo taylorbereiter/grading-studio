@@ -203,7 +203,7 @@ function renderGrade() {
   if (syncScoreStamps(st)) { for (const pg of pages) draw(pg); saveSoon(); }
 }
 // The comment that goes back with the score, with her saved comments one click away.
-const cmtHtml = g => '<div class="cmt"><textarea id="cmtIn" aria-label="Comment for ' + esc(sysOr('the student')) + '" placeholder="Comment for ' + esc(sysOr('the student')) + ' (optional). It shows on the Grades tab so you can copy it.">' + esc(g.comment) + '</textarea>' + cmtChips() + '</div>';
+const cmtHtml = g => '<div class="cmt"><textarea id="cmtIn" dir="auto" aria-label="Comment for ' + esc(sysOr('the student')) + '" placeholder="Comment for ' + esc(sysOr('the student')) + ' (optional). It shows on the Grades tab so you can copy it.">' + esc(g.comment) + '</textarea>' + cmtChips() + '</div>';
 // Previous, the next paper that still needs a score, and plain Next. Once nothing is left, Next takes the wide button. Enter presses the wide one.
 function navHtml(st) {
   const o = navOrder(), at = o.indexOf(cur), first = at <= 0, last = at >= o.length - 1, fm = fmNow();

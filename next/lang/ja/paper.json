@@ -470,5 +470,13 @@
  "paper.gs_cp_anyway": "それでもコピー",
  "paper.gs_lift_missing": "「未提出」を外しました",
  "paper.gs_lift_excused": "「免除」を外しました",
- "paper.i_pct": "パーセント"
+ "paper.i_pct": "パーセント",
+ "paper.sw_btn": "ほかの課題",
+ "paper.sw_in": "{n} 件中 {done} 件提出",
+ "paper.sw_avg": "平均 {pct}",
+ "paper.sw_none": "このクラスのダウンロードはまだありません。",
+ "paper.sw_looking": "保存した課題を確認しています…",
+ "paper.sw_dl": "ダウンロード",
+ "paper.sw_unscored": "未採点",
+ "paper.sw_nothing": "未提出"
 }

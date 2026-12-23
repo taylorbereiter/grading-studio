@@ -261,10 +261,12 @@ function saveNow(leaving) {
   const l = pg.marks(), was = m.text, i = l.indexOf(m);
   m.text = a.note ? text.trim() : text;
   if (!text) l.splice(i, i < 0 ? 0 : 1); else if (i < 0) l.push(m);
-  if (a.note) box.closest('.pop').dataset.kept = 1;
+  (a.note ? box.closest('.pop') : box).dataset.kept = 1;
   try { return K.saveNow(leaving); } finally { m.text = was; if (!text) { if (i >= 0) l.splice(i, 0, m); } else if (i < 0) l.splice(l.indexOf(m), 1); }
 }
-function saveSoon(quiet) { groupSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; saveNow(); }, 500); const prev = saveState; saveState = 'saving'; edit?.(); if (!quiet || prev !== 'saving') tell(); }
+// Someone typing without a pause is saved every two seconds, not only when she stops.
+let saveBy = 0;
+function saveSoon(quiet) { groupSync(); const at = performance.now(); if (saveT) clearTimeout(saveT); else saveBy = at + 2000; saveT = setTimeout(() => { saveT = null; saveNow(); }, Math.min(500, saveBy - at)); const prev = saveState; saveState = 'saving'; edit?.(); if (!quiet || prev !== 'saving') tell(); }
 let W0 = null, leaving = false;
 // The record saveNow builds holds her live scores and marks (g is st.grade, f a file's marks). The save stamps what it holds, then writes
 // it after a wait (the full copy) and hands it on (the folder and Drive queues, which write it later still): a copy, taken here, keeps
@@ -277,9 +279,10 @@ async function writeWork(b, data) {
   const seq = ++saveSeq, sent = b.published; saveState = 'saving'; data = JSON.parse(JSON.stringify(data));
   try {
     if (leaving) {
-      if (!W0?.saveWorkLeaving(b.id, d => Object.assign(d, data), { hold: b })) throw new Error('save');
-      saveState = 'partly';
-      return;
+      let kept = false;
+      try { kept = W0?.saveWorkLeaving(b.id, d => Object.assign(d, data), { hold: b }); } catch (e) { if (leaving !== 'hidden') throw e; }
+      if (kept) { saveState = 'partly'; return; }
+      if (leaving !== 'hidden') throw new Error('save');   // only hidden: there may still be time for the usual save
     }
     // the save layer (students/write.js) loads with the first save, so it isn't part of the tools' first load
     const W = W0 = await PARTS.write();
@@ -349,12 +352,11 @@ let pickSeen = null;
 function onLeave(hidden) {
   for (const f of [...flushers]) f();   // a Word paper's typing or shaded boxes, waiting out their pause
   if (!saveT && saveState !== 'saving' && !state().activeEditor) return;
-  leaving = true;
+  leaving = hidden ? 'hidden' : true;
   try { if (!hidden) K.commitEditors(); clearTimeout(saveT); saveT = null; saveNow(true); }
   finally { leaving = false; }
   // A cancelled exit need not fire focus. A frozen page resumes its
   // timers on return. Promote only this quick copy, never a later edit.
-  if (hidden && saveState !== 'partly') saveNow();   // no room for the quick copy: the full one, while the page still runs
   const seq = saveSeq;
   setTimeout(() => { if (seq === saveSeq && saveState === 'partly') saveNowDone(); }, 250);
   return saveState === 'partly';

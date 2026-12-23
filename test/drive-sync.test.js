@@ -395,7 +395,7 @@ const planGet = page => page.evaluate(async () => {
 
 test('lesson plans and the timetable go from the computer to the phone through Drive, a deletion follows, and the phone shows them under Plans', async () => {
   const D = fakeDrive(), srv = await serve(builtHtml());
-  const iso = d => d.toISOString().slice(0, 10), today = iso(new Date()), dow = new Date().getDay();
+  const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), today = iso(new Date()), dow = new Date().getDay();
   const setup = { classes: [{ id: 'k1', name: 'Grade 9 English', color: '#1F6FB2', meets: [{ dow, start: '00:00', end: '23:59' }] }], semStart: '', semEnd: '', daysOff: [] };
   const lesson = { id: 'L1', title: 'Sonnets, day one', slots: [{ classId: 'k1', date: today }], slides: [{ id: 's1', layout: 'content', title: 'What a volta does', body: '• The turn in the poem', notes: 'Read it aloud first' }], created: 1000, updated: Date.now(), _file: 'here-only.html', _mod: 5 };
   const mac = await openApp(browser, { server: srv, seed: seed(), beforeLoad: D.hook });

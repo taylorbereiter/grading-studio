@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="../icons/icon-192.png"><link rel="apple-touch-icon" href="../icons/icon-192.png"><meta name="theme-color" content="#FFFFFF"><script>try{var gsLangV={"zh-Hant":"f94da12f","zh-Hans":"bf2221ee","es":"040fc2c8","fr":"07dd5ba9","de":"d4fb03ad","pt-BR":"ac994282","ja":"ad7030fd","ko":"ccb20dbd"},gsL=JSON.parse(localStorage.getItem("gs.lang"));if(typeof gsL==="string"&&Object.prototype.hasOwnProperty.call(gsLangV,gsL))document.write('<script src="lang/'+gsL+'.js?'+gsLangV[gsL]+'"><\/script>')}catch(e){}</script><script>(function () {
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="icon" href="../icons/icon-192.png"><link rel="apple-touch-icon" href="../icons/icon-192.png"><meta name="theme-color" content="#FFFFFF"><script>try{var gsLangV={"zh-Hant":"991cbe55","zh-Hans":"dbde8588","es":"aa75f819","fr":"505c5ac1","de":"77b40fb5","pt-BR":"41be963f","ja":"ac01fd3d","ko":"bc39bcef"},gsL=JSON.parse(localStorage.getItem("gs.lang"));if(typeof gsL==="string"&&Object.prototype.hasOwnProperty.call(gsLangV,gsL))document.write('<script src="lang/'+gsL+'.js?'+gsLangV[gsL]+'"><\/script>')}catch(e){}</script><script>(function () {
   try {
     var HOME = ["https://taylorbereiter.github.io/grading-studio/"], NS = 'gradingstudio-app-v1', AT = 'https://abacus.jasoncameron.dev/hit/' + NS + '/';
     if (navigator.webdriver || !HOME.some(function (a) { return a && location.href.indexOf(a) === 0; })) return;
@@ -7348,10 +7348,16 @@ const FONT = 'Helvetica, Arial, "PingFang TC", "Microsoft JhengHei", sans-serif'
 const measureCtx = document.createElement('canvas').getContext('2d');
 const sideFor = W => Math.round(Math.max(200, W * 0.4));
 const sideScreen = W => Math.round(Math.max(150, W * 0.25));
+const isRtl = s => { const c = /\p{L}/u.exec(s); return !!c && /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/.test(c[0]); };
+function inkLine(ctx, s, x, y, w, rtl) {
+if (!rtl) return ctx.fillText(s, x, y);
+const was = ctx.textAlign; ctx.direction = 'rtl'; ctx.textAlign = 'right'; ctx.fillText(s, x + w, y); ctx.direction = 'ltr'; ctx.textAlign = was;
+}
 function wrapText(ctx, text, maxW) {
-const lines = [];
+const lines = []; lines.rtl = [];
 for (const para of String(text).split('\n')) {
-if (!para.trim()) { lines.push(''); continue; }
+const at = lines.length, r = isRtl(para);
+if (!para.trim()) { lines.push(''); lines.rtl.push(false); continue; }
 let line = '';
 for (const tok of para.match(/\S+\s*|\s+/g) || []) {
 const t = line + tok;
@@ -7361,6 +7367,7 @@ if (ctx.measureText(tok.trimEnd()).width <= maxW) { line = tok; continue; }
 for (const ch of tok) { if (ctx.measureText(line + ch).width > maxW && line) { lines.push(line); line = ''; } line += ch; }
 }
 if (line.trim()) lines.push(line.trimEnd());
+for (let i = at; i < lines.length; i++) lines.rtl[i] = r;
 }
 return lines;
 }
@@ -7370,26 +7377,45 @@ measureCtx.font = m.size + 'px ' + FONT;
 const room = Math.max(40, W - m.x - 6), maxW = m.bw ? Math.max(24, Math.min(m.bw, room)) : room;
 const lines = wrapText(measureCtx, m.text || '', maxW);
 const w = m.bw ? maxW : Math.max(10, ...lines.map(l => measureCtx.measureText(l).width));
-return { lines, w, h: Math.max(1, lines.length) * m.size * 1.25, maxW, ink: Math.max(10, ...lines.map(l => measureCtx.measureText(l).width)) };
+const ink = Math.max(10, ...lines.map(l => measureCtx.measureText(l).width)), rtl = lines.some(l => l) && lines.every((l, i) => !l || lines.rtl[i]);
+return { lines, w, h: Math.max(1, lines.length) * m.size * 1.25, maxW, ink, rtl, ix: rtl ? w - ink : 0, edW: rtl && !m.bw ? Math.min(maxW, w + 2) : maxW };
 }
-function layoutNotes(notes, W, H, side) {
-const M = 10, pad = 7, gap = 8, boxX = W + 12, boxW = side - 22;
+function layoutNotes(notes, W, H, side, paged) {
+let M = 10, pad = 7, gap = 8, foot = 0, over = []; const boxX = W + 12, boxW = side - 22;
 const list = notes.map(n => ({ n, ax: n.ax, ay: n.ay, ry: noteRunY(n, H) })).sort((p, q) => p.ry - q.ry || p.ax - q.ax);
 let fs = 10, boxes = [];
 const run = () => {
 const lh = fs * 1.3;
 measureCtx.font = fs + 'px ' + FONT;
 boxes = list.map(o => { const lines = wrapText(measureCtx, o.n.text, boxW - pad * 2 - (o.n.qza ? 4 : 0)); return { ...o, lines, lh, h: Math.max(1, lines.length) * lh + pad * 2 }; });
+return stack();
+};
+const stack = () => {
 let y = M;
 for (const b of boxes) { b.y = Math.max(b.ry - 10, y); y = b.y + b.h + gap; }
-let bottom = H - M;
+let bottom = H - M - foot;
 for (let i = boxes.length - 1; i >= 0; i--) { if (boxes[i].y + boxes[i].h > bottom) boxes[i].y = bottom - boxes[i].h; bottom = boxes[i].y - gap; }
 return !boxes.length || boxes[0].y >= M - 0.5;
 };
-while (!run() && fs > 6) fs -= 0.5;
+const least = paged ? 8 : 6; let fits;
+while (!(fits = run()) && fs > least) fs -= 0.5;
+if (!fits && paged) {
+foot = 16;
+const keep = new Set(); let y = M;
+for (const b of boxes.slice().sort((p, q) => noteSort(p.n, q.n))) { if (y + b.h > H - M - foot) over.push(b.n); else { keep.add(b); y += b.h + gap; } }
+boxes = boxes.filter(b => keep.has(b)); stack();
+} else if (!fits) {
+const cut = n => { for (const b of boxes) { if (b.lines.length > n) { const r = b.lines.rtl; b.lines = b.lines.slice(0, n); b.lines.rtl = r; b.lines[n - 1] = b.lines[n - 1].slice(0, -1).trimEnd() + '…'; } b.h = Math.max(1, b.lines.length) * b.lh + pad * 2; } return stack(); };
+for (let n = Math.max(...boxes.map(b => b.lines.length)) - 1; n > 0 && !fits; n--) fits = cut(n);
+if (!fits) { pad = 2; gap = 2; fits = cut(1); }
+if (!fits) boxes.forEach((b, i) => { b.y = M + i * (H - 2 * M - b.h) / (boxes.length - 1); });
+}
 for (const b of boxes) { b.x = boxX; b.w = boxW; b.y = Math.max(b.y, M / 2); b.fs = fs; b.pad = pad; }
+boxes.over = over;
 return boxes;
 }
+const noteSort = (p, q) => p.ay - q.ay || p.ax - q.ax;
+const numbered = (notes, all) => notes.filter(n => all ? !n.qza : n.hl).sort(noteSort);
 const noteRunY = (n, H) => n.ly == null ? n.ay : Math.max(0, Math.min(H, n.ly));
 function noteLeader(ctx, b, W) {
 const midY = b.y + Math.min(b.h / 2, 12);
@@ -7430,7 +7456,7 @@ ctx.restore();
 const last = rects[rects.length - 1];
 numberBadge(ctx, last.x + last.w + 1, last.y - 1, num, col);
 }
-function drawMarks(ctx, marks, W, H, side, screen) {
+function drawMarks(ctx, marks, W, H, side, screen, paged) {
 const notes = marks.filter(m => m.t === 'note');
 if (side) {
 ctx.fillStyle = '#F6F7F9'; ctx.fillRect(W, 0, side, H);
@@ -7450,7 +7476,7 @@ ctx.restore();
 } else if (m.t === 'text' && !(screen && screen.editing === m)) {
 const L = textLayout(m, W);
 ctx.fillStyle = m.color; ctx.font = m.size + 'px ' + FONT; ctx.textBaseline = 'top';
-L.lines.forEach((ln, i) => ctx.fillText(ln, m.x, m.y + i * m.size * 1.25 + m.size * 0.1));
+L.lines.forEach((ln, i) => inkLine(ctx, ln, m.x, m.y + i * m.size * 1.25 + m.size * 0.1, L.w, L.lines.rtl[i]));
 ctx.textBaseline = 'alphabetic';
 } else if (m.t === 'check') drawCheck(ctx, m);
 else if (m.t === 'stamp') drawStamp(ctx, m);
@@ -7459,11 +7485,10 @@ ctx.save(); ctx.strokeStyle = m.color; ctx.lineWidth = m.sw || 1.6;
 ctx.beginPath(); ctx.ellipse(m.x + m.w / 2, m.y + m.h / 2, Math.max(1, m.w / 2), Math.max(1, m.h / 2), 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
 }
 }
-const order = side ? notes.filter(n => n.hl).sort((p, q) => p.ay - q.ay || p.ax - q.ax) : [];
-for (const n of notes) if (n.hl) noteMarkings(ctx, n, side ? order.indexOf(n) + 1 : 0);
-let boxes = [];
+let boxes = side && notes.length ? layoutNotes(notes, W, H, side, paged) : [];
+const over = boxes.over || [], order = side ? numbered(notes, over.length) : [];
+for (const n of notes) if (n.hl) noteMarkings(ctx, n, order.indexOf(n) + 1);
 if (side && notes.length) {
-boxes = layoutNotes(notes, W, H, side);
 for (const b of boxes) {
 const [r, g, bl] = rgb(b.n.color), dk = v => Math.round(v * 0.72), col = 'rgb(' + dk(r) + ',' + dk(g) + ',' + dk(bl) + ')';
 const qa = ansLab(b.n), hot = qa && screen && screen.hot === b.n;
@@ -7474,7 +7499,8 @@ ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.setLineDash([4, 2]); ctx.strokeR
 }
 ctx.strokeStyle = col; ctx.lineWidth = screen && screen.line === b.n ? 1.4 : hot ? 1.8 : qa ? 1.1 : 0.7;
 noteLeader(ctx, b, W);
-if (!qa) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(b.ax, b.ay, 2.2, 0, Math.PI * 2); ctx.fill(); }
+if (!qa && over.length && !b.n.hl) numberBadge(ctx, b.ax, b.ay, order.indexOf(b.n) + 1, col);
+else if (!qa) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(b.ax, b.ay, 2.2, 0, Math.PI * 2); ctx.fill(); }
 ctx.fillStyle = '#fff'; ctx.fillRect(b.x, b.y, b.w, b.h);
 ctx.fillStyle = 'rgba(' + r + ',' + g + ',' + bl + ',0.14)'; ctx.fillRect(b.x, b.y, b.w, b.h);
 ctx.strokeStyle = col; ctx.lineWidth = 0.9; ctx.strokeRect(b.x, b.y, b.w, b.h);
@@ -7482,13 +7508,18 @@ ctx.fillStyle = col; ctx.fillRect(b.x, b.y, 2.5, b.h);
 ctx.fillStyle = '#1B1F27'; ctx.font = b.fs + 'px ' + FONT;
 b.lines.forEach((ln, i) => {
 const x = b.x + b.pad, y = b.y + b.pad + b.fs * 0.95 + i * b.lh, k = i ? -1 : ln.indexOf(':');
-if (!b.n.qza || k < 1) return ctx.fillText(ln, x, y);
+if (!b.n.qza || k < 1) return inkLine(ctx, ln, x, y, b.w - b.pad * 2, b.lines.rtl[i]);
 ctx.fillStyle = col; ctx.font = '700 ' + b.fs + 'px ' + FONT; ctx.fillText(ln.slice(0, k + 1), x, y);
 const w = ctx.measureText(ln.slice(0, k + 1)).width;
 ctx.fillStyle = '#1B1F27'; ctx.font = b.fs + 'px ' + FONT; ctx.fillText(ln.slice(k + 1), x + w, y);
 });
-if (b.n.hl) numberBadge(ctx, b.x + 1.25, b.y, order.indexOf(b.n) + 1, col);
+if (b.n.hl || over.length) numberBadge(ctx, b.x + 1.25, b.y, order.indexOf(b.n) + 1, col);
 if (hot) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.strokeRect(b.x - 1, b.y - 1, b.w + 2, b.h + 2); ctx.restore(); }
+}
+for (const n of over) { if (ansLab(n)) qzPill(ctx, n.ax, n.ay, ansLab(n), noteInk(n)); else if (!n.hl) numberBadge(ctx, n.ax, n.ay, order.indexOf(n) + 1, noteInk(n)); }
+if (over.length) {
+const say = tr('More comments on the next page.');
+ctx.font = '700 8.5px ' + FONT; ctx.fillStyle = '#3F444C'; ctx.fillText(say, W + 12, H - 9, side - 22);
 }
 for (const b of boxes) {
 const lab = ansLab(b.n); if (!lab) continue;
@@ -8236,12 +8267,13 @@ else if (m.t === 'hl' || m.t === 'oval') { Object.assign(m, box(m)); if (m.rects
 else if (m.t === 'check' || m.t === 'stamp') [m.x, m.y] = pt([m.x, m.y]);
 else if (m.t === 'note') { delete m.ly; [m.ax, m.ay] = pt([m.ax, m.ay]); if (m.hl) m.hl = box(m.hl); if (m.rects) m.rects = m.rects.map(box); }
 else if (m.t === 'text') {
-const L = textLayout(m, W), [cx, cy] = pt([m.x + L.ink / 2, m.y + L.h / 2]);
+const L = textLayout(m, W), [cx, cy] = pt([m.x + L.ix + L.ink / 2, m.y + L.h / 2]);
 const want = m.bwFull || m.bw;
 if (m.bw) m.bw = Math.min(want, H - 12);
 const L2 = textLayout({ ...m, x: 0 }, H);
 m.x = r1(cx - L2.ink / 2); m.y = r1(cy - L2.h / 2);
 if (m.bw) { m.bw = Math.min(m.bw, Math.max(Math.ceil(L2.ink) + 1, 24, H - m.x - 6)); if (m.bw < want) m.bwFull = want; else delete m.bwFull; }
+if (L2.rtl && m.bw) m.x = Math.max(0, r1(cx + L2.ink / 2 - m.bw));
 keepOnPage(m, H, W);
 }
 }
@@ -8576,15 +8608,15 @@ function editText(pg, m, isNew) {
 commitEditors();
 pg.editing = m; draw(pg);
 const ta = document.createElement('textarea');
-ta.className = 'ed'; ta.value = m.text;
+ta.className = 'ed'; ta.value = m.text; ta.dir = 'auto';
 const s = pg.s;
 const hd = document.createElement('div'); hd.className = 'edh'; hd.title = 'Drag to set where the text wraps';
 const bar = document.createElement('div'); bar.className = 'edbar';
 const fit = () => {
 const L = textLayout(m, pg.W);
-Object.assign(ta.style, { left: m.x * s + 'px', top: m.y * s + 'px', fontSize: m.size * s + 'px', color: m.color, width: L.maxW * s + 'px' });
+Object.assign(ta.style, { left: m.x * s + 'px', top: m.y * s + 'px', fontSize: m.size * s + 'px', color: m.color, width: L.edW * s + 'px' });
 ta.style.height = '0'; ta.style.height = Math.max(m.size * 1.3 * s, ta.scrollHeight) + 'px';
-Object.assign(hd.style, { left: (m.x + L.maxW) * s + 'px', top: m.y * s + Math.min(ta.offsetHeight / 2, 18) + 'px' });
+Object.assign(hd.style, { left: (m.x + L.edW) * s + 'px', top: m.y * s + Math.min(ta.offsetHeight / 2, 18) + 'px' });
 Object.assign(bar.style, { left: m.x * s + 'px', top: m.y * s + 'px' });
 bar.innerHTML = '<span class="edgrip" data-grip title="Drag to move this box">⠿ Move</span><button data-sz="-1" title="Smaller text">A−</button><b>' + m.size + '</b><button data-sz="1" title="Bigger text">A+</button>' +
 '<span style="width:1px;height:16px;background:rgba(255,255,255,.25);margin:0 3px"></span><button data-full class="' + (m.bw ? '' : 'on') + '" title="Wrap at the edge of the page">Page width</button>' +
@@ -8634,7 +8666,7 @@ const pop = document.createElement('div'); pop.className = 'pop';
 const s = pg.s;
 pop.innerHTML =
 '<div class="lbl">' + (isNew ? 'New comment' : 'Comment') + '</div>' +
-'<textarea placeholder="Type a comment… Enter to finish, Shift Enter for a new line"></textarea>' +
+'<textarea dir="auto" placeholder="Type a comment… Enter to finish, Shift Enter for a new line"></textarea>' +
 noteSwatches(m) +
 '<div class="lbl" data-bank>My saved comments</div><div class="chips"></div>' +
 '<div class="row"><button class="btn sm" data-a="star" title="Keep this comment so you can reuse it">☆ Save for reuse</button><span class="sp"></span>' +
@@ -8889,7 +8921,7 @@ h += cmtHtml(g) + histSlot(st) + '<div class="gfoot"><div class="hint keysrow">'
 $('#grade').innerHTML = h;
 if (syncScoreStamps(st)) { for (const pg of pages) draw(pg); saveSoon(); }
 }
-const cmtHtml = g => '<div class="cmt"><textarea id="cmtIn" aria-label="Comment for ' + esc(sysOr('the student')) + '" placeholder="Comment for ' + esc(sysOr('the student')) + ' (optional). It shows on the Grades tab so you can copy it.">' + esc(g.comment) + '</textarea>' + cmtChips() + '</div>';
+const cmtHtml = g => '<div class="cmt"><textarea id="cmtIn" dir="auto" aria-label="Comment for ' + esc(sysOr('the student')) + '" placeholder="Comment for ' + esc(sysOr('the student')) + ' (optional). It shows on the Grades tab so you can copy it.">' + esc(g.comment) + '</textarea>' + cmtChips() + '</div>';
 function navHtml(st) {
 const o = navOrder(), at = o.indexOf(cur), first = at <= 0, last = at >= o.length - 1, fm = fmNow();
 const more = batch.students.some(s => !noScore(s) && (fm ? !s.grade.fb : !gradeOf(s).done));
@@ -9545,19 +9577,25 @@ const out = await PDFLib.PDFDocument.create();
 out.setCreator('Grading Studio'); out.setProducer('Grading Studio');
 if (bare) { out.setTitle(''); out.setAuthor(''); }
 try {
-const said = fb || alone ? fbData(st, d) : null, notes = !!tn && tnOut(st);
+const over = [], hers = (f, p) => marksMine(f.marks[p] || [], f, st).concat((f.kami && f.kami[p] && f.kami[p].notes) || []);
+if (fb || alone) for (let k = 0; k < d.pages.length; k++) {
+const [path, p] = d.pages[k], ns = hers(fileByPath(st, path), p).filter(m => m.t === 'note'); if (ns.length < 2 && !ns.some(m => (m.text || '').length > 500)) continue;
+const { f, js } = await src(path), v = vpRot(f, p, await js.getPage(p + 1), 1); over[k] = morePages(bare ? scrubMarks(ns, rx) : ns, v.width, v.height);
+}
+const said = fb || alone ? fbData(st, d, over) : null, notes = !!tn && tnOut(st);
 let W0 = 612, H0 = 792;
 if ((said || notes) && d.pages.length) { const [p0, n0] = d.pages[0], { f: f0, js: j0 } = await src(p0), v0 = vpRot(f0, n0, await j0.getPage(n0 + 1), 1); W0 = v0.width; H0 = v0.height; }
+if (said && notes) said.tn = tnPagesOf(st, W0, H0).length;
 if (said) await fbAddPages(out, said, W0, H0, dpi, notes, alone);
 if (said && notes) await tnAddPages(out, st, W0, H0, dpi, !alone);
 for (const [path, p] of d.pages) {
 const { f, js, lib } = await src(path);
 if (bare) {
-const r = await sharePage(st, f, js, p, dpi / 72, rx, ro, { light: !!lightOpts().exp });
+const r = await sharePage(st, f, js, p, dpi / 72, rx, ro, { light: !!lightOpts().exp, paged: true });
 out.addPage([r.W + r.side, r.H]).drawImage(await out.embedJpg(await canvasJpg(r.c, 0.88)), { x: 0, y: 0, width: r.W + r.side, height: r.H });
-r.c.width = r.c.height = 0; continue;
+r.c.width = r.c.height = 0; if (r.over.length) await moreAddPages(out, r.over, r.nums, r.W, r.H, dpi); continue;
 }
-const marks = marksMine(f.marks[p] || [], f, st).concat((f.kami && f.kami[p] && f.kami[p].notes) || []);
+const marks = hers(f, p);
 const Lx = lightOpts().exp ? lightForPage(st, f, p) : null;
 if (!marks.length && !(f.kami && f.kami[p]) && !Lx && !lib.isEncrypted && !skewOf(f, p)) {
 const [cp] = await out.copyPages(lib, [p]);
@@ -9575,11 +9613,12 @@ await page.render({ canvasContext: ctx, ...vpDraw(f, p, page, scale), annotation
 scanClip(ctx, f, p, W * scale, c.width, c.height);
 if (Lx) lightCanvas(ctx, Math.min(c.width, Math.ceil(W * scale)), c.height, Lx);
 ctx.setTransform(scale, 0, 0, scale, 0, 0);
-drawMarks(ctx, marks, W, H, side, null);
+const { over: more = [] } = drawMarks(ctx, marks, W, H, side, null, true);
 const jpg = await canvasJpg(c, 0.88);
 const img = await out.embedJpg(jpg);
 out.addPage([W + side, H]).drawImage(img, { x: 0, y: 0, width: W + side, height: H });
 c.width = c.height = 0; page.cleanup();
+if (more.length) await moreAddPages(out, more, numbered(marks.filter(m => m.t === 'note'), true), W, H, dpi);
 }
 if (d.words && d.words.length) {
 if (typeof wordSaves !== 'undefined') await Promise.all([...wordSaves].map(s => s()));
@@ -9624,9 +9663,9 @@ async function wordBare(out, st, f, bytes, dpi, rx, ro) {
 const js = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
 try {
 for (let p = 0; p < js.numPages; p++) {
-const r = await sharePage(st, f, js, p, dpi / 72, rx, ro);
+const r = await sharePage(st, f, js, p, dpi / 72, rx, ro, { paged: true });
 out.addPage([r.W + r.side, r.H]).drawImage(await out.embedJpg(await canvasJpg(r.c, 0.88)), { x: 0, y: 0, width: r.W + r.side, height: r.H });
-r.c.width = r.c.height = 0;
+r.c.width = r.c.height = 0; if (r.over.length) await moreAddPages(out, r.over, r.nums, r.W, r.H, dpi);
 }
 } finally { js.destroy(); }
 }
@@ -9670,7 +9709,7 @@ exportCheckHtml(exportCheck()) +
 '<div class="prog" hidden><i></i></div><p class="muted" id="xStatus" style="font-size:13px"></p>' +
 '<details class="xopts" id="xOpts"' + (optsOpen ? ' open' : '') + '><summary>Options: <span id="xOptsSay"></span></summary>' +
 '<label class="chk"><input type="checkbox" id="xKeep" checked> Keep student folders</label>' +
-'<label class="chk"><input type="checkbox" id="xOne"' + (xOne() ? ' checked' : '') + '> One PDF for each student</label><p class="xhint">All their papers in one file, the feedback page first. Word papers become pages too. A Word rubric you scored still goes as a Word file.</p>' +
+'<label class="chk"><input type="checkbox" id="xOne"' + (xOne() ? ' checked' : '') + '> One PDF for each student</label><p class="xhint">Their marked papers in one file, the feedback page first. Word papers become pages too. A Word rubric you scored still goes as a Word file.</p>' +
 '<label class="chk"><input type="checkbox" id="xNames"' + (xNames() ? ' checked' : '') + '> Name each file by student and assignment</label><p class="xhint" id="xNamesSay"></p>' +
 '<label class="chk"><input type="checkbox" id="xSheet" checked> Add the grade sheet (a crop of each typed grade, in ' + listOrder() + ')</label>' +
 '<label class="chk"><input type="checkbox" id="xEdit"' + (xEdit() ? ' checked' : '') + '> Keep marks editable</label><p class="xhint">Bring a file back in later and change its marks. Files are about twice as big.</p>' +
@@ -10541,11 +10580,11 @@ await task.promise;
 if (look && look.light) { const L = lightForPage(st, f, p); if (L) lightCanvas(ctx, Math.ceil(W * scale), c.height, L); }
 scanClip(ctx, f, p, W * scale, c.width, c.height);
 ctx.setTransform(scale, 0, 0, scale, 0, 0);
-drawMarks(ctx, marks, W, H, side, null);
+const { over = [] } = drawMarks(ctx, marks, W, H, side, null, !!(look && look.paged)), nums = over.length ? numbered(marks.filter(m => m.t === 'note'), true) : [];
 const auto = keptCovers(await autoCovers(page, vp, rx, skewXf(f, p, vp), opts), f.path, p, W, H), covers = auto.concat(ownCovers(f.path, p, W, H));
 ctx.fillStyle = '#111';
 for (const r of covers) ctx.fillRect(r.x, r.y, r.w, r.h);
-return { c, W, H, side, covers, gone: auto.gone };
+return { c, W, H, side, covers, gone: auto.gone, over, nums };
 } catch (e) { c.width = c.height = 0; throw e; }
 finally { page.cleanup(); }
 }
@@ -15545,7 +15584,7 @@ function hitShape(m, x, y, slop, W) {
 if (m.t === 'pen') return strokeHit(m.pts, x, y, m.w * (hasPress(m.pts) ? PRESS_MAX : 1) / 2 + slop);
 if (m.pts) return strokeHit(m.pts, x, y, m.sw / 2 + slop);
 if (m.rects) return m.rects.some(r => inRect(r, x, y, slop));
-if (m.t === 'text' && !(selected && selected.mark === m && !selected.fresh)) { const L = textLayout(m, W); return inRect({ x: m.x, y: m.y, w: Math.max(L.ink, 30), h: L.h }, x, y, slop); }
+if (m.t === 'text' && !(selected && selected.mark === m && !selected.fresh)) { const L = textLayout(m, W); return inRect({ x: m.x + L.ix, y: m.y, w: Math.max(L.ink, 30), h: L.h }, x, y, slop); }
 return null;
 }
 
@@ -17190,7 +17229,7 @@ in rebuilds from the original pages, so the feedback page never comes back as a 
 const fbOn = () => store.get('gs.xfb', true) !== false;
 const FB_INK = '#1E2024', FB_INK2 = '#3F444C', FB_MUTED = '#5C616A', FB_LINE = '#E4E6EA', FB_BLUE = '#1F6FB2', FB_SOFT = '#E6F0F8';
 
-function fbData(st, d) {
+function fbData(st, d, over = []) {
 const tries = st.grade.tries || [], tn = tries.length ? tryOfFile(st, fileByPath(st, (d.pages[0] || [])[0]) || (d.words && d.words[0])) : 0, old = tn ? tries[tn - 1] : null, cnt = tries.length && !old ? gradeOf(st) : null;
 const g = old ? { total: old.total, pct: old.pct, outOf: old.max, status: old.late ? 'late' : '' } : tries.length ? tryGrade(st) : gradeOf(st), rub = setup.mode === 'rubric', c = batchClass();
 if (cnt && !g.status && st.grade.status === 'late') g.status = 'late';
@@ -17200,8 +17239,8 @@ const notes = [], clean = xNoNames() ? (rx => s => scrub(s, rx))(coverRx(st)) : 
 d.pages.forEach(([path, p], k) => {
 const f = fileByPath(st, path); if (!f) return;
 const all = (f.marks[p] || []).concat((f.kami && f.kami[p] && f.kami[p].notes) || []).filter(m => m.t === 'note' && (m.text || '').trim());
-const numbered = all.filter(n => n.hl).sort((a, b) => a.ay - b.ay || a.ax - b.ax);
-for (const n of [...all].sort((a, b) => a.ay - b.ay || a.ax - b.ax)) notes.push({ n: numbered.indexOf(n) + 1, text: clean(n.text.trim()), color: n.color, page: k });
+const nums = numbered(all, over[k]), at = k + over.slice(0, k).reduce((a, x) => a + (x || 0), 0);
+for (const n of [...all].sort(noteSort)) notes.push({ n: nums.indexOf(n) + 1, text: clean(n.text.trim()), color: n.color, page: at });
 });
 const comment = clean(((old ? old.comment : st.grade.comment) || '').trim()), scored = g.total != null && !g.partial && !ibSetup();
 const trySay = old ? tr(tryName(tn)) : cnt ? tr('Retake') + (cnt.tryNow && cnt.pct !== g.pct ? ' · ' + tr('counts as') + ' ' + fmtPct(cnt.pct) : '') : '';
@@ -17212,15 +17251,16 @@ total: scored ? g.total : null, max: g.outOf != null ? g.outOf : maxPoints(), pc
 }
 
 function fbWrap(ctx, t, font, w) {
-ctx.font = font; const lines = [];
+ctx.font = font; const lines = []; lines.rtl = [];
 for (const para of String(t).split(/\n/)) {
-let line = '';
+let line = ''; const at = lines.length, r = isRtl(para);
 for (let word of para.split(/\s+/).filter(Boolean)) {
 while (ctx.measureText(word).width > w) { let k = word.length - 1; while (k > 1 && ctx.measureText(word.slice(0, k)).width > w) k--; if (line) { lines.push(line); line = ''; } lines.push(word.slice(0, k)); word = word.slice(k); }
 const t2 = line ? line + ' ' + word : word;
 if (line && ctx.measureText(t2).width > w) { lines.push(line); line = word; } else line = t2;
 }
 lines.push(line);
+for (let i = at; i < lines.length; i++) lines.rtl[i] = r;
 }
 while (lines.length > 1 && !lines[lines.length - 1]) lines.pop();
 return lines;
@@ -17228,7 +17268,7 @@ return lines;
 function fbBlocks(ctx, data, W, M, off) {
 const UI = 'Inter, ' + FONT, cw = W - 2 * M, out = [];
 const wrap = (t, font, w) => fbWrap(ctx, t, font, w);
-const text = (lines, font, color, x, y, lh) => { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; lines.forEach((l, i) => ctx.fillText(l, x, y + i * lh)); };
+const text = (lines, font, color, x, y, lh, w, rtl = lines.rtl) => { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; lines.forEach((l, i) => inkLine(ctx, l, x, y + i * lh, w, w && rtl && rtl[i])); };
 const cap = t => out.push({ h: 34, draw: y => { ctx.font = '600 8.5px ' + UI; ctx.fillStyle = FB_MUTED; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; try { ctx.letterSpacing = '0.9px'; } catch { } ctx.fillText(t.toUpperCase(), M, y + 26); try { ctx.letterSpacing = '0px'; } catch { } } });
 
 const big = data.total != null ? fmtNum(data.total) : '', of = data.total != null && data.max ? ' / ' + fmtNum(data.max) : '';
@@ -17237,7 +17277,7 @@ const sw = big ? Math.max(bw + ow, 64) + 18 : data.status ? 110 : 0;
 const tl = wrap(data.title, '700 19px ' + UI, cw - sw), sl = wrap(data.sub, '11.5px ' + UI, cw - sw);
 const hh = Math.max(tl.length * 24 + sl.length * 16 + 6, big ? 56 : 0) + 14;
 out.push({ h: hh + 4, draw: y => {
-text(tl, '700 19px ' + UI, FB_INK, M, y + 20, 24);
+text(tl, '700 19px ' + UI, FB_INK, M, y + 20, 24, cw - sw);
 text(sl, '11.5px ' + UI, FB_MUTED, M, y + 20 + (tl.length - 1) * 24 + 20, 16);
 ctx.textAlign = 'right';
 if (big) {
@@ -17257,7 +17297,7 @@ for (const r of data.rows) {
 const nl = wrap(r.name, '600 12.5px ' + UI, (any ? nameW : cw - barW - 14) - 10), dl = r.text ? wrap(r.text, '11.5px ' + UI, tw) : [];
 const h = Math.max(nl.length * 16, dl.length * 16, 30) + 18, bx = any ? M + nameW : M + cw - barW;
 out.push({ h, draw: y => {
-text(nl, '600 12.5px ' + UI, FB_INK, M, y + 21, 16);
+text(nl, '600 12.5px ' + UI, FB_INK, M, y + 21, 16, (any ? nameW : cw - barW - 14) - 10);
 const top = r.top || ROW_TOP, sw = (89 - (top - 1) * 3) / top;
 text([tr(fmtNum(r.v) + ' of ' + top)], '600 12px ' + UI, FB_BLUE, bx, y + 21, 16);
 for (let k = 0; k < top; k++) {
@@ -17265,7 +17305,7 @@ const x = bx + k * (sw + 3), fill = Math.max(0, Math.min(1, r.v - k));
 ctx.fillStyle = FB_LINE; ctx.fillRect(x, y + 28, sw, 3.5);
 if (fill) { ctx.fillStyle = FB_BLUE; ctx.fillRect(x, y + 28, sw * fill, 3.5); }
 }
-text(dl, '11.5px ' + UI, FB_INK2, tx, y + 21, 16);
+text(dl, '11.5px ' + UI, FB_INK2, tx, y + 21, 16, tw);
 ctx.fillStyle = FB_LINE; ctx.fillRect(M, y + h - 1, cw, 1);
 } });
 }
@@ -17280,7 +17320,7 @@ out.push({ h, draw: y => {
 ctx.fillStyle = FB_SOFT; ctx.beginPath();
 if (ctx.roundRect) ctx.roundRect(M, y, cw, h + (last ? 0 : 0.5), [first ? 6 : 0, first ? 6 : 0, last ? 6 : 0, last ? 6 : 0]); else ctx.rect(M, y, cw, h);
 ctx.fill();
-text([line], '12.5px ' + UI, FB_INK, M + 14, y + (first ? 11 : 0) + 14, 19);
+text([line], '12.5px ' + UI, FB_INK, M + 14, y + (first ? 11 : 0) + 14, 19, cw - 28, [cl.rtl[i]]);
 } });
 });
 }
@@ -17288,14 +17328,15 @@ text([line], '12.5px ' + UI, FB_INK, M + 14, y + (first ? 11 : 0) + 14, 19);
 if (data.notes.length) {
 cap(tr(data.notes.length === 1 ? 'Comment on your paper' : 'Comments on your paper'));
 for (const n of data.notes) {
-const nl = wrap(n.text, '12px ' + UI, cw - 26 - 44), h = nl.length * 17 + 9, page = tr('p. ' + (n.page + 1 + off));
+const nl = wrap(n.text, '12px ' + UI, cw - 26 - 44), each = nl.length > 20 ? 1 : nl.length, page = tr('p. ' + (n.page + 1 + off + (data.tn || 0)));
 const [r, g, b] = rgb(n.color || '#C8321F'), col = 'rgb(' + Math.round(r * 0.8) + ',' + Math.round(g * 0.8) + ',' + Math.round(b * 0.8) + ')';
-out.push({ h, draw: y => {
+for (let at = 0; at < nl.length; at += each) out.push({ h: each * 17 + (at + each >= nl.length ? 9 : 0), draw: y => {
+if (at) return text(nl.slice(at, at + each), '12px ' + UI, FB_INK, M + 26, y + 15, 17, cw - 26 - 44, nl.rtl.slice(at));
 if (n.n) {
 ctx.fillStyle = col; ctx.beginPath(); ctx.arc(M + 7, y + 11, 7, 0, Math.PI * 2); ctx.fill();
 ctx.fillStyle = '#fff'; ctx.font = '700 ' + (n.n > 9 ? 7.5 : 8.5) + 'px ' + UI; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n.n), M + 7, y + 11.4);
 } else { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(M + 7, y + 11, 2.6, 0, Math.PI * 2); ctx.fill(); }
-text(nl, '12px ' + UI, FB_INK, M + 26, y + 15, 17);
+text(nl.slice(0, each), '12px ' + UI, FB_INK, M + 26, y + 15, 17, cw - 26 - 44, nl.rtl);
 ctx.font = '11px ' + UI; ctx.fillStyle = FB_MUTED; ctx.textAlign = 'right'; ctx.fillText(page, M + cw, y + 15); ctx.textAlign = 'left';
 } });
 }
@@ -17332,6 +17373,35 @@ out.addPage([W, H]).drawImage(await out.embedJpg(await canvasJpg(c, 0.92)), { x:
 c.width = c.height = 0;
 }
 return pages.length;
+}
+function moreBlocks(ctx, over, nums, W, M, n) {
+const UI = 'Inter, ' + FONT, cw = W - 2 * M, title = fbWrap(ctx, tr('More comments on page ' + n), '700 15px ' + UI, cw), out = [];
+out.push({ h: title.length * 20 + 16, draw: y => { ctx.font = '700 15px ' + UI; ctx.fillStyle = FB_INK; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; title.forEach((l, i) => ctx.fillText(l, M, y + 16 + i * 20)); ctx.fillRect(M, y + title.length * 20 + 6, cw, 1); } });
+for (const o of over) {
+const lines = fbWrap(ctx, o.text, '12px ' + UI, cw - 28), num = nums.indexOf(o) + 1;
+lines.forEach((l, i) => out.push({ h: 17 + (i === lines.length - 1 ? 9 : 0), draw: y => {
+if (!i) { if (ansLab(o)) qzPill(ctx, M + 9, y + 11, ansLab(o), noteInk(o)); else numberBadge(ctx, M + 7, y + 11, num, noteInk(o)); }
+ctx.font = '12px ' + UI; ctx.fillStyle = FB_INK; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; inkLine(ctx, l, M + 28, y + 15, cw - 28, lines.rtl[i]);
+} }));
+}
+return out;
+}
+const moreBox = (W, H) => { const [w, h] = W >= 300 && H >= 300 && W <= 2000 && H <= 2000 ? [W, H] : [612, 792], M = Math.max(36, Math.round(w * 0.08)); return { w, h, M, bottom: h - M - 22 }; };
+function morePages(notes, W, H) {
+const over = notes.length ? layoutNotes(notes, W, H, sideFor(W), true).over : []; if (!over.length) return 0;
+const b = moreBox(W, H); return fbPages(moreBlocks(document.createElement('canvas').getContext('2d'), over, [], b.w, b.M, 1), b.M, b.bottom).length;
+}
+async function moreAddPages(out, over, nums, W, H, dpi) {
+const b = moreBox(W, H), n = out.getPageCount(), scale = dpi / 72, probe = document.createElement('canvas').getContext('2d');
+const count = fbPages(moreBlocks(probe, over, nums, b.w, b.M, n), b.M, b.bottom).length;
+for (let i = 0; i < count; i++) {
+const c = document.createElement('canvas'); c.width = Math.ceil(b.w * scale); c.height = Math.ceil(b.h * scale);
+const ctx = c.getContext('2d'); ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, b.w, b.h);
+let y = b.M; for (const x of fbPages(moreBlocks(ctx, over, nums, b.w, b.M, n), b.M, b.bottom)[i] || []) { x.draw(y); y += x.h; }
+if (i < count - 1) { ctx.font = '10px Inter, ' + FONT; ctx.fillStyle = FB_MUTED; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(tr('Your feedback continues on the next page.'), b.M, b.h - b.M + 6); }
+out.addPage([b.w, b.h]).drawImage(await out.embedJpg(await canvasJpg(c, 0.92)), { x: 0, y: 0, width: b.w, height: b.h });
+c.width = c.height = 0;
+}
 }
 Object.assign(window.__gs, { fbData: i => { const st = batch.students[i], d = layoutOf(st)[0]; return d ? fbData(st, d) : null; } });
 
@@ -20827,7 +20897,7 @@ if (m.t === 'pen') m.pts = m.pts.map(q => keepP(pt(q), q));
 else if (m.t === 'hl' || m.t === 'oval') { Object.assign(m, box(m)); if (m.rects) m.rects = m.rects.map(box); if (m.pts) m.pts = m.pts.map(pt); }
 else if (m.t === 'check' || m.t === 'stamp') [m.x, m.y] = pt([m.x, m.y]);
 else if (m.t === 'note') { [m.ax, m.ay] = pt([m.ax, m.ay]); if (m.hl) m.hl = box(m.hl); if (m.rects) m.rects = m.rects.map(box); }
-else if (m.t === 'text') { const L = textLayout(m, W), [x, y] = pt([m.x + L.ink / 2, m.y + L.h / 2]); m.x = r1(x - L.ink / 2); m.y = r1(y - L.h / 2); keepOnPage(m, W, H); }
+else if (m.t === 'text') { const L = textLayout(m, W), [x, y] = pt([m.x + L.ix + L.ink / 2, m.y + L.h / 2]); m.x = r1(x - L.ix - L.ink / 2); m.y = r1(y - L.h / 2); keepOnPage(m, W, H); }
 }
 }
 function scanTurn(pg, deg) {
@@ -22015,9 +22085,9 @@ for (const w of Object.values(B.work)) if (libm.mapB[w.cls]) w.cls = libm.mapB[w
 const work = () => mergeStates(A, B, { dev, now, answers, linked: libLinked(libm.lib, libm.cards) });
 let plan = work();
 if (plan.asks.length) { collect(plan.asks); plan = work(); }
-if (libm.asks.length || plan.asks.length) return { asks };
 libFollow(libm, plan.rows, dev, now);
-return { libm, plan };
+const left = { lib: libm.asks, work: plan.asks.filter(q => !q.gone) };
+return { libm, plan, left, ...(left.lib.length || left.work.length ? { asks } : {}) };
 }
 function libHold(text, held) {
 const l = JSON.parse(text);
@@ -22075,7 +22145,7 @@ x = x && typeof x === 'object' ? x : {}; y = y && typeof y === 'object' ? y : {}
 const out = { ...x, days: daysMax(x.days, y.days) };
 const gone = idsJoin(x.addGone, y.addGone, 200), by = new Map();
 for (const e of [...(Array.isArray(x.add) ? x.add : []), ...(Array.isArray(y.add) ? y.add : [])]) if (e && e.id && !gone.includes(e.id) && !by.has(e.id)) by.set(e.id, e);
-if (by.size || Array.isArray(x.add)) out.add = [...by.values()];
+if (by.size || Array.isArray(x.add) || Array.isArray(y.add)) out.add = [...by.values()];
 if (gone.length) out.addGone = gone;
 if (Array.isArray(x.qd) || Array.isArray(y.qd)) out.qd = idsJoin(x.qd, y.qd, 50);
 return { out, toA: JSON.stringify(out) !== JSON.stringify(x) };
@@ -24148,7 +24218,7 @@ const st = batch.students[+el.dataset.st], q = batch.quiz.qs.find(x => x.id === 
 const as = m ? (m.t === 'note' ? 'note' : 'text') : store.get('gs.qmNoteAs', 'note');
 const ln = el.querySelector('.qmnote'); if (ln) ln.hidden = true;
 const col = (m && m.color) || COLORS[inkColor] || COLORS.red;
-el.insertAdjacentHTML('beforeend', '<div class="qmned" data-col="' + col + '"><textarea rows="2" placeholder="Type what to write on their paper…" aria-label="Comment" style="color:' + col + '">' + esc(m ? m.text : '') + '</textarea>' +
+el.insertAdjacentHTML('beforeend', '<div class="qmned" data-col="' + col + '"><textarea rows="2" dir="auto" placeholder="Type what to write on their paper…" aria-label="Comment" style="color:' + col + '">' + esc(m ? m.text : '') + '</textarea>' +
 '<div class="qmnedc"><span class="muted hsm">Color</span>' + Object.entries(NOTE_COLORS).map(([k, v]) => '<button type="button" class="sw" data-qnc="' + k + '" style="background:' + v + '" aria-pressed="' + (v === col || (k === 'yellow' && col === PTS_AMBER)) + '" title="' + k + '" aria-label="Comment in ' + k + '"></button>').join('') + '</div>' +
 '<div class="qmnedb"><span class="seg sm"><button data-as="note" aria-pressed="' + (as === 'note') + '" title="In the margin, with a line to the answer">Margin comment</button><button data-as="text" aria-pressed="' + (as === 'text') + '" title="Written on the page under the answer">Text on page</button></span>' +
 '<span class="muted hsm">Enter to save, Esc to cancel</span><button class="btn sm primary" data-nsave>Save</button></div></div>');
@@ -27500,10 +27570,11 @@ px += p.w;
 }
 return out;
 }
-async function tnAddPages(out, st, W, H, dpi, before) {
-if (!(W >= 400 && H >= 500 && W <= 1300 && H <= 1300) || W > H) { W = 612; H = 792; }
-const M = Math.max(40, Math.round(W * 0.088)), scale = dpi / 72, UI = 'Inter, ' + FONT;
-const pages = fbPages(tnBlocks(document.createElement('canvas').getContext('2d'), st, W, M), M, H - M - 22);
+const tnBox = (W, H) => { if (!(W >= 400 && H >= 500 && W <= 1300 && H <= 1300) || W > H) { W = 612; H = 792; } return [W, H, Math.max(40, Math.round(W * 0.088))]; };
+const tnPagesOf = (st, W0, H0) => { const [W, H, M] = tnBox(W0, H0); return fbPages(tnBlocks(document.createElement('canvas').getContext('2d'), st, W, M), M, H - M - 22); };
+async function tnAddPages(out, st, W0, H0, dpi, before) {
+const [W, H, M] = tnBox(W0, H0), scale = dpi / 72, UI = 'Inter, ' + FONT;
+const pages = tnPagesOf(st, W0, H0);
 for (let i = 0; i < pages.length; i++) {
 const c = document.createElement('canvas'); c.width = Math.ceil(W * scale); c.height = Math.ceil(H * scale);
 const ctx = c.getContext('2d'); ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -27597,9 +27668,10 @@ for (const [path, p] of d.pages) {
 const f = fileByPath(st, path);
 if (!js.has(path)) js.set(path, await pdfjsLib.getDocument({ data: (await viewBytes(f)).slice(), isEvalSupported: false }).promise);
 const v1 = vpRot(f, p, await js.get(path).getPage(p + 1), 1);
-const r = await sharePage(st, f, js.get(path), p, Math.min(150 / 72, 8000 / Math.max(v1.width * 1.5, v1.height)), rx, nameless(st));
+const r = await sharePage(st, f, js.get(path), p, Math.min(150 / 72, 8000 / Math.max(v1.width * 1.5, v1.height)), rx, nameless(st), { paged: true });
 out.addPage([r.W + r.side, r.H]).drawImage(await out.embedJpg(await canvasJpg(r.c, 0.88)), { x: 0, y: 0, width: r.W + r.side, height: r.H });
 r.c.width = r.c.height = 0;
+if (r.over.length) await moreAddPages(out, r.over, r.nums, r.W, r.H, 150);
 }
 } finally { for (const v of js.values()) v.destroy(); }
 return out.save();

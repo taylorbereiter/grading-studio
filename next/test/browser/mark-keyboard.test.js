@@ -109,7 +109,8 @@ async function openMark(ctx, errors, width = 1440, keepNote = false, papers = nu
   await p.waitForFunction(() => window.__mark && window.__mark.ready && window.__mark.read && window.__mark.state().cur === 0, { timeout: 60000 });
   await p.waitForSelector('[data-light]', { timeout: 30000 });
   // the one-time note on what opened: closed first, as she would (keepNote: left, to see where it sits)
-  if (!keepNote) await shutNotes(p);
+  // both come with parts that load after the paper, over it or moving it down: waited for, then closed
+  if (!keepNote) { for (const x of ['[data-repx]', '[data-lnx]']) await p.waitForSelector(x, { timeout: 10000 }).catch(() => {}); await shutNotes(p); }
   return p;
 }
 // Things to press on the screen at rest, counted the stage 4 way (next/tools/mark-shots.js pressable): each Tab stop shown in the

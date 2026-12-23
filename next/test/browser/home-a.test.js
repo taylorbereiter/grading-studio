@@ -42,12 +42,12 @@ function seed() {
   s.idb['gs-lessons'] = { version: 1, stores: { lessons: [], kv: [['setup', PLAN_SETUP]] } };
   return s;
 }
-async function home(errors) {
+async function home(errors, s = seed()) {
   const ctx = await browser.createBrowserContext(), p = await ctx.newPage();
   p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text()); });
   await p.evaluateOnNewDocument(STEADY); await p.setViewport({ width: 1440, height: 900 });
-  await p.goto(srv.url + 'blank'); await plant(p, seed());
+  await p.goto(srv.url + 'blank'); await plant(p, s);
   await p.goto(srv.url + 'next/#/home'); await p.waitForSelector('[data-home="earlier"]', { timeout: 30000 });
   p.ctx = ctx; return p;
 }
@@ -93,7 +93,7 @@ test('A-058 A-059 A-067 A-074: Earlier work shows the newest three, Show all and
   assert.equal((await rows(p, '[data-home="earlier"]')).length, 3, 'the next one moves up');
   assert.equal(await p.$('[data-earlier-all]'), null, 'three left: nothing more to show');
   // the papers still to mark and to hand back have the same menu
-  assert.ok(await p.$('[data-home="needs"] [data-hmenu="gs.b.n2"]'));
+  assert.ok(await p.$('[data-home="carry"] [data-hmenu="gs.b.n2"]'));
   assert.deepEqual(errors, []); await p.ctx.close();
 });
 
@@ -166,6 +166,7 @@ test('A-060 A-075: what the class needs next, from the newest finished rubric se
 test('B-064: each of today’s classes with a roster says whether attendance was taken, and opens the attendance page', async () => {
   const errors = [], ctx = await browser.createBrowserContext(), p = await ctx.newPage();
   p.on('pageerror', e => errors.push(e.message));
+  await p.emulateTimezone('UTC');   // still a school morning; once classes are over the day folds to one line
   await p.evaluateOnNewDocument(STEADY); await p.setViewport({ width: 1440, height: 900 });
   const s = seed(), lib = JSON.parse(s.ls['gs.lib']), c1 = lib.classes[0];
   c1.att = { '2026-10-27': { t: NOW, m: { [c1.names[0]]: 'l' }, n: {} } };
@@ -181,10 +182,12 @@ test('B-064: each of today’s classes with a roster says whether attendance was
   assert.deepEqual(errors, []); await ctx.close();
 });
 
-test('A-902: pressing anywhere on a Needs you row opens it, and its menu still opens on its own', async () => {
-  const errors = [], p = await home(errors);
-  const row = await p.$('[data-home="needs"] li.hl[data-id="gs.b.n2"]'), go = await row.$eval('a.go', a => a.hash);
-  await p.click('[data-home="needs"] [data-hmenu="gs.b.n2"]');
+test('A-902: pressing anywhere on a row of papers under Carry on opens it, and its menu still opens on its own', async () => {
+  const errors = [], s = seed(); for (const [, m] of s.idb['grading-studio-keep'].stores.meta) m.papers = 1;   // every set can be opened
+  const p = await home(errors, s);
+  const row = await p.$('[data-home="carry"] li.hl:has(a.go)'), id = await row.evaluate(e => e.dataset.id), go = await row.$eval('a.go', a => a.hash);
+  assert.ok(go.startsWith('#/mark/' + id), go);
+  await p.click('[data-home="carry"] [data-hmenu="' + id + '"]');
   await p.waitForSelector('[role="menu"]', { visible: true, timeout: 5000 });
   assert.equal(await p.evaluate(() => location.hash), '#/home');
   await p.keyboard.press('Escape');

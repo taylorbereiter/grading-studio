@@ -3,7 +3,7 @@
 // that off (gs.gAuto false: then the sync waits for a press on the Google line). Two kinds of access, never the whole Drive:
 // drive.appdata (the app's own hidden folder, for the sync) and drive.file (only files she picks in Google's chooser, or the app makes).
 // On an iPhone or iPad the sign-in goes to Google's page and comes back with the key in the address: that is taken out here, before
-// the address is read by anything else (main.js loads this first, through whole/index.js).
+// the address is read by anything else (main.js loads this first, through whole/index.js), and the screen she left is put back in it.
 import { googleEmail, googleClientId, googleAuto } from '../planning/index.js';
 import { savePref, setGoogleToken } from '../planning/write.js';
 
@@ -25,7 +25,7 @@ if (typeof location !== 'undefined') {
   const h = new URLSearchParams(location.hash.replace(/^#/, '')), want = (() => { try { return sessionStorage.getItem('gs.gState'); } catch { return null; } })();
   if ((h.get('access_token') || h.get('error')) && h.get('state')) {
     if (want && h.get('state') === want && h.get('access_token')) { G.token = h.get('access_token'); G.exp = Date.now() + (+h.get('expires_in') || 3600) * 1000; G.scope = h.get('scope') || SYNC_SCOPE; G.back = true; try { sessionStorage.setItem('gs.gTok', JSON.stringify({ t: G.token, exp: G.exp, scope: G.scope })); } catch {} }
-    try { sessionStorage.removeItem('gs.gState'); history.replaceState(null, '', location.pathname + location.search); } catch {}
+    try { const place = sessionStorage.getItem('gs.gPlace') || ''; sessionStorage.removeItem('gs.gState'); sessionStorage.removeItem('gs.gPlace'); history.replaceState(null, '', location.pathname + location.search + place); } catch {}
   } else try { const k = JSON.parse(sessionStorage.getItem('gs.gTok')); if (k && k.exp > Date.now()) { G.token = k.t; G.exp = k.exp; G.scope = k.scope || ''; } } catch {}
 }
 export function gRedirect(scope, quiet) {
@@ -34,13 +34,13 @@ export function gRedirect(scope, quiet) {
   if (quiet && G.redirecting) return;
   G.redirecting = true;
   const st = crypto.getRandomValues(new Uint32Array(2)).join('');
-  try { sessionStorage.setItem('gs.gState', st); } catch {}
+  try { sessionStorage.setItem('gs.gState', st); sessionStorage.setItem('gs.gPlace', location.hash); } catch {}
   location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: gcid(), redirect_uri: back(), response_type: 'token', scope, include_granted_scopes: 'true', state: st, ...(G.email ? { login_hint: G.email } : {}), ...(quiet ? { prompt: 'none' } : {}) });
 }
 let gisP = null;
 export function loadGis() {
   if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
-  return gisP || (gisP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = res; s.onerror = () => { gisP = null; rej(Object.assign(new Error('offline'), { why: 'offline' })); }; document.head.appendChild(s); }));
+  return gisP || (gisP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = res; s.onerror = () => { gisP = null; rej(Object.assign(new Error('offline'), { why: 'offline' })); }; setTimeout(s.onerror, 20000); document.head.appendChild(s); }));
 }
 export const gAuto = () => googleAuto.json(true) !== false;
 export function setAuto(v) { savePref('gs.gAuto', !!v); say(); }

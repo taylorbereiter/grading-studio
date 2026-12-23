@@ -66,5 +66,14 @@
  "arrive.ln_say": "Diese Arbeiten sind keiner Aufgabe zugeordnet, daher zählen ihre Noten nicht im Notenbuch.",
  "arrive.ln_go": "Einer Aufgabe zuordnen…",
  "arrive.ln_none": "In dieser Klasse wartet keine Aufgabe auf Arbeiten.",
- "arrive.ln_done": "{name} zugeordnet"
+ "arrive.ln_done": "{name} zugeordnet",
+ "arrive.sc_t": "Eine Arbeit oder die ganze Klasse?",
+ "arrive.sc_say": "„{name}“ hat {n} Seiten, und der Name passt zu niemandem. Ist es eine einzelne Arbeit oder ein Scan der ganzen Klasse?",
+ "arrive.sc_split": "Nach Personen aufteilen",
+ "arrive.sc_one": "Eine Arbeit",
+ "arrive.picked_up": {
+  "one": "Weiter, wo du aufgehört hast ({n} Schüler begonnen)",
+  "other": "Weiter, wo du aufgehört hast ({n} Schüler begonnen)"
+ },
+ "arrive.rp_missing": "Die Rasterdatei dieser Aufgabe ist nicht in diesem Browser, daher können die Rasterkopien nicht angezeigt werden. Die Markierungen darauf bleiben erhalten. Wähle die Rasterdatei unter „Raster einrichten“ erneut aus."
 }

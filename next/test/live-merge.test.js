@@ -68,6 +68,54 @@ test('unknown or stale ancestors, competing scores and edits of an existing mark
   }
 });
 
+test('rows of one rubric scored on two devices both stay on their rows; the same row, or anything beside the rows, is a question', () => {
+  const base = edit(null, 'a', r => { r.g.rubric = [4]; r.g.comment = 'Earlier'; });
+  const row = (i, v) => r => { while (r.g.rubric.length < i) r.g.rubric.push(null); r.g.rubric[i] = v; };
+  const r = join(base, edit(base, 'a', row(1, 3)), edit(base, 'b', row(3, 1)));
+  assert.deepEqual(r.g.rubric, [4, 3, null, 1], 'and a row nobody scored has no score');
+  assert.equal(r.g.comment, 'Earlier'); assert.equal(r.g.points, '');
+  // a score taken away on one device, another given on the other
+  assert.deepEqual(join(base, edit(base, 'a', row(0, null)), edit(base, 'b', row(1, 2))).g.rubric, [null, 2]);
+  // the same score on both is no question
+  assert.deepEqual(join(base, edit(base, 'a', r => { row(1, 3)(r); row(2, 2)(r); }), edit(base, 'b', row(1, 3))).g.rubric, [4, 3, 2]);
+  const both = (x, y) => [edit(base, 'a', x), edit(base, 'b', y)];
+  for (const [a, b] of [
+    both(row(1, 3), row(1, 2)),                                     // the same row, two scores
+    both(row(0, 3), row(0, null)),                                  // changed on one, taken away on the other
+    both(row(1, 3), r => { r.g.points = '7'; }),                    // a score by hand beside a row
+    both(row(1, 3), r => { row(2, 2)(r); r.g.status = 'late'; }),   // a mark that can change what the rows come to
+    both(r => { row(1, 3)(r); r.g.comment = 'Here'; }, r => { row(2, 2)(r); r.g.comment = 'There'; }),
+  ]) {
+    assert.equal(live.joinStudent(a, b, [base]), null);
+    assert.equal(merge.mergeWork({ s: { fixture: a } }, { s: { fixture: b } }).ask.length, 1);
+  }
+  assert.equal(live.joinStudent(...both(row(1, 3), row(2, 2)), []), null, 'and without the copy both started from, any two are a question');
+});
+
+test('a question about one student leaves the rest of the merge done, with this device’s own side of it, until it is answered', () => {
+  const base = blank(); base.g.points = '5';
+  const side = (dev, one, two) => {
+    const data = { t: dev === 'a' ? 10 : 20, setup: { mode: 'points', outOf: 10 }, s: { One: structuredClone(base), Two: structuredClone(base) } };
+    const was = merge.revsOf(structuredClone(data));
+    if (one) data.s.One.g.points = one;
+    if (two) data.s.Two.g.points = two;
+    merge.stampData(was, data, dev, 100);
+    return { work: { w1: data }, meta: { w1: { id: 'w1', name: 'Draft', t: data.t, n: 2 } }, tomb: {}, added: {}, edits: {}, ls: {}, lib: { classes: [], loose: { id: '', units: [] } } };
+  };
+  const lib = () => ({ classes: [], loose: { id: '', units: [] } });
+  const A = side('a', '7'), B = side('b', '9', '6');
+  const m = merge.driveMerge(structuredClone(A), structuredClone(B), lib(), 'a', 200, null), row = m.plan.rows[0];
+  assert.deepEqual([m.asks.length, m.left.lib.length, m.left.work.map(q => q.id + ' ' + q.key)], [1, 0, ['w1 One']]);
+  assert.deepEqual([row.work.s.One.g.points, row.work.s.Two.g.points], ['7', '6']);
+  // answered: nothing is left, and the pick is taken
+  const answered = { asks: m.asks, picked: { 'w1|One': 'b' } }, done = merge.driveMerge(structuredClone(A), structuredClone(B), lib(), 'a', 200, answered);
+  assert.equal(done.asks, undefined); assert.deepEqual(done.left.work, []);
+  assert.deepEqual(Object.values(done.plan.rows[0].work.s).map(r => r.g.points), ['9', '6']);
+  // an answer to other scores than these answers nothing
+  const later = side('b', '8', '6');
+  assert.equal(merge.driveMerge(structuredClone(A), later, lib(), 'a', 200, answered).left.work.length, 1);
+});
+
 test('a remembered copy belongs to one paper, rubric and student and cannot outlive the session', () => {
   const history = live.liveHistory(), batch = 'fixture', setup = { mode: 'points' };
   const work = record => ({ setup, s: { fixture: record } });

@@ -66,5 +66,14 @@
  "arrive.ln_say": "Estes trabalhos não estão vinculados a uma atividade, então as notas não contam no diário de notas.",
  "arrive.ln_go": "Vincular a uma atividade…",
  "arrive.ln_none": "Nenhuma atividade desta turma está esperando trabalhos.",
- "arrive.ln_done": "Vinculado a {name}"
+ "arrive.ln_done": "Vinculado a {name}",
+ "arrive.sc_t": "Um trabalho ou a turma toda?",
+ "arrive.sc_say": "“{name}” tem {n} páginas e o nome não corresponde a nenhum aluno. É o trabalho de um aluno ou um escaneamento da turma toda?",
+ "arrive.sc_split": "Dividir por aluno",
+ "arrive.sc_one": "Um trabalho",
+ "arrive.picked_up": {
+  "one": "Continuando de onde parou ({n} aluno começado)",
+  "other": "Continuando de onde parou ({n} alunos começados)"
+ },
+ "arrive.rp_missing": "O arquivo da rubrica desta tarefa não está neste navegador, então as cópias da rubrica não podem aparecer. As marcas nelas estão guardadas. Escolha o arquivo da rubrica de novo em Configurar rubrica."
 }

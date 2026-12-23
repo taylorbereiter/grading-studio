@@ -66,5 +66,14 @@
  "arrive.ln_say": "Ces copies ne sont associées à aucun devoir : leurs notes ne comptent pas dans le carnet de notes.",
  "arrive.ln_go": "Associer à un devoir…",
  "arrive.ln_none": "Aucun devoir de cette classe n’attend de copies.",
- "arrive.ln_done": "Associé à {name}"
+ "arrive.ln_done": "Associé à {name}",
+ "arrive.sc_t": "Une copie ou toute la classe ?",
+ "arrive.sc_say": "« {name} » a {n} pages et son nom ne correspond à aucun élève. Est-ce la copie d’un élève ou un scan de toute la classe ?",
+ "arrive.sc_split": "Découper par élève",
+ "arrive.sc_one": "Une copie",
+ "arrive.picked_up": {
+  "one": "Repris là où vous en étiez ({n} élève commencé)",
+  "other": "Repris là où vous en étiez ({n} élèves commencés)"
+ },
+ "arrive.rp_missing": "Le fichier de la grille de ce devoir n’est pas dans ce navigateur, donc les copies de la grille ne peuvent pas s’afficher. Les annotations dessus sont conservées. Choisissez à nouveau le fichier de la grille dans Configurer la grille."
 }

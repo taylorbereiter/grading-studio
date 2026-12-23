@@ -470,5 +470,13 @@
  "paper.gs_cp_anyway": "Trotzdem kopieren",
  "paper.gs_lift_missing": "Nicht mehr als „Fehlt“ markiert",
  "paper.gs_lift_excused": "Nicht mehr als Entschuldigt markiert",
- "paper.i_pct": "Prozente"
+ "paper.i_pct": "Prozente",
+ "paper.sw_btn": "Andere Arbeiten",
+ "paper.sw_in": "{done} von {n} abgegeben",
+ "paper.sw_avg": "Schnitt {pct}",
+ "paper.sw_none": "Noch keine Downloads für diese Klasse.",
+ "paper.sw_looking": "Gespeicherte Arbeit wird durchgesehen…",
+ "paper.sw_dl": "Ein Download",
+ "paper.sw_unscored": "noch nicht bewertet",
+ "paper.sw_nothing": "nichts abgegeben"
 }

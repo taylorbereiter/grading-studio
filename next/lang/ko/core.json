@@ -172,6 +172,7 @@
  "nav.todo_add": "할 일 추가",
  "nav.time": "시간 기록",
  "nav.focus": "집중 타이머",
+ "nav.focus_short": "집중",
  "drive.pick_one": "파일 선택",
  "drive.pick_many": "파일 여러 개 선택",
  "drive.getting": {

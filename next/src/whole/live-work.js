@@ -53,11 +53,11 @@ export function planLive(A, B) {
 export async function applyLive(b, row, live, check) {
   const ui = await liveScreen();
   if (!ui || b !== activePaper()) return false;
-  if (b.id !== live.id || !row.work || row.extra || row.setIn?.length || row.setBoth?.length) return;
+  // Files that came, and what was looked at on the pages, are read on opening.
+  if (b.id !== live.id || !row.work || row.extra || row.setIn?.includes('scan')) return;
   const taken = await receiveWork(b, prev => {
     check();
     if (b !== activePaper() || JSON.stringify(prev) !== live.before) return false;
-    if (!ui.ready(b)) return false;
     return ui.prepare(b, prev, row.work);
   });
   if (taken) {
@@ -71,13 +71,29 @@ export async function applyLive(b, row, live, check) {
   return taken;
 }
 
+// What only this device changed still goes up while a change from the other
+// one waits: this device's newer records on top of Drive's own copy. A
+// student who changed in both places stays as Drive has them, and nothing
+// goes up under a rubric or a list of files Drive doesn't have.
+export function ownNews(here, there, rows) {
+  const shape = paperShape(here), ours = rows.filter(r => r.pick === 'a' && r.by === 'order');
+  if (!there || !ours.length || shape !== paperShape(there)) return there;
+  const s = { ...there.s };
+  for (const { key } of ours) {
+    s[key] = here.s[key];
+    history.note({ batch: paperId(), shape, student: key, record: here.s[key] });
+  }
+  return { ...there, s, t: Math.max(here.t || 0, there.t || 0) };
+}
+
 // While a stroke, a box, or a save is open, wait locally. No repeated
 // media requests while the teacher is writing. Always re-read both
 // copies when resuming. Changes of paper structure wait for closing.
-export function deferLive(b, resume) {
+// keys: the students the change is about.
+export function deferLive(b, resume, keys) {
   pending?.off();
   const wait = () => {
-    try { if (b === activePaper() && !screen.ready(b)) return; }
+    try { if (b === activePaper() && !screen.ready(b, keys)) return; }
     catch {}  // retry through the full sync's read-error handling
     clearDeferred();
     resume();
@@ -121,16 +137,21 @@ function listen(link, ui, enabled, events) {
     if (running || stopped) return;
     running = true;
     retry?.(); retry = null;
+    let msg;
+    const done = () => queue.splice(queue.indexOf(msg), 1);
     try {
       while (!stopped && queue.length) {
         if (shape == null) break;
-        const msg = queue[0], b = active();
-        if (!b || b.id !== msg.batch || !b.students.some(s => s.key === msg.student)) { queue.shift(); continue; }
-        if (!ui.ready(b)) break;
+        // A box in use holds back its own student. The others' records go
+        // past, each student's still in the order they came.
+        const b = active();
+        msg = queue[b ? queue.findIndex(m => ui.ready(b, [m.student])) : 0];
+        if (!msg) break;
+        // Partners share one grade: one of them alone would be overwritten by the other's older one, so Drive brings them together.
+        if (!b || b.id !== msg.batch || !b.students.some(s => s.key === msg.student) || b.groups?.some(g => g.k.includes(msg.student))) { done(); continue; }
         let record;
         const applied = await receiveWork(b, prev => {
           if (stopped || b !== active() || paperShape(prev) !== msg.shape) return;
-          if (!ui.ready(b)) return false;
           const key = msg.student, here = prev.s[key];
           const remote = { ...prev, s: { [key]: msg.record } };
           const incoming = history.combine(b.id, prev, remote) || remote;
@@ -142,15 +163,15 @@ function listen(link, ui, enabled, events) {
           const data = { ...prev, t: Date.now(), s: { ...prev.s, [key]: record } };
           return ui.prepare(b, prev, data, key);
         });
-        if (applied === false) break;
+        if (applied === false) break;   // something began during the read
         if (applied && !stopped) {
           history.note(msg);
           if (record !== msg.record) history.note({ ...msg, record });
           events.received();
         }
-        queue.shift();
+        done();
       }
-    } catch (e) { console.warn(e); queue.shift(); }
+    } catch (e) { console.warn(e); if (msg) done(); }
     finally {
       running = false;
       if (queue.length && shape != null && !stopped) {

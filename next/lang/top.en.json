@@ -63,5 +63,10 @@
  "top.su_cls": "Class: {name}",
  "top.su_cls_none": "Choose the class…",
  "top.su_cls_say": "Everyone on its roster goes in the list. If the papers are on an assignment, it moves to that class too.",
- "top.st_which": "Which class are these papers from?"
+ "top.st_which": "Which class are these papers from?",
+ "top.st_new": "Add {name} to the roster",
+ "top.cw_ul_add": "Link to a unit plan…",
+ "top.cw_ul_add_n": "Link to {name}…",
+ "top.cw_ul_open": "Unit plan",
+ "top.cw_ul_open_n": "Open in {name}"
 }

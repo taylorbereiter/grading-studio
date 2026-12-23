@@ -170,6 +170,7 @@
  "nav.todo_add": "Adicionar uma pendência",
  "nav.time": "Registro de tempo",
  "nav.focus": "Cronômetro de foco",
+ "nav.focus_short": "Foco",
  "drive.pick_one": "Escolher um arquivo",
  "drive.pick_many": "Escolher arquivos",
  "drive.getting": {

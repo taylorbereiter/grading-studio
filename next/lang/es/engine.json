@@ -21,6 +21,8 @@
  "engine.paper_next": "Tu trabajo corregido empieza en la página siguiente.",
  "engine.feedback_next": "Tus comentarios continúan en la página siguiente.",
  "engine.notes_next": "Los apuntes continúan en la página siguiente.",
+ "engine.more_next": "Más comentarios en la página siguiente.",
+ "engine.more_on": "Más comentarios sobre la página {n}",
  "engine.notes_from_teacher": "Apuntes de tu docente",
  "engine.strength": "Punto fuerte",
  "engine.next_step": "Siguiente paso",

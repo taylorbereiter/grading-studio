@@ -470,5 +470,13 @@
  "paper.gs_cp_anyway": "Copier quand même",
  "paper.gs_lift_missing": "N’est plus marqué Non rendu",
  "paper.gs_lift_excused": "N’est plus marqué Dispensé",
- "paper.i_pct": "Pourcentages"
+ "paper.i_pct": "Pourcentages",
+ "paper.sw_btn": "Autres travaux",
+ "paper.sw_in": "{done} sur {n} rendus",
+ "paper.sw_avg": "moyenne {pct}",
+ "paper.sw_none": "Pas encore de téléchargement pour cette classe.",
+ "paper.sw_looking": "Recherche dans le travail enregistré…",
+ "paper.sw_dl": "Un téléchargement",
+ "paper.sw_unscored": "pas encore noté",
+ "paper.sw_nothing": "rien de rendu"
 }

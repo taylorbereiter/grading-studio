@@ -187,12 +187,13 @@ function turnMarks(marks, W, H, dir) {
     else if (m.t === 'check' || m.t === 'stamp') [m.x, m.y] = pt([m.x, m.y]);
     else if (m.t === 'note') { delete m.ly; [m.ax, m.ay] = pt([m.ax, m.ay]); if (m.hl) m.hl = box(m.hl); if (m.rects) m.rects = m.rects.map(box); }
     else if (m.t === 'text') {
-      const L = textLayout(m, W), [cx, cy] = pt([m.x + L.ink / 2, m.y + L.h / 2]);   // turns about the words, not the empty part of a wide box
+      const L = textLayout(m, W), [cx, cy] = pt([m.x + L.ix + L.ink / 2, m.y + L.h / 2]);   // turns about the words, not the empty part of a wide box
       const want = m.bwFull || m.bw;
       if (m.bw) m.bw = Math.min(want, H - 12);
       const L2 = textLayout({ ...m, x: 0 }, H);
       m.x = r1(cx - L2.ink / 2); m.y = r1(cy - L2.h / 2);
       if (m.bw) { m.bw = Math.min(m.bw, Math.max(Math.ceil(L2.ink) + 1, 24, H - m.x - 6)); if (m.bw < want) m.bwFull = want; else delete m.bwFull; }   // near the edge a box gives up its empty part, so the words needn't move
+      if (L2.rtl && m.bw) m.x = Math.max(0, r1(cx + L2.ink / 2 - m.bw));   // right-to-left words are at the box's right edge
       keepOnPage(m, H, W);
     }
   }
@@ -547,7 +548,7 @@ function hitShape(m, x, y, slop, W) {
   if (m.t === 'pen') return strokeHit(m.pts, x, y, m.w * (hasPress(m.pts) ? PRESS_MAX : 1) / 2 + slop);
   if (m.pts) return strokeHit(m.pts, x, y, m.sw / 2 + slop);
   if (m.rects) return m.rects.some(r => inRect(r, x, y, slop));
-  if (m.t === 'text' && !(selected && selected.mark === m && !selected.fresh)) { const L = textLayout(m, W); return inRect({ x: m.x, y: m.y, w: Math.max(L.ink, 30), h: L.h }, x, y, slop); }   // the words, not the empty part of a wide box
+  if (m.t === 'text' && !(selected && selected.mark === m && !selected.fresh)) { const L = textLayout(m, W); return inRect({ x: m.x + L.ix, y: m.y, w: Math.max(L.ink, 30), h: L.h }, x, y, slop); }   // the words, not the empty part of a wide box
   return null;
 }
 // src/marking.js

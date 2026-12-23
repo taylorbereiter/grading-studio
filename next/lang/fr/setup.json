@@ -320,8 +320,16 @@
   "other": "{n} fichiers prêts"
  },
  "setup.r_from": {
-  "one": "De {n} élève, dans son propre dossier, prêt à être rendu.",
-  "other": "De {n} élèves, chacun dans son dossier, prêts à être rendus."
+  "one": "Pour {n} élève, dans son dossier.",
+  "other": "Pour {n} élèves, un dossier chacun."
+ },
+ "setup.r_from_loose": {
+  "one": "Pour {n} élève, tout dans un seul dossier.",
+  "other": "Pour {n} élèves, tout dans un seul dossier."
+ },
+ "setup.r_from_nn": {
+  "one": "Pour {n} élève, avec un numéro, sans nom.",
+  "other": "Pour {n} élèves, avec des numéros, sans noms."
  },
  "setup.r_skipped": {
   "one": "{n} élève n’a ni note, ni appréciation, ni annotation, il est donc laissé de côté : {names}.",
@@ -366,18 +374,17 @@
  "setup.r_wrong": "Un problème est survenu : {why}",
  "setup.r_returned": "Rendu {when}.",
  "setup.r_exported": {
-  "one": "Exporté {when} · {n} fichier.",
-  "other": "Exporté {when} · {n} fichiers."
+  "one": "{n} fichier enregistré {when}.",
+  "other": "{n} fichiers enregistrés {when}."
  },
  "setup.r_mark": "Marquer comme rendu",
  "setup.r_unmark": "Marquer comme non rendu",
  "setup.r_once": "Quand les élèves l’ont reçu, marquez-le comme rendu.",
  "setup.r_today": "aujourd’hui à {t}",
  "setup.r_on": "le {d}",
- "setup.r_options": "Options",
  "setup.r_keep": "Garder des dossiers par élève",
  "setup.r_one": "Un PDF par élève",
- "setup.r_one_hint": "Toutes ses copies dans un seul fichier, la page de commentaires en premier. Les copies Word deviennent aussi des pages. Une grille Word que vous avez remplie part toujours en fichier Word.",
+ "setup.r_one_hint": "Ses copies corrigées dans un seul fichier, la page de commentaires en premier. Les copies Word deviennent aussi des pages. Une grille Word que vous avez remplie part toujours en fichier Word.",
  "setup.r_names": "Nommer chaque fichier par élève et devoir",
  "setup.r_names_like": "Par exemple « {name} ». Notée s’il y a une note, Commentaires sinon.",
  "setup.r_names_off": "Les fichiers gardent le nom avec lequel ils ont été rendus.",
@@ -395,8 +402,7 @@
  "setup.r_foot": "Vos fichiers d’origine ne changent pas. Un fichier annoté n’importe où repart en entier, toutes les pages dans l’ordre. Les appréciations vont dans une marge à droite.",
  "setup.r_one_title": "Un élève à la fois",
  "setup.r_one_text": "Rendre sa copie corrigée à un élève tout de suite, sans attendre les autres.",
- "setup.r_one_btn": "Exporter la copie de {name}",
- "setup.r_one_none": "Ouvrez d’abord la copie d’un élève dans l’onglet Corriger.",
+ "setup.r_one_btn": "Télécharger cette copie",
  "setup.r_one_nothing": "Rien n’est encore corrigé sur la copie de {name}. Corrigez-la, puis exportez.",
  "setup.r_one_saved": "« {name} » enregistré.",
  "setup.r_one_anon": "Fichier enregistré pour {name}.",
@@ -404,7 +410,7 @@
   "one": "{n} fichier de cet élève enregistré dans un ZIP.",
   "other": "{n} fichiers de cet élève enregistrés dans un ZIP."
  },
- "setup.r_sent": "exporté {when}",
+ "setup.r_sent": "téléchargé {when}",
  "setup.r_more": {
   "one": "et {n} de plus",
   "other": "et {n} de plus"
@@ -1306,5 +1312,35 @@
   "other": "{n} fichiers n’ont pas été ajoutés : {names}"
  },
  "setup.w_late_add": "Ajouter des copies en retard…",
- "setup.w_bring_back": "Réimporter les copies"
+ "setup.w_bring_back": "Réimporter les copies",
+ "setup.op_need": {
+  "one": "1 copie attend un nom.",
+  "other": "{n} copies attendent un nom."
+ },
+ "setup.op_name": "Indiquer les noms",
+ "setup.pg_tools": "Page {n}",
+ "setup.cw_as_edit_menu": "Modifier le devoir…",
+ "setup.cw_as_edit_sub": "Nom, type, date de remise, séquence",
+ "setup.cw_as_new": "Nouveau devoir",
+ "setup.cw_as_plus": "Devoir",
+ "setup.cw_as_plus_in": "Nouveau devoir dans {name}",
+ "setup.cw_fg_menu": "Oublier ces copies…",
+ "setup.cw_o_down": "Descendre",
+ "setup.cw_o_step": "Changer l’ordre",
+ "setup.cw_o_up": "Monter",
+ "setup.cw_sn_menu": "Sans copies : exposés ou vidéos…",
+ "setup.cw_to_menu": "Sans copies : saisir seulement les notes…",
+ "setup.cw_uc_move": "Déplacer vers une autre classe…",
+ "setup.cw_ul_change": "Changer le lien du plan de séquence",
+ "setup.cw_ul_change_n": "Changer le lien {name}",
+ "setup.cw_typed": "Saisies",
+ "setup.cw_ud_q": "Supprimer « {name} » ?",
+ "setup.cw_ud_say": {
+  "one": "Son devoir part avec elle. Les corrections enregistrées restent dans ce navigateur.",
+  "other": "Ses {n} devoirs partent avec elle. Les corrections enregistrées restent dans ce navigateur."
+ },
+ "setup.cw_loose_say": "Devoirs sans classe. Faites-en glisser un sur une classe dans la barre latérale, ou utilisez « Déplacer vers… » dans son menu ⋯.",
+ "setup.sp_show": "Afficher à côté",
+ "setup.not_papers": "C’est un fichier à emporter, pas des copies. Pour l’importer, utilisez Importer du travail dans Réglages, Enregistrement et synchronisation.",
+ "setup.pdf_links": "Liens dans cette copie"
 }

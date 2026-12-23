@@ -325,8 +325,16 @@
   "other": "{n} archivos listos"
  },
  "setup.r_from": {
-  "one": "De {n} estudiante, en su propia carpeta, listo para devolver.",
-  "other": "De {n} estudiantes, en sus propias carpetas, listos para devolver."
+  "one": "Para {n} estudiante, en su propia carpeta.",
+  "other": "Para {n} estudiantes, una carpeta para cada uno."
+ },
+ "setup.r_from_loose": {
+  "one": "Para {n} estudiante, todo en una carpeta.",
+  "other": "Para {n} estudiantes, todo en una carpeta."
+ },
+ "setup.r_from_nn": {
+  "one": "Para {n} estudiante, con número y sin nombre.",
+  "other": "Para {n} estudiantes, con números y sin nombres."
  },
  "setup.r_skipped": {
   "one": "{n} estudiante no tiene nota, comentario ni marcas, así que se queda fuera: {names}.",
@@ -371,18 +379,17 @@
  "setup.r_wrong": "Algo salió mal: {why}",
  "setup.r_returned": "Devuelto {when}.",
  "setup.r_exported": {
-  "one": "Exportado {when} · {n} archivo.",
-  "other": "Exportado {when} · {n} archivos."
+  "one": "{n} archivo guardado {when}.",
+  "other": "{n} archivos guardados {when}."
  },
  "setup.r_mark": "Marcar como devuelto",
  "setup.r_unmark": "Marcar como no devuelto",
  "setup.r_once": "Cuando los estudiantes lo tengan, márcalo como devuelto.",
  "setup.r_today": "hoy a las {t}",
  "setup.r_on": "el {d}",
- "setup.r_options": "Opciones",
  "setup.r_keep": "Mantener carpetas por estudiante",
  "setup.r_one": "Un PDF por estudiante",
- "setup.r_one_hint": "Todos sus trabajos en un archivo, con la página de comentarios primero. Los trabajos de Word también se convierten en páginas. Una rúbrica de Word que calificaste sigue yendo como archivo de Word.",
+ "setup.r_one_hint": "Sus trabajos corregidos en un archivo, con la página de comentarios primero. Los trabajos de Word también se convierten en páginas. Una rúbrica de Word que calificaste sigue yendo como archivo de Word.",
  "setup.r_names": "Nombrar cada archivo por estudiante y tarea",
  "setup.r_names_like": "Como “{name}”. Calificado si tiene nota, Comentarios si no.",
  "setup.r_names_off": "Los archivos conservan el nombre con el que se entregaron.",
@@ -401,8 +408,7 @@
  "setup.r_foot": "Tus archivos originales no cambian. Un archivo que corregiste en cualquier parte se devuelve completo, con todas las páginas en orden. Los comentarios van en un margen a la derecha.",
  "setup.r_one_title": "Un estudiante a la vez",
  "setup.r_one_text": "Da a un estudiante su trabajo corregido ahora, sin esperar al resto.",
- "setup.r_one_btn": "Exportar el trabajo de {name}",
- "setup.r_one_none": "Primero abre el trabajo de un estudiante en la pestaña Corregir.",
+ "setup.r_one_btn": "Descargar este trabajo",
  "setup.r_one_nothing": "Aún no hay nada corregido en el trabajo de {name}. Corrígelo y luego exporta.",
  "setup.r_one_saved": "“{name}” guardado.",
  "setup.r_one_anon": "Guardado el archivo de {name}.",
@@ -410,7 +416,7 @@
   "one": "{n} archivo de este estudiante guardado en un ZIP.",
   "other": "{n} archivos de este estudiante guardados en un ZIP."
  },
- "setup.r_sent": "exportado {when}",
+ "setup.r_sent": "descargado {when}",
  "setup.r_more": {
   "one": "y {n} más",
   "other": "y {n} más"
@@ -1324,5 +1330,35 @@
   "other": "No se añadieron {n} archivos: {names}"
  },
  "setup.w_late_add": "Añadir trabajos entregados tarde…",
- "setup.w_bring_back": "Volver a traer los trabajos"
+ "setup.w_bring_back": "Volver a traer los trabajos",
+ "setup.op_need": {
+  "one": "Falta el nombre en 1 trabajo.",
+  "other": "Falta el nombre en {n} trabajos."
+ },
+ "setup.op_name": "Poner nombres",
+ "setup.pg_tools": "Página {n}",
+ "setup.cw_as_edit_menu": "Editar tarea…",
+ "setup.cw_as_edit_sub": "Nombre, tipo, fecha de entrega, unidad",
+ "setup.cw_as_new": "Nueva tarea",
+ "setup.cw_as_plus": "Tarea",
+ "setup.cw_as_plus_in": "Nueva tarea en {name}",
+ "setup.cw_fg_menu": "Olvidar estos trabajos…",
+ "setup.cw_o_down": "Bajar",
+ "setup.cw_o_step": "Cambiar el orden",
+ "setup.cw_o_up": "Subir",
+ "setup.cw_sn_menu": "Sin trabajos: presentaciones o vídeos…",
+ "setup.cw_to_menu": "Sin trabajos: solo escribir las notas…",
+ "setup.cw_uc_move": "Mover a otra clase…",
+ "setup.cw_ul_change": "Cambiar el enlace del plan de unidad",
+ "setup.cw_ul_change_n": "Cambiar el enlace de {name}",
+ "setup.cw_typed": "Escritas a mano",
+ "setup.cw_ud_q": "¿Eliminar «{name}»?",
+ "setup.cw_ud_say": {
+  "one": "Su tarea se elimina con ella. Las correcciones guardadas se quedan en este navegador.",
+  "other": "Sus {n} tareas se eliminan con ella. Las correcciones guardadas se quedan en este navegador."
+ },
+ "setup.cw_loose_say": "Tareas sin clase. Arrastra una a una clase de la barra lateral o usa «Mover a…» en su menú ⋯.",
+ "setup.sp_show": "Mostrar al lado",
+ "setup.not_papers": "Es un archivo para llevar, no trabajos. Para traerlo, usa Traer trabajo en Ajustes, Guardado y sincronización.",
+ "setup.pdf_links": "Enlaces en este trabajo"
 }

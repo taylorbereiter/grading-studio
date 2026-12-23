@@ -272,11 +272,11 @@ test('on a phone Rubric setup shows each row\'s name and its learning goal', () 
 
 test('on a phone Home has the papers to go on with straight under the greeting; the lesson row says planning', () => run(RUB, async (p, { hash }) => {
   await click(p, score(0, 3)); await p.evaluate(() => window.__mark.saved());
-  await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForSelector('[data-home="now"]', { timeout: 30000 });
-  const b = await box(p, '[data-home="now"]'); assert.ok(b.b < 844 * 0.4, 'on the first screen: ' + b.b);
-  assert.match(await text(p, '[data-home="now"]'), /Book essay.*3 of 3 left/);
-  await tap(p, '[data-home="now"] a'); await until(p, h => location.hash === h, hash);
+  await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForSelector('[data-home="carry"]', { timeout: 30000 });
+  const b = await box(p, '[data-home="carry"]'); assert.ok(b.b < 844 * 0.6, 'on the first screen: ' + b.b);
+  assert.match(await text(p, '[data-home="carry"]'), /Book essay.*3 of 3 left/);
+  await tap(p, '[data-home="carry"] a'); await until(p, h => location.hash === h, hash);
   await opened(p);
-  await p.setViewport({ width: 1440, height: 900 }); await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForSelector('[data-home="needs"]', { timeout: 30000 });
-  await until(p, () => !document.querySelector('[data-home="now"]')?.offsetParent);
+  await p.setViewport({ width: 1440, height: 900 }); await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForSelector('[data-home="carry"]', { timeout: 30000 });
+  assert.match(await text(p, '[data-home="carry"]'), /Book essay.*3 of 3 left/, 'and at a desk');
 }, PHONE));

@@ -68,9 +68,9 @@ test('Today, To do, class list and supporting pages fit both bar heights, with w
           if (w > 800) {
             await p.waitForSelector('.side .fcnav', { visible: true });
             assert.ok(await p.evaluate(() => {
-              const focus = document.querySelector('.side .fcnav'), next = focus.closest('.grow').nextElementSibling;
-              return next.getBoundingClientRect().top >= focus.getBoundingClientRect().bottom + 10;
-            }), 'the lower navigation must clear the Focus button below the classes');
+              const at = s => document.querySelector('.side ' + s).getBoundingClientRect(), focus = at('.fcnav');
+              return focus.top >= at('a[href="#/todo"]').bottom - 1 && at('a[href="#/class/c1"]').top >= focus.bottom + 10;
+            }), 'Focus sits under To do and clears the classes below it');
           }
           if (w === 594) assert.ok(await p.$eval('.tabbar', e => e.clientHeight <= 46));
           await reach(p, '[data-now-present]');
@@ -113,7 +113,7 @@ test('without folder upload or linking, files, ZIPs and manual backups remain av
       await resize(p, w, height);
       assert.equal(await p.$('[data-svwhere] > p.mute'), null);
       await p.$eval('main', e => { e.scrollTop = 0; });
-      await check(p, '.setnav [aria-current=page]');
+      await check(p, w <= 640 ? '[data-setback]' : '.setnav [aria-current=page]');   // a phone's way back to the list of groups
       await reach(p, '[data-svtake]');
       await reach(p, '[data-svbring]');
     }

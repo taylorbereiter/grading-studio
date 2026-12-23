@@ -405,9 +405,9 @@ export function DocLinks({ st, pages, M }) {
     }
   }
   if (!items.length) return null;
-  return <div class="pdflk-bar" role="region" aria-label={t('mark.pdf_links')} data-pdflinks-bar>
+  return <div class="pdflk-bar" role="region" aria-label={t('setup.pdf_links')} data-pdflinks-bar>
     <div class="pdflk-row">
-      <span class="pdflk-lbl mute"><Icon name="link" size="xs" />{t('mark.pdf_links')}</span>
+      <span class="pdflk-lbl mute"><Icon name="link" size="xs" />{t('setup.pdf_links')}</span>
       {items.map(lk => <span key={lk.url} class="pdflk-chip">
         <a href={lk.url} target="_blank" rel="noopener noreferrer" title={lk.url} data-pdflink-chip={lk.url} onClick={e => e.stopPropagation()}>
           <Icon name={lk.video ? 'play' : 'link'} size="xs" /><span data-raw>{shortLabel(lk.url)}</span>

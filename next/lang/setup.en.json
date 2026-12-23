@@ -326,8 +326,16 @@
   "other": "{n} files ready"
  },
  "setup.r_from": {
-  "one": "From {n} student, in their own folders, ready to hand back.",
-  "other": "From {n} students, in their own folders, ready to hand back."
+  "one": "For {n} student, one folder each.",
+  "other": "For {n} students, one folder each."
+ },
+ "setup.r_from_loose": {
+  "one": "For {n} student, all in one folder.",
+  "other": "For {n} students, all in one folder."
+ },
+ "setup.r_from_nn": {
+  "one": "For {n} student, numbered, no names.",
+  "other": "For {n} students, numbered, no names."
  },
  "setup.r_skipped": {
   "one": "{n} student has no score, comment or marks, so they’re left out: {names}.",
@@ -372,18 +380,17 @@
  "setup.r_wrong": "Something went wrong: {why}",
  "setup.r_returned": "Returned {when}.",
  "setup.r_exported": {
-  "one": "Exported {when} · {n} file.",
-  "other": "Exported {when} · {n} files."
+  "one": "{n} file saved {when}.",
+  "other": "{n} files saved {when}."
  },
  "setup.r_mark": "Mark as returned",
  "setup.r_unmark": "Mark as not returned",
  "setup.r_once": "Once the students have it, mark it as returned.",
  "setup.r_today": "today at {t}",
  "setup.r_on": "on {d}",
- "setup.r_options": "Options",
  "setup.r_keep": "Keep student folders",
  "setup.r_one": "One PDF for each student",
- "setup.r_one_hint": "All their papers in one file, the feedback page first. Word papers become pages too. A Word rubric you scored still goes as a Word file.",
+ "setup.r_one_hint": "Their marked papers in one file, the feedback page first. Word papers become pages too. A Word rubric you scored still goes as a Word file.",
  "setup.r_names": "Name each file by student and assignment",
  "setup.r_names_like": "Like “{name}”. Graded when it has a score, Feedback when it doesn’t.",
  "setup.r_names_off": "Files keep the names they were turned in with.",
@@ -402,8 +409,7 @@
  "setup.r_foot": "Your original files don’t change. A file you marked anywhere goes back whole, every page in order. Comments go in a right-hand margin.",
  "setup.r_one_title": "One student at a time",
  "setup.r_one_text": "Give one student their marked paper now, without waiting for the rest.",
- "setup.r_one_btn": "Export {name}’s paper",
- "setup.r_one_none": "Open a student’s paper on the Mark tab first.",
+ "setup.r_one_btn": "Download this paper",
  "setup.r_one_nothing": "Nothing on {name}’s paper is marked yet. Mark it, then export.",
  "setup.r_one_saved": "Saved “{name}”.",
  "setup.r_one_anon": "Saved the file for {name}.",
@@ -411,7 +417,7 @@
   "one": "Saved {n} file for this student in one ZIP.",
   "other": "Saved {n} files for this student in one ZIP."
  },
- "setup.r_sent": "exported {when}",
+ "setup.r_sent": "downloaded {when}",
  "setup.r_more": {
   "one": "and {n} more",
   "other": "and {n} more"
@@ -1325,5 +1331,35 @@
   "other": "{n} files weren’t added: {names}"
  },
  "setup.w_late_add": "Add late papers…",
- "setup.w_bring_back": "Bring the papers back"
+ "setup.w_bring_back": "Bring the papers back",
+ "setup.op_need": {
+  "one": "1 paper needs a name.",
+  "other": "{n} papers need a name."
+ },
+ "setup.op_name": "Name them",
+ "setup.pg_tools": "Page {n}",
+ "setup.cw_as_edit_menu": "Edit assignment…",
+ "setup.cw_as_edit_sub": "Name, type, due date, unit",
+ "setup.cw_as_new": "New assignment",
+ "setup.cw_as_plus": "Assignment",
+ "setup.cw_as_plus_in": "New assignment in {name}",
+ "setup.cw_fg_menu": "Forget these papers…",
+ "setup.cw_o_down": "Move down",
+ "setup.cw_o_step": "Change the order",
+ "setup.cw_o_up": "Move up",
+ "setup.cw_sn_menu": "No papers: presentations or videos…",
+ "setup.cw_to_menu": "No papers: just type the scores…",
+ "setup.cw_uc_move": "Move to another class…",
+ "setup.cw_ul_change": "Change the unit plan link",
+ "setup.cw_ul_change_n": "Change the {name} link",
+ "setup.cw_typed": "Typed in",
+ "setup.cw_ud_q": "Delete “{name}”?",
+ "setup.cw_ud_say": {
+  "one": "Its assignment goes with it. Saved marks for that download stay in this browser.",
+  "other": "Its {n} assignments go with it. Saved marks for those downloads stay in this browser."
+ },
+ "setup.cw_loose_say": "Assignments with no class. Drag one onto a class in the sidebar, or use Move to… in its ⋯ menu.",
+ "setup.sp_show": "Show beside",
+ "setup.not_papers": "That’s a take-home file, not papers. To bring it in, use Bring work in, in Settings, Saving and sync.",
+ "setup.pdf_links": "Links in this paper"
 }

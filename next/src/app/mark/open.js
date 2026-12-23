@@ -17,6 +17,7 @@ import { saving } from '../../services/saving.js';
 import { savedStamp } from '../../shared/tabs.js';
 import { PHONE } from '../../shared/phone.js';
 import './lines.js';
+import './arrive-lines.js';
 import '../engine-lines.js';   // the engines' own words in the language, before any paper is opened
 import { heicSay } from './heic.js';
 import { toast } from '../../ui/index.js';
@@ -27,7 +28,7 @@ import { t } from '../../i18n/t.js';
 function pickedUp(id, n) {
   if (!n || !/^#\/mark\//.test(location.hash)) return;
   try { const said = JSON.parse(sessionStorage.getItem('gs.pickedUp') || '[]'); if (said.includes(id)) return; sessionStorage.setItem('gs.pickedUp', JSON.stringify(said.concat(id).slice(-40))); } catch {}
-  setTimeout(() => { const b = state().batch; if (/^#\/mark\//.test(location.hash) && b && b.id === id) toast(t('mark.picked_up', { n })); }, 300);
+  setTimeout(() => { const b = state().batch; if (/^#\/mark\//.test(location.hash) && b && b.id === id) toast(t('arrive.picked_up', { n })); }, 300);
 }
 
 export class NotKept extends Error { constructor(id) { super('The papers for this one aren’t kept in this browser.'); this.name = 'NotKept'; this.id = id; } }
@@ -187,9 +188,30 @@ async function lateFor(raw, assignment) {
   return missing && (missing >= 3 || missing * 3 >= a.size) ? { name: assignment.name, n: b.size, have: a.size, missing } : null;
 }
 
+const stem = s => s.replace(/\.[A-Za-z0-9]{1,5}$/, '');
+// One PDF by itself that says no student's name, not opened before, on Home or on an assignment with no papers yet, with a roster to
+// split it onto: it may be a scan of the whole class.
+async function wholeClass(got, entries, { lib, assignment, cls }) {
+  const r = got.raw[0]; if (entries.length !== 1 || got.raw.length !== 1 || r.zip || !/\.pdf$/i.test(entries[0].path)) return false;
+  const at = assignment && E.findItem(assignment.id), on = cls || (at && at.c), id = E.batchIdOf(got.raw);
+  if ((at && at.it.batchId) || state().keptMeta.has(id) || await kget('work', id)) return false;
+  const rosters = (lib.classes || []).filter(k => (k.names || []).length); if (on ? !rosters.some(k => k.id === on.id) : !rosters.length) return false;
+  const said = [...r.path.split('/').map(stem), got.from || ''];
+  return !rosters.some(k => { const people = k.names.map(n => person(n, k.info && k.info[n])); return said.some(s => s && whoIs(s, people).who.length); });
+}
+
 // question(q): how the screen asks which rubric to use when the card and the saved work disagree (returns 'a', 'b' or null).
-// onStep(n, of): papers coming down from her Google Drive, the first time a download is opened on this device (src/app/drive.js dvPull).
 // onPaper(n, of): students' papers made ready to show.
+// onStep(n, of): papers coming down from her Google Drive, the first time a download is opened on this device (src/app/drive.js dvPull).
+// The page left with a download open (an iPhone going to Google's page to sign in, a reload): the first opening after it is on the
+// student she was on. The saved work names the student of the last change, and it isn't written again only for that.
+const AT = 'gsn.mark.at';
+let left = null;
+try { left = JSON.parse(sessionStorage.getItem(AT)); } catch {}
+window.addEventListener('pagehide', () => {
+  const { batch, cur } = state(), key = batch && batch === openHold() && batch.students[cur]?.key;
+  try { if (key) sessionStorage.setItem(AT, JSON.stringify([batch.id, key])); else if (!left) sessionStorage.removeItem(AT); } catch {}
+});
 export async function openKept(id, { question, onStep, onPaper } = {}) {
   let lib;
   try { lib = await begin(); }
@@ -211,6 +233,9 @@ export async function openKept(id, { question, onStep, onPaper } = {}) {
   if (r) noPapers(r.batch).catch(e => console.error(e));
   // work just carried over from an older copy says so once, as the download opens (carrySay)
   if (r && carriedNow === id) { r.carried = true; carriedNow = null; }
+  const at = r && left?.[0] === id ? r.batch.students.findIndex(st => st.key === left[1]) : -1;
+  if (r) left = null;
+  if (at >= 0) use({ cur: r.cur = at });
   if (r && zipBads.has(id)) r.batch.zipBad = zipBads.get(id);
   return r;
 }
@@ -231,11 +256,18 @@ export class NothingIn extends Error { constructor(take, zip) { super('Nothing f
 // answers { to, only }, or null to stop; without it, what is sure is placed and the rest comes in as it stands.
 // more(q): these leave out students the assignment has papers from (lateFor): 'add' puts them with those papers, which returns
 // { add, list } for the marking screen to open and place them, 'over' starts again with these, and null stops.
-export async function bringIn(entries, { label, from, assignment, cls, question, carry, drive, sort, more } = {}) {
+// scan(q): one PDF that could be a scan of the whole class (wholeClass): 'split' returns { split, cls }, the file for the split box
+// (mark/split.jsx), 'one' goes on as one paper, and null stops.
+export async function bringIn(entries, { label, from, assignment, cls, question, carry, drive, sort, more, scan } = {}) {
   const lib = await begin();
   if (entries.length === 1 && /\.gswork$/i.test(entries[0].path)) throw new NothingIn(true);
   const got = await rawOf(entries, label, true, from);
   if (!got.raw.length) throw new NothingIn(false, got.bad.length ? 'bad' : got.lost ? 'packed' : '');
+  if (scan && await wholeClass(got, entries, { lib, assignment, cls })) {
+    const r = got.raw[0], name = r.path.split('/').pop(); r.data ||= new Uint8Array(await r.file.arrayBuffer());
+    const said = await scan({ name: stem(name), data: r.data }); if (!said) return null;
+    if (said === 'split') return { split: r.file || new File([r.data], name, { type: 'application/pdf' }), cls: cls ? cls.id : '' };
+  }
   const put = await sortOut(got, { lib, assignment, cls, sort });
   if (!put) return null;
   if (put.card) assignment = (E.findItem(put.card) || {}).it;
@@ -317,7 +349,7 @@ async function assemble({ raw, label, students, lib, assignment, question, earli
   await E.loadAdded();
   if (setup.rubricPage) await E.applyRubricPage(batch.students.filter(st => !st.files.some(f => f.virtual)));
   // her rubric file isn't in this browser, so no copies could go on the papers; the marks on them are kept for when she chooses it again
-  if (E.rubricMissing()) setTimeout(() => { const b = state().batch; if (/^#\/mark\//.test(location.hash) && b && b.id === bid) toast(t('mark.rp_missing'), { ms: 12000 }); }, 600);
+  if (E.rubricMissing()) setTimeout(() => { const b = state().batch; if (/^#\/mark\//.test(location.hash) && b && b.id === bid) toast(t('arrive.rp_missing'), { ms: 12000 }); }, 600);
   await E.loadRefs();
   await E.loadEdits();
   batch.revs = E.revsOf(E.revsBase(saved));

@@ -10,7 +10,8 @@ import { Button, Sheet, Segmented, Checkbox, Progress, toast } from '../../ui/in
 import { copyText } from '../../services/clipboard.js';
 import { t } from '../../i18n/t.js';
 import { state, use, fflate } from '../../engines/gcore.js';
-import { shownName, viewable } from '../../engines/gdraw.js';
+import { viewable } from '../../engines/gdraw.js';
+import { shownName } from './who.js';
 import { shareState, nameFreeText, nameFindOn } from '../../engines/gexport.js';
 import * as N from '../../engines/gnames.js';
 import * as G from '../../engines/gshare.js';

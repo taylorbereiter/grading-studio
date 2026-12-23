@@ -160,6 +160,13 @@ async function comment(p, text) {
   await p.keyboard.type(text);
   await p.keyboard.press('Escape');
 }
+// A word being put together in a comment (an accent, a character), which nothing coming in may interrupt. A caret merely left in the
+// box holds nothing back (sync-two-devices.test.js).
+const composing = (p, on) => p.evaluate(on => {
+  const box = document.querySelector('.mk-cmt');
+  box.focus();
+  box.dispatchEvent(new CompositionEvent(on ? 'compositionstart' : 'compositionend', { bubbles: true }));
+}, on);
 async function undo(p, redo = false) {
   await p.keyboard.down('Control');
   if (redo) await p.keyboard.down('Shift');
@@ -564,6 +571,24 @@ test('leaving with a delayed save keeps both sync and an immediate reopen behind
   assert.deepEqual(await gradeOnScreen(a), [true, 'Last change before leaving']);
 });
 
+test('partners who share one grade: typing about one never writes over the score just given to the other', { timeout: 90000 }, async t => {
+  const { a, b, D } = await direct(t);
+  await a.evaluate(([one, two]) => { const s = __mark.state(); s.batch.groups = [{ k: [two, one], p: { [one]: one + '/Draft.pdf', [two]: two + '/Draft.pdf' } }]; s.saveSoon(); }, keys);
+  await until(() => D.file().work[id].groups?.length, 'the group is in Drive');
+  for (const p of [a, b]) { await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForSelector('.hello'); await syncHere(p, D); await reopen(p); await p.waitForFunction(() => __mark.state().batch.groups?.length === 1); }
+  const grade = (p, i) => p.evaluate(i => { const g = __mark.state().batch.students[i].grade; return [g.rubric[0] ?? null, g.rubric[1] ?? null, g.comment || ''].join(); }, i);
+  await b.evaluate(() => document.querySelector('.mk-row[data-st="1"]').click());
+  await b.waitForFunction(() => __mark.ready && __mark.state().cur === 1 && __mark.state().pages[0]?.bmp);
+  await a.focus('.mk-cmt'); await a.keyboard.type('Good'); await a.evaluate(() => __mark.saved());
+  await pause(2500);   // the caret stays in the box, past the pause that counts as typing
+  await b.evaluate(() => { document.querySelector('.mk-crit[data-row="0"] [data-v="4"]').click(); document.querySelector('.mk-crit[data-row="1"] [data-v="3"]').click(); });
+  await pause(700);   // the phone's record is here directly, before Drive has it
+  await a.keyboard.type(' work'); await a.evaluate(() => __mark.saved());
+  const both = async p => [await grade(p, 0), await grade(p, 1)].every(g => g === '4,3,Good work');
+  await a.evaluate(() => document.activeElement.blur());
+  await until(async () => await both(a) && await both(b), 'both partners have the scores and the comment on both devices', 45000);
+});
+
 test('a direct receipt queued on the save lock cannot update a detached batch', async t => {
   const { a, b, D } = await direct(t);
   await lockSave(a);
@@ -592,7 +617,7 @@ for (const mode of ['different pages', 'score and comment', 'competing comments'
       await a.click('.mk-tools [data-tool="pen"]');
       await a.mouse.move(...await point(a));
       await a.mouse.down();
-    } else await a.focus('.mk-cmt');
+    } else await composing(a, true);
     if (pages) await tick(b, 2);
     else if (conflict) await comment(b, 'Phone note');
     else await scoreThree(b);
@@ -617,6 +642,7 @@ for (const mode of ['different pages', 'score and comment', 'competing comments'
       return;
     }
     assert.equal(await a.evaluate(() => document.activeElement === document.querySelector('.mk-cmt')), true);
+    await composing(a, false);
     await a.keyboard.type('Laptop note');
     await a.keyboard.press('Escape');
     if (!conflict) {
@@ -1205,7 +1231,7 @@ test('a busy paper cannot block another assignment or a manual sync', async t =>
   const a = await device(t, D);
   await until(() => D.file()?.files?.[id], 'ready to receive');
   await observeDrive(a);
-  await a.focus('.mk-cmt');
+  await composing(a, true);
   phoneChange(D, (w, out) => { w.s[keys[0]] = phoneRecord(); out.work[otherId].s[keys[0]] = phoneRecord('Other download'); });
   const before = await a.evaluate(() => drive.syncAt());
   await forceSync(a);
@@ -1216,6 +1242,7 @@ test('a busy paper cannot block another assignment or a manual sync', async t =>
   const reads = calls(D, a, 'read').length;
   await forceSync(a);
   assert.ok(calls(D, a, 'read').length > reads);
+  await composing(a, false);
   await a.evaluate(() => document.activeElement.blur());
   await until(async () => (await gradeOnScreen(a))[1] === 'From the phone', 'the waiting paper also caught up');
 });

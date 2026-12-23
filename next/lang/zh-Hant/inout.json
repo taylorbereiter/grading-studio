@@ -1,17 +1,21 @@
 {
+ "inout.r_s1": "檢查",
+ "inout.r_s2": "每位學生會拿到什麼",
+ "inout.r_s3": "取得檔案",
+ "inout.r_s4": "發還給學生",
  "inout.r_ck_h": {
-  "one": "退回前有 {n} 件事要看一下",
-  "other": "退回前有 {n} 件事要看一下"
+  "one": "{n} 位學生需要看一下",
+  "other": "{n} 位學生需要看一下"
  },
- "inout.r_ck_still": "（仍然可以下載）",
+ "inout.r_ck_still": {
+  "one": "還有 {n} 位學生需要看一下。仍然可以下載。",
+  "other": "還有 {n} 位學生需要看一下。仍然可以下載。"
+ },
  "inout.r_ck_show": "顯示",
- "inout.r_ck_click": "按一下名字即可前往。",
- "inout.r_ck_ok": "一切就緒：每個人都已評分，分數與作業一致，每個檔案都已批改。",
- "inout.r_ck_unfinished": "尚未評完分（{n}）",
- "inout.r_ck_nopaper": "沒有作業（{n}）",
- "inout.r_ck_disagree": "與作業上不一致的分數（{n}）",
- "inout.r_ck_unmarked": "沒有批改的檔案（{n}）",
- "inout.r_ck_doubts": "要確認的成績（{n}）",
+ "inout.r_ck_ok": "每個人都已評分，可以發還。",
+ "inout.r_ck_nopaper": "沒有作業",
+ "inout.r_ck_unmarked": "沒有批改，不會發還（{n}）",
+ "inout.r_ck_send": "也一併發還",
  "inout.r_ck_partial": "部分：{what}",
  "inout.r_ck_bad": "無法開啟，所以不會包含在匯出中",
  "inout.r_ck_many": "作業上找到 {n} 個成績",
@@ -21,8 +25,9 @@
  "inout.r_early_untick": "取消勾選，就會和其他人的一起再送一次。",
  "inout.r_early_again": "他們的會和其他人的一起再送一次。",
  "inout.r_opts_say": "選項：{list}",
+ "inout.r_gets_one": "每人一個 PDF：{list}",
+ "inout.r_gets_each": "每份作業各一個檔案：{list}",
  "inout.r_on_none": "無",
- "inout.r_on_one": "每位學生一個 PDF",
  "inout.r_on_folders": "學生資料夾",
  "inout.r_on_names": "依學生命名檔案",
  "inout.r_on_nonames": "不含姓名，依名單編號",
@@ -30,8 +35,12 @@
  "inout.r_on_edit": "批改可再修改",
  "inout.r_on_key": "批改符號說明",
  "inout.r_on_fb": "回饋頁",
+ "inout.r_on_paper": "批改後的作業",
  "inout.r_on_all": "也包含沒有批改的檔案",
  "inout.r_on_sharp": "特別清晰",
+ "inout.r_g_file": "每個檔案裡",
+ "inout.r_g_names": "檔案名稱",
+ "inout.r_g_also": "另外加入",
  "inout.r_key_none": "還沒有檔案有校對符號。",
  "inout.r_key_one": "這個檔案會加上說明。",
  "inout.r_key_all": "全部 {n} 個檔案都會加上說明。",
@@ -45,6 +54,7 @@
   "other": "這次匯出少了 {n} 個檔案："
  },
  "inout.r_fail_row": "{who}：{why}",
+ "inout.r_other": "這些作業的其他用法",
  "inout.r_ai_h": "問 {ai}",
  "inout.r_ai_opt": "（選用）",
  "inout.r_ai_papers": "遮住名字的作業",
@@ -54,7 +64,6 @@
  "inout.r_ai_back": "帶回 {ai} 的回饋",
  "inout.r_ai_back_s": "貼上回覆，就會分給每位學生",
  "inout.r_ai_back_b": "貼上回覆",
- "inout.r_rs_h": "重新掃描",
  "inout.r_rs_n": {
   "one": "{n} 頁標記為要重新掃描",
   "other": "{n} 頁標記為要重新掃描"

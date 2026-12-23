@@ -173,20 +173,27 @@ async function flattenDoc(st, d, dpi, edit, key, fb, tn) {
   if (bare) { out.setTitle(''); out.setAuthor(''); }
   try {
     // no paper to send: the feedback page is the file, whatever the option says
-    const said = fb || alone ? fbData(st, d) : null, notes = !!tn && tnOut(st);
+    // the pages whose comments won't all fit beside them, and how many more pages those take: the feedback page's page numbers count them
+    const over = [], hers = (f, p) => marksMine(f.marks[p] || [], f, st).concat((f.kami && f.kami[p] && f.kami[p].notes) || []);
+    if (fb || alone) for (let k = 0; k < d.pages.length; k++) {
+      const [path, p] = d.pages[k], ns = hers(fileByPath(st, path), p).filter(m => m.t === 'note'); if (ns.length < 2 && !ns.some(m => (m.text || '').length > 500)) continue;
+      const { f, js } = await src(path), v = vpRot(f, p, await js.getPage(p + 1), 1); over[k] = morePages(bare ? scrubMarks(ns, rx) : ns, v.width, v.height);
+    }
+    const said = fb || alone ? fbData(st, d, over) : null, notes = !!tn && tnOut(st);
     // only Word papers: a Letter page
     let W0 = 612, H0 = 792;
     if ((said || notes) && d.pages.length) { const [p0, n0] = d.pages[0], { f: f0, js: j0 } = await src(p0), v0 = vpRot(f0, n0, await j0.getPage(n0 + 1), 1); W0 = v0.width; H0 = v0.height; }
+    if (said && notes) said.tn = tnPagesOf(st, W0, H0).length;
     if (said) await fbAddPages(out, said, W0, H0, dpi, notes, alone);
     if (said && notes) await tnAddPages(out, st, W0, H0, dpi, !alone);
     for (const [path, p] of d.pages) {
       const { f, js, lib } = await src(path);
       if (bare) {   // the page as an assistant's copy draws it: her marks (names in them scrubbed), the lighting, and black boxes over names
-        const r = await sharePage(st, f, js, p, dpi / 72, rx, ro, { light: !!lightOpts().exp });
+        const r = await sharePage(st, f, js, p, dpi / 72, rx, ro, { light: !!lightOpts().exp, paged: true });
         out.addPage([r.W + r.side, r.H]).drawImage(await out.embedJpg(await canvasJpg(r.c, 0.88)), { x: 0, y: 0, width: r.W + r.side, height: r.H });
-        r.c.width = r.c.height = 0; continue;
+        r.c.width = r.c.height = 0; if (r.over.length) await moreAddPages(out, r.over, r.nums, r.W, r.H, dpi); continue;
       }
-      const marks = marksMine(f.marks[p] || [], f, st).concat((f.kami && f.kami[p] && f.kami[p].notes) || []);
+      const marks = hers(f, p);
       const Lx = lightOpts().exp ? lightForPage(st, f, p) : null;
       // A locked (encrypted) PDF can't be copied page for page; its copies come out blank, so those pages are redrawn instead.
       if (!marks.length && !(f.kami && f.kami[p]) && !Lx && !lib.isEncrypted && !skewOf(f, p)) {
@@ -206,11 +213,12 @@ async function flattenDoc(st, d, dpi, edit, key, fb, tn) {
       // the page only, before her marks
       if (Lx) lightCanvas(ctx, Math.min(c.width, Math.ceil(W * scale)), c.height, Lx);
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      drawMarks(ctx, marks, W, H, side, null);
+      const { over: more = [] } = drawMarks(ctx, marks, W, H, side, null, true);
       const jpg = await canvasJpg(c, 0.88);
       const img = await out.embedJpg(jpg);
       out.addPage([W + side, H]).drawImage(img, { x: 0, y: 0, width: W + side, height: H });
       c.width = c.height = 0; page.cleanup();
+      if (more.length) await moreAddPages(out, more, numbered(marks.filter(m => m.t === 'note'), true), W, H, dpi);
     }
     // One PDF a student: their Word papers follow, as pages. One that can't be drawn goes back as the Word file beside it (d.left).
     if (d.words && d.words.length) {
@@ -263,9 +271,9 @@ async function wordBare(out, st, f, bytes, dpi, rx, ro) {
   const js = await pdfjsLib.getDocument({ data: bytes.slice(), isEvalSupported: false }).promise;
   try {
     for (let p = 0; p < js.numPages; p++) {
-      const r = await sharePage(st, f, js, p, dpi / 72, rx, ro);
+      const r = await sharePage(st, f, js, p, dpi / 72, rx, ro, { paged: true });
       out.addPage([r.W + r.side, r.H]).drawImage(await out.embedJpg(await canvasJpg(r.c, 0.88)), { x: 0, y: 0, width: r.W + r.side, height: r.H });
-      r.c.width = r.c.height = 0;
+      r.c.width = r.c.height = 0; if (r.over.length) await moreAddPages(out, r.over, r.nums, r.W, r.H, dpi);
     }
   } finally { js.destroy(); }
 }
@@ -314,7 +322,7 @@ async function openExport() {
         '<div class="prog" hidden><i></i></div><p class="muted" id="xStatus" style="font-size:13px"></p>' +
         '<details class="xopts" id="xOpts"' + (optsOpen ? ' open' : '') + '><summary>Options: <span id="xOptsSay"></span></summary>' +
           '<label class="chk"><input type="checkbox" id="xKeep" checked> Keep student folders</label>' +
-          '<label class="chk"><input type="checkbox" id="xOne"' + (xOne() ? ' checked' : '') + '> One PDF for each student</label><p class="xhint">All their papers in one file, the feedback page first. Word papers become pages too. A Word rubric you scored still goes as a Word file.</p>' +
+          '<label class="chk"><input type="checkbox" id="xOne"' + (xOne() ? ' checked' : '') + '> One PDF for each student</label><p class="xhint">Their marked papers in one file, the feedback page first. Word papers become pages too. A Word rubric you scored still goes as a Word file.</p>' +
           '<label class="chk"><input type="checkbox" id="xNames"' + (xNames() ? ' checked' : '') + '> Name each file by student and assignment</label><p class="xhint" id="xNamesSay"></p>' +
           '<label class="chk"><input type="checkbox" id="xSheet" checked> Add the grade sheet (a crop of each typed grade, in ' + listOrder() + ')</label>' +
           '<label class="chk"><input type="checkbox" id="xEdit"' + (xEdit() ? ' checked' : '') + '> Keep marks editable</label><p class="xhint">Bring a file back in later and change its marks. Files are about twice as big.</p>' +

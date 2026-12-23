@@ -88,7 +88,7 @@ export function tuck(key) {
   const r = E.fcRun();
   if (r && r.k !== 'l' && !r.fold && (/^mark:/.test(key || '') || router.current().chunk === 'mark')) { r.fold = true; E.fcRunSet(r); }
 }
-export function open() { ui.open = true; draw(); setTimeout(() => { const b = root.querySelector('[data-fc-start]'); if (b) b.focus(); }, 30); }
+export function open() { ui.open = true; ui.top = null; draw(); setTimeout(() => { const b = root.querySelector('[data-fc-start]'); if (b) b.focus(); }, 30); }
 export function close() { ui.open = false; safe(() => E.fcClose()); draw(); }
 
 /* drawing */
@@ -100,7 +100,7 @@ function drawPanel() {
   navs.forEach(f => f());
 }
 export function draw() { drawPanel(); title(); syncMusic(); focusChanged(); }
-// Focus in the sidebar (panel.jsx FocusNav), which side.js puts in the sidebar: redrawn with the panel and its clock.
+// Focus in the sidebar (panel.jsx FocusNav), which side.js hands to the shell: redrawn with the panel and its clock.
 const navs = new Set();
 export function Nav() {
   const [, bump] = useState(0);

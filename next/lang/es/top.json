@@ -63,5 +63,10 @@
  "top.su_cls": "Clase: {name}",
  "top.su_cls_none": "Elegir la clase…",
  "top.su_cls_say": "Todos los de su lista aparecen aquí. Si los trabajos están en una tarea, la tarea también pasa a esa clase.",
- "top.st_which": "¿De qué clase son estos trabajos?"
+ "top.st_which": "¿De qué clase son estos trabajos?",
+ "top.st_new": "Añadir a {name} a la lista",
+ "top.cw_ul_add": "Vincular con un plan de unidad…",
+ "top.cw_ul_add_n": "Vincular con {name}…",
+ "top.cw_ul_open": "Plan de unidad",
+ "top.cw_ul_open_n": "Abrir en {name}"
 }

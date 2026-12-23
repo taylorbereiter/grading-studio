@@ -170,6 +170,7 @@
  "nav.todo_add": "Ajouter une tâche",
  "nav.time": "Suivi du temps",
  "nav.focus": "Minuteur de concentration",
+ "nav.focus_short": "Concentration",
  "drive.pick_one": "Choisir un fichier",
  "drive.pick_many": "Choisir des fichiers",
  "drive.getting": {

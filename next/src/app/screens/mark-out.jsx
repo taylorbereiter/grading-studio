@@ -9,12 +9,14 @@ import { copyText } from '../../services/clipboard.js';
 import { t } from '../../i18n/t.js';
 import { Waiting } from '../mark/waiting.jsx';
 import { state, fmtNum, fmtPct, maxPoints, gradeOf } from '../../engines/gcore.js';
-import { shownName, anonOn, namesNow } from '../../engines/ganon.js';
+import { anonOn, namesNow } from '../../engines/ganon.js';
+import { shownName, fileSays } from '../mark/who.js';
 import { library } from '../../students/index.js';
 import { classLink } from '../../students/classlink.js';
 import '../mark/top-lines.js';
 import '../mark/lines.js';
 import '../mark/setup-lines.js';
+import '../mark/inout-lines.js';
 import '../mark/paper-lines.js';
 import { PARTS } from '../router.js';
 import { saving } from '../../services/saving.js';
@@ -39,7 +41,7 @@ function WhoSheet({ cid, n, onClose }) {
 let sheetNext = false;
 export function Grades({ E, onOpen, sub, view: ask, cls }) {
   const [, tick] = useState(0), s = state(), su = s.setup, rub = su.mode === 'rubric', ib = E.X.ibSetup(), b = s.batch;
-  const banded = !ib && !!(E.X.meGrade() || {}).bands, rows = E.rows();
+  const banded = !ib && !!(E.X.meGrade() || {}).bands, rows = E.rows(), says = fileSays();
   const save = (name, blob) => E.saveFile(name, blob);
   const copyAll = async k => { const r = E.copyText(k); await copy(r.text); toast(t('setup.copied_rows', { n: r.n })); };
   const [view, setView] = useState(() => (sheetNext ? ((sheetNext = false), 'sheet') : sub === 'sheet' ? 'sheet' : 'table')), [SH, setSH] = useState(null), [only, setOnly] = useState(false), [who, setWho] = useState(null);
@@ -69,7 +71,7 @@ export function Grades({ E, onOpen, sub, view: ask, cls }) {
         ? <tr class="gap"><td class="n">{r.n}</td><td class="nm"><span data-raw>{r.missing}</span><Who n={r.missing} onWho={setWho} /> <span class="mute">{t('setup.g_no_folder')}</span></td>
           {rub && su.criteria.map(() => <td />)}<td />{!ib && <td />}{banded && <td />}<td /><td /></tr>
         : <tr data-i={r.i}><td class="n">{r.n}</td>
-          <td class="nm"><button type="button" class="link" onClick={() => onOpen(r.i)} data-raw>{shownName(r.st, r.i)}</button><Who n={rosterOf(cls, r.st)} onWho={setWho} />
+          <td class="nm"><button type="button" class="link" onClick={() => onOpen(r.i)} data-raw>{shownName(r.st, r.i)}</button><Who n={rosterOf(cls, r.st)} onWho={setWho} />{says(r.st) && <small class="mute" data-raw> {r.st.key}</small>}
             {r.none && <span class="mute"> {t('setup.g_none_in')}</span>}{r.off && <span class="pill warn">{t('setup.g_off')}</span>}</td>
           {r.rows.map(v => <Cell v={v} cls="c" />)}
           <Cell v={ib ? '' : r.total} cls="c">{ib ? '' : r.totalText}{r.status && <span class="stag">{r.status.toLowerCase()}</span>}</Cell>
@@ -177,10 +179,12 @@ function AnchorCard({ E, onOpen, onCovers }) {
 const when = ms => { const d = new Date(ms); return d.toDateString() === new Date().toDateString() ? t('setup.r_today', { t: d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }) : t('setup.r_on', { d: d.toLocaleDateString([], { day: 'numeric', month: 'short' }) }); };
 // Who is left out, by name as this screen shows names (Paper 4 while they are hidden); past eight, how many more.
 const skippedNames = list => { const b = state().batch, l = list.map(st => shownName(st, b.students.indexOf(st))); return l.length > 8 ? t('setup.r_names_more', { names: l.slice(0, 7).join(', '), n: l.length - 7 }) : l.join(', '); };
+// Four steps down one column: check, what each student gets, the files, and saying they went back. What is used now and then (one
+// student's paper, anchor papers, the assistant) is closed under them.
 // The mark key lives in Settings, Marking: go there and bring its card into view.
 const toMarkKey = () => { goTo('settings', 'marking'); let n = 0; const look = () => { const el = document.querySelector('[data-sgmk]'); if (el) { el.closest('section').scrollIntoView({ block: 'start' }); const i = el.querySelector('input'); if (i) i.focus(); } else if (n++ < 40) setTimeout(look, 75); }; look(); };
 export function Return({ E, cur, onOpen, onCovers, onShare, onSheet, rescans = [], onRescans, ai }) {
-  const [RC, setRC] = useState(null), [fails, setFails] = useState([]), [oneFails, setOneFails] = useState([]), [optsOpen, setOptsOpen] = useState(() => !!store.get('gs.xopts', false));
+  const [RC, setRC] = useState(null), [fails, setFails] = useState([]), [oneFails, setOneFails] = useState([]), [oneBusy, setOneBusy] = useState(false), [pick, setPick] = useState(null), [optsOpen, setOptsOpen] = useState(() => !!store.get('gs.xopts', false));
   useEffect(() => { PARTS.retcards().then(setRC, e => console.error(e)); }, []);
   const [, tick] = useState(0), [say, setSay] = useState(''), [bar, setBar] = useState(null);
   const s = state(), b = s.batch, p = E.plan(), o = E.opts(), { keep, sheet, dpi } = o, redo = () => tick(n => n + 1);
@@ -196,13 +200,13 @@ export function Return({ E, cur, onOpen, onCovers, onShare, onSheet, rescans = [
     try {
       const out = await E.exportAll({ keep, dpi, sheet, dir, onStep: (k, n, of) => { if (k === 'read') { setSay(t('setup.r_reading')); setBar(of ? 0.3 * n / of : 0); } else { setSay(t('setup.r_baking', { n: Math.min(n + 1, of), of })); setBar(0.3 + 0.7 * (of ? n / of : 1)); } } });
       if (!out.nOut && !out.zip) setSay(t('setup.r_none'));
-      else { if (out.zip) E.saveFile(out.name, out.zip); setSay((dir ? t('setup.r_done_dir', { n: out.nOut, dir: dir.name, folder: out.folder }) : t('setup.r_done_zip', { n: out.nOut })) + (r.ok ? '' : ' ' + t('setup.r_once'))); }
+      else { if (out.zip) E.saveFile(out.name, out.zip); setSay(dir ? t('setup.r_done_dir', { n: out.nOut, dir: dir.name, folder: out.folder }) : t('setup.r_done_zip', { n: out.nOut })); }
       setFails(out.failed); afterOut(out);
     } catch (er) { console.error(er); setSay(t('setup.r_wrong', { why: er.message || String(er) })); }
     setBar(null); redo();
   };
   // Once the files are out: if she has left the Return tab meanwhile, a toast says what's next with Mark as returned (src/tabs.js
-  // setReturned, A-081); while the tab is open, the button under the download says it. A failed list she can't see goes in a toast.
+  // setReturned, A-081); while the tab is open, step 4 says it. A failed list she can't see goes in a toast.
   const afterOut = out => {
     if (document.getElementById('rtState')) return;
     if (out.failed.length) PARTS.retcards().then(R => R.failSay(out.failed), e => console.error(e));
@@ -217,65 +221,83 @@ export function Return({ E, cur, onOpen, onCovers, onShare, onSheet, rescans = [
       else {
         const name = 'Marked - ' + b.name, from = b.drive || null;
         const where = await S.driveSave(name, out.files, from, (n, of) => { setSay(t('setup.r_drive_saving', { n, of })); setBar(0.75 + 0.25 * n / of); });
-        setSay(t(where !== 'next' ? 'setup.r_drive_root' : from.kind === 'folder' ? 'setup.r_drive_in' : from.kind === 'zip' ? 'setup.r_drive_zip' : 'setup.r_drive_next', { name }) + (r.ok ? '' : ' ' + t('setup.r_once')));
+        setSay(t(where !== 'next' ? 'setup.r_drive_root' : from.kind === 'folder' ? 'setup.r_drive_in' : from.kind === 'zip' ? 'setup.r_drive_zip' : 'setup.r_drive_next', { name }));
       }
       setFails(out.failed); afterOut(out);
     } catch (er) { console.error(er); setSay(t('setup.r_wrong', { why: er.message || String(er) })); }
     setBar(null); redo();
   };
-  const st = b.students[cur], who = st && (st.files.length || E.graded(st)) ? shownName(st, cur) : '';   // a score with no paper goes back as a feedback page
-  const one = async () => { setOneFails([]); await (await PARTS.retcards()).saveOne(E, st, who, setOneFails); redo(); };
+  // One student's paper on its own: anyone with a paper or a score (a score with no paper goes back as a feedback page), the open one first.
+  // While names are hidden the list goes by paper number, not in the roster's order.
+  const can = x => x && (x.files.length || E.graded(x)), who = b.students.map((x, i) => ({ i, name: shownName(x, i) })).filter(y => can(b.students[y.i]));
+  if (anonOn()) who.sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
+  const at = pick != null && can(b.students[pick]) ? pick : can(b.students[cur]) ? cur : who.length ? who[0].i : -1;
+  const one = async () => { setOneFails([]); setOneBusy(true); try { await RC.saveOne(E, b.students[at], shownName(b.students[at], at), setOneFails); } finally { setOneBusy(false); } redo(); };
   const sent = b.students.map((x, i) => ({ x, i })).filter(y => y.x.grade.sent).sort((a, c) => c.x.grade.sent - a.x.grade.sent);
-  const state1 = <p class="rtdone" id="rtState">{r.ok
-    ? <><span>✓ {t('setup.r_returned', { when: when(r.ok) })}</span> <Button size="sm" variant="quiet" data-unreturn onClick={() => { E.marking().markReturned(false); toast(t('mark.r_unmarked')); redo(); }}>{t('setup.r_unmark')}</Button></>
-    : <>{r.t ? <span>{t('setup.r_exported', { when: when(r.t), n: r.n || 0 })}</span> : null} <Button size="sm" data-doreturn onClick={() => { E.marking().markReturned(true); toast(t('mark.r_marked')); redo(); }}>{t('setup.r_mark')}</Button></>}</p>;
-  const earlyBox = p.early.length > 0 && <><Checkbox label={t('setup.r_early', { n: p.early.length })} checked={o.early} onChange={v => opt('early', v)} />{RC && <RC.Early early={p.early} on={o.early} />}</>;
-  const checkBox = RC && <RC.Check E={E} onOpen={onOpen} onSheet={() => { sheetNext = true; onSheet(); }} />;
+  if (!RC) return <div class="loading" aria-busy="true" />;
+  const need = RC.needs(E), hold = bar != null, last = !!r.t || !!r.ok;   // last: the files are out, so the button that matters is step 4's
+  const toSheet = () => { sheetNext = true; onSheet(); };
+  const box = (k, label, hint, ownName) => <div class="xo"><Checkbox label={label} checked={o[k] && !(ownName && o.nonames)} disabled={ownName && o.nonames} onChange={v => opt(k, v)} />{hint && <p class="hint mute">{hint}</p>}</div>;
+  const Step = RC.Step;
   return <section class="mk-out mk-ret" aria-labelledby="mk-r-h">
-    <div class="rtmain">
-      <header class="oh"><h2 id="mk-r-h" class="t3">{t('mark.return')}</h2></header>
-      {p.files ? <>
-        <p class="big t2" id="rtReady">{t('setup.r_ready', { n: p.files })}</p>
-        <p class="mute">{t('setup.r_from', { n: p.students })}{p.skipped.length > 0 && <span data-xskipped> {t('setup.r_skipped', { n: p.skipped.length, names: skippedNames(p.skipped) })}</span>}{p.left > 0 && ' ' + t('setup.r_left', { n: p.left })}</p>
-        {earlyBox}
-        {checkBox}
-        <div class="go"><Button variant="primary" icon="download" data-go="zip" disabled={bar != null} onClick={() => go(false)}>{t('setup.r_zip')}</Button>
-          {canDir && <Button data-go="dir" disabled={bar != null} onClick={() => go(true)}>{t('setup.r_dir')}</Button>}
-          {toDrive && <Button icon="drive" data-go="drive" disabled={bar != null} onClick={() => go('drive')}>{t('setup.r_drive')}</Button>}</div>
-        {bar != null && <Progress value={bar} max={1} label={say} />}
-        <p class="mute" role="status" id="xStatus">{say}</p>
-        {RC && fails.length > 0 && <RC.Fails failed={fails} onClose={() => setFails([])} />}
-        {state1}
-        <details class="xopts" open={optsOpen} onToggle={e => { const v = e.currentTarget.open; if (v !== optsOpen) { setOptsOpen(v); store.set('gs.xopts', v); } }}><summary data-xoptssay>{RC ? RC.optsSay(o) : t('setup.r_options')}</summary>
-          <Checkbox label={t('setup.r_keep')} checked={keep && !o.nonames} disabled={o.nonames} onChange={v => opt('keep', v)} />
-          <Checkbox label={t('setup.r_one')} checked={o.one} onChange={v => opt('one', v)} /><p class="hint mute">{t('setup.r_one_hint')}</p>
-          <Checkbox label={t('setup.r_names')} checked={o.names && !o.nonames} disabled={o.nonames} onChange={v => opt('names', v)} />
-          <p class="hint mute">{o.nonames ? '' : o.names ? (p.example ? t('setup.r_names_like', { name: anonOn() ? '…' : p.example }) : '') : t('setup.r_names_off')}</p>
-          <Checkbox label={t('setup.r_nonames')} checked={o.nonames} onChange={v => opt('nonames', v)} />
-          {o.nonames && <p class="hint mute">{t('setup.r_nonames_like', { name: p.example })}</p>}
-          <Checkbox label={t('setup.r_sheet')} checked={sheet && !o.nonames} disabled={o.nonames} onChange={v => opt('sheet', v)} />
-          <Checkbox label={t('setup.r_edit')} checked={o.edit && !o.nonames} disabled={o.nonames} onChange={v => opt('edit', v)} /><p class="hint mute">{t('setup.r_edit_hint')}</p>
-          <Checkbox label={t('setup.r_key')} checked={o.key} onChange={v => opt('key', v)} />{RC && <RC.KeyHint p={p} onChange={toMarkKey} />}
-          <Checkbox label={t('setup.r_fb')} checked={o.fb} onChange={v => opt('fb', v)} /><p class="hint mute">{t('setup.r_fb_hint')}</p>
-          <Checkbox label={t('setup.r_all')} checked={o.all} onChange={v => opt('all', v)} />
-          <div class="sharp"><span>{t('setup.r_sharp')}</span><Segmented size="sm" label={t('setup.r_sharp')} value={String(dpi)} onChange={v => opt('dpi', +v)} options={[{ value: '150', label: t('setup.r_standard') }, { value: '220', label: t('setup.r_extra') }]} /></div>
-        </details>
+    <header class="oh"><h2 id="mk-r-h" class="t3">{t('mark.return')}</h2></header>
+    <Step n={1} title={t('inout.r_s1')}>
+      <RC.Check need={need} id={b.id} onOpen={onOpen} onSheet={toSheet} onSend={() => opt('all', true)} />
+      <RC.RescanCard list={rescans} onShow={onRescans} />
+    </Step>
+    <Step n={2} title={t('inout.r_s2')}>
+      <details class="xopts" open={optsOpen} onToggle={e => { const v = e.currentTarget.open; if (v !== optsOpen) { setOptsOpen(v); store.set('gs.xopts', v); } }}>
+        <summary data-xoptssay><span><b>{RC.getsSay(o, p)}</b><span class="mute">{RC.optsSay(o, p)}</span></span><span class="link">{t(optsOpen ? 'common.close' : 'setup.sm_change')}</span></summary>
+        <div class="xogrid">
+          <fieldset><legend>{t('inout.r_g_file')}</legend>
+            {box('fb', t('setup.r_fb'), t('setup.r_fb_hint'))}
+            <div class="xo"><Checkbox label={t('setup.r_key')} checked={o.key} onChange={v => opt('key', v)} /><RC.KeyHint p={p} onChange={toMarkKey} /></div>
+            {box('one', t('setup.r_one'), t('setup.r_one_hint'))}
+            {box('edit', t('setup.r_edit'), t('setup.r_edit_hint'), true)}
+            <div class="sharp"><span>{t('setup.r_sharp')}</span><Segmented size="sm" label={t('setup.r_sharp')} value={String(dpi)} onChange={v => opt('dpi', +v)} options={[{ value: '150', label: t('setup.r_standard') }, { value: '220', label: t('setup.r_extra') }]} /></div>
+          </fieldset>
+          <div class="xocol">
+            <fieldset><legend>{t('inout.r_g_names')}</legend>
+              {box('names', t('setup.r_names'), o.nonames ? '' : o.names ? (p.example ? t('setup.r_names_like', { name: anonOn() ? '…' : p.example }) : '') : t('setup.r_names_off'), true)}
+              {box('nonames', t('setup.r_nonames'), o.nonames && t('setup.r_nonames_like', { name: p.example }))}
+              {box('keep', t('setup.r_keep'), '', true)}
+            </fieldset>
+            <fieldset><legend>{t('inout.r_g_also')}</legend>
+              {box('sheet', t('setup.r_sheet'), '', true)}
+              {box('all', t('setup.r_all'))}
+            </fieldset>
+          </div>
+        </div>
         <p class="mute foot">{t('setup.r_foot')}</p>
-      </> : <>
-        <p>{p.nOut ? t('setup.r_all_early') : t('setup.r_nothing')}</p>{earlyBox}{checkBox}
-        <Checkbox label={t('setup.r_all')} checked={o.all} onChange={v => opt('all', v)} />{state1}
-      </>}
-    </div>
-    <aside class="rtside">
+      </details>
+    </Step>
+    <Step n={3} title={t('inout.r_s3')}>
+      {p.files ? <p><b id="rtReady">{t('setup.r_ready', { n: p.files })}</b> <span class="mute"><span data-xfrom>{t(o.nonames ? 'setup.r_from_nn' : keep && p.folders ? 'setup.r_from' : 'setup.r_from_loose', { n: p.students })}</span>{p.skipped.length > 0 && <span data-xskipped> {t('setup.r_skipped', { n: p.skipped.length, names: skippedNames(p.skipped) })}</span>}{p.left > 0 && ' ' + t('setup.r_left', { n: p.left })}</span></p>
+        : <p class="mute" id="rtNone">{p.nOut ? t('setup.r_all_early') : t('setup.r_nothing')}</p>}
+      {p.early.length > 0 && <div class="xo"><Checkbox label={t('setup.r_early', { n: p.early.length })} checked={o.early} onChange={v => opt('early', v)} /><RC.Early early={p.early} on={o.early} /></div>}
+      {p.files ? <div class="go"><Button variant={last ? undefined : 'primary'} icon="download" data-go="zip" disabled={hold} onClick={() => go(false)}>{t('setup.r_zip')}</Button>
+        {canDir && <Button data-go="dir" disabled={hold} onClick={() => go(true)}>{t('setup.r_dir')}</Button>}
+        {toDrive && <Button icon="drive" data-go="drive" disabled={hold} onClick={() => go('drive')}>{t('setup.r_drive')}</Button>}</div> : !o.all && box('all', t('setup.r_all'))}
+      {p.files > 0 && need.n > 0 && !last && !hold && !say && <p class="mute" data-xanyway>{t('inout.r_ck_still', { n: need.n })}</p>}
+      {hold && <Progress value={bar} max={1} label={say} />}
+      <p class="mute" role="status" id="xStatus">{hold ? '' : say}</p>
+      {fails.length > 0 && <RC.Fails failed={fails} onClose={() => setFails([])} />}
+    </Step>
+    <Step n={4} title={t('inout.r_s4')}>
+      <div class="rtdone" id="rtState">{r.ok
+        ? <><span class="ok">✓ {t('setup.r_returned', { when: when(r.ok) })}</span><Button size="sm" variant="quiet" data-unreturn onClick={() => { E.marking().markReturned(false); toast(t('mark.r_unmarked')); redo(); }}>{t('setup.r_unmark')}</Button></>
+        : <><span class={r.t ? '' : 'mute'}>{r.t ? t('setup.r_exported', { when: when(r.t), n: r.n || 0 }) + ' ' : ''}{t('setup.r_once')}</span><Button variant={r.t ? 'primary' : undefined} data-doreturn onClick={() => { E.marking().markReturned(true); toast(t('mark.r_marked')); redo(); }}>{t('setup.r_mark')}</Button></>}</div>
+    </Step>
+    <RC.Ways titles={[t('setup.r_one_title'), t('paper.an_h'), onShare && RC.askTitle(ai)]}>
       <Card title={t('setup.r_one_title')} id="rtOne"><p class="mute">{t('setup.r_one_text')}</p>
         {sent.length > 0 && <ul class="sent">{sent.slice(0, 6).map(y => <li><button type="button" class="link" onClick={() => onOpen(y.i)} data-raw>{shownName(y.x, y.i)}</button> <span class="mute">{t('setup.r_sent', { when: when(y.x.grade.sent) })}</span></li>)}
           {sent.length > 6 && <li class="mute">{t('setup.r_more', { n: sent.length - 6 })}</li>}</ul>}
-        {who ? <Button data-rtone onClick={one}>{t('setup.r_one_btn', { name: who })}</Button> : <p class="mute">{t('setup.r_one_none')}</p>}
-        {RC && oneFails.length > 0 && <RC.Fails id="xOneFails" failed={oneFails} onClose={() => setOneFails([])} />}</Card>
+        {at >= 0 ? <div class="onego"><label>{t('setup.g_student')} <span class="selwrap"><select class="input" value={String(at)} disabled={oneBusy} onChange={e => { setPick(+e.currentTarget.value); setOneFails([]); }} data-raw data-rtwho>{who.map(y => <option value={String(y.i)}>{y.name}</option>)}</select><Icon name="chd" /></span></label>
+          <Button icon="download" data-rtone disabled={oneBusy} onClick={one}>{t(oneBusy ? 'paper.an_making' : 'setup.r_one_btn')}</Button></div> : <p class="mute">{t('setup.r_nothing')}</p>}
+        {oneFails.length > 0 && <RC.Fails id="xOneFails" failed={oneFails} onClose={() => setOneFails([])} />}</Card>
       <AnchorCard E={E} onOpen={onOpen} onCovers={onCovers} />
-      {RC && onShare && <RC.AskCard onShare={onShare} ai={ai} />}
-      {RC && <RC.RescanCard list={rescans} onShow={onRescans} />}
-    </aside>
+      {onShare && <RC.AskCard onShare={onShare} ai={ai} />}
+    </RC.Ways>
   </section>;
 }
 

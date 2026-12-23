@@ -1,7 +1,7 @@
 // The short window is for actual edits or opening a paper. Scrolling or
 // moving a pointer while reading must not keep a phone polling rapidly.
 export function driveClock({ visible, marking, direct = () => false, poll, send, now = () => performance.now() }) {
-  let last = now(), first, batch = -Infinity, timer, due = Infinity, check = Infinity, retry = 0, failures = 0;
+  let last = now(), first, batch = -Infinity, timer, due = Infinity, check = Infinity, retry = 0, told = false, failures = 0;
   function interval() {
     const quiet = now() - last;
     if (quiet >= 300000) return 60000;
@@ -48,13 +48,16 @@ export function driveClock({ visible, marking, direct = () => false, poll, send,
   }
   function success() { retry = failures = 0; watch(); }
   function backoff(after = 0) {
+    told = !!after;
     if (typeof after === 'string') after = /^\d+$/.test(after) ? Number(after) * 1000 : Date.parse(after) - Date.now();
     const ms = Math.min(300000, 5000 * 2 ** Math.min(failures++, 6) + Math.random() * 1000);
     retry = now() + Math.max(ms, Number.isFinite(after) ? after : 0);
     schedule();
   }
+  // Back in the app, or a press: no more waiting after a failure of our own. A pause Google itself asked for is kept.
+  function hurry() { if (retry && !told) { retry = 0; schedule(); } }
   function reset() { start(); batch = -Infinity; retry = failures = 0; last = now(); }
-  return { activity, save, start, watch, success, backoff, reset, stop: () => clearTimeout(timer),
+  return { activity, save, start, watch, success, backoff, hurry, reset, stop: () => clearTimeout(timer),
     polling: () => ({ interval: interval(), next: check }),
     pending: () => first !== undefined, waiting: () => retry > now() };
 }

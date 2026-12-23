@@ -470,5 +470,13 @@
  "paper.gs_cp_anyway": "Copy anyway",
  "paper.gs_lift_missing": "No longer marked Missing",
  "paper.gs_lift_excused": "No longer marked Excused",
- "paper.i_pct": "Percents"
+ "paper.i_pct": "Percents",
+ "paper.sw_btn": "Other work",
+ "paper.sw_in": "{done} of {n} turned in",
+ "paper.sw_avg": "average {pct}",
+ "paper.sw_none": "No downloads for this class yet.",
+ "paper.sw_looking": "Looking through saved work…",
+ "paper.sw_dl": "A download",
+ "paper.sw_unscored": "not scored yet",
+ "paper.sw_nothing": "nothing turned in"
 }

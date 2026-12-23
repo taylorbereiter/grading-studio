@@ -812,6 +812,10 @@ test('time logs from two devices: each day takes the larger of each count, never
   // a browser with no log yet takes the days, not the other device's own state
   const fresh = JSON.parse(M.mergeLs({}, { 'gs.focus': JSON.stringify(mac) })['gs.focus']);
   assert.deepEqual(fresh.days, mac.days); assert.equal(fresh.base, undefined); assert.equal(fresh.carry, undefined);
+  // a log with an empty list of added time and one with none come out the same on both devices, or each would go on saving its own over the other's
+  const none = JSON.stringify({ days: {} }), empty = JSON.stringify({ days: {}, add: [] });
+  assert.equal(M.mergeLs({ 'gs.focus': none }, { 'gs.focus': empty })['gs.focus'], empty);
+  assert.deepEqual(plain(M.mergeLs({ 'gs.focus': empty }, { 'gs.focus': none })), {});
   // the Planner's planning time: by day and by lesson, the larger; titles kept here first
   const pa = { days: { [day(0)]: { l: 600, a: { L1: 600 }, f: 300, n: 1 } }, names: { L1: 'Sonnets' }, ids: ['r1'] };
   const pb = { days: { [day(0)]: { l: 900, a: { L1: 300, L2: 600 } }, [day(3)]: { l: 120, a: { '': 120 } } }, names: { L1: 'Old title', L2: 'Volta' }, ids: ['r2'] };

@@ -172,6 +172,7 @@
  "nav.todo_add": "やることを追加",
  "nav.time": "時間の記録",
  "nav.focus": "集中タイマー",
+ "nav.focus_short": "集中",
  "drive.pick_one": "ファイルを選択",
  "drive.pick_many": "ファイルを選択（複数可）",
  "drive.getting": {

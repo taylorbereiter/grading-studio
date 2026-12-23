@@ -226,3 +226,126 @@ test('when earlier work comes over, no message covers the box that says so', asy
   await p.click('dialog[open] [data-ok]'); await p.waitForFunction(() => !document.querySelector('#carryBox'));
   assert.deepEqual(errors, []); await ctx.close();
 });
+
+/* ---------------- names in the student list ---------------- */
+// Papers opened while the class had no names, so each is under its file's own name, and saved that way; then the roster is typed in
+const FILES = { 'Testwell, Aria - Essay.pdf': 0, 'Sample_Bram_essay.pdf': 1, 'Cleo (Kiki) Fixture essay.pdf': 2, 'IMG_2231.pdf': 3, 'Zed Nobody essay.pdf': -1 };
+const ROSTER = ['Aria Testwell', 'Bram Sample', 'Cleo Fixture', '測試丁 Kite'];
+async function named(p) {
+  await bring(p, zip(Object.fromEntries(Object.entries(FILES).map(([f, i]) => [f, P[NAMES[i] || 'New']])))); await opened(p);
+  await go(p, 'IMG_2231'); await score(p); await go(p, 'Testwell, Aria - Essay'); await score(p);
+  const at = await p.evaluate(() => location.hash);
+  await p.goto(srv.url + 'blank');
+  await p.evaluate(n => { const l = JSON.parse(localStorage['gs.lib']); l.classes[0].names = n; localStorage['gs.lib'] = JSON.stringify(l); }, ROSTER);
+  await p.goto(srv.url + 'next/' + at); await opened(p);
+}
+const go = async (p, key) => { const i = await p.evaluate(k => window.__mark.state().batch.students.findIndex(s => s.key === k), key); await press(p, '.mk-row[data-st="' + i + '"]'); await p.waitForFunction(n => window.__mark.state().cur === n && window.__mark.ready, { timeout: 30000 }, i); };
+const list = p => p.evaluate(() => [...document.querySelectorAll('.mk-rows>li')].map(li => { const nm = li.querySelector('.nm'); return nm ? nm.firstChild.textContent + (nm.querySelector('small') ? ' [' + nm.querySelector('small').textContent + ']' : '') + (li.querySelector('[data-askwho]') ? ' ?' : '') : '# ' + li.textContent; }));
+const work = p => p.evaluate(() => Object.fromEntries(window.__mark.state().batch.students.filter(s => s.grade.rubric.some(v => v != null)).map(s => [s.key, s.grade.rubric])));
+const CLEO = 'Cleo Fixture [Cleo (Kiki) Fixture essay]', SCORES = { 'IMG_2231': [3, 4, 3], 'Testwell, Aria - Essay': [3, 4, 3] };
+
+test('the list has roster names, and the papers that match nobody first with Who is this?; the marks stay where they are', async () => {
+  const { p, ctx, errors } = await open('class/c1/work', '[data-bring-for="i7"]', seedOf({ names: [] })); await named(p);
+  assert.deepEqual(await list(p), ['# Needs a name (2)', 'IMG_2231 ?', 'Zed Nobody essay ?', 'Aria Testwell', 'Bram Sample', CLEO, '測試丁 Kite']);
+  assert.equal(await p.$eval('.mk-side .who h2', e => e.textContent), await p.$eval('.mk-row.on .nm', e => e.firstChild.textContent), 'the same name beside the score');
+  assert.deepEqual(await work(p), SCORES);
+  // a file's own name still finds its student
+  await p.type('.mk-find input', 'kiki'); await p.waitForFunction(() => document.querySelectorAll('.mk-row').length === 1); assert.deepEqual(await list(p), [CLEO]);
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => document.querySelectorAll('.mk-row').length === 6);
+  // marking moves nobody, and Next goes down the list as it is shown
+  await go(p, 'Zed Nobody essay'); const was = await list(p); await score(p); assert.deepEqual(await list(p), was);
+  await press(p, '[data-next-plain]'); await p.waitForFunction(() => document.querySelector('.mk-row.on .nm').textContent === 'Aria Testwell');
+  // the grades and what opened say it the same way
+  await setup(p, /What opened/); await p.waitForSelector('#openRepBox [data-group="who"]');
+  assert.deepEqual(await p.$$eval('#openRepBox [data-group="who"] [data-repgo]', l => l.map(e => e.textContent)), ['IMG_2231', 'Zed Nobody essay']);
+  assert.equal(await p.$('#openRepBox [data-group="odd"]'), null, 'not among what looks odd as well');
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+  await p.evaluate(() => { location.hash = location.hash.replace(/$/, '/grades'); }); await p.waitForSelector('#glTable');
+  assert.ok((await p.$$eval('#glTable .nm', l => l.map(e => e.textContent))).some(x => /^Aria Testwell/.test(x)));
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test('Name them goes from one paper to the next: on the roster, or added to it, with Undo', async () => {
+  const { p, ctx, errors } = await open('class/c1/work', '[data-bring-for="i7"]', seedOf({ names: [] })); await named(p);
+  await p.waitForSelector('.mk-opened [data-repname]');
+  assert.equal(await p.$eval('.mk-opened .grow', e => e.textContent), '3 students in Grade 9 English are matched by name. 2 papers need a name. Nothing from: 測試丁 Kite.');
+  await press(p, '[data-repname]');
+  const sheet = name => p.waitForFunction(n => { const h = document.querySelector('dialog[open].sheet h2'); return h && h.textContent === n && document.querySelector('[data-stpick]'); }, { timeout: 20000 }, name);
+  await sheet('IMG_2231'); assert.equal(await p.evaluate(() => { const s = window.__mark.state(); return s.batch.students[s.cur].key; }), 'IMG_2231', 'the paper asked about is on screen');
+  assert.equal(await p.$('[data-stnew]'), null, 'a camera’s file name is nobody to add');
+  await p.select('[data-stpick]', '測試丁 Kite'); await press(p, '[data-stlink]');
+  await sheet('Zed Nobody essay'); assert.match(await p.$eval('[data-stnew]', e => e.textContent), /Add Zed Nobody to the roster/); await press(p, '[data-stnew]');
+  await p.waitForFunction(() => !document.querySelector('dialog[open]')); await saved(p);
+  assert.deepEqual(await list(p), ['Aria Testwell', 'Bram Sample', CLEO, '測試丁 Kite [IMG_2231]', 'Zed Nobody']);
+  assert.deepEqual(await work(p), SCORES, 'still saved under the names they came with');
+  const c = (await lib(p)).classes[0]; assert.deepEqual([c.names, c.info['測試丁 Kite'].other, c.info['Zed Nobody'].other], [[...ROSTER, 'Zed Nobody'], ['IMG_2231'], ['Zed Nobody essay']]);
+  // each a step of its own
+  await key(p, 'z'); await p.waitForFunction(() => /Needs a name \(1\)/.test(document.querySelector('.mk-rows').textContent));
+  await key(p, 'z'); await p.waitForFunction(() => /Needs a name \(2\)/.test(document.querySelector('.mk-rows').textContent));
+  assert.deepEqual((await lib(p)).classes[0].names, ROSTER); assert.deepEqual(await work(p), SCORES);
+  await key(p, 'y'); await p.waitForFunction(() => /Needs a name \(1\)/.test(document.querySelector('.mk-rows').textContent)); await saved(p);
+  await p.reload(); await opened(p); assert.deepEqual((await list(p)).slice(0, 2), ['# Needs a name (1)', 'Zed Nobody essay ?']); assert.deepEqual(await work(p), SCORES);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+test('with names hidden, no name and no Who is this? is in the list, the panel or the opening line', async () => {
+  const { p, ctx, errors } = await open('class/c1/work', '[data-bring-for="i7"]', seedOf({ names: [] })); await named(p);
+  await press(p, '[data-anonsw]'); await press(p, '[data-hnstart]'); await p.waitForFunction(() => /^Paper \d/.test(document.querySelector('.mk-row .nm').textContent)); await saved(p);
+  for (const again of [false, true]) {
+    if (again) { await p.reload(); await opened(p); }
+    const all = await list(p); assert.equal(all.length, 6); assert.ok(all.every(x => /^Paper \d$/.test(x)), all.join());
+    const html = await p.evaluate(() => [...document.querySelectorAll('.mk-list,.mk-side,.mk-opened')].map(e => e.outerHTML).join('\n'));
+    assert.doesNotMatch(html, /Testwell|Kiki|Bram|IMG_2231|Nobody|data-repname|data-askwho/);
+  }
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
+/* ---------------- a scan of the whole class ---------------- */
+const pdf = async (name, pages) => { const d = path.join(dir, String(++n)); fs.mkdirSync(d); const f = path.join(d, name); fs.writeFileSync(f, await makePaper({ title: name, pages })); return f; };
+// k pages in a row to each name, then opened
+async function give(p, k) {
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < k; j++) await p.$eval('[data-spg="' + (i * k + j) + '"]', (e, c) => e.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: c })), j > 0);
+    await press(p, '[data-spn="' + i + '"]'); await p.waitForSelector('[data-spn="' + i + '"].has');
+  }
+  await press(p, '[data-spgo]'); await opened(p);
+}
+const pagesEach = p => p.evaluate(() => window.__mark.state().batch.students.map(s => s.files.reduce((n, f) => n + (f.numPages || 0), 0)));
+const dialogUp = (p, s) => p.waitForSelector('dialog[open] ' + s, { timeout: 30000 });
+test('a PDF of many pages that names nobody, on Home: one paper, or split by student', async () => {
+  const { p, ctx, errors } = await open('home', '[data-hbring]'), home = { from: '[data-hbring]' };
+  const scan = await pdf('Class scan.pdf', 8);
+  await bring(p, scan, home); await dialogUp(p, '[data-scask]');
+  assert.match(await p.$eval('[data-scask]', e => e.textContent), /“Class scan” has 8 pages/);
+  // closed: nothing came in
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]')); assert.match(await p.evaluate(() => location.hash), /#\/home/);
+  await bring(p, scan, home); await dialogUp(p, '[data-scask]'); await press(p, '[data-scsplit]');
+  await p.waitForSelector('.mk-split [data-spg="7"]', { timeout: 30000 });
+  assert.equal(await p.$$eval('.mk-split .spg.own', l => l.length), 0, 'no page is given to anyone by itself');
+  assert.deepEqual(await p.$$eval('.mk-split [data-spn] b', l => l.map(e => e.textContent)), NAMES);
+  await give(p, 2); assert.deepEqual((await batch(p)).keys, NAMES); assert.deepEqual(await pagesEach(p), [2, 2, 2, 2]);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+test('one paper stays one paper; a named one, a short one and one opened before are not asked about', async () => {
+  const { p, ctx, errors } = await open('home', '[data-hbring]'), home = { from: '[data-hbring]' };
+  const back = async () => { await p.goto(srv.url + 'blank'); await p.goto(srv.url + 'next/#/home'); await p.waitForSelector('[data-hbring]'); };
+  const long = await pdf('Long project.pdf', 6);
+  await bring(p, long, home); await dialogUp(p, '[data-scask]'); await press(p, '[data-scone]'); await opened(p);
+  assert.deepEqual((await batch(p)).keys, ['Long project']);
+  for (const f of [long, await pdf('Testwell research.pdf', 6), await pdf('Untitled.pdf', 2)]) {
+    await back(); await bring(p, f, home);
+    await p.waitForFunction(() => document.querySelector('dialog[open]') || (/^#\/mark\//.test(location.hash) && window.__mark && window.__mark.ready), { timeout: 60000 });
+    assert.equal(await p.$('[data-scask]'), null, path.basename(f));
+  }
+  assert.deepEqual(errors, []); await ctx.close();
+});
+test('on an assignment the split goes onto its class and its card; a class with no names is not asked', async () => {
+  const { p, ctx, errors } = await open('class/c1/work', '[data-bring-for="i7"]');
+  await bring(p, await pdf('scan0012.pdf', 4)); await dialogUp(p, '[data-scask]'); await press(p, '[data-scsplit]');
+  await p.waitForSelector('.mk-split [data-spg="3"]', { timeout: 30000 }); await give(p, 1); const b = await batch(p); assert.deepEqual(await pagesEach(p), [1, 1, 1, 1]);
+  assert.deepEqual([b.asg, b.cls, b.keys], ['i7', 'c1', NAMES]); assert.equal(cardIn(await lib(p), 'i7').it.batchId, b.id);
+  await ctx.close();
+  const q = await open('class/c1/work', '[data-bring-for="i7"]', seedOf({ names: [] }));
+  await bring(q.p, await pdf('scan0013.pdf', 4)); await opened(q.p); assert.equal((await batch(q.p)).asg, 'i7');
+  assert.deepEqual(errors.concat(q.errors), []); await q.ctx.close();
+});

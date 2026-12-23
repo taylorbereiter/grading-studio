@@ -326,8 +326,16 @@
   "other": "{n} 個檔案已就緒"
  },
  "setup.r_from": {
-  "one": "來自 {n} 位學生,各在自己的資料夾,可以發還。",
-  "other": "來自 {n} 位學生,各在自己的資料夾,可以發還。"
+  "one": "給 {n} 位學生，每人一個資料夾。",
+  "other": "給 {n} 位學生，每人一個資料夾。"
+ },
+ "setup.r_from_loose": {
+  "one": "給 {n} 位學生，全部放在同一個資料夾。",
+  "other": "給 {n} 位學生，全部放在同一個資料夾。"
+ },
+ "setup.r_from_nn": {
+  "one": "給 {n} 位學生，只有編號，不含姓名。",
+  "other": "給 {n} 位學生，只有編號，不含姓名。"
  },
  "setup.r_skipped": {
   "one": "{n} 位學生沒有分數、評語或批註，所以不包含在內：{names}。",
@@ -372,18 +380,17 @@
  "setup.r_wrong": "發生錯誤：{why}",
  "setup.r_returned": "已於{when}發還。",
  "setup.r_exported": {
-  "one": "已於{when}匯出 · {n} 個檔案。",
-  "other": "已於{when}匯出 · {n} 個檔案。"
+  "one": "{n} 個檔案已於{when}儲存。",
+  "other": "{n} 個檔案已於{when}儲存。"
  },
  "setup.r_mark": "標為已發還",
  "setup.r_unmark": "標記為未發還",
  "setup.r_once": "學生拿到後，請標記為已發還。",
  "setup.r_today": "今天 {t}",
  "setup.r_on": "{d}",
- "setup.r_options": "選項",
  "setup.r_keep": "保留學生資料夾",
  "setup.r_one": "每位學生一個 PDF",
- "setup.r_one_hint": "把該學生的所有作業放在一個檔案中,回饋頁在最前面。Word 作業也會變成頁面。你評過分的 Word 評分規準仍以 Word 檔發還。",
+ "setup.r_one_hint": "把該學生批改過的作業放在一個檔案中，回饋頁在最前面。Word 作業也會變成頁面。你評過分的 Word 評分規準仍以 Word 檔發還。",
  "setup.r_names": "每個檔案依學生和作業命名",
  "setup.r_names_like": "例如「{name}」。有分數時標為「已評分」，沒有時標為「回饋」。",
  "setup.r_names_off": "檔案保留繳交時的名稱。",
@@ -402,8 +409,7 @@
  "setup.r_foot": "你的原始檔案不會改變。只要有批改過的檔案，就會完整發還，所有頁面按順序排列。評語放在右側邊欄。",
  "setup.r_one_title": "一次一位學生",
  "setup.r_one_text": "不用等其他人,現在就把批改好的作業發還給一位學生。",
- "setup.r_one_btn": "匯出{name}的作業",
- "setup.r_one_none": "請先在「批改」分頁開啟一位學生的作業。",
+ "setup.r_one_btn": "下載這份作業",
  "setup.r_one_nothing": "{name} 的作業還沒有批改。批改後再匯出。",
  "setup.r_one_saved": "已儲存「{name}」。",
  "setup.r_one_anon": "已儲存 {name} 的檔案。",
@@ -411,7 +417,7 @@
   "one": "已將這位學生的 {n} 個檔案存成一個 ZIP。",
   "other": "已將這位學生的 {n} 個檔案存成一個 ZIP。"
  },
- "setup.r_sent": "已於{when}匯出",
+ "setup.r_sent": "已於{when}下載",
  "setup.r_more": {
   "one": "還有 {n} 項",
   "other": "還有 {n} 項"
@@ -1325,5 +1331,35 @@
   "other": "{n} 個檔案沒有加入：{names}"
  },
  "setup.w_late_add": "加入遲交的作業…",
- "setup.w_bring_back": "重新匯入作業"
+ "setup.w_bring_back": "重新匯入作業",
+ "setup.op_need": {
+  "one": "{n} 份作業需要姓名。",
+  "other": "{n} 份作業需要姓名。"
+ },
+ "setup.op_name": "填上姓名",
+ "setup.pg_tools": "第 {n} 頁",
+ "setup.cw_as_edit_menu": "編輯作業…",
+ "setup.cw_as_edit_sub": "名稱、類型、截止日期、單元",
+ "setup.cw_as_new": "新增作業",
+ "setup.cw_as_plus": "作業",
+ "setup.cw_as_plus_in": "在「{name}」新增作業",
+ "setup.cw_fg_menu": "忘記這些書面作業…",
+ "setup.cw_o_down": "下移",
+ "setup.cw_o_step": "調整順序",
+ "setup.cw_o_up": "上移",
+ "setup.cw_sn_menu": "沒有書面作業：上台報告或影片…",
+ "setup.cw_to_menu": "沒有作業：只輸入分數…",
+ "setup.cw_uc_move": "移到另一個班級…",
+ "setup.cw_ul_change": "變更單元計畫的連結",
+ "setup.cw_ul_change_n": "變更{name}的連結",
+ "setup.cw_typed": "手動輸入",
+ "setup.cw_ud_q": "刪除「{name}」？",
+ "setup.cw_ud_say": {
+  "one": "裡面的 {n} 份作業會一起刪除。已儲存的批改仍留在這個瀏覽器裡。",
+  "other": "裡面的 {n} 份作業會一起刪除。已儲存的批改仍留在這個瀏覽器裡。"
+ },
+ "setup.cw_loose_say": "沒有班級的作業。把它拖到側邊欄中的班級上，或使用其 ⋯ 選單中的「移動到…」。",
+ "setup.sp_show": "並排顯示",
+ "setup.not_papers": "這是帶走用的檔案，不是作業。要帶入它，請到設定的 儲存和同步，按 帶入工作成果。",
+ "setup.pdf_links": "這份作業中的連結"
 }

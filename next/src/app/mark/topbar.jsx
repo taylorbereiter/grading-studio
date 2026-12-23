@@ -188,8 +188,8 @@ export function items({ batch, cls, share, dlg }) {
   if ((L.classes || []).length && !aid) out.push({ label: t('arrive.ln_go'), icon: 'link', onSelect: () => PARTS.cardlink().then(x => dlg(x.LinkBox), e => console.error(e)) });
   if (cls) out.push({ label: t('mark.cmd_book'), sub: t('top.book_tip'), icon: 'grades', onSelect: () => go('class', cls.id, 'grades') });
   const u = aid ? unitOf(L, aid) : null, tool = String((L.me || {}).unit || '').trim();
-  if (u) out.push(u.atlas ? { label: tool ? t('mark.cw_ul_open_n', { name: tool }) : t('mark.cw_ul_open'), sub: t('top.su_link_tip'), icon: 'link', onSelect: () => visit(u.atlas) }
-    : { label: tool ? t('mark.cw_ul_add_n', { name: tool }) : t('mark.cw_ul_add'), icon: 'link', onSelect: () => dlg(p => <UnitLink u={u} tool={tool} onClose={() => { LIB = null; p.onClose(); }} />) });
+  if (u) out.push(u.atlas ? { label: tool ? t('top.cw_ul_open_n', { name: tool }) : t('top.cw_ul_open'), sub: t('top.su_link_tip'), icon: 'link', onSelect: () => visit(u.atlas) }
+    : { label: tool ? t('top.cw_ul_add_n', { name: tool }) : t('top.cw_ul_add'), icon: 'link', onSelect: () => dlg(p => <UnitLink u={u} tool={tool} onClose={() => { LIB = null; p.onClose(); }} />) });
   const c = cls ? (L.classes || []).find(x => String(x.id) === String(cls.id)) : null, sys = String((L.me || {}).sys || '').trim(), url = c ? classLink(c) : '';
   if (c) out.push(url ? { label: sys || t('top.su_sys_open'), sub: t('top.su_link_tip'), icon: 'school', onSelect: () => visit(url) }
     : { label: sys ? t('top.su_sys_add_n', { name: sys }) : t('top.su_sys_add'), icon: 'school', onSelect: () => dlg(p => <LinkDialog c={c} sys={sys} url="" onClose={() => { LIB = null; p.onClose(); }} />) });

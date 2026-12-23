@@ -21,6 +21,10 @@
 @media (max-width:1023px){.mk-live{flex:0 1 68px}}
 @container (max-width:150px){.mk-live>span{display:none}.mk-live>time{display:inline}}
 @container (max-width:60px){.mk-live>time{display:none}}
+/* the sync line in place of the receipt: it gives way before anything else does, in two lines (three on a phone) */
+.mk-top .sync-chip{margin-inline-start:auto;flex:0 99 auto;border-radius:var(--r2);line-height:1.15}
+.mk-top .sync-chip:not(:has(button)),.mk-top .sync-chip button{padding-block:2px}
+.mk-top .sync-chip span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .mk-prog{display:flex;align-items:center;gap:10px;font-size:var(--t2)}
 .mk-prog .prog{width:130px}
 .mk-side .vh,.mk-find .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -34,6 +38,13 @@
 .mk-row:hover{background:var(--g100)}
 .mk-row.on{background:var(--acc-soft);color:var(--acc-ink)}
 .mk-row .nm{flex:1;min-width:0;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mk-row .nm small{display:block;font-size:var(--t1);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* papers that match nobody on the roster: first in the list, under a heading, each with Who is this? */
+.mk-need{padding:6px 8px 2px;font-size:var(--t1);font-weight:600;color:var(--warn)}
+.mk-rows .need>.link{display:block;margin:0 0 4px 42px;padding:2px 0 4px;font-size:var(--t1);text-align:left}
+.mk-rows .need+li:not(.need){margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+:root:not([data-mkfs]) .mk-list.fold:not(.peek) :is(.mk-need,.need>.link){display:none}
+[data-pmstranger] .row{align-items:flex-end}[data-pmstranger] label{white-space:nowrap}
 .mk-row .sc{display:inline-flex;align-items:center;gap:3px;font-size:var(--t1);color:var(--mute);white-space:nowrap}
 .mk-row .sc .i{color:var(--ok)}
 .mk-row .sc.warn{color:var(--warn)}
@@ -353,26 +364,69 @@ dialog.dlg:has(.mk-cc) footer .cc-hint{font-size:var(--t2);max-width:46%}
 .mk-ins details.who summary{cursor:pointer;font-weight:600;padding:4px 0}
 .mk-ins details.who ul{margin:4px 0 8px;padding-left:18px}
 .mk-ins .ok{color:var(--ok);margin:0}
-.mk-ret{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
-.mk-ret .rtmain{display:flex;flex-direction:column;gap:10px}
-.mk-ret .big{margin:0;font-weight:600}
+/* Return: four steps down one column, then what is used now and then */
+.mk-ret{max-width:860px;gap:0}
+.mk-ret>.oh{margin-bottom:12px}
+.mk-ret p{margin:0}
+.mk-ret .rtstep{padding:16px 20px;background:var(--s);border:1px solid var(--line);border-bottom:0}
+.mk-ret .rtstep:first-of-type{border-radius:var(--r3) var(--r3) 0 0}
+.mk-ret .rtstep:last-of-type{border-bottom:1px solid var(--line);border-radius:0 0 var(--r3) var(--r3)}
+.mk-ret .rtstep h3{display:flex;align-items:center;gap:10px;margin:0;font-size:var(--t3);font-weight:600}
+.mk-ret .rtn{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--acc-soft);color:var(--acc-ink);font-size:var(--t2)}
+.mk-ret .rtbody{display:flex;flex-direction:column;gap:10px;margin:8px 0 0 34px}
+.mk-ret .rtbody>p:empty{display:none}
+.mk-ret .ok{color:var(--ok);font-weight:500}
 .mk-ret .go{display:flex;gap:8px;flex-wrap:wrap}
-.mk-ret .rtdone{display:flex;align-items:center;gap:8px;margin:0}
-.mk-ret details.xopts{border-radius:var(--r2);box-shadow:0 0 0 1px var(--line);background:var(--s);padding:10px 14px;display:flex;flex-direction:column;gap:6px}
-.mk-ret details.xopts summary{cursor:pointer;font-weight:600}
-.mk-ret details.xopts .hint{margin:-2px 0 4px 28px}
-.mk-ret .sharp{display:flex;align-items:center;gap:10px}
-.mk-ret .rtside{display:flex;flex-direction:column;gap:12px}
-.mk-ret .sent{margin:0 0 8px;padding-left:18px;font-size:var(--t2)}
-.mk-ret .rtside .xfails{margin-top:12px}
-.mk-ret .rtside .xfails ul{margin:6px 0;padding-left:18px}
-.mk-ret .rtrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.mk-ret .rtrow:first-of-type{border-top:0}
+.mk-ret .rtdone{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.mk-ret summary{cursor:pointer;list-style:none;border-radius:var(--r1)}
+.mk-ret summary::-webkit-details-marker{display:none}
+.mk-ret summary>.i{flex:none;color:var(--mute);transition:transform var(--d1)}
+.mk-ret details[open]>summary>.i{transform:rotate(90deg)}
+.mk-ret details.xchk{border-radius:var(--r2);background:var(--warn-soft);padding:10px 14px}
+.mk-ret .xchk summary{display:flex;align-items:center;gap:6px}
+.mk-ret .xchk summary b{color:var(--warn)}
+.mk-ret .xchk ul{list-style:none;margin:0;padding:0}
+.mk-ret .xchk .ckrows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:4px 24px;padding:8px 0 2px 22px}
+.mk-ret .ckrows li>.link:first-child{margin-right:6px}
+.mk-ret .ckleft{margin:10px 0 2px 22px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--warn) 25%,transparent)}
+.mk-ret .ckleft p{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
+.mk-ret .ckleft ul{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px}
+.mk-ret .xopts summary{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.mk-ret .xopts summary>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mk-ret .xopts summary b{font-weight:500}
+.mk-ret .xopts summary .mute{font-size:var(--t2)}
+.mk-ret .xogrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 32px;margin-top:12px;padding-top:14px;border-top:1px solid var(--line)}
+.mk-ret .xocol{display:flex;flex-direction:column;gap:20px}
+.mk-ret fieldset{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:10px}
+.mk-ret legend{padding:0;margin-bottom:8px;font-weight:600}
+.mk-ret .xo{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.mk-ret .xo .hint{margin-left:28px}
+.mk-ret .foot{margin-top:14px;font-size:var(--t2)}
+.mk-ret .sharp{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mk-ret .rtways{margin-top:16px}
+.mk-ret .rtways summary{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;padding:8px 4px}
+.mk-ret .rtside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:8px;align-items:start}
+.mk-ret .rtside .card{margin:0}
+.mk-ret .rtside .card>*+*{margin-top:10px}
+.mk-ret #rtClaude{grid-column:1/-1}
+.mk-ret .onego{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.mk-ret .onego label{display:flex;flex-direction:column;gap:4px;flex:1 1 160px;min-width:0;font-size:var(--t2);color:var(--mute)}
+.mk-ret .onego select{width:100%;color:var(--ink)}
+.mk-ret .sent{padding-left:18px;font-size:var(--t2)}
+.mk-ret .xfails ul{margin:6px 0;padding-left:18px}
+.mk-ret .rtrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.mk-ret .rtrow:first-of-type{border-top:0}
 .mk-ret .rtrow>span{display:flex;flex-direction:column;gap:2px;min-width:0}
-.mk-ret .xchk summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.mk-ret .xchk .xshow{text-decoration:underline}
+@media (max-width:760px){
+  .mk-ret .rtstep{padding:14px}
+  .mk-ret .rtbody{margin-left:0}
+  .mk-ret .xogrid,.mk-ret .rtside{grid-template-columns:minmax(0,1fr)}
+  .mk-ret .xchk .ckrows,.mk-ret .ckleft{padding-left:0;margin-left:0}
+}
 @media (max-width:900px){
   .mk-outwrap{padding:16px}
   .mk-ins .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .mk-ins .charts,.mk-ret{grid-template-columns:minmax(0,1fr)}
+  .mk-ins .charts{grid-template-columns:minmax(0,1fr)}
 }
 
 /* A class's assignments (screens/class-work.jsx) */
@@ -1457,7 +1511,7 @@ html.still .pdflk-play{animation:none}
 /* Half-points are too close together to hit reliably on a narrow slider. Keep its keyboard
    and screen-reader input, and lay out the existing score buttons as full-size touch targets. */
 @media (max-width:1023px) and (pointer:coarse){
-  .mk-top .btn,.mk-row,.mk-side .btn.icon,.mk-zoom button{min-height:42px}
+  .mk-top .btn,.mk-row,.mk-rows .need>.link,.mk-side .btn.icon,.mk-zoom button{min-height:42px}
   .mk-top .btn.icon,.mk-side .btn.icon,.mk-zoom .btn.icon{width:42px}
   .mk-side .foot kbd{display:none}
   .mk-tools .btn.icon{width:42px;min-height:42px}
@@ -1518,6 +1572,29 @@ html.still .pdflk-play{animation:none}
   .mk-top:has(.mk-live) .tabs{grid-area:1/3/4;margin:0}
   .mk-top:has(.mk-live) .tabs .tab{padding-inline:4px}
   .mk-top:has(.mk-live) .mk-acts{max-width:34vw}
+}
+/* The sync line comes and goes while she marks, so nothing to press moves for it: a score would land on the wrong button. It takes
+   what the assignment's name leaves, and on a phone the name's own place. */
+@media (max-width:1023px){
+  .mk-top .mk-title:has(~.sync-chip){flex:0 1 auto}
+  .mk-top .sync-chip{margin-inline:0 auto}.mk-top .sync-chip span{-webkit-line-clamp:3}
+  .mk-top .sync-chip~:is(.mk-save,.mk-acts),.mk-top .tabs:has(~.sync-chip){order:1}
+  .mk-top .sync-chip:not(:has(button)),.mk-top .sync-chip button{padding-inline:8px}
+  .mk-top .sync-chip~.mk-save[data-save=saving]{display:none}
+}
+@media (max-width:1023px) and (pointer:coarse){.mk-top .sync-chip button{min-height:42px}}
+@media (max-width:879px){
+  .mk-top .mk-title:has(~.sync-chip){display:none}
+  .mk-top .sync-chip{flex:1 1 0;margin-inline:0;height:42px;overflow:hidden}
+  .mk-top .sync-chip~:is(.mk-save,.mk-acts){order:0}
+  .mk-top .sync-chip button{flex:1;height:100%}
+  :root[data-mkfs=compact] .markscreen[data-tab=mark]:not(.solo) .mk-top .sync-chip{margin-inline-start:46px}
+}
+@media (max-width:519px){.mk-top .sync-chip .i{display:none}.mk-top .sync-chip:not(:has(button)),.mk-top .sync-chip button{padding-inline:6px}}
+@media (min-width:520px) and (max-width:879px) and (max-height:430px){
+  .mk-top .mk-title:has(~.sync-chip){display:flex}
+  :root .markscreen .mk-top .sync-chip.sync-chip{flex:0 0 122px;margin-inline:0;order:1}
+  .mk-top .sync-chip~:is(.mk-save,.mk-acts){order:1}
 }
 /* On a short cover the zoom percentage opens the View row. Pinch is always available. */
 @media (max-width:639px) and (max-height:640px) and (pointer:coarse){
