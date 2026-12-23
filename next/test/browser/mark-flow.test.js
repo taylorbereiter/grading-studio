@@ -114,7 +114,9 @@ test('a half-typed comment or text box survives the app being dropped in the bac
   assert.ok(await p.$('textarea.ed'), 'the text box is still open');
   await comment(p, 330, 'Then the phone rang');
   await away();
-  const cdp = await p.createCDPSession(); cdp.send('Page.crash').catch(() => {}); await new Promise(r => setTimeout(r, 800));
+  // gone without a word: nothing in the app hears that the page is closing
+  await p.evaluate(() => { for (const e of ['pagehide', 'beforeunload', 'visibilitychange', 'freeze', 'blur']) window.addEventListener(e, x => x.stopImmediatePropagation(), true); });
+  await p.close();
   const q = await newPage(ctx, errors); await q.goto(srv.url + 'next/' + hash); await opened(q);
   assert.deepEqual(await notes(q), ['Boxed', 'Then the phone rang', 'Typed on the bus']);
 }));
