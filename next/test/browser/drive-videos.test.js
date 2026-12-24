@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');
 const { plant } = require('../../../test/helpers/app.js');
-const { makePaper } = require('../../../test/helpers/fixtures.js');
+const { makePaper, zipOf } = require('../../../test/helpers/fixtures.js');
 const { gradingSeed, STEADY } = require('../../../test/helpers/steady.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -45,7 +45,25 @@ async function fakeGoogle(page, D) {
         constructor() { this.o = { features: [], views: [] }; }
         setOAuthToken(t) { this.o.token = t; return this; } setAppId() { return this; } setOrigin() { return this; } setTitle(v) { this.o.title = v; return this; }
         addView(v) { this.o.views.push(v.o); return this; } enableFeature(f) { this.o.features.push(f); return this; } setCallback(cb) { this.cb = cb; return this; }
-        build() { return { setVisible: () => { window.__pickerSeen.push(this.o); const docs = window.__picks.shift() || []; setTimeout(() => this.cb(docs.length ? { action: 'picked', docs } : { action: 'cancel' }), 20); } }; }
+        build() {
+          // __draw: drawn in the page as Google's is, over everything but the browser's own top layer, and it waits for a real press
+          let box = null;
+          const drawn = docs => {
+            const say = r => { box.remove(); box = null; this.cb(r); }, btn = (cls, text, r) => { const b = document.createElement('button'); b.className = cls; b.textContent = text; b.style.cssText = 'padding:20px;margin:20px'; b.onclick = () => say(r); return b; };
+            box = document.createElement('div'); const bg = document.createElement('div'), dlg = document.createElement('div');
+            bg.className = 'picker-dialog-bg'; bg.style.cssText = 'position:fixed;inset:0;z-index:1000;background:#fff;opacity:.75';
+            dlg.className = 'picker-dialog'; dlg.style.cssText = 'position:fixed;inset:60px;z-index:1001;background:#fff;border:1px solid #acacac';
+            dlg.append(btn('gp-select', 'Select', { action: 'picked', docs }), btn('gp-cancel', 'Cancel', { action: 'cancel' })); box.append(bg, dlg); document.body.append(box);
+            window.__gone = () => { box.remove(); box = null; };
+          };
+          return { isVisible: () => !!box, setVisible: () => {
+            window.__pickerSeen.push(this.o);
+            if (document.querySelector('dialog:modal')) setTimeout(() => { throw new Error('Google’s chooser is behind a box of the app’s own'); });
+            const docs = window.__picks.shift() || [];
+            if (window.__draw) return drawn(docs);
+            setTimeout(() => this.cb(docs.length ? { action: 'picked', docs } : { action: 'cancel' }), 20);
+          } };
+        }
       },
     };
     window.google = { picker: P, accounts: { oauth2: { initTokenClient: o => ({ requestAccessToken: () => setTimeout(() => o.callback({ access_token: window.__tok || 'tok', expires_in: 3600, scope: o.scope }), 10) }), revoke: () => {} } } };
@@ -209,6 +227,75 @@ test('videos for an assignment that has papers are added to its students, and it
   await ctx.close();
 });
 
+test('videos added to papers in folders named another way round go to those students, not to new ones', async () => {
+  const errors = [], ctx = await browser.createBrowserContext(), D = fresh(), pdf = await makePaper({ title: 'A speech' });
+  D.papers = { '1ZipOfPapersZipOfPapersZipOf00031': Buffer.from(zipOf({ 'Testwell, Aria/speech.pdf': pdf, 'Sample, Bram/speech.pdf': pdf, 'Fixture, Cleo/speech.pdf': pdf })) };
+  const p = await page(ctx, errors, D);
+  await p.goto(srv.url + 'blank'); await plant(p, seed()); await stores(p);
+  await p.goto(srv.url + 'next/#/class/c1/work'); await p.waitForSelector('[data-bring-for="i9"]', { timeout: 60000 });
+  await picks(p, [{ id: '1ZipOfPapersZipOfPapersZipOf00031', name: 'Speech.zip', mimeType: 'application/zip', sizeBytes: '9000' }]);
+  await p.click('[data-bring-for="i9"]'); await menu(p); await menuPick(p, 'From Google Drive'); await opened(p);
+  assert.deepEqual(await keys(p), ['Fixture, Cleo', 'Sample, Bram', 'Testwell, Aria']);
+  await p.evaluate(() => { location.hash = '#/class/c1/work'; }); await p.waitForSelector('[data-again-for="i9"]', { timeout: 60000 });
+  await picks(p, [PHONE, BRAM]); await p.click('[data-again-for="i9"]'); await menu(p); await menuPick(p, 'Files to match to a roster');
+  await p.waitForSelector('[data-pg]', { timeout: 60000 }); await p.click('[data-pg]');
+  await p.waitForSelector('[data-mr] [data-mrrow="1"]', { timeout: 60000 });
+  await give(p, '[data-mrto="0"]', 'Aria');
+  await p.waitForFunction(() => /2 students/.test(document.querySelector('[data-mrgo]').textContent), { timeout: 15000 });
+  await p.click('[data-mrgo]'); await p.waitForSelector('[data-armore]', { timeout: 60000 }); await tap(p, '[data-aradd]');
+  await p.waitForSelector('[data-bf] [data-bfrow="1"]', { timeout: 60000 });
+  assert.deepEqual((await p.$$eval('[data-bfrow] select', l => l.map(s => s.value))).filter(v => +v < 0), [], 'no new student, and nobody left to choose');
+  await p.click('[data-bfgo]');
+  await p.waitForFunction(() => window.__mark.state().batch.students.filter(s => s.files.length === 2).length === 2, { timeout: 60000 });
+  assert.deepEqual(await links(p), { 'Testwell, Aria': ['speech.pdf', PHONE.id], 'Sample, Bram': ['speech.pdf', BRAM.id], 'Fixture, Cleo': ['speech.pdf'] });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Google’s chooser opens over the app’s own boxes, which come back just as they were', async () => {
+  const errors = [], ctx = await browser.createBrowserContext(), D = fresh(), names = ['Aria Testwell', 'Bram Sample', 'Cleo Fixture'], pid = i => '1PaperNumberPaperNumberPaper0000' + i;
+  for (let i = 0; i < 3; i++) D.papers[pid(i)] = await makePaper({ title: 'Speech ' + i });
+  const p = await page(ctx, errors, D);
+  await p.goto(srv.url + 'blank'); await plant(p, seed()); await stores(p);
+  await p.goto(srv.url + 'next/#/class/c1/work'); await p.waitForSelector('[data-bring-for="i9"]', { timeout: 60000 });
+  await picks(p, names.map((n, i) => ({ id: pid(i), name: n + '.pdf', mimeType: 'application/pdf', sizeBytes: '900' })));
+  await p.click('[data-bring-for="i9"]'); await menu(p); await menuPick(p, 'From Google Drive'); await opened(p);
+  await p.setViewport({ width: 1100, height: 420 });   // short, so the box has to scroll
+  await tap(p, '[data-setupopen]'); await menuPick(p, 'Partners and videos'); await p.waitForSelector('dialog[open] [data-pvmany]', { timeout: 30000 });
+  await p.evaluate(() => { window.__draw = true; });
+  // Google's chooser is up, and what is under the mouse in the middle of it is the chooser: pressed as she would, with the mouse
+  const press = async sel => {
+    await p.waitForSelector(sel, { timeout: 15000 });
+    const at = await p.$eval(sel, e => { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return { x, y, top: document.elementFromPoint(x, y) === e }; });
+    assert.ok(at.top, sel + ' can be pressed'); assert.equal(await p.$('dialog:modal'), null, 'none of the app’s boxes is over it');
+    await p.mouse.click(at.x, at.y);
+  };
+  const back = () => p.waitForFunction(() => !document.querySelector('.picker-dialog') && !!document.querySelector('dialog:modal [data-pv]'), { timeout: 15000 });
+  const scrolled = () => p.$eval('dialog[open]>.body', e => e.scrollTop);
+  await p.type('[data-pvlink="0"]', 'https://example.com/speech');
+  await p.$eval('dialog[open]>.body', e => { e.scrollTop = 9999; });
+  const was = await scrolled(); assert.ok(was > 0, 'the box is scrolled');
+  // one student's own button, closed without choosing: the box as it was, with the keyboard on the button pressed
+  await picks(p, [PHONE]); await p.click('[data-pvdrive="2"]'); await press('.gp-cancel'); await back();
+  assert.equal(await p.$eval('[data-pvlink="0"]', e => e.value), 'https://example.com/speech'); assert.equal(await scrolled(), was);
+  assert.ok(await p.evaluate(() => document.activeElement === document.querySelector('[data-pvdrive="2"]')));
+  // and again, with one chosen
+  await picks(p, [PHONE]); await p.click('[data-pvdrive="2"]'); await press('.gp-select'); await back();
+  await p.waitForFunction(() => /IMG_4032\.MOV/.test(document.querySelector('[data-pvrow="Cleo Fixture"]').textContent), { timeout: 15000 });
+  assert.equal(await p.$eval('[data-pvlink="0"]', e => e.value), 'https://example.com/speech');
+  // a folder, whose videos are chosen in a second chooser
+  await picks(p, folder, [BRAM]); await p.click('[data-pvmany]'); await press('.gp-select');
+  await p.waitForFunction(() => window.__pickerSeen.at(-1).views[0].parent && window.__pickerSeen.at(-1).views[0].label === 'Speech videos', { timeout: 15000 });
+  await press('.gp-select'); await back();
+  await p.waitForFunction(() => /bram sample\.mp4/.test(document.querySelector('[data-pvrow="Bram Sample"]').textContent), { timeout: 15000 });
+  // a chooser that goes from the screen without a word leaves nothing hidden
+  await p.click('[data-pvmany]'); await p.waitForSelector('.picker-dialog'); await p.evaluate(() => window.__gone()); await back();
+  // and the box still closes as it did: Escape asks nothing here
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog[open]'), { timeout: 15000 });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('Home, and Files to match to a roster…: videos from Drive are matched to the class before they open', async () => {
   const errors = [], ctx = await browser.createBrowserContext(), D = fresh(), p = await page(ctx, errors, D);
   await p.goto(srv.url + 'blank'); await plant(p, seed()); await stores(p);
@@ -352,6 +439,14 @@ test('Partners and videos: picked again, joined with a partner, and with names h
   // the same two again: nobody's to give out
   await many(ARIA, BRAM, PHONE); await p.waitForSelector('[data-pvtray]', { timeout: 15000 });
   assert.deepEqual(await waiting(), [PHONE.id]);
+  // a file from the computer dropped for Bram takes the place of the one from Drive, which goes back to the list
+  const dropped = name => p.evaluate(n => { const d = new DataTransfer(); d.items.add(new File(['x'], n, { type: 'video/mp4' })); document.querySelector('[data-pv]').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: d })); }, name);
+  await dropped('bram sample, second go.mp4');
+  await p.waitForFunction(() => /second go/.test(document.querySelector('[data-pvrow="Bram Sample"]').textContent), { timeout: 15000 });
+  assert.deepEqual(await waiting(), [PHONE.id, BRAM.id]);
+  await p.click('[data-pvrow="Bram Sample"] [data-pvunfile]'); await p.waitForSelector('[data-pvrow="Bram Sample"] [data-pvlink]', { timeout: 15000 });
+  await give(p, '[data-pvgive="' + BRAM.id + '"]', 'Bram Sample');
+  await p.waitForFunction(() => /speech - bram sample/.test(document.querySelector('[data-pvrow="Bram Sample"]').textContent) && document.querySelectorAll('[data-pvtrayrow]').length === 1, { timeout: 15000 });
   // Aria and Bram work together: one video for both, and the other is not lost
   await p.click('[data-pvrow="Aria Testwell"] [data-pvp]'); await p.click('[data-pvrow="Aria Testwell"] [data-pvto="Bram Sample"]');
   await p.waitForFunction(() => document.querySelectorAll('[data-pvtrayrow]').length === 2, { timeout: 15000 });
@@ -376,7 +471,7 @@ test('Partners and videos: picked again, joined with a partner, and with names h
   assert.deepEqual(await waiting(), [BRAM.id]);
   await p.click('[data-pvrow] [data-pvp]');
   // one dropped from the computer that is nobody's to have: said without its name
-  await p.evaluate(() => { const d = new DataTransfer(); d.items.add(new File(['x'], 'Bram Sample take 2.mp4', { type: 'video/mp4' })); document.querySelector('[data-pv]').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: d })); });
+  await dropped('Bram Sample take 2.mp4');
   await p.waitForFunction(() => /File\.mp4/.test(document.body.textContent), { timeout: 15000 });
   assert.ok(!(await p.evaluate(() => document.body.textContent)).includes('Bram Sample take 2'));
   // every word and every attribute in the box, but for the made-up Drive ids, which have names in them (real ones don't)
@@ -485,6 +580,9 @@ test('the app’s own worker plays them from Drive, also after a hard refresh; o
   await p.waitForSelector('.vlink [data-drvhere]', { timeout: 30000 });
   assert.ok(await p.$eval('.vlink iframe', e => e.__same), 'Drive’s player was left as it was');
   assert.equal(downloads(D).length, 1);
+  // Drive's player closed: its button names it, so only the download's says Play here
+  await press('.vlink [data-vplay]'); await p.waitForFunction(() => !document.querySelector('.vlink iframe'), { timeout: 15000 });
+  assert.deepEqual(await p.$$eval('.vlink .mctl button', l => l.filter(b => /Play|Watch/.test(b.textContent)).map(b => [Object.keys(b.dataset)[0], b.textContent])), [['vplay', 'Watch in Drive’s player'], ['drvhere', 'Play here']]);
   await press('.vlink [data-drvhere]');
   await p.waitForFunction(() => { const v = document.querySelector('.media video'); return v && /^blob:/.test(v.src) && v.videoWidth === 160 && !!document.querySelector('[data-drvdrop]'); }, { timeout: 30000 });
   // the phone's, downloaded, still has no picture: Drive's player again, with Remove download, and Download is back after it

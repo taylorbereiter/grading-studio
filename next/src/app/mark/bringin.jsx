@@ -11,7 +11,7 @@ import { h, Fragment } from 'preact';
 import { useState } from 'preact/hooks';
 import { Button, Dialog, TextInput, toast } from '../../ui/index.js';
 import { state, use } from '../../engines/gcore.js';
-import { anonOn, anonOrder, rosterMatch } from '../../engines/gdraw.js';
+import { anonOn, anonOrder, rosterMatch, batchClass } from '../../engines/gdraw.js';
 import { shownName } from './who.js';
 import * as E from '../../engines/gopen.js';
 import { freshRows, guessNewName } from '../../engines/gfiles.js';
@@ -122,7 +122,7 @@ export async function bringFiles(list, show) {
   list = list.filter(e => e.file && !E.junk(e.path) && !E.houseFile(e.path));
   if (!list.length) return toast(t('setup.bf_nothing'));
   // who each is from: the words in its folders and name (sortGuess), and where they settle nothing, the way a whole class is read (arrive.js)
-  const b = state().batch, c = b.classId != null && state().lib.classes.find(k => String(k.id) === String(b.classId)), on = c ? rosterMatch(c.names) : new Map(), nameOf = new Map([...on].map(([n, st]) => [st, n]));
+  const b = state().batch, c = batchClass(), on = c ? rosterMatch(c.names) : new Map(), nameOf = new Map([...on].map(([n, st]) => [st, n]));
   const names = b.students.map(st => nameOf.get(st) || st.key), p = plan(list.map(e => e.path), names, c ? Object.fromEntries(Object.entries(c.info || {})) : null), at = new Map(p.groups.flatMap(g => g.files.map(k => [k, g])));
   const told = e => { const who = nfc(e.path.split('/')[0]), by = f => b.students.findIndex((st, i) => nfc(f(st, i)) === who), i = by((st, i) => safe(names[i])), j = i < 0 ? by(st => st.key) : i; return { e, sure: true, set: true, i: j, ...(j < 0 ? { newKey: who } : {}) }; };
   const rows = list.map((e, k) => { if (e.given) return told(e); const r = sortGuess(e.path), g = at.get(k); return { e, ...(r.i < 0 && g && g.i >= 0 ? { i: g.i, sure: g.sure } : r) }; });

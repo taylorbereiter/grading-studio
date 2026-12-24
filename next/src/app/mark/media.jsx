@@ -109,8 +109,9 @@ function Recording({ st, f, k, at, run, extra, onErr, note }) {
 }
 // A link (linkCard): plays here where the site lets it, or opens in its own window. YouTube and Vimeo say where their player is
 // (frame.js), so Back and Ahead, the speed, + Time to comment, clips and captions work on them as on a video file (D-050, D-051, H-058).
-// start: opened already playing; note and extra: what is said under it, for a Drive video in Drive's player.
-function Link({ st, f, start = false, note, extra }) {
+// start: opened already playing; note and extra: what is said under it; web: its Play button says Drive's player, for a Drive video
+// there, whose download has a Play here of its own.
+function Link({ st, f, start = false, note, extra, web }) {
   const url = V.linkOf(f.data), play = V.linkPlayer(url), ticks = !!play && (!play.frame || frameTicks(play.frame)), [on, setOn] = useState(start), ref = useRef(null), [now, setNow] = useState(0);
   const fr = useRef(null), fm = useRef(null);
   useEffect(() => {
@@ -129,7 +130,7 @@ function Link({ st, f, start = false, note, extra }) {
       {on && <Caption f={f} now={now} />}
       {on && ticks && <Controls st={st} f={f} m={m} video={!!play.video} turn={false} />}
       <div class="mctl">
-        {play && <Button size="sm" variant={on ? undefined : 'primary'} aria-pressed={on ? 'true' : 'false'} onClick={() => setOn(v => !v)} data-vplay>{t(on ? 'setup.v_close' : 'setup.v_play')}</Button>}
+        {play && <Button size="sm" variant={on || web ? undefined : 'primary'} aria-pressed={on ? 'true' : 'false'} onClick={() => setOn(v => !v)} data-vplay>{t(on ? 'setup.v_close' : web ? 'video.drv_web' : 'setup.v_play')}</Button>}
         <Button size="sm" variant={play ? undefined : 'primary'} onClick={() => window.open(url, '_blank', 'noopener,noreferrer,popup,width=980,height=640')} title={t('setup.v_open_tip')} data-vopen>{t('setup.v_open')}</Button>
         <Button size="sm" onClick={() => navigator.clipboard.writeText(url).then(() => toast(t('setup.v_copied')), () => toast(t('setup.v_not_copied')))} data-vcopy>{t('setup.v_copy')}</Button>
         {play && (play.frame || play.video) && <Button size="sm" icon="turnr" onClick={() => C.vidTurn(f)} title={t('setup.v_turn_tip')} data-vrot>{t('mark.v_turn')}</Button>}{extra}</div>
@@ -208,7 +209,7 @@ function DriveVideo({ st, f }) {
   const play = async () => { setBusy('play'); try { await S.vidSignIn(); drvWeb.delete(key); setWhy(''); } catch (e) { console.error(e); setWhy(drvSay(e)); } setBusy(''); };
   const ok = stream && !drvBad.has(id), here = k && !k.bad;   // may play from Drive on this page; has a download that plays here
   // Drive's player stays until she leaves it, also when a download is done: she may be watching
-  if (drvWeb.has(key)) return <Link st={st} f={f} start note={bar || <p class="mute vlnote" role="status" data-drvwhy>{why || t(here ? 'video.drv_kept_note' : k || drvBad.has(id) ? 'video.drv_bad' : 'video.drv_web_note')}</p>}
+  if (drvWeb.has(key)) return <Link st={st} f={f} start web note={bar || <p class="mute vlnote" role="status" data-drvwhy>{why || t(here ? 'video.drv_kept_note' : k || drvBad.has(id) ? 'video.drv_bad' : 'video.drv_web_note')}</p>}
     extra={<>{here && <Button size="sm" variant="primary" onClick={() => { drvWeb.delete(key); tick(n => n + 1); }} data-drvhere>{t('setup.v_play')}</Button>}{!k && ok && <Button size="sm" disabled={!!busy} onClick={play} data-drvplay>{t('video.drv_play')}</Button>}{k ? unget() : get()}</>} />;
   if (k === undefined || stream === null) return <div class="media vfile vdrv"><div class="mstick"><div class="mhead"><b data-raw>{titleOf(st, f)}</b><span class="mute">{t('video.drive')}</span></div></div></div>;
   // the download: one this browser can't show (some iPhone videos) goes to Drive's own player, where Remove download is

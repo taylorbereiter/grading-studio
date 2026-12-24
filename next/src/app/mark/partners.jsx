@@ -30,7 +30,8 @@ const hasOf = st => { const f = st.files.find(x => x.kind === 'link') || st.file
 export function listOf(rows) {
   const vid = new Map(), grp = new Map(), got = v => !!v && !!(v.url || v.file || v.drive);
   const R = k => rows.find(r => r.k === k), mine = k => grp.get(k) || new Set([k]), old = k => new Set([k, ...((R(k) || {}).mates || [])]);
-  const team = k => { const s = new Set(); for (const x of mine(k)) for (const y of old(x)) s.add(y); for (const x of [...s]) for (const y of mine(x)) s.add(y); return [...s].sort((a, b) => rows.findIndex(r => r.k === a) - rows.findIndex(r => r.k === b)); };
+  const team = k => { const s = new Set([k]); for (const x of s) for (const y of [...mine(x), ...old(x)]) s.add(y);   // a set looped over goes on to the ones added meanwhile: everyone gives the same team
+    return [...s].sort((a, b) => rows.findIndex(r => r.k === a) - rows.findIndex(r => r.k === b)); };
   const leadOf = k => { const tm = team(k); return tm.find(x => R(x) && R(x).has) || tm.find(x => got(vid.get(x))) || tm[0]; };
   const tog = (k, o) => {
     const g = mine(k);
@@ -70,12 +71,13 @@ export function PvBox({ rs, L, own, setOwn, onChange, marking }) {
   // While names are hidden a file is not called by its own name here either (anonfile.js): it often holds the student's.
   const named = (n, d) => (!hide ? n : d ? fileLabel({ files: tray.map(x => ({ name: x.id })) }, d.id) : fileLabel({}, n));
   const drop = (files, drv) => {
+    const off = [];   // from Drive, and a file dropped now takes its place: back to the list
     // by the student's folder too, which is all there is to go by while names are hidden and a row says Paper 3
     const people = rs.map(r => (hide ? [nameWords(r.k)] : [nameWords(r.k), nameWords(r.label)])), miss = [];
     // a video a student has already, or is about to get, was only picked again
     if (drv) { const has = new Set(rs.flatMap(r => r.drv || []).concat([...L.vid.values()].filter(v => v.drive).map(v => v.drive.id))); files = files.filter(d => !has.has(d.id)); }
-    for (const f of files) { if (!drv && !V.MEDIA_RX.test(f.name)) { miss.push(f.name); continue; } const g = guessAmong(f.name, people), k = g.i < 0 ? '' : L.leadOf(rs[g.i].k); if (g.i < 0 || rs[g.i].has || L.R(k).has || (drv && L.got(L.vid.get(k)))) { miss.push(drv ? f : f.name); continue; } L.vid.set(k, drv ? { drive: f } : { file: f }); }
-    re();
+    for (const f of files) { if (!drv && !V.MEDIA_RX.test(f.name)) { miss.push(f.name); continue; } const g = guessAmong(f.name, people), k = g.i < 0 ? '' : L.leadOf(rs[g.i].k); if (g.i < 0 || rs[g.i].has || L.R(k).has || (drv && L.got(L.vid.get(k)))) { miss.push(drv ? f : f.name); continue; } const was = L.vid.get(k); if (was && was.drive) off.push(was.drive); L.vid.set(k, drv ? { drive: f } : { file: f }); }
+    wait(off); re();
     if (drv) { const on = new Set([...L.vid.values()].filter(v => v.drive).map(v => v.drive.id)); setTray(l => l.filter(x => !on.has(x.id))); wait(miss); }
     else if (miss.length) toast(t('setup.pv_miss', { n: miss.length, names: wordsJoin(miss.slice(0, 4).map(n => named(n))) + (miss.length > 4 ? '…' : '') }), { ms: 8000 });
   };

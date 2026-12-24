@@ -8,7 +8,7 @@ import { isVideo, videoFile } from '../shared/drvlink.js';
 import { drivePaperDir } from '../planning/index.js';
 import { savePref } from '../planning/write.js';
 import { t } from '../i18n/t.js';
-import { toast } from '../ui/overlay.jsx';
+import { toast, aside } from '../ui/overlay.jsx';
 import '../app/saving/lines.js';
 
 const FOLDER = 'application/vnd.google-apps.folder';
@@ -54,7 +54,7 @@ export async function pick(o = {}) {
   // the chooser's tabs, named as the current app names them (src/gpick.js gpPick; D-004): the last folder first, then My Drive,
   // Shared with me and Shared drives
   const P = google.picker, L = { mine: t('saving.drv_mine'), shared: t('saving.drv_shared'), drives: t('saving.drv_drives'), last: t('saving.drv_last'), ...(o.labels || {}) };
-  return new Promise(res => {
+  return new Promise((res, rej) => {
     const mk = (label, set) => {
       const v = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setMode(P.DocsViewMode.LIST);
       if (o.folder || o.both) v.setSelectFolderEnabled(true);
@@ -70,13 +70,22 @@ export async function pick(o = {}) {
     if (o.vids) { const v = new P.DocsView(P.ViewId.DOCS_VIDEOS).setMode(P.DocsViewMode.GRID); if (v.setLabel) v.setLabel(t('saving.drv_videos')); views.push(v); }
     const b = new P.PickerBuilder().setOAuthToken(token).setAppId(gcid().split('-')[0]).setOrigin(location.origin);
     views.forEach(v => b.addView(v));
+    // the app's own open dialogs step aside while the chooser is up, or it would be drawn behind them (ui/overlay.jsx aside). They come
+    // back with her choice, with Cancel, and when the chooser has gone from the screen without a word.
+    let back = () => {}, seen = false, out = 0, watch = 0;
+    const done = l => { clearInterval(watch); back(); res(l); };
     b.enableFeature(P.Feature.SUPPORT_DRIVES).setCallback(d => {
-      if (d[P.Response.ACTION] === P.Action.PICKED) res((d[P.Response.DOCUMENTS] || []).map(x => o.folder && x.mimeType !== FOLDER ? (x.parentId ? { id: x.parentId, name: x.name, mimeType: FOLDER } : null) : x).filter(x => x && (o.folder || o.both || x.mimeType !== FOLDER)).map(x => ({ id: x.id, name: x.name, size: +x.sizeBytes || 0, mime: x.mimeType || '', ...(x.parentId ? { parent: x.parentId } : {}) })));
-      else if (d[P.Response.ACTION] === P.Action.CANCEL) res([]);
+      if (d[P.Response.ACTION] === P.Action.PICKED) done((d[P.Response.DOCUMENTS] || []).map(x => o.folder && x.mimeType !== FOLDER ? (x.parentId ? { id: x.parentId, name: x.name, mimeType: FOLDER } : null) : x).filter(x => x && (o.folder || o.both || x.mimeType !== FOLDER)).map(x => ({ id: x.id, name: x.name, size: +x.sizeBytes || 0, mime: x.mimeType || '', ...(x.parentId ? { parent: x.parentId } : {}) })));
+      else if (d[P.Response.ACTION] === P.Action.CANCEL) done([]);
+      else if (d[P.Response.ACTION] === 'error') seen = true;
     });
     if (o.title) b.setTitle(o.title);
     if (o.multi) b.enableFeature(P.Feature.MULTISELECT_ENABLED);
-    b.build().setVisible(true);
+    try {
+      const p = b.build(); back = aside(); p.setVisible(true);
+      const look = () => { if (p.isVisible()) { seen = true; out = 0; } else if (seen && ++out > 1) done([]); };
+      if (p.isVisible) { look(); watch = setInterval(look, 1000); }
+    } catch (e) { back(); rej(e); }
   });
 }
 function urlOf(d, want) {
