@@ -129,7 +129,9 @@ test('a score saved in another window shows in the open gradebook, and only that
     const o = indexedDB.open('grading-studio-keep'); o.onerror = () => rej(o.error);
     o.onsuccess = () => { const t = o.result.transaction('work', 'readwrite'), s = t.objectStore('work'); s.get('gs.b.c13').onsuccess = e => { const d = e.target.result; d.t += 1000; d.s['Ada Madeup'] = { f: {}, h: {}, g: { rubric: [], points: '13', comment: '' } }; s.put(d, 'gs.b.c13'); }; t.oncomplete = () => { o.result.close(); localStorage.setItem('gsc.saved.gs.b.c13', 'other:' + Date.now() + ':full'); res(); }; };
   }));
-  await p.waitForFunction(s => /^65/.test(document.querySelector(s).textContent), { timeout: 10000 }, cell);
+  // The gradebook is behind the other window now. Chrome stops drawing a hidden page, and a wait that looks once a frame never looks again
+  // when the score comes after the last frame, so this one looks by the clock.
+  await p.waitForFunction(s => /^65/.test(document.querySelector(s).textContent), { timeout: 10000, polling: 100 }, cell);
   assert.equal(await p.evaluate(() => window.READS), 1);
   const b = await books(p); assert.equal(b.one, b.fresh);
   assert.deepEqual(errors, []); await ctx.close();

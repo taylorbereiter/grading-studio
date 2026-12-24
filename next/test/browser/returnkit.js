@@ -66,7 +66,7 @@ async function start({ files = {}, say = true, ls = {} } = {}) {
 }
 const ready = p => p.waitForFunction(() => /^#\/mark\//.test(location.hash) && window.__mark && window.__mark.ready && document.querySelector('.mk-cmt:not([disabled])'));
 // typing in the comment box saves everything, as it does for her
-async function save(p) { await p.click('.mk-cmt'); await p.keyboard.type(' '); await p.evaluate(() => window.__mark.saved()); }
+async function save(p) { await p.waitForSelector('.mk-cmt:not([disabled])'); await p.click('.mk-cmt'); await p.keyboard.type(' '); await p.evaluate(() => window.__mark.saved()); }
 const say = (p, k, v) => p.evaluate((k, v) => { const s = window.__mark.state(); s.batch.students.find(x => x.key === k).grade.rubric = v && s.setup.criteria.map(() => v); }, k, v);
 async function ret(a) { await a.p.evaluate(id => { location.hash = '#/mark/' + encodeURIComponent(id) + '/return'; }, a.id); await a.p.waitForSelector('[data-go="zip"]'); await a.p.waitForSelector('[data-xoptssay]'); await a.p.waitForFunction(() => document.querySelector('#xCheck')); }
 async function fresh(a, hash, sel) { await a.p.goto(srv.url + 'blank'); await a.p.goto(srv.url + 'next/#/' + hash); await a.p.waitForSelector(sel); }
