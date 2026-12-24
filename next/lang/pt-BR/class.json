@@ -533,6 +533,7 @@
  "class.gc_2b": "Baixe a pasta. O Drive cria um ZIP, e os Documentos Google vêm como arquivos do Word.",
  "class.gc_2c": "Escolha o ZIP aqui ou traga-o nessa tarefa, na aba Tarefas da turma.",
  "class.gc_2_note": "Arquivos chamados “Nome do aluno - título” são agrupados sob cada aluno. Um arquivo que o aluno enviou com outro nome abre como uma entrada separada, para você associar.",
+ "class.gc_2_drive": "Já entrou no Google aqui? Não precisa baixar nada: na tarefa, escolha Uma pasta do Google Drive…, abra essa pasta e selecione tudo o que há nela. É o melhor jeito para vídeos.",
  "class.gc_back": "Daqui não dá para enviar notas de volta ao Google Classroom. A aba Notas de uma atividade lista todas as notas para você copiar.",
  "class.ph_asg": "Atividades",
  "class.ph_table": "Diário de notas inteiro",

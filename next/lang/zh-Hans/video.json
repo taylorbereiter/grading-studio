@@ -10,11 +10,12 @@
  "video.drv_play": "从 Drive 播放",
  "video.drv_web": "在 Drive 的播放器中观看",
  "video.drv_note": "从你的 Drive 边加载边播放，文字稿同步跟随。你的工作中只保留链接。",
- "video.drv_note2": "下载后即可在这里播放并同步显示文字稿，或在 Drive 的播放器中观看。你的工作中只保留链接，视频仍在你的 Drive 中。",
+ "video.drv_note2": "在 Drive 的播放器中观看，或下载后在这里播放并同步显示文字稿。你的工作中只保留链接，视频仍在你的 Drive 中。",
  "video.drv_getting": "正在从 Drive 下载… {p}%",
  "video.drv_opening": "正在从 Drive 打开视频…",
  "video.drv_dropped": "已移除下载。视频仍在你的 Drive 中。",
- "video.drv_bad": "这个视频无法直接从 Drive 播放。请下载以便离线使用，或在 Drive 的播放器中观看。",
+ "video.drv_bad": "这个视频无法在这里播放，因此已在 Drive 自己的播放器中打开。",
+ "video.drv_web_note": "正在 Drive 自己的播放器中播放。文字稿无法在那里同步显示。",
  "video.drv_room": "这台电脑没有足够空间存放这个视频（{size}）。请改为不下载直接观看。",
  "video.drv_gone": "Drive 表示你现在无法访问这个视频。它可能已被移到回收站，或是用另一个 Google 账号选择的。请通过“添加”、“视频”重新选择。",
  "video.drv_signin": "请使用 Google 登录以播放这个视频，然后再按一次按钮。",
@@ -60,10 +61,15 @@
  "video.drv_only": "只能打开你选的视频，云端硬盘里的其他内容都不会被打开。",
  "video.pv_drive": "云端硬盘…",
  "video.pv_many": "从云端硬盘选择…",
- "video.pv_miss_drv": {
-  "one": "这个文件没有对上任何名字：{names}。请在正确的那一行使用“云端硬盘…”。",
-  "other": "这些文件没有对上任何名字：{names}。请在正确的那一行使用“云端硬盘…”。"
+ "video.peek": "观看",
+ "video.peek_of": "观看 {name}",
+ "video.stay": "视频会留在你的 Google Drive 并从那里播放。按“观看”看看视频里是谁，再选择学生。",
+ "video.as_is": "不匹配，直接打开",
+ "video.pv_tray": {
+  "one": "还有 {n} 个视频没有对应的学生。",
+  "other": "还有 {n} 个视频没有对应的学生。"
  },
+ "video.pv_tray_say": "先观看，再选择是谁的视频。留在这里的不会添加。",
  "video.vd_partners": "伙伴",
  "video.vd_partners_say": "勾选视频中的其他每个人。他们会拿到视频和笔记页，整组共用一套标记和一个成绩。",
  "video.vd_add_with": {

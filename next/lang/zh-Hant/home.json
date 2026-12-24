@@ -153,7 +153,7 @@
  "home.dr_match": "要與名單配對的檔案…",
  "home.dr_failed": "這些作業無法匯入。",
  "home.dr_dfolder": "Google Drive 中的資料夾…",
- "home.dr_dfolder_sub": "不會讀取其中的子資料夾。資料夾的 ZIP 可一次帶入全部。",
- "home.dr_dfolder_pick": "選擇資料夾，或打開它並選取其中的作業",
+ "home.dr_dfolder_sub": "作業或影片皆可。影片會留在雲端硬碟，不必下載。不會讀取其中的子資料夾。",
+ "home.dr_dfolder_pick": "選擇資料夾，或打開它並選取其中的檔案",
  "home.dr_dscan": "Google Drive 中的掃描檔…"
 }

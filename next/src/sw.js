@@ -145,13 +145,20 @@ async function driveToken(clientId, fresh) {
   return dTok && dTok.token;
 }
 async function driveStream(id, req, clientId) {
+  let used = null;
   const go = async fresh => {
-    const tok = await driveToken(clientId, fresh);
+    const tok = used = await driveToken(clientId, fresh);
     if (!tok) return new Response('', { status: 401, statusText: 'Sign in' });
     const h = { Authorization: 'Bearer ' + tok }, rg = req.headers.get('Range'); if (rg) h.Range = rg;
     return fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?alt=media&supportsAllDrives=true', { headers: h, signal: req.signal });
   };
-  try { let r = await go(false); if (r.status === 401) r = await go(true); return r; } catch (err) { return new Response('', { status: 502, statusText: String(err && err.message || err) }); }
+  try {
+    let r = await go(false);
+    if (r.status === 401) r = await go(true);
+    // not for this account: she may have signed in with another one since, so the page's key is asked for again and used if it is new
+    else if (r.status === 403 || r.status === 404) { const was = used; dTok = null; const t = await driveToken(clientId); if (t && t !== was) r = await go(false); }
+    return r;
+  } catch (err) { return new Response('', { status: 502, statusText: String(err && err.message || err) }); }
 }
 
 self.addEventListener('fetch', e => {
@@ -169,6 +176,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('message', e => {
   const d = e.data || {}, ty = String(d.type || '').replace(/^gsn-/, 'gs-');   // the new app's messages are gsn-*, the previous version's gs-*
   if (d.type === 'gs-drive-ok' && e.ports[0]) e.ports[0].postMessage({ drive: 1 });
+  else if (d.type === 'gs-drive-claim') e.waitUntil(self.clients.claim());   // a page opened by a hard refresh has no worker until then, so its Drive videos wouldn't play (whole/stream.js)
   else if (ty === 'gs-state') e.waitUntil(tell());
   else if (ty === 'gs-check') { if (prog) tell({ progress: prog }); e.waitUntil(checkTell()); }
   else if (ty === 'gs-apply') e.waitUntil(inTurn(promote).then(done => tell({ applied: !!done })));

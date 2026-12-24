@@ -153,7 +153,7 @@
  "home.dr_match": "Archivos para emparejar con una lista…",
  "home.dr_failed": "No se pudieron traer estos trabajos.",
  "home.dr_dfolder": "Una carpeta de Google Drive…",
- "home.dr_dfolder_sub": "No se leen las carpetas que contiene. Un ZIP de la carpeta lo trae todo de una vez.",
- "home.dr_dfolder_pick": "Elige la carpeta, o ábrela y selecciona sus trabajos",
+ "home.dr_dfolder_sub": "Trabajos o videos. Los videos se quedan en Drive, sin descargar nada. No se leen las carpetas que contiene.",
+ "home.dr_dfolder_pick": "Elige la carpeta, o ábrela y selecciona lo que contiene",
  "home.dr_dscan": "Un escaneo de Google Drive…"
 }

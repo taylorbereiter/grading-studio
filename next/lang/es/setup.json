@@ -1318,8 +1318,8 @@
  "setup.gw_f_status": "Estado",
  "setup.gw_adj_list": "Cambiado para este compañero",
  "setup.w_dfolder": "Una carpeta de Google Drive…",
- "setup.w_dfolder_sub": "No se leen las carpetas que contiene. Un ZIP de la carpeta lo trae todo de una vez.",
- "setup.w_dfolder_pick": "Elige la carpeta, o ábrela y selecciona sus trabajos",
+ "setup.w_dfolder_sub": "Trabajos o videos. Los videos se quedan en Drive, sin descargar nada. No se leen las carpetas que contiene.",
+ "setup.w_dfolder_pick": "Elige la carpeta, o ábrela y selecciona lo que contiene",
  "setup.w_dscan": "Un escaneo de Google Drive…",
  "setup.bf_out": {
   "one": "1 archivo aún no tiene estudiante, así que no se añadirá.",

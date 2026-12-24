@@ -17,6 +17,17 @@ test('a folder per student, named as the roster has them, is left just as it is'
   assert.equal(p.asIs, true); assert.equal(p.found, 6);
   assert.equal(A.plan(N.map(n => n.split(' ').reverse().join(', ') + '/essay.pdf'), N).asIs, true, 'family name first is the same folder');
 });
+test('files the teacher has put under their students stay there, whoever their own names say', () => {
+  // two videos given to one student, one named after somebody else, and one after nobody
+  const paths = ['Aria Testwell/speech - bram sample.url', 'Aria Testwell/cleo fixture.url', 'Dov Madeup/IMG_4032.url'];
+  const p = A.plan(paths, N, null, true);
+  assert.equal(p.asIs, true); assert.deepEqual(p.sets, []);
+  assert.deepEqual(p.groups.map(g => [N[g.i], g.sure, g.files]), [['Aria Testwell', true, [0, 1]], ['Dov Madeup', true, [2]]]);
+  // a name with a mark a folder can't have, and two names of the same words
+  const names = ['Ana / Li', 'Li Ana'], q = A.plan(['Ana   Li/x.url', 'Li Ana/y.url'], names, null, true);
+  assert.deepEqual(q.groups.map(g => [g.i, g.sure]), [[0, true], [1, true]]);
+  assert.equal(A.plan(['Essay/Aria Testwell/a.pdf', 'Essay/Bram Sample/b.pdf'], N, null, true).depth, 1, 'folders that are not the students are read as ever');
+});
 test('student folders inside one, two or three more folders', () => {
   for (const top of ['Narrative essay/', 'Narrative essay/Submitted files/', 'Grade 9/Narrative essay/Submitted files/']) {
     const { p, out } = each(N.map(n => top + n + '/Version 1/essay.docx'));

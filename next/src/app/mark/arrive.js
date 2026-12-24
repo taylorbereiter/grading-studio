@@ -58,18 +58,23 @@ const VERSION = /^(version|attempt|submission|versión|versão|版本)\s*\d+$/i;
 //   sets    the assignments found, when one folder holds several: [{ name, n, files: [index], handed }]; else []
 //   asIs    the folders are the students already, just as they stand, or each loose file is named exactly as one student: nothing needs
 //           to be put anywhere else, and the papers are known again as the same ones on her other device
-export function plan(paths, names, info) {
+// given: the teacher has already said whose each file is (mark/bringin.jsx MatchRoster), so the folder it is in is its student,
+// whoever the file's own name says.
+export function plan(paths, names, info, given) {
   const people = names.map(n => person(n, info && info[n])), memo = new Map();
   const who = s => { if (!memo.has(s)) memo.set(s, whoIs(s, people)); return memo.get(s); };
   const rows = paths.map((p, k) => { const c = p.split('/').filter(Boolean); return { k, dirs: c.slice(0, -1), file: c[c.length - 1] || '' }; });
+  const by = new Map(names.map((n, i) => [safe(n).normalize('NFC'), i])), told = r => by.get(String(r.dirs[0]).normalize('NFC'));
+  const set = !!given && rows.length > 0 && rows.every(r => told(r) != null);
+  if (set) for (const r of rows) memo.set(r.dirs[0], { i: told(r), sure: true, score: 200, who: [told(r)] });
   // The level of folders that holds the students: the one that names the most of them. Loose files count as the level below all folders.
   const deep = Math.max(0, ...rows.map(r => r.dirs.length));
-  let depth = -1, most = 0;
-  for (let d = 0; d < deep; d++) {
+  let depth = set ? 0 : -1, most = set ? 1 : 0;
+  for (let d = 0; d < deep && !set; d++) {
     const seen = new Set(); for (const r of rows) if (r.dirs[d] != null) { const m = who(r.dirs[d]); if (m.i >= 0) seen.add(m.i); }
     if (seen.size > most) { most = seen.size; depth = d; }
   }
-  const loose = new Set(); for (const r of rows) { const m = who(r.file); if (m.i >= 0) loose.add(m.i); }
+  const loose = new Set(); if (!set) for (const r of rows) { const m = who(r.file); if (m.i >= 0) loose.add(m.i); }
   if (loose.size > most) { most = loose.size; depth = -1; }
   const byFile = depth < 0;
   if (!most) return { depth: -1, groups: [], sets: [], asIs: true, found: 0 };
@@ -128,7 +133,8 @@ export function likelyClass(paths, classes) {
   return best && !tie && n >= 2 && n * 2 >= best.p.groups.length ? best.c : null;
 }
 
-const safe = n => String(n).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Student';
+// a name as a folder can hold it
+export const safe = n => String(n).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Student';
 // The papers under their students: entries [{ path, … }] in, the same entries with each path "Student/what was under their folder".
 // to: for each group, the student's name, or null to leave it out. only: the files of the assignment picked (a Set), or null for all.
 export function place(entries, p, to, only) {

@@ -79,10 +79,17 @@ export function HomeBring({ L }) {
   // Google's chooser: papers (many at once), the papers of a folder (whole/pick.js fill, inFolder), or one scan to split
   const dFill = (r, o) => S.driveFill(r.current, { papers: true, ...o }).catch(e => { console.error(e); toast(t('drive.failed')); });
   const dKept = (p, dir) => { drive.current = dir ? { id: dir.id, name: dir.name, kind: 'folder' } : p[0] && { id: p[0].id, name: p[0].name, kind: p.length === 1 && /\.zip$/i.test(p[0].name) ? 'zip' : 'files' }; };
+  // videos among them stay in Drive (whole/pick.js links): matched to a class's names first, with Watch for the ones whose name says nothing
+  const dVids = async (got, p, dir) => {
+    dKept(p, dir); const d = drive.current; drive.current = null;
+    const [B, lib] = await Promise.all([PARTS.bringin(), readLib()]), list = await B.expand(got), label = dir ? dir.name : '';
+    if (!lib.classes.some(c => c.names.length)) return bring({ list, label }, { drive: d });
+    setPart({ B, lib, list, label, drive: d });
+  };
   const items = [{ label: L.files, icon: 'file', onSelect: () => pick(fl) },
     ...(canUploadFolder ? [{ label: L.folder, icon: 'folder', onSelect: () => pick(fd) }] : []),
-    ...(g.pickNow ? [{ label: t('file.from_drive_pick'), icon: 'drive', onSelect: () => dFill(fl, { title: t('drive.pick_many'), picked: dKept }) },
-      { label: L.dfolder, sub: L.dfolder_sub, icon: 'drive', onSelect: () => dFill(fl, { title: L.dfolder_pick, inFolder: true, picked: dKept }) }] : []),
+    ...(g.pickNow ? [{ label: t('file.from_drive_pick'), icon: 'drive', onSelect: () => dFill(fl, { title: t('drive.pick_many'), picked: dKept, links: dVids }) },
+      { label: L.dfolder, sub: L.dfolder_sub, icon: 'drive', onSelect: () => dFill(fl, { title: L.dfolder_pick, inFolder: true, picked: dKept, links: dVids }) }] : []),
     { label: L.scan, icon: 'image', onSelect: () => pick(sc) },
     ...(g.pickNow ? [{ label: L.dscan, icon: 'drive', onSelect: () => dFill(sc, { title: t('drive.pick_one') }) }] : []),
     { label: L.match, icon: 'people', onSelect: match }];
@@ -93,7 +100,8 @@ export function HomeBring({ L }) {
     <input ref={sc} type="file" hidden accept=".pdf,application/pdf" onChange={e => scan(e.currentTarget.files[0])} data-hbring-in="scan" />
     {part && part.split && <part.split.Split file={part.f} asg={null} lib={part.lib} onClose={() => setPart(null)} />}
     {part && part.B && part.ask && <part.B.FilesOrFolder kind="match" onClose={() => setPart(null)} onPick={list => setPart({ ...part, ask: false, list })} />}
-    {part && part.B && !part.ask && <part.B.MatchRoster list={part.list} lib={part.lib} classId={null} onClose={() => setPart(null)} onGo={(entries, cls) => { setPart(null); bring({ list: entries, label: '' }, { cls }); }} />}
+    {part && part.B && !part.ask && <part.B.MatchRoster list={part.list} lib={part.lib} classId={null} onClose={() => setPart(null)} onGo={(entries, cls) => { setPart(null); bring({ list: entries, label: part.label || '' }, { cls, drive: part.drive }); }}
+      onAsIs={part.drive && (c => { setPart(null); bring({ list: part.list, label: part.label }, { cls: c && !c.names.length ? c : undefined, drive: part.drive }); })} />}
     {box}
   </>;
 }

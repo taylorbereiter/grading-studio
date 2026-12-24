@@ -525,6 +525,7 @@
  "class.gc_2b": "Téléchargez le dossier. Drive crée un ZIP, et les Google Docs arrivent en fichiers Word.",
  "class.gc_2c": "Choisissez le ZIP ici, ou importez-le sur ce devoir, dans l’onglet Devoirs de la classe.",
  "class.gc_2_note": "Les fichiers nommés « Nom de l’élève - titre » sont regroupés sous chaque élève. Un fichier qu’un élève a déposé sous son propre nom s’ouvre comme une entrée à part, que vous associez vous-même.",
+ "class.gc_2_drive": "Vous êtes connecté à Google ici ? Inutile de télécharger : sur le devoir, choisissez Un dossier de Google Drive…, ouvrez ce dossier et sélectionnez tout son contenu. C’est le meilleur moyen pour les vidéos.",
  "class.gc_back": "Les notes ne peuvent pas être renvoyées dans Google Classroom d’ici. L’onglet Notes d’un devoir liste chaque note à recopier.",
  "class.ph_asg": "Devoirs",
  "class.ph_table": "Tout le carnet de notes",

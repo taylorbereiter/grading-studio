@@ -339,6 +339,11 @@
  "saving.mv_soon": "请尽快完成：这个网址将停止使用。已关联的文件夹也可以在新网址重新关联。",
  "saving.mv_later": "较晚",
  "saving.mv_open": "打开新网址",
- "saving.drv_in": "选中 {name} 中的所有作业（Ctrl+A 或 ⌘A），然后按“选择”",
+ "saving.drv_in": "选中 {name} 中的所有文件（Ctrl+A 或 ⌘A），然后按“选择”",
+ "saving.drv_videos": "所有视频",
+ "saving.drv_lost": {
+  "one": "Google Drive 没有提供 {n} 个文件，所以没有添加：{names}",
+  "other": "Google Drive 没有提供 {n} 个文件，所以没有添加：{names}"
+ },
  "saving.drv_one_dir": "只打开了 {name}。请一次带入一个文件夹。"
 }

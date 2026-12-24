@@ -10,11 +10,12 @@
  "video.drv_play": "Play from Drive",
  "video.drv_web": "Watch in Drive’s player",
  "video.drv_note": "Plays from your Drive, a little at a time, with the transcript following along. Only the link is kept in your work.",
- "video.drv_note2": "Download it to play here with the transcript following along, or watch it in Drive’s player. Only the link is kept in your work, and the video stays in your Drive.",
+ "video.drv_note2": "Watch it in Drive’s player, or download it to play here with the transcript following along. Only the link is kept in your work, and the video stays in your Drive.",
  "video.drv_getting": "Downloading from Drive… {p}%",
  "video.drv_opening": "Opening the video from Drive…",
  "video.drv_dropped": "Download removed. The video is still in your Drive.",
- "video.drv_bad": "This video wouldn’t play straight from Drive. Download it for offline, or watch it in Drive’s player.",
+ "video.drv_bad": "This video wouldn’t play here, so it’s open in Drive’s own player.",
+ "video.drv_web_note": "Playing in Drive’s own player. The transcript can’t follow along there.",
  "video.drv_room": "There isn’t room on this computer for this video ({size}). Watch it without downloading instead.",
  "video.drv_gone": "Drive says this video isn’t there for you now. It may have been moved to the bin, or picked with another Google account. Pick it again with Add, A video.",
  "video.drv_signin": "Sign in with Google to play this video, then press the button again.",
@@ -60,10 +61,15 @@
  "video.drv_only": "Only the videos you pick can be opened, nothing else in your Drive.",
  "video.pv_drive": "Drive…",
  "video.pv_many": "Choose from Drive…",
- "video.pv_miss_drv": {
-  "one": "This file didn’t match a name: {names}. Use Drive… on the right row.",
-  "other": "These files didn’t match a name: {names}. Use Drive… on the right row."
+ "video.peek": "Watch",
+ "video.peek_of": "Watch {name}",
+ "video.stay": "The videos stay in your Google Drive and play from there. Press Watch to see who is in one, then choose the student.",
+ "video.as_is": "Open without matching",
+ "video.pv_tray": {
+  "one": "{n} video has no student yet.",
+  "other": "{n} videos have no student yet."
  },
+ "video.pv_tray_say": "Watch each one, then choose who it belongs to. Any left here aren’t added.",
  "video.vd_partners": "Partners",
  "video.vd_partners_say": "Tick everyone else in the video. They get the video and the notes page, and one set of marks and one grade covers the group.",
  "video.vd_add_with": {

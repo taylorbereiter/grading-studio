@@ -532,6 +532,7 @@
  "class.gc_2b": "Laden Sie den Ordner herunter. Drive erstellt eine ZIP-Datei, und Google Docs kommen als Word-Dateien.",
  "class.gc_2c": "Wählen Sie die ZIP-Datei hier, oder holen Sie sie im Tab Aufgaben der Klasse in diese Aufgabe.",
  "class.gc_2_note": "Dateien mit dem Namen „Name - Titel“ werden der jeweiligen Person zugeordnet. Eine Datei, die jemand unter eigenem Dateinamen hochgeladen hat, öffnet sich als eigener Eintrag, den Sie zuordnen.",
+ "class.gc_2_drive": "Hier bei Google angemeldet? Dann müssen Sie nichts herunterladen: Wählen Sie bei der Aufgabe Einen Ordner aus Google Drive…, öffnen Sie diesen Ordner und markieren Sie alles darin. Für Videos ist das der beste Weg.",
  "class.gc_back": "Ergebnisse lassen sich von hier nicht zurück in Google Classroom schicken. Der Tab Noten einer Aufgabe listet alle Ergebnisse zum Übertragen auf.",
  "class.ph_asg": "Aufgaben",
  "class.ph_table": "Ganzes Notenbuch",

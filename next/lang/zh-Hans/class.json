@@ -532,6 +532,7 @@
  "class.gc_2b": "下载这个文件夹。Drive 会生成 ZIP 文件，Google Docs 会变成 Word 文件。",
  "class.gc_2c": "在这里选择 ZIP 文件，或在班级的“作业”标签页里把它导入那份作业。",
  "class.gc_2_note": "名为“学生姓名 - 标题”的文件会归到各个学生名下。学生用自己的文件名上传的文件会单独列出，由你匹配。",
+ "class.gc_2_drive": "已在这里登录 Google？无需下载：在该作业上选择“Google Drive 中的文件夹…”，打开那个文件夹并选中其中的所有文件。视频最适合用这个方法。",
  "class.gc_back": "无法从这里把分数传回 Google Classroom。作业的“成绩”标签页会列出所有分数，方便你复制过去。",
  "class.ph_asg": "作业",
  "class.ph_table": "完整成绩册",

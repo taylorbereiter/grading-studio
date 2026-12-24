@@ -4,6 +4,7 @@
 // where the input takes them (a lesson's materials), else as a PDF.
 import { gcid, G } from './google.js';
 import { gToken, gfetch, whoAmI } from './google-request.js';
+import { isVideo, videoFile } from '../shared/drvlink.js';
 import { drivePaperDir } from '../planning/index.js';
 import { savePref } from '../planning/write.js';
 import { t } from '../i18n/t.js';
@@ -16,7 +17,7 @@ const EXT = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg:
   docx: W + 'wordprocessingml.document', dotx: W + 'wordprocessingml.template', docm: 'application/vnd.ms-word.document.macroEnabled.12', dotm: 'application/vnd.ms-word.template.macroEnabled.12',
   pptx: W + 'presentationml.presentation', potx: W + 'presentationml.template', xlsx: W + 'spreadsheetml.sheet', csv: 'text/csv', tsv: 'text/tab-separated-values', txt: 'text/plain', md: 'text/markdown', json: 'application/json', zip: 'application/zip' };
 const IMG = ['png', 'jpg', 'gif', 'webp', 'heic', 'heif', 'svg'].map(x => EXT[x]);
-export const VIDEO = ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v', 'video/x-matroska', 'video/3gpp', 'video/ogg'];
+export const VIDEO = ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v', 'video/x-matroska', 'video/3gpp', 'video/ogg', 'video/x-msvideo', 'video/avi', 'video/x-ms-wmv', 'video/mpeg', 'video/mp2t', 'video/x-flv'];
 const ways = office => ({ document: office ? ['docx', 'pdf'] : ['pdf', 'docx'], presentation: office ? ['pptx', 'pdf'] : ['pdf', 'pptx'], spreadsheet: office ? ['xlsx', 'csv', 'pdf'] : ['pdf', 'xlsx', 'csv'], drawing: ['png', 'pdf'] });
 export function kinds(accept, office) {
   let mimes = [];
@@ -42,7 +43,8 @@ function loadPicker() {
     const s = document.createElement('script'); s.src = 'https://apis.google.com/js/api.js'; s.async = true; s.onload = go; s.onerror = fail; document.head.appendChild(s);
   }));
 }
-// o: { mimes (null: any file), folder, both (files or folders, each as picked), parent + parentName, multi, title, labels: { mine, shared, drives } }. Gives
+// o: { mimes (null: any file), folder, both (files or folders, each as picked), parent + parentName, vids (a tab of every video, as
+// pictures, for videos that aren't in one folder), multi, title, labels: { mine, shared, drives } }. Gives
 // [{ id, name, size, mime, parent }], or [] when it is closed.
 export async function pick(o = {}) {
   if (!gcid()) throw Object.assign(new Error('setup'), { why: 'setup' });
@@ -65,6 +67,7 @@ export async function pick(o = {}) {
     views.push(mk(L.mine, v => v.setParent('root')));
     views.push(mk(L.shared, v => v.setOwnedByMe && v.setOwnedByMe(false)));
     views.push(mk(L.drives, v => v.setEnableDrives && v.setEnableDrives(true)));
+    if (o.vids) { const v = new P.DocsView(P.ViewId.DOCS_VIDEOS).setMode(P.DocsViewMode.GRID); if (v.setLabel) v.setLabel(t('saving.drv_videos')); views.push(v); }
     const b = new P.PickerBuilder().setOAuthToken(token).setAppId(gcid().split('-')[0]).setOrigin(location.origin);
     views.forEach(v => b.addView(v));
     b.enableFeature(P.Feature.SUPPORT_DRIVES).setCallback(d => {
@@ -91,29 +94,43 @@ export async function filesOf(picked, want, onStep) {
 // A folder from Google Drive. With drive.file the app gets only what is picked in the chooser: picking a folder hands over the folder,
 // never what is in it, and the app may not list it (developers.google.com/workspace/drive/api/guides/api-specific-auth: per-file
 // access). So the chooser shows folders to open and takes many papers at once; a folder picked as it is opens in a second chooser,
-// inside it, where she selects all its papers. Folders inside it are not read (a ZIP of the folder brings everything in one go).
-// Gives { list, dir }: the papers picked, and the folder picked, if one was.
-async function pickFolder(o) {
-  const got = await pick({ ...o, multi: true, both: true });
+// inside it, where she selects everything in it. Folders inside it are not read. o.multi false: one file, in the folder or not.
+// Gives { list, dir }: the files picked, and the folder picked, if one was.
+export async function pickFolder(o) {
+  const multi = o.multi !== false, got = await pick({ ...o, multi, both: true });
   const dirs = got.filter(x => x.mime === FOLDER), list = got.filter(x => x.mime !== FOLDER), dir = dirs[0] || null;
   if (dir) {
-    const more = await pick({ mimes: o.mimes, labels: o.labels, multi: true, parent: dir.id, parentName: dir.name, title: t('saving.drv_in', { name: dir.name }) });
+    const more = await pick({ mimes: o.mimes, labels: o.labels, multi, parent: dir.id, parentName: dir.name, title: multi ? t('saving.drv_in', { name: dir.name }) : o.title });
     for (const x of more) if (!list.some(y => y.id === x.id)) list.push(x);
   }
   if (dirs.length > 1) toast(t('saving.drv_one_dir', { name: dir.name }), { ms: 8000 });
   return { list, dir };
 }
 // Fills a file input with files picked in Drive, then tells it they changed. o: { office, title, labels, say(n, of), picked(list, folder),
-// papers, inFolder (the papers of a folder: pickFolder above) }. False when nothing was picked.
+// papers, inFolder (the papers of a folder: pickFolder above), links(files, list, folder) }. False when nothing was picked.
+// links: for the places student work comes in. When videos are among what was picked, they are not downloaded: every file goes to
+// links instead of the input, each video as a link to it in Drive (shared/drvlink.js) and the rest brought down.
 export async function fill(inp, o = {}) {
   const k = kinds(inp.accept, o.office || !!inp.dataset.office);
   // papers open first in the folder she last took papers from (src/app/drive.js gs.gPaperDir: only where the chooser opens)
   const dir = o.papers ? drivePaperDir.json(null) : null;
-  const where = { mimes: k.mimes, title: o.title, labels: o.labels, ...(typeof dir === 'string' && dir ? { parent: dir } : {}) };
+  const where = { mimes: k.mimes, title: o.title, labels: o.labels, vids: !!o.links, ...(typeof dir === 'string' && dir ? { parent: dir } : {}) };
   const { list: picked, dir: folder } = o.inFolder ? await pickFolder(where) : { list: await pick({ multi: inp.multiple, ...where }), dir: null };
   if (!picked.length) return false;
   const from = folder ? folder.id : picked[0].parent;
   if (o.papers && from) try { savePref('gs.gPaperDir', from); } catch (e) { console.error(e); }
+  if (o.links && picked.some(isVideo)) {
+    // one at a time: a file Drive won't hand over is named, and the rest still come in. When it is Google itself that can't be
+    // reached, or she closed the sign-in, the others are not tried.
+    const other = picked.filter(d => !isVideo(d)), rest = [], lost = [];
+    for (const d of other) {
+      try { rest.push(...await filesOf([d], k.want)); if (o.say) o.say(rest.length, other.length); }
+      catch (e) { console.error(e); lost.push(...(e && e.status ? [d] : other.slice(other.indexOf(d)))); if (!e || !e.status) break; }
+    }
+    if (lost.length) toast(t('saving.drv_lost', { n: lost.length, names: lost.slice(0, 3).map(d => d.name).join(', ') + (lost.length > 3 ? '…' : '') }), { ms: 12000 });
+    await o.links([...picked.filter(isVideo).map(videoFile), ...rest], picked, folder);
+    return true;
+  }
   const files = await filesOf(picked, k.want, o.say);
   if (o.picked) o.picked(picked, folder);
   const dt = new DataTransfer(); files.forEach(f => dt.items.add(f));

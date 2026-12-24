@@ -9,11 +9,12 @@
  "video.drv_play": "Lire depuis Drive",
  "video.drv_web": "Regarder dans le lecteur de Drive",
  "video.drv_note": "Lue depuis votre Drive, petit à petit, avec la transcription qui suit. Seul le lien est gardé dans votre travail.",
- "video.drv_note2": "Téléchargez-la pour la lire ici avec la transcription qui suit, ou regardez-la dans le lecteur de Drive. Seul le lien est gardé dans votre travail, et la vidéo reste dans votre Drive.",
+ "video.drv_note2": "Regardez-la dans le lecteur de Drive, ou téléchargez-la pour la lire ici avec la transcription qui suit. Seul le lien est gardé dans votre travail, et la vidéo reste dans votre Drive.",
  "video.drv_getting": "Téléchargement depuis Drive… {p} %",
  "video.drv_opening": "Ouverture de la vidéo depuis Drive…",
  "video.drv_dropped": "Téléchargement retiré. La vidéo est toujours dans votre Drive.",
- "video.drv_bad": "Cette vidéo n’a pas pu être lue directement depuis Drive. Téléchargez-la pour hors ligne, ou regardez-la dans le lecteur de Drive.",
+ "video.drv_bad": "Cette vidéo n’a pas pu être lue ici : elle est ouverte dans le lecteur de Drive.",
+ "video.drv_web_note": "Lecture dans le lecteur de Drive. La transcription ne peut pas y suivre la vidéo.",
  "video.drv_room": "Il n’y a pas assez de place sur cet ordinateur pour cette vidéo ({size}). Regardez-la plutôt sans la télécharger.",
  "video.drv_gone": "Drive indique que cette vidéo n’est plus disponible pour vous. Elle a peut-être été mise à la corbeille, ou choisie avec un autre compte Google. Choisissez-la à nouveau avec Ajouter, Une vidéo.",
  "video.drv_signin": "Connectez-vous avec Google pour lire cette vidéo, puis appuyez à nouveau sur le bouton.",
@@ -59,10 +60,15 @@
  "video.drv_only": "Seules les vidéos que vous choisissez peuvent être ouvertes, rien d’autre dans votre Drive.",
  "video.pv_drive": "Drive…",
  "video.pv_many": "Choisir dans Drive…",
- "video.pv_miss_drv": {
-  "one": "Ce fichier ne correspond à aucun nom : {names}. Utilisez Drive… sur la bonne ligne.",
-  "other": "Ces fichiers ne correspondent à aucun nom : {names}. Utilisez Drive… sur la bonne ligne."
+ "video.peek": "Regarder",
+ "video.peek_of": "Regarder {name}",
+ "video.stay": "Les vidéos restent dans votre Google Drive et sont lues de là. Appuyez sur Regarder pour voir qui y figure, puis choisissez l’élève.",
+ "video.as_is": "Ouvrir sans associer",
+ "video.pv_tray": {
+  "one": "{n} vidéo n’a pas encore d’élève.",
+  "other": "{n} vidéos n’ont pas encore d’élève."
  },
+ "video.pv_tray_say": "Regardez chacune, puis choisissez à qui elle est. Celles qui restent ici ne sont pas ajoutées.",
  "video.vd_partners": "Partenaires",
  "video.vd_partners_say": "Cochez toutes les autres personnes de la vidéo. Elles reçoivent la vidéo et la page de notes, et un seul jeu d’annotations et une seule note valent pour le groupe.",
  "video.vd_add_with": {

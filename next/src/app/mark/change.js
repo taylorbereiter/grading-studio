@@ -19,6 +19,7 @@ import { heicSay } from './heic.js';
 import { fileLabel } from './anonfile.js';
 import { shownName } from './who.js';
 import * as undoList from '../../services/undo.js';
+import { drvBytes } from '../../shared/drvlink.js';
 
 const prefsGet = k => !!prefs.get(k, false);
 
@@ -609,8 +610,7 @@ export async function notesAdd(st, kind, name) {
 // Add, A video… (openAddVideo, videoAdd): a link, or a video file kept in this browser, and a notes page if she wants one. A video
 // already there (the same link however it was written) isn't added twice. A browser where the current app has never kept a video has
 // no store for one yet (the new app doesn't make the current app's databases), so the file is added to the student as it is.
-// A video picked in Drive, as the shortcut the current app writes (src/video.js drvBytes): only the link and its name and size.
-const drvBytes = d => new TextEncoder().encode('[InternetShortcut]\r\nURL=https://drive.google.com/file/d/' + d.id + '/view\r\nGsDrive=' + d.id + '\r\nName=' + String(d.name || '').replace(/[\r\n]+/g, ' ').slice(0, 120) + '\r\nSize=' + (d.size || 0) + '\r\n');
+// A video picked in Drive is kept as a link to it (shared/drvlink.js).
 export async function videoAdd(st, o) {
   const had = V.sameVideo(st, o), list = [];
   if (!had) {

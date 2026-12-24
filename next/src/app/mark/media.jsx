@@ -4,7 +4,8 @@
 // Slides) or opens in a window of its own; a video kept in this browser plays from its own database. Under each, the transcript: one
 // she pastes, or one made in this browser by the speech engine, each line playing the video from there, with captions under the
 // video. Add, A notes page… makes a page to write on beside a video. What changes the work is mark/change.js. A video from Google Drive
-// (src/video.js driveCard, drvPlayer) plays straight from Drive, or from its download kept in this browser.
+// (src/video.js driveCard, drvPlayer) plays straight from Drive, or from its download kept in this browser. Where the page can't play it
+// itself, Drive's own player opens in its place: she is never left with only a download to watch it.
 import { h, Fragment } from 'preact';
 import { useState, useRef, useEffect } from 'preact/hooks';
 import { Button, IconButton, Segmented, Dialog, TextInput, CopyButton, toast } from '../../ui/index.js';
@@ -62,13 +63,13 @@ function Turned({ f, children }) {
   const style = !d ? null : side ? { position: 'absolute', width: H + 'px', height: W + 'px', left: (W - H) / 2 + 'px', top: (H - W) / 2 + 'px', transform: 'rotate(' + d + 'deg)' }
     : { position: 'absolute', inset: 0, width: '100%', height: '100%', transform: 'rotate(180deg)' };
   const h0 = +prefs.get('gs.vidH', 0) || 0;
-  return <div ref={box} class={'vrot' + (d ? ' on' : '')} data-turn={d} style={h0 ? { height: h0 + 'px' } : null}>{children(style)}
+  return <div ref={box} class={'vrot' + (d ? ' on' : '') + (h0 ? ' set' : '')} data-turn={d} style={h0 ? { height: h0 + 'px' } : null}>{children(style)}
     <span class="vgrip" role="separator" aria-orientation="horizontal" aria-label={t('setup.v_size')} tabIndex={0}
       onPointerDown={e => { const el = box.current, y0 = e.clientY, h1 = el.offsetHeight; e.currentTarget.setPointerCapture(e.pointerId);
-        const mv = ev => { el.style.height = Math.max(140, Math.min(900, h1 + ev.clientY - y0)) + 'px'; tick(n => n + 1); };
+        const mv = ev => { el.classList.add('set'); el.style.height = Math.max(140, Math.min(900, h1 + ev.clientY - y0)) + 'px'; tick(n => n + 1); };
         const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); prefs.set('gs.vidH', el.offsetHeight); };
         addEventListener('pointermove', mv); addEventListener('pointerup', up); }}
-      onKeyDown={e => { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); const el = box.current, v = Math.max(140, Math.min(900, el.offsetHeight + (e.key === 'ArrowUp' ? -20 : 20))); el.style.height = v + 'px'; prefs.set('gs.vidH', v); tick(n => n + 1); }} /></div>;
+      onKeyDown={e => { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); const el = box.current, v = Math.max(140, Math.min(900, el.offsetHeight + (e.key === 'ArrowUp' ? -20 : 20))); el.classList.add('set'); el.style.height = v + 'px'; prefs.set('gs.vidH', v); tick(n => n + 1); }} /></div>;
 }
 // Back and ahead, speed, the time into the comment, Turn and the floating window, for a player this page can drive.
 function Controls({ st, f, m, video, turn = video }) {
@@ -82,20 +83,22 @@ function Controls({ st, f, m, video, turn = video }) {
     {video && document.pictureInPictureEnabled && <Button size="sm" onClick={() => { const x = m(); if (!x) return; if (document.pictureInPictureElement === x) document.exitPictureInPicture().catch(() => {}); else x.requestPictureInPicture().catch(() => {}); }} title={t('setup.v_float_tip')} data-pip>{t('setup.v_float')}</Button>}
   </div>;
 }
-// A recording: the student's own file, or a video kept in this browser (k: { name, url }).
-function Recording({ st, f, k, at, extra, onErr, note }) {
+// A recording: the student's own file, or a video kept in this browser (k: { name, url }). at: where it starts; run: playing already.
+function Recording({ st, f, k, at, run, extra, onErr, note }) {
   const ref = useRef(null), [now, setNow] = useState(0), video = V.VIDEO_RX.test(k ? k.name : f.name);
   // the student's own recording says so when it won't play, with Download, or when only its sound plays (src/intake.js mediaWatch, D-046)
   const [bad, setBad] = useState(''), mine = !k;
   const wont = () => { if (!mine) return; f.noPlay = true; setBad('play'); };
-  const meta = e => { if (mine && video && !e.currentTarget.videoWidth) { f.noPicture = true; setBad('sound'); } };
+  // a Drive video with sound and no picture here (some iPhone videos) goes to Drive's own player, which shows it
+  const meta = e => { if (!video || e.currentTarget.videoWidth) return; if (mine) { f.noPicture = true; setBad('sound'); } else if (onErr) onErr(0); };
   const down = () => PARTS.outEngine().then(E => E.saveFile(f.name, new Blob([f.data])), e => console.error(e));
-  useEffect(() => { const x = ref.current; if (x) { x.playbackRate = rate(); own(x); if (at) x.addEventListener('loadedmetadata', () => { x.currentTime = at; }, { once: true }); } }, []);
+  useEffect(() => { const x = ref.current; if (x) { x.playbackRate = rate(); own(x); const go = () => { if (at) x.currentTime = at; if (run) x.play().catch(() => {}); };
+    if (at || run) { if (x.readyState >= 1) go(); else x.addEventListener('loadedmetadata', go, { once: true }); } } }, []);   // a download is so near that it can be ready before this runs
   const src = k ? k.url : urlOf(f), m = () => ref.current;
   const seek = s => { const x = m(); if (!x) return; x.currentTime = s; if (x.paused) x.play().catch(() => {}); };
   return <div class="media" data-media={fileTag(st, f.path)}>
     <div class="mstick"><div class="mhead"><b data-raw>{k ? titleOf(st, f) : fileLabel(st, f.name)}</b><span class="mute">{note || t(video ? 'setup.v_video' : 'setup.v_audio')}</span></div>
-      {video ? <Turned f={f}>{style => <video ref={ref} controls preload="metadata" playsInline src={src} style={style} onTimeUpdate={e => setNow(e.currentTarget.currentTime)} onLoadedMetadata={meta} onError={onErr ? (() => onErr(ref.current ? ref.current.currentTime : 0)) : wont} />}</Turned>
+      {video ? <Turned f={f}>{style => <video ref={ref} controls preload="metadata" playsInline src={src} style={style} onTimeUpdate={e => setNow(e.currentTarget.currentTime)} onLoadedMetadata={meta} onError={onErr ? (e => onErr(e.currentTarget.currentTime, (e.currentTarget.error || {}).code)) : wont} />}</Turned>
         : <audio ref={ref} controls preload="metadata" src={src} onTimeUpdate={e => setNow(e.currentTarget.currentTime)} onError={wont} />}
       {bad && <p class="vlnote" role="status" data-mbad={bad}>{bad === 'play' ? troubleText(troubleOf(f)) : t('video.no_picture')}</p>}
       {bad && <div class="mctl"><Button size="sm" onClick={down} data-mdl>{t('setup.wd_download')}</Button></div>}
@@ -106,8 +109,9 @@ function Recording({ st, f, k, at, extra, onErr, note }) {
 }
 // A link (linkCard): plays here where the site lets it, or opens in its own window. YouTube and Vimeo say where their player is
 // (frame.js), so Back and Ahead, the speed, + Time to comment, clips and captions work on them as on a video file (D-050, D-051, H-058).
-function Link({ st, f }) {
-  const url = V.linkOf(f.data), play = V.linkPlayer(url), ticks = !!play && (!play.frame || frameTicks(play.frame)), [on, setOn] = useState(false), ref = useRef(null), [now, setNow] = useState(0);
+// start: opened already playing; note and extra: what is said under it, for a Drive video in Drive's player.
+function Link({ st, f, start = false, note, extra }) {
+  const url = V.linkOf(f.data), play = V.linkPlayer(url), ticks = !!play && (!play.frame || frameTicks(play.frame)), [on, setOn] = useState(start), ref = useRef(null), [now, setNow] = useState(0);
   const fr = useRef(null), fm = useRef(null);
   useEffect(() => {
     if (!on) { fm.current = null; return; }
@@ -128,9 +132,9 @@ function Link({ st, f }) {
         {play && <Button size="sm" variant={on ? undefined : 'primary'} aria-pressed={on ? 'true' : 'false'} onClick={() => setOn(v => !v)} data-vplay>{t(on ? 'setup.v_close' : 'setup.v_play')}</Button>}
         <Button size="sm" variant={play ? undefined : 'primary'} onClick={() => window.open(url, '_blank', 'noopener,noreferrer,popup,width=980,height=640')} title={t('setup.v_open_tip')} data-vopen>{t('setup.v_open')}</Button>
         <Button size="sm" onClick={() => navigator.clipboard.writeText(url).then(() => toast(t('setup.v_copied')), () => toast(t('setup.v_not_copied')))} data-vcopy>{t('setup.v_copy')}</Button>
-        {play && (play.frame || play.video) && <Button size="sm" icon="turnr" onClick={() => C.vidTurn(f)} title={t('setup.v_turn_tip')} data-vrot>{t('mark.v_turn')}</Button>}</div>
+        {play && (play.frame || play.video) && <Button size="sm" icon="turnr" onClick={() => C.vidTurn(f)} title={t('setup.v_turn_tip')} data-vrot>{t('mark.v_turn')}</Button>}{extra}</div>
       {play && play.frame && !ticks && V.vrotOf(f) > 0 && <p class="mute vlnote">{t('setup.v_caps_turn')}</p>}
-      <p class="mute vlnote">{t(play ? 'setup.v_link_note' : 'setup.v_link_only')}</p>
+      {note || <p class="mute vlnote">{t(play ? 'setup.v_link_note' : 'setup.v_link_only')}</p>}
       <ClipStrip f={f} media={on && ticks ? m : null} hint={play && play.frame && !ticks ? 'drive' : ''} /></div>
     <Transcript f={f} seek={seek} now={now} />
   </div>;
@@ -149,19 +153,23 @@ function Kept({ st, f }) {
 }
 const drvMeta = (f, k) => (new RegExp('^\\s*' + k + '\\s*=\\s*(.+)$', 'mi').exec(new TextDecoder().decode(f.data)) || [, ''])[1].trim();
 const VID_EXT = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/x-m4v': 'm4v', 'video/x-matroska': 'mkv', 'video/3gpp': '3gp' };
-const drvBad = new Set(), drvWeb = new Set(), drvGetting = new Map();   // while this page is open: wouldn't stream; chose Drive's player; downloads under way
+const drvBad = new Set(), drvWeb = new Set(), drvGetting = new Map();   // while this page is open: wouldn't play from Drive here; in Drive's player; downloads under way
 function drvSay(e) {
   const m = (e && e.message) || String(e), s = e && e.status;
   if (e && e.why === 'room') return t('video.drv_room', { size: e.size });
   if (s === 404 || /\b404\b/.test(m)) return t('video.drv_gone');
   if (s === 401 || (e && (e.why === 'signin' || e.why === 'closed'))) return t('video.drv_signin');
   if (s === 403 || /\b403\b/.test(m)) return t('video.drv_no');
+  // no internet, in each browser's own words
+  if (e && (e.why === 'offline' || /^(failed to fetch|load failed|network ?error)/i.test(m))) return t('drive.offline');
   return m;
 }
 // One download for each Drive video, shared by every card that asks. onStep(percent).
 function drvGet(f, onStep) {
   const S = saving(), id = V.drvRef(f.data), key = 'd-' + id;
   if (!drvGetting.has(id)) drvGetting.set(id, (async () => {
+    if (!kept.get(key)) kept.delete(key);
+    const had = await keptGet(key); if (had) return had;   // it came down while she was on another student
     let name = drvMeta(f, 'Name') || V.linkTitle(f);
     const size = +drvMeta(f, 'Size') || 0;
     try { const e = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; if (size && e && e.quota && e.quota - (e.usage || 0) < size * 1.05) throw Object.assign(new Error('room'), { why: 'room', size: V.fmtSize(size) }); } catch (e) { if (e.why === 'room') throw e; }
@@ -178,28 +186,47 @@ function drvGet(f, onStep) {
 function DriveVideo({ st, f }) {
   const S = saving(), id = V.drvRef(f.data), key = 'd-' + id, size = +drvMeta(f, 'Size') || 0;
   const [k, setK] = useState(undefined), [stream, setStream] = useState(null), [why, setWhy] = useState(''), [at, setAt] = useState(0), [busy, setBusy] = useState(''), [pc, setPc] = useState(-1), [, tick] = useState(0);
-  useEffect(() => { let live = true; keptGet(key).then(v => { if (live) { if (!v) kept.delete(key); setK(v); } }); S.vidStreamOk().then(v => { if (live) setStream(v); }); return () => { live = false; }; }, [key]);
-  const getOne = async () => {
+  useEffect(() => { let live = true; keptGet(key).then(v => { if (live) { if (!v) kept.delete(key); setK(v); } }); S.vidStreamOk().then(v => { if (live) setStream(v); });
+    if (drvGetting.has(id)) getOne(() => now.current && now.current());   // still coming down from when she was here before
+    return () => { live = false; }; }, [key]);
+  // playing: the video now playing from Drive. It goes on when her hour with Google ends (the worker asks for a new key by itself)
+  // or a download fails, until the player itself stops. run: it was playing when its download took over.
+  // now: gives the player that is on the page, for where it is
+  const playing = useRef(''), run = useRef(false), now = useRef(null);
+  const getOne = async m => {
     setBusy('get'); setPc(0);
-    try { setK(await drvGet(f, setPc)); setWhy(''); } catch (e) { console.error(e); setWhy(drvSay(e)); }
+    try { const v = await drvGet(f, setPc), x = m && m(); if (x) { setAt(x.currentTime); run.current = !x.paused; } setK(v); setWhy(''); }
+    catch (e) { console.error(e); setWhy(drvSay(e)); }
     setBusy(''); setPc(-1);
   };
+  const drop = async m => { const x = m && m(); run.current = false; if (x) { setAt(x.currentTime); x.pause(); }
+    try { await (await PARTS.write()).dropVideo(key); } catch (e) { console.error(e); } kept.delete(key); toast(t('video.drv_dropped')); setK(null); };
   const gb = size ? t('video.drv_get_n', { size: V.fmtSize(size) }) : t('video.drv_get');
   const bar = pc >= 0 && <><div class="prog"><i style={{ width: pc + '%' }} /></div><p class="mute vlnote" role="status">{t('video.drv_getting', { p: pc })}</p></>;
-  if (drvWeb.has(key)) return <Link st={st} f={f} />;
+  const get = m => <Button size="sm" disabled={!!busy} onClick={() => getOne(m)} data-drvget>{gb}</Button>;
+  const unget = m => <Button size="sm" onClick={() => drop(m)} data-drvdrop>{t('video.drv_drop')}</Button>;
+  const play = async () => { setBusy('play'); try { await S.vidSignIn(); drvWeb.delete(key); setWhy(''); } catch (e) { console.error(e); setWhy(drvSay(e)); } setBusy(''); };
+  const ok = stream && !drvBad.has(id), here = k && !k.bad;   // may play from Drive on this page; has a download that plays here
+  // Drive's player stays until she leaves it, also when a download is done: she may be watching
+  if (drvWeb.has(key)) return <Link st={st} f={f} start note={bar || <p class="mute vlnote" role="status" data-drvwhy>{why || t(here ? 'video.drv_kept_note' : k || drvBad.has(id) ? 'video.drv_bad' : 'video.drv_web_note')}</p>}
+    extra={<>{here && <Button size="sm" variant="primary" onClick={() => { drvWeb.delete(key); tick(n => n + 1); }} data-drvhere>{t('setup.v_play')}</Button>}{!k && ok && <Button size="sm" disabled={!!busy} onClick={play} data-drvplay>{t('video.drv_play')}</Button>}{k ? unget() : get()}</>} />;
   if (k === undefined || stream === null) return <div class="media vfile vdrv"><div class="mstick"><div class="mhead"><b data-raw>{titleOf(st, f)}</b><span class="mute">{t('video.drive')}</span></div></div></div>;
-  if (k) return <Recording key="kept" st={st} f={f} k={k} at={at} note={t('video.drv_kept')} extra={m => <><div class="mctl"><Button size="sm" onClick={async () => { const x = m(); setAt(x ? x.currentTime : 0); if (x) x.pause();
-    try { await (await PARTS.write()).dropVideo(key); } catch (e) { console.error(e); } kept.delete(key); toast(t('video.drv_dropped')); setK(null); }} data-drvdrop>{t('video.drv_drop')}</Button></div>
-    <p class="mute vlnote">{t('video.drv_kept_note')}</p></>} />;
-  const ok = stream && !drvBad.has(id);
-  if (ok && S.vidReady() && !why) return <Recording key="stream" st={st} f={f} at={at} k={{ name: V.VIDEO_RX.test(drvMeta(f, 'Name')) ? drvMeta(f, 'Name') : 'video.mp4', url: S.vidUrl(id) }} note={t('video.drv_stream')}
-    onErr={async now => { setAt(now); if (!S.vidReady()) return tick(n => n + 1); drvBad.add(id); let w = ''; try { await S.vidCheck(id); } catch (e) { w = drvSay(e); } setWhy(w || t('video.drv_bad')); }}
-    extra={() => <><div class="mctl"><Button size="sm" disabled={!!busy} onClick={getOne} data-drvget>{gb}</Button></div>{bar || <p class="mute vlnote">{t('video.drv_stream_note')}</p>}</>} />;
+  // the download: one this browser can't show (some iPhone videos) goes to Drive's own player, where Remove download is
+  if (k) return <Recording key="kept" st={st} f={f} k={k} at={at} run={run.current} note={t('video.drv_kept')} onErr={() => { k.bad = true; drvWeb.add(key); tick(n => n + 1); }}
+    extra={m => <><div class="mctl">{unget(m)}</div><p class="mute vlnote">{t('video.drv_kept_note')}</p></>} />;
+  if (ok && (playing.current === id || (S.vidReady() && !why))) { playing.current = id; return <Recording key="stream" st={st} f={f} at={at} k={{ name: V.VIDEO_RX.test(drvMeta(f, 'Name')) ? drvMeta(f, 'Name') : 'video.mp4', url: S.vidUrl(id) }} note={t('video.drv_stream')}
+    onErr={async (was, code) => {
+      const end = say => { playing.current = ''; setAt(x => was || x); setWhy(say || ''); tick(n => n + 1); };
+      if (!S.vidReady()) return end();
+      // not there, refused, or no internet: said, with Play from Drive to go on from here. Anything else, Drive's own player
+      try { await S.vidCheck(id); if (code === 2) return end(t('drive.offline')); drvBad.add(id); drvWeb.add(key); end(); }
+      catch (e) { end(drvSay(e)); } }}
+    extra={m => { now.current = m; return <><div class="mctl">{get(m)}</div>{bar || <p class="mute vlnote" role={why ? 'status' : undefined}>{why || t('video.drv_stream_note')}</p>}</>; }} />; }
   return <div class="media vfile vdrv" data-media={fileTag(st, f.path)}><div class="mstick"><div class="mhead"><b data-raw>{titleOf(st, f)}</b><span class="mute">{t('video.drive')}</span></div>
     <div class="mctl">
-      {ok && <Button size="sm" variant="primary" disabled={!!busy} onClick={async () => { setBusy('play'); try { await S.vidSignIn(); drvBad.delete(id); setWhy(''); } catch (e) { console.error(e); setWhy(drvSay(e)); } setBusy(''); }} data-drvplay>{t('video.drv_play')}</Button>}
-      <Button size="sm" variant={ok ? undefined : 'primary'} disabled={!!busy} onClick={getOne} data-drvget>{gb}</Button>
-      <Button size="sm" onClick={() => { drvWeb.add(key); tick(n => n + 1); }} data-drvweb>{t('video.drv_web')}</Button></div>
+      {ok && <Button size="sm" variant="primary" disabled={!!busy} onClick={play} data-drvplay>{t('video.drv_play')}</Button>}
+      <Button size="sm" variant={ok ? undefined : 'primary'} onClick={() => { drvWeb.add(key); setWhy(''); tick(n => n + 1); }} data-drvweb>{t('video.drv_web')}</Button>
+      {get()}</div>
     {bar || <p class="mute vlnote" data-drvwhy>{busy === 'play' ? t('video.drv_opening') : why || t(ok ? 'video.drv_note' : 'video.drv_note2')}</p>}</div></div>;
 }
 export function MediaCard({ st, f }) {

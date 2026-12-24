@@ -72,7 +72,7 @@ async function rawOf(entries, label, fresh, from) {
       if (!label && !dir && !apart) label = own(e.path);
       continue;
     }
-    raw.push({ path: e.path, file: e.file, data: e.data });
+    raw.push({ path: e.path, file: e.file, data: e.data, ...(e.given ? { given: true } : {}) });
   }
   if (fresh) apartPaths(raw);
   // from: the one folder or ZIP they came in, by its own name
@@ -137,15 +137,15 @@ async function sortOut(got, { lib, assignment, cls, sort }) {
   const all = got.raw, id = await marked(all);
   if (!id) return {};
   for (const r of all) if (r.now) r.path = r.now;   // kept under garbled names and not marked: read properly this time
-  const old = state().keptMeta.has(id) ? id : null, papers = all.filter(r => !E.houseFile(r.path));
+  const old = state().keptMeta.has(id) ? id : null, papers = all.filter(r => !E.houseFile(r.path)), given = papers.every(r => r.given);
   // One student's own folder, opened to what is in it: their name is the folder's, and it goes back on
   const whose = k => (k.names && k.names.length ? whoIs(got.from, k.names.map(n => person(n, k.info && k.info[n]))).sure : false);
-  const mine = got.from && (cls || at ? [cls || at.c] : lib.classes).filter(whose), solo = !!mine && mine.length > 0 && !lib.classes.some(k => (k.names || []).length && plan(papers.map(r => r.path), k.names, k.info).found > 1);
+  const mine = got.from && (cls || at ? [cls || at.c] : lib.classes).filter(whose), solo = !given && !!mine && mine.length > 0 && !lib.classes.some(k => (k.names || []).length && plan(papers.map(r => r.path), k.names, k.info).found > 1);
   if (solo) for (const r of all) r.path = got.from + '/' + r.path;
   const c = cls || (at ? at.c : solo ? (mine.length === 1 ? mine[0] : null) : likelyClass(papers.map(r => r.path), lib.classes));
   if (!c || !(c.names || []).length) { loosen(got); return { old }; }
   // what Windows leaves beside papers (desktop.ini) is nobody's: it goes with the first file of its folder, or not at all
-  const raw = papers, p = plan(raw.map(r => r.path), c.names, c.info);
+  const raw = papers, p = plan(raw.map(r => r.path), c.names, c.info, given);
   let to = p.groups.map(g => (g.i < 0 ? (g.folder ? g.label : null) : c.names[g.i])), only = null;
   await Promise.all(all.filter(r => !r.data && r.file).map(async r => { r.data = new Uint8Array(await r.file.arrayBuffer()); }));
   const named = p.found ? place(raw, p, to) : [], was = await K.namedAs(id, [all, named], assignment);
@@ -156,7 +156,7 @@ async function sortOut(got, { lib, assignment, cls, sort }) {
   if (!p.found) loosen(got);
   if (stay && !cards.length) return { old };
   // for this class's assignment, but another class's roster is the one that knows them
-  const theirs = assignment && likelyClass(raw.map(r => r.path), lib.classes), other = theirs && theirs !== c && plan(raw.map(r => r.path), theirs.names, theirs.info).found > p.found ? theirs.name : '';
+  const theirs = assignment && likelyClass(raw.map(r => r.path), lib.classes), other = !given && theirs && theirs !== c && plan(raw.map(r => r.path), theirs.names, theirs.info).found > p.found ? theirs.name : '';
   if (other) to = p.groups.map((g, k) => (g.sure || !g.folder ? to[k] : g.label));   // one shared word with someone here is no sign at all then
   const pick = p.sets.length ? likelySet(p.sets, assignment ? assignment.name : got.label) : -1;
   let card = null;
@@ -183,8 +183,8 @@ async function lateFor(raw, assignment) {
   const at = E.findItem(assignment.id), c = at && at.c, plain = l => l.filter(p => !E.houseFile(p)), was = work ? Object.keys(work.s || {}).map(k => k + '/') : plain(rec.entries.map(e => e.path)), now = plain(raw.map(r => r.path));
   const top = p => E.nfc(p.includes('/') ? p.split('/')[0] : p.replace(/\.[^.]+$/, ''));
   // the same student however each copy names them: by the roster where it knows them, else by the folder or file name
-  const who = paths => { const out = new Set(), left = new Set(paths.map((_, k) => k)), p = c && (c.names || []).length ? plan(paths, c.names, c.info) : { groups: [] }; for (const g of p.groups) if (g.sure) { out.add(g.i); for (const k of g.files) left.delete(k); } for (const k of left) out.add(top(paths[k])); return out; };
-  const a = who(was), b = who(now), missing = [...a].filter(x => !b.has(x)).length;
+  const who = (paths, given) => { const out = new Set(), left = new Set(paths.map((_, k) => k)), p = c && (c.names || []).length ? plan(paths, c.names, c.info, given) : { groups: [] }; for (const g of p.groups) if (g.sure) { out.add(g.i); for (const k of g.files) left.delete(k); } for (const k of left) out.add(top(paths[k])); return out; };
+  const a = who(was), b = who(now, raw.every(r => r.given)), missing = [...a].filter(x => !b.has(x)).length;
   return missing && (missing >= 3 || missing * 3 >= a.size) ? { name: assignment.name, n: b.size, have: a.size, missing } : null;
 }
 
@@ -252,6 +252,7 @@ export class NothingIn extends Error { constructor(take, zip) { super('Nothing f
 // Papers brought in (src/app/open.js intake, not from the kept list): the same steps, then the papers are kept in this browser and,
 // for an assignment card, the card is linked to them (assignment.batchId), each through students/write.js. entries: [{ path, file|data }].
 // A newer copy of a download already worked on brings that work over (mark/carry.js); carry(e) asks when it isn't plainly the same one.
+// An entry with given: the teacher said whose it is, and its folder is that student (mark/bringin.jsx MatchRoster).
 // from: the folder they came in, by name. cls: the class they are for, when no assignment says it. sort(ask): shows what could not be settled by name (mark/arrive-box.jsx) and
 // answers { to, only }, or null to stop; without it, what is sure is placed and the rest comes in as it stands.
 // more(q): these leave out students the assignment has papers from (lateFor): 'add' puts them with those papers, which returns
@@ -274,7 +275,7 @@ export async function bringIn(entries, { label, from, assignment, cls, question,
   const late = more && assignment && await lateFor(got.raw, (E.findItem(assignment.id) || {}).it || assignment);
   if (late) {
     const said = await more(late); if (!said) return null;
-    if (said === 'add') return { lost: got.lost, bad: got.bad.length, add: ((E.findItem(assignment.id) || {}).it || assignment).batchId, list: got.raw.filter(r => !E.houseFile(r.path)).map(r => ({ path: r.path, file: r.file || new File([r.data], r.path.split('/').pop()) })) };
+    if (said === 'add') return { lost: got.lost, bad: got.bad.length, add: ((E.findItem(assignment.id) || {}).it || assignment).batchId, list: got.raw.filter(r => !E.houseFile(r.path)).map(r => ({ path: r.path, file: r.file || new File([r.data], r.path.split('/').pop()), given: r.given })) };
   }
   const { students, keepList } = await studentsOf(got.raw);
   if (!students.length) throw new NothingIn();

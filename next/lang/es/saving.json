@@ -339,6 +339,11 @@
  "saving.mv_soon": "Hazlo pronto: esta dirección dejará de funcionar. Una carpeta vinculada también se puede volver a vincular en la nueva dirección.",
  "saving.mv_later": "Después",
  "saving.mv_open": "Abrir la dirección nueva",
- "saving.drv_in": "Selecciona todos los trabajos de {name} (Ctrl+A o ⌘A) y pulsa Seleccionar",
+ "saving.drv_in": "Selecciona todo lo que hay en {name} (Ctrl+A o ⌘A) y pulsa Seleccionar",
+ "saving.drv_videos": "Todos los videos",
+ "saving.drv_lost": {
+  "one": "Google Drive no entregó 1 archivo, así que no se añadió: {names}",
+  "other": "Google Drive no entregó {n} archivos, así que no se añadieron: {names}"
+ },
  "saving.drv_one_dir": "Solo se abrió {name}. Trae una carpeta cada vez."
 }

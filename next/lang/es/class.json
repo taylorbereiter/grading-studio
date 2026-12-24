@@ -533,6 +533,7 @@
  "class.gc_2b": "Descarga la carpeta. Drive crea un ZIP, y los documentos de Google llegan como archivos de Word.",
  "class.gc_2c": "Elige el ZIP aquí, o tráelo en esa tarea, en la pestaña Tareas de la clase.",
  "class.gc_2_note": "Los archivos llamados “Nombre del estudiante - título” se agrupan bajo cada estudiante. Un archivo que un estudiante subió con su propio nombre se abre como una entrada aparte, para que lo emparejes tú.",
+ "class.gc_2_drive": "¿Has iniciado sesión en Google aquí? No hace falta descargar nada: en la tarea, elige Una carpeta de Google Drive…, abre esa carpeta y selecciona todo lo que contiene. Es la mejor forma para los videos.",
  "class.gc_back": "Desde aquí no se pueden enviar notas a Google Classroom. La pestaña Notas de una tarea muestra todas las notas para copiarlas.",
  "class.ph_asg": "Tareas",
  "class.ph_table": "Todo el libro de calificaciones",

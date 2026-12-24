@@ -9,11 +9,12 @@
  "video.drv_play": "Reproducir desde Drive",
  "video.drv_web": "Ver en el reproductor de Drive",
  "video.drv_note": "Se reproduce desde tu Drive, poco a poco, con la transcripción siguiendo el video. En tu trabajo solo se guarda el enlace.",
- "video.drv_note2": "Descárgalo para reproducirlo aquí con la transcripción siguiendo el video, o míralo en el reproductor de Drive. En tu trabajo solo se guarda el enlace, y el video se queda en tu Drive.",
+ "video.drv_note2": "Míralo en el reproductor de Drive, o descárgalo para reproducirlo aquí con la transcripción siguiendo el video. En tu trabajo solo se guarda el enlace, y el video se queda en tu Drive.",
  "video.drv_getting": "Descargando de Drive… {p}%",
  "video.drv_opening": "Abriendo el video desde Drive…",
  "video.drv_dropped": "Descarga quitada. El video sigue en tu Drive.",
- "video.drv_bad": "Este video no se pudo reproducir directamente desde Drive. Descárgalo para sin conexión o míralo en el reproductor de Drive.",
+ "video.drv_bad": "Este video no se pudo reproducir aquí, así que está abierto en el reproductor de Drive.",
+ "video.drv_web_note": "Se está reproduciendo en el reproductor de Drive. Allí la transcripción no puede seguir el video.",
  "video.drv_room": "No hay espacio en esta computadora para este video ({size}). Míralo sin descargarlo.",
  "video.drv_gone": "Drive dice que ahora no tienes acceso a este video. Puede que se haya movido a la papelera o que se eligiera con otra cuenta de Google. Vuelve a elegirlo con Añadir, Un video.",
  "video.drv_signin": "Inicia sesión con Google para reproducir este video y vuelve a pulsar el botón.",
@@ -59,10 +60,15 @@
  "video.drv_only": "Solo se pueden abrir los videos que elijas, nada más de tu Drive.",
  "video.pv_drive": "Drive…",
  "video.pv_many": "Elegir de Drive…",
- "video.pv_miss_drv": {
-  "one": "Este archivo no coincidió con ningún nombre: {names}. Usa Drive… en la fila correcta.",
-  "other": "Estos archivos no coincidieron con ningún nombre: {names}. Usa Drive… en la fila correcta."
+ "video.peek": "Ver",
+ "video.peek_of": "Ver {name}",
+ "video.stay": "Los videos se quedan en tu Google Drive y se reproducen desde allí. Pulsa Ver para saber quién sale en uno y luego elige el estudiante.",
+ "video.as_is": "Abrir sin asignar",
+ "video.pv_tray": {
+  "one": "{n} video aún no tiene estudiante.",
+  "other": "{n} videos aún no tienen estudiante."
  },
+ "video.pv_tray_say": "Mira cada uno y elige de quién es. Los que se queden aquí no se añaden.",
  "video.vd_partners": "Compañeros",
  "video.vd_partners_say": "Marca a todos los demás que salen en el video. Reciben el video y la hoja de notas, y un solo conjunto de marcas y una sola nota cubren al grupo.",
  "video.vd_add_with": {

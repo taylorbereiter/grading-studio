@@ -532,6 +532,7 @@
  "class.gc_2b": "下載這個資料夾。Drive 會產生 ZIP 檔，Google Docs 會變成 Word 檔。",
  "class.gc_2c": "在這裡選擇 ZIP 檔，或在班級的「作業」分頁裡把它匯入那份作業。",
  "class.gc_2_note": "名為「學生姓名 - 標題」的檔案會歸到各個學生名下。學生用自己檔名上傳的檔案會單獨列出，由你配對。",
+ "class.gc_2_drive": "已在這裡登入 Google？不必下載：在該作業上選擇「Google Drive 中的資料夾…」，打開那個資料夾並選取其中的所有檔案。影片最適合用這個方法。",
  "class.gc_back": "無法從這裡把分數傳回 Google Classroom。作業的「成績」分頁會列出所有分數，方便你複製過去。",
  "class.ph_asg": "作業",
  "class.ph_table": "完整成績冊",
