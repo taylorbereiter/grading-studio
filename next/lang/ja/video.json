@@ -60,6 +60,7 @@
  "video.drv_dir_change": "フォルダを変更",
  "video.drv_only": "開けるのは選んだ動画だけで、ドライブのほかのものは開けません。",
  "video.pv_drive": "ドライブ…",
+ "video.pv_wait": "まだ追加していない動画とパートナーがあります。{name}をもう一度開くと追加されます。",
  "video.pv_many": "ドライブから選ぶ…",
  "video.peek": "見る",
  "video.peek_of": "{name} を見る",

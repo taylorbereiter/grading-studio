@@ -375,7 +375,7 @@ export const tnRngSet = r => { tnRng = r; };
   ['ggroup', [
     // group work (src/groups.js): partners put together on one paper, left again, the way a group is graded (one grade, a group score
     // adjusted for one partner, or own scores with shared notes), each change put back whole by its snapshot; and a scan's shared pages
-    'groupAdd', 'groupSync', 'groupLeave', 'groupSetOwn', 'groupSnapOf', 'groupMates', 'groupNames', 'groupFromSplit', 'splitMates', 'shareCopies', 'groupPaper',
+    'groupAdd', 'groupSync', 'groupLeave', 'groupSetOwn', 'groupSnapOf', 'groupMates', 'groupNames', 'groupFromSplit', 'splitMates', 'shareCopies', 'copyFrom', 'groupPaper',
     'adjReset', 'adjName', 'adjSay',
   ], '', [], ['gcore', 'ganon', 'gpaint', 'gdraw', 'gmark']],
   ['gcalc', [

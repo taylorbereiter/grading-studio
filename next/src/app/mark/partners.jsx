@@ -140,7 +140,7 @@ export function Partners({ onClose }) {
   const save = async () => {
     setBusy(true);
     try { const [C, P] = await Promise.all([import('./change.js'), import('./pairs.js')]); const n = await P.partnersApply(groups, own === '1'); onClose(); toast(t('setup.pv_saved', { n })); C.reopen(); }
-    catch (e) { console.error(e); setBusy(false); toast(t('setup.v_fail', { why: (e && e.message) || String(e) })); }
+    catch (e) { console.error(e); setBusy(false); toast(e && e.why === 'room' ? t('setup.v_room') : t('setup.v_fail', { why: (e && e.message) || String(e) })); }
   };
   return <Dialog open title={t('setup.pv_title')} onClose={onClose}
     actions={<><Button onClick={onClose} data-pvcancel>{t('setup.cancel')}</Button><Button variant="primary" disabled={!can} onClick={save} data-pvgo>{busy ? t('setup.pv_saving') : t('setup.pv_save')}</Button></>}>

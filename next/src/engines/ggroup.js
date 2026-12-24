@@ -127,7 +127,7 @@ function groupNotesCopy(to, from) { for (const k of GROUP_NOTES) { if (from.grad
 // src/groups.js
 function stampsSplit(marks, keys) {
   for (const l of Object.values(marks || {})) for (let i = l.length - 1; i >= 0; i--) {
-    const m = l[i]; if (m.t !== 'stamp' || m.k !== 'score' || m.o) continue;
+    const m = l[i]; if (m.t !== 'stamp' || (m.k !== 'score' && m.k !== 'crit') || m.o) continue;
     l.splice(i, 1, ...keys.map(k => ({ ...m, o: k })));
   }
 }
@@ -177,22 +177,28 @@ function groupSync() {
   return changed;
 }
 // src/groups.js
-function groupAdd(st, f, to, toFile) {
+function groupAdd(st, f, to, toFile, own) {
   batch.groups ||= [];
   let g = groupOf(st);
-  if (!g) { g = { k: [st.key], p: { [st.key]: f.path } }; batch.groups.push(g); }
+  if (own && g && !groupOwn(g)) groupSetOwn(st, true);
+  if (!g) {
+    g = { k: [st.key], p: { [st.key]: f.path } }; batch.groups.push(g);
+    if (own) { g.own = 1; g.ns = notesSig(st.grade); stampsSplit(f.marks, [st.key]); }
+  }
   if (!g.p[st.key]) g.p[st.key] = f.path;
   const old = groupOf(to); if (old && old !== g) groupLeave(to, true);
   if (!g.k.includes(to.key)) g.k.push(to.key);
   if (toFile) g.p[to.key] = toFile.path; else delete g.p[to.key];
   if (groupOwn(g)) {   // the newcomer keeps their own score and gets the group's notes, unless only they have notes
     const has = gr => GROUP_NOTES.some(k => k === 'tn' ? !!(gr.tn && gr.tn.l && gr.tn.l.length) : String(gr[k] || '').trim());
-    if (has(st.grade) || !has(to.grade)) groupNotesCopy(to, st); else { groupNotesCopy(st, to); touchGrade(st); }
+    if (has(st.grade) || !has(to.grade)) groupNotesCopy(to, st); else { for (const s of groupMates(to)) groupNotesCopy(s, to); touchGrade(st); }
     g.ns = notesSig(st.grade);
     if (toFile && toFile.marks) stampsSplit(toFile.marks, [to.key]);
-    if (groupAdj(g) && (gradeHasWork(st.grade) || !gradeHasWork(to.grade))) { const c = to.grade.comment; groupGradeCopy(to, st); to.grade.comment = c; delete to.grade.adj; delete to.grade.tn; groupNotesCopy(to, st); }
+    if (groupAdj(g) && (gradeHasWork(st.grade) || !gradeHasWork(to.grade))) { const c = to.grade.comment; groupGradeCopy(to, st); to.grade.comment = c; delete to.grade.adj; delete to.grade.tn; groupNotesCopy(to, st);
+      // the group's score, not what was adjusted just for st
+      for (const k of Object.keys(st.grade.adj || {})) { const f = isNaN(k) ? k : +k, m = groupMates(st).find(s => s !== to && !(s.grade.adj && s.grade.adj[k])); if (m) adjPut(to.grade, f, m.grade); } }
   } else if (gradeHasWork(st.grade) || !gradeHasWork(to.grade)) { groupGradeCopy(to, st); if (!st.grade.at) touchGrade(st); to.grade.at = st.grade.at; }
-  else { groupGradeCopy(st, to); }
+  else { groupGradeCopy(st, to); touchGrade(st); to.grade.at = st.grade.at; }   // the newest now, so the others' blank ones don't win
   groupSync();
 }
 // src/groups.js
@@ -269,11 +275,15 @@ function groupSnapOf(g) {
   };
 }
 // src/groups.js
-const shareCopies = (st, f) => batch.students.filter(s => s !== st && s.files.some(x => x.from === st.key && x.name === f.name));
+const bareName = n => String(n).replace(/ \(added \d+\)(?=(\.[^./]*)?$)/, '');
+// src/groups.js
+const copyFrom = (st, f, to) => { const l = to.files.filter(x => x.from === st.key); return l.find(x => x.name === f.name) || l.find(x => bareName(x.name) === bareName(f.name) && x.data && f.data && x.data.length === f.data.length && x.data.every((v, i) => v === f.data[i])) || null; };
+// src/groups.js
+const shareCopies = (st, f) => batch.students.filter(s => s !== st && copyFrom(st, f, s));
 // src/video.js
 const groupPaper = st => st.files.find(f => !f.virtual && (viewable(f) || f.kind === 'docx')) || null;
 // src/ib.js
 const ibTaskLevels = st => setup.ib.map((k, i) => [k, noScore(st) ? null : st.grade.rubric[i]]).filter(x => x[0]);
 // src/ib.js
 function ibStampText(st) { return ibTaskLevels(st).filter(x => x[1] != null).map(([k, v]) => k + ' ' + fmtNum(v)).join('   '); }
-export { groupAdd, groupSync, groupLeave, groupSetOwn, groupSnapOf, groupMates, groupNames, groupFromSplit, splitMates, shareCopies, groupPaper, adjReset, adjName, adjSay };
+export { groupAdd, groupSync, groupLeave, groupSetOwn, groupSnapOf, groupMates, groupNames, groupFromSplit, splitMates, shareCopies, copyFrom, groupPaper, adjReset, adjName, adjSay };

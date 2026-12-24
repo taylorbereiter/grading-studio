@@ -60,6 +60,7 @@
  "video.drv_dir_change": "更換資料夾",
  "video.drv_only": "只能開啟你選的影片，雲端硬碟裡的其他內容都不會被開啟。",
  "video.pv_drive": "雲端硬碟…",
+ "video.pv_wait": "還有一些影片和搭檔沒有加入。再次開啟「{name}」時會自動加入。",
  "video.pv_many": "從雲端硬碟選擇…",
  "video.peek": "觀看",
  "video.peek_of": "觀看 {name}",

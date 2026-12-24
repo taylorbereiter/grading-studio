@@ -60,6 +60,7 @@
  "video.drv_dir_change": "폴더 바꾸기",
  "video.drv_only": "고른 동영상만 열 수 있고, 드라이브의 다른 것은 열 수 없습니다.",
  "video.pv_drive": "드라이브…",
+ "video.pv_wait": "아직 추가하지 못한 동영상과 파트너가 있어요. {name}을(를) 다시 열면 추가돼요.",
  "video.pv_many": "드라이브에서 고르기…",
  "video.peek": "보기",
  "video.peek_of": "{name} 보기",

@@ -36,7 +36,7 @@ export async function addFiles(st, list) {
   list = list.filter(e => e.file && !E.junk(e.path) && !E.houseFile(e.path));
   if (!list.length) return [];
   K.commitEditors();
-  const pdfjs = await libs(), X = (await PARTS.outEngine()).X, W = await PARTS.write(), bb = b(), made = [];
+  const bb = b(), pdfjs = await libs(), X = (await PARTS.outEngine()).X, W = await PARTS.write(), made = [];
   // a photo becomes a PDF page (makeFile, pictureToPdf), which needs pdf-lib
   if (!state().PDFLib && list.some(e => /\.(png|jpe?g|gif|webp|bmp|heic|heif|tiff?|avif)$/i.test(e.path))) use({ PDFLib: await PARTS.pdflib() });
   heicSay(list.map(e => e.path));
@@ -57,7 +57,7 @@ export async function addFiles(st, list) {
     catch (er) { console.error(er); made.notKept = (made.notKept || []).concat(f.name); }
   }
   // the paper opens again so the added files show at once (they showed only after another student was opened)
-  tell(); if (made.length) show(-1);
+  if (b() === bb) { tell(); if (made.length) show(-1); }
   return made;
 }
 
@@ -561,7 +561,7 @@ export function takeSplit() {
   const bb = b(); if (!bb || !fromSplit || fromSplit.id !== bb.id) return false;
   const { wide, cls, lit, pv, add } = fromSplit; fromSplit = null;
   if (add) { addNow = add; return true; }
-  if (pv) import('./pairs.js').then(P => P.partnersApply(pv.groups, pv.own)).catch(e => console.error(e));
+  if (pv) import('./pairs.js').then(P => (b() === bb ? P.partnersApply(pv.groups, pv.own) : afterSplit({ id: bb.id, pv }))).catch(e => console.error(e));
   if (wide) { bb.light = { ...(bb.light || {}), '*': { ...wide } }; bb.lightOpt = { ...D.lightOpts(), on: true }; }
   F.scanHintsAll();
   if (cls != null && cls !== '') bb.classId = cls;
@@ -612,7 +612,7 @@ export async function notesAdd(st, kind, name) {
 // no store for one yet (the new app doesn't make the current app's databases), so the file is added to the student as it is.
 // A video picked in Drive is kept as a link to it (shared/drvlink.js).
 export async function videoAdd(st, o) {
-  const had = V.sameVideo(st, o), list = [];
+  const bb = b(), had = V.sameVideo(st, o), list = [];
   if (!had) {
     if (o.file) {
       const W = await PARTS.write();
@@ -625,8 +625,9 @@ export async function videoAdd(st, o) {
   if (o.kind) {
     const PDFLib = await PARTS.pdflib(); use({ PDFLib });
     const n = V.npFileName(o.name.replace(/\s*video$/i, '') + ' notes') + '.pdf';
-    list.push({ path: n, file: new File([await V.notesPdf(o.kind, b().name, V.npRows(state().setup))], n, { type: 'application/pdf' }) });
+    list.push({ path: n, file: new File([await V.notesPdf(o.kind, bb.name, V.npRows(state().setup))], n, { type: 'application/pdf' }) });
   }
+  if (b() !== bb) return { had: null, made: [] };
   const made = list.length ? await addFiles(st, list) : [];
   return { had, made };
 }

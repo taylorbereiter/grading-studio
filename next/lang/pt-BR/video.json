@@ -59,6 +59,7 @@
  "video.drv_dir_change": "Trocar pasta",
  "video.drv_only": "Só os vídeos que você escolher podem ser abertos, nada mais do seu Drive.",
  "video.pv_drive": "Drive…",
+ "video.pv_wait": "Ainda faltam alguns vídeos e parceiros. Eles entram quando você abrir {name} de novo.",
  "video.pv_many": "Escolher no Drive…",
  "video.peek": "Assistir",
  "video.peek_of": "Assistir {name}",

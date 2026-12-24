@@ -60,6 +60,7 @@
  "video.drv_dir_change": "更换文件夹",
  "video.drv_only": "只能打开你选的视频，云端硬盘里的其他内容都不会被打开。",
  "video.pv_drive": "云端硬盘…",
+ "video.pv_wait": "还有一些视频和搭档没有添加。再次打开“{name}”时会自动添加。",
  "video.pv_many": "从云端硬盘选择…",
  "video.peek": "观看",
  "video.peek_of": "观看 {name}",

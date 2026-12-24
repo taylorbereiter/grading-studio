@@ -75,7 +75,7 @@ export function GroupDialog({ st, path, onClose }) {
   if (!f) return null;
   const words = q.toLowerCase().split(/\s+/).filter(Boolean), mates = G.groupMates(st);
   const rows = b().students.map((s, i) => ({ s, i, label: shownName(s, i) })).filter(x => x.s !== st && words.every(w => x.label.toLowerCase().split(/[\s,_-]+/).some(y => y.startsWith(w))));
-  const has = s => s.files.some(x => x.from === st.key && x.name === f.name);
+  const has = s => !!P.copyOf(st, f, s);
   const give = async s => {
     setBusy(true);
     try { await P.groupGive(st, f, s, once, own); toast(t(once ? 'setup.gw_in' : 'setup.gw_shared', { name: nameOf(s) })); }

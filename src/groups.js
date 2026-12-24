@@ -88,7 +88,7 @@ function marksMine(list, f, st) {
 // Score stamps on shared marks: one for each partner (to own scores), or back to one with no owner (keep: whose stays).
 function stampsSplit(marks, keys) {
   for (const l of Object.values(marks || {})) for (let i = l.length - 1; i >= 0; i--) {
-    const m = l[i]; if (m.t !== 'stamp' || m.k !== 'score' || m.o) continue;
+    const m = l[i]; if (m.t !== 'stamp' || (m.k !== 'score' && m.k !== 'crit') || m.o) continue;
     l.splice(i, 1, ...keys.map(k => ({ ...m, o: k })));
   }
 }
@@ -139,22 +139,29 @@ function groupSync() {
 }
 
 // st's copy of the paper and the student joining: they share st's grade from now on, unless st has none yet and they do.
-function groupAdd(st, f, to, toFile) {
+// own: their own scores from the start, so nobody's score or comment is copied over another's (a group with a way of its own keeps it).
+function groupAdd(st, f, to, toFile, own) {
   batch.groups ||= [];
   let g = groupOf(st);
-  if (!g) { g = { k: [st.key], p: { [st.key]: f.path } }; batch.groups.push(g); }
+  if (own && g && !groupOwn(g)) groupSetOwn(st, true);
+  if (!g) {
+    g = { k: [st.key], p: { [st.key]: f.path } }; batch.groups.push(g);
+    if (own) { g.own = 1; g.ns = notesSig(st.grade); stampsSplit(f.marks, [st.key]); }
+  }
   if (!g.p[st.key]) g.p[st.key] = f.path;
   const old = groupOf(to); if (old && old !== g) groupLeave(to, true);
   if (!g.k.includes(to.key)) g.k.push(to.key);
   if (toFile) g.p[to.key] = toFile.path; else delete g.p[to.key];
   if (groupOwn(g)) {   // the newcomer keeps their own score and gets the group's notes, unless only they have notes
     const has = gr => GROUP_NOTES.some(k => k === 'tn' ? !!(gr.tn && gr.tn.l && gr.tn.l.length) : String(gr[k] || '').trim());
-    if (has(st.grade) || !has(to.grade)) groupNotesCopy(to, st); else { groupNotesCopy(st, to); touchGrade(st); }
+    if (has(st.grade) || !has(to.grade)) groupNotesCopy(to, st); else { for (const s of groupMates(to)) groupNotesCopy(s, to); touchGrade(st); }
     g.ns = notesSig(st.grade);
     if (toFile && toFile.marks) stampsSplit(toFile.marks, [to.key]);
-    if (groupAdj(g) && (gradeHasWork(st.grade) || !gradeHasWork(to.grade))) { const c = to.grade.comment; groupGradeCopy(to, st); to.grade.comment = c; delete to.grade.adj; delete to.grade.tn; groupNotesCopy(to, st); }
+    if (groupAdj(g) && (gradeHasWork(st.grade) || !gradeHasWork(to.grade))) { const c = to.grade.comment; groupGradeCopy(to, st); to.grade.comment = c; delete to.grade.adj; delete to.grade.tn; groupNotesCopy(to, st);
+      // the group's score, not what was adjusted just for st
+      for (const k of Object.keys(st.grade.adj || {})) { const f = isNaN(k) ? k : +k, m = groupMates(st).find(s => s !== to && !(s.grade.adj && s.grade.adj[k])); if (m) adjPut(to.grade, f, m.grade); } }
   } else if (gradeHasWork(st.grade) || !gradeHasWork(to.grade)) { groupGradeCopy(to, st); if (!st.grade.at) touchGrade(st); to.grade.at = st.grade.at; }
-  else { groupGradeCopy(st, to); }
+  else { groupGradeCopy(st, to); touchGrade(st); to.grade.at = st.grade.at; }   // the newest now, so the others' blank ones don't win
   groupSync();
 }
 // One student goes back to their own grade and their own copy of the marks so far.
@@ -323,13 +330,16 @@ document.addEventListener('change', e => { const s = e.target.closest && e.targe
 
 /* ---------------- Group work… on a file ---------------- */
 // Each student picked gets their own copy of the file as it was turned in. With the switch on (the default), they're one group: marked and graded once.
-const shareCopies = (st, f) => batch.students.filter(s => s !== st && s.files.some(x => x.from === st.key && x.name === f.name));
+// to's copy of f, given to them by st: by its name, or by what is in it when they had a file of that name and it went in as "… (added 2)"
+const bareName = n => String(n).replace(/ \(added \d+\)(?=(\.[^./]*)?$)/, '');
+const copyFrom = (st, f, to) => { const l = to.files.filter(x => x.from === st.key); return l.find(x => x.name === f.name) || l.find(x => bareName(x.name) === bareName(f.name) && x.data && f.data && x.data.length === f.data.length && x.data.every((v, i) => v === f.data[i])) || null; };
+const shareCopies = (st, f) => batch.students.filter(s => s !== st && copyFrom(st, f, s));
 const shareLink = f => { const st = batch.students[cur], n = st ? Math.max(shareCopies(st, f).length, groupMates(st).length) : 0; return '<button class="link" style="font-size:13px;margin-right:10px" data-shfile="' + esc(f.path) + '" title="Group work: give this paper to the students who worked on it, and mark and grade it once for all of them">Group work…' + (n ? ' (' + n + ')' : '') + '</button>'; };
 function openShareFile(st, path) {
   const f = fileByPath(st, path); if (!f || !f.data) return;
   const anon = anonOn(), others = batch.students.map((s, i) => ({ s, i, label: shownName(s, i) })).filter(x => x.s !== st);
   if (anon) others.sort((a, b) => anonPos(a.i) - anonPos(b.i));
-  const copyOf = s => s.files.find(x => x.from === st.key && x.name === f.name);
+  const copyOf = s => copyFrom(st, f, s);
   let once = !(shareCopies(st, f).length && !groupOf(st)), own = groupOwn(groupOf(st));
   openDlg('<div class="bh"><h2>Group work: ' + esc(fileShown(st, f.name)) + '</h2><button class="icon" data-cancel aria-label="Close" style="margin-left:auto">✕</button></div>' +
     '<div class="bb"><button class="outsw" id="grpOnce" role="switch" aria-checked="' + once + '" style="margin:0 0 12px"><i></i><span><b>Mark and grade once for the group</b><small>Your marks, score and comment show on every partner’s paper. Turn off to mark each copy on its own.</small></span></button>' +
@@ -351,7 +361,7 @@ function openShareFile(st, path) {
     if (e.target.closest('[data-cancel]')) { closeDlg(); return openStudent(cur); }
     if (e.target.closest('#grpOnce')) {
       once = !once; $('#grpOnce').setAttribute('aria-checked', once); $('#grpOwn').hidden = !once;
-      if (once) { for (const s of shareCopies(st, f)) groupAdd(st, f, s, copyOf(s)); if (own && groupOf(st)) groupSetOwn(st, true); }
+      if (once) { for (const s of shareCopies(st, f)) groupAdd(st, f, s, copyOf(s), own); }
       else if (groupOf(st)) { for (const s of groupMates(st)) groupLeave(s, true); }
       saveSoon(); renderList(); draw(); return;
     }
@@ -364,7 +374,7 @@ function openShareFile(st, path) {
     const b = e.target.closest('[data-shto]'); if (!b || b.disabled) return;
     const to = batch.students[+b.dataset.shto]; b.disabled = true;
     if (!copyOf(to)) await addFiles(to, [{ path: f.name, file: new File([f.data], f.name), from: st.key }], true);
-    if (once) { groupAdd(st, f, to, copyOf(to)); if (own) groupSetOwn(st, true); for (const lf of st.files.filter(x => x.kind === 'link')) await partnerCopy(st, lf, to); }   // the group's video goes with it
+    if (once) { groupAdd(st, f, to, copyOf(to), own); for (const lf of st.files.filter(x => x.kind === 'link')) await partnerCopy(st, lf, to); }   // the group's video goes with it
     saveSoon(); renderList();
     toast((once ? 'In the group: ' : 'Shared with ') + shownName(to, +b.dataset.shto)); draw(); $('#mvFind').focus();
   };
