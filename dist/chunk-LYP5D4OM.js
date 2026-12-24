@@ -1,1 +1,0 @@
-import{V as i}from"./chunk-IGMNRHX7.js";import{c as a}from"./chunk-BAYTPQX6.js";var m=({text:r,n:t,of:s})=>a("div",{class:"loading mk-wait","aria-busy":s?void 0:"true","data-mkwait":!0},a("p",{class:"mute",role:"status"},r),a(i,{value:s?t:null,max:s||1,label:r}));export{m as a};

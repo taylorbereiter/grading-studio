@@ -494,6 +494,7 @@ dialog.dlg:has(.mk-cc) footer .cc-hint{font-size:var(--t2);max-width:46%}
 /* Papers on no assignment (mark/cardlink.jsx): one calm line under the top bar */
 .mk-loose{display:flex;flex:none;align-items:center;gap:8px;padding:6px 10px 6px 16px;border-bottom:1px solid var(--line);background:var(--acc-soft);color:var(--ink);font-size:var(--t2)}
 .mk-loose>.grow{flex:0 1 auto;min-width:0}.mk-loose>.btn:not(.icon){flex:none}.mk-loose>.btn.icon{margin-left:auto}
+.mk-loose[data-looseroom]>.btn{visibility:hidden}
 .markscreen.solo .mk-loose{display:none}
 /* a message never covers the buttons of the box that says work came over */
 dialog:has(.mk-carry) .toasts{top:24px;bottom:auto}

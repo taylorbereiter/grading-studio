@@ -11,7 +11,6 @@ import { useState } from 'preact/hooks';
 import { Button, IconButton, Dialog, Select, toast } from '../../ui/index.js';
 import { state, use, setupOver } from '../../engines/gcore.js';
 import * as E from '../../engines/gopen.js';
-import { hash } from '../../engines/greport.js';
 import { library } from '../../students/index.js';
 import { prefs } from '../../students/prefs.js';
 import { libraryChange } from '../../students/undo.js';
@@ -19,6 +18,7 @@ import * as undoList from '../../services/undo.js';
 import { PARTS } from '../router.js';
 import { libs } from './paper.js';
 import { likelySet } from './arrive.js';
+import { LOOSE_KEY, looseOn } from './who.js';
 import * as C from './change.js';
 import { t } from '../../i18n/t.js';
 import './lines.js';
@@ -140,12 +140,10 @@ export function LinkBox({ onClose }) {
   </Dialog>;
 }
 
-// A download with a class and a type set for it in Grades counts there by itself (engines/gbook.js bkLoad), so there is nothing to say.
 export function Loose() {
-  const { batch: b, lib } = state(), KEY = hash('loose'), [box, setBox] = useState(false), [, again] = useState(0);
-  const own = lib && lib.book && lib.book.dl && lib.book.dl[b.id];
-  if (!classes().length || b.assignment || (own && own.type && clsOf(b)) || ((prefs.get('gs.openSeen', {}) || {})[b.id] || []).includes(KEY)) return null;
-  const away = () => { const all = prefs.get('gs.openSeen', {}) || {}; all[b.id] = [...(all[b.id] || []), KEY]; prefs.set('gs.openSeen', all); again(n => n + 1); };
+  const b = state().batch, [box, setBox] = useState(false), [, again] = useState(0);
+  if (!looseOn()) return null;
+  const away = () => { const all = prefs.get('gs.openSeen', {}) || {}; all[b.id] = [...(all[b.id] || []), LOOSE_KEY]; prefs.set('gs.openSeen', all); again(n => n + 1); };
   return <div class="mk-loose" role="note" data-loose><span class="grow">{t('arrive.ln_say')}</span>
     <Button size="sm" title={t('arrive.ln_say')} onClick={() => setBox(true)} data-lnopen>{t('arrive.ln_go')}</Button>
     <IconButton icon="x" label={t('setup.op_close')} onClick={away} data-lnx />

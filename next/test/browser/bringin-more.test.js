@@ -82,6 +82,26 @@ async function score(p) {
   await saved(p);
 }
 
+// The line about no assignment loads after the student list. It used to push the list down as it came, so a press on one name
+// opened the student above.
+test('the student list stays where it is while the line about no assignment loads', async () => {
+  const { p, ctx, errors } = await open('home', '[data-hbring]');
+  await loose(p); await p.waitForSelector('[data-loose]', { visible: true }); await saved(p);
+  await p.evaluateOnNewDocument(() => {
+    window.listAt = []; window.roomSeen = false;
+    const look = () => { const b = document.querySelector('.mk-row'); if (b) { const y = Math.round(b.getBoundingClientRect().top); if (listAt.at(-1) !== y) listAt.push(y); } if (document.querySelector('[data-looseroom]')) roomSeen = true; requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  });
+  await p.reload(); await opened(p); await p.waitForSelector('[data-loose]', { visible: true });
+  const at = await p.evaluate(() => listAt);
+  assert.equal(at.length, 1, 'the first name was at ' + at.join(', then '));
+  // put away: no room is kept for it
+  await press(p, '[data-lnx]'); await p.waitForFunction(() => !document.querySelector('[data-loose]')); await saved(p);
+  await p.reload(); await opened(p); await p.evaluate(() => new Promise(r => setTimeout(r, 300)));
+  assert.deepEqual(await p.evaluate(() => [listAt.length, roomSeen]), [1, false]);
+  assert.deepEqual(errors, []); await ctx.close();
+});
+
 test('papers open on no assignment say so in one line, and can be linked to the assignment they are for, scores and all', async () => {
   const { p, ctx, errors } = await open('home', '[data-hbring]');
   await loose(p); await score(p);
