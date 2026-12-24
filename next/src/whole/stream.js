@@ -5,21 +5,29 @@ import { G, gcid, gHas, gLive, PICK_SCOPE } from './google.js';
 import { gToken, gfetch } from './google-request.js';
 import { driveVideoDir } from '../planning/index.js';
 import { savePref } from '../planning/write.js';
-import { pick, VIDEO } from './pick.js';
+import { pick, pickFolder, VIDEO } from './pick.js';
 
 // Signed in for the chooser's files right now, so a video can play or come down without asking anything.
 export const pickReady = () => gLive() && gHas(PICK_SCOPE);
 let on = false, asking = null;
+// The worker in charge of this page. After a hard refresh (Ctrl+Shift+R) the browser leaves the page with none, though it is running, and
+// no Drive video would play until the next ordinary load: it is asked to take this page again (sw.js gs-drive-claim).
+async function worker() {
+  const sw = typeof navigator !== 'undefined' && navigator.serviceWorker; if (!sw) return null;
+  if (sw.controller) return sw.controller;
+  const reg = await sw.getRegistration().catch(() => null); if (!reg || !reg.active) return null;
+  return new Promise(res => {
+    const end = () => { clearTimeout(to); sw.removeEventListener('controllerchange', end); res(sw.controller || null); }, to = setTimeout(end, 1500);
+    sw.addEventListener('controllerchange', end); reg.active.postMessage({ type: 'gs-drive-claim' });
+  });
+}
 // Whether this page's service worker plays Drive videos (the web address, not a preview).
 export function streamOk() {
-  const sw = typeof navigator !== 'undefined' && navigator.serviceWorker;
-  if (!sw || !sw.controller) return Promise.resolve(false);
-  if (on) return Promise.resolve(true);
-  return asking || (asking = new Promise(res => {
-    const ch = new MessageChannel(), done = v => { clearTimeout(to); asking = null; on = v; res(v); }, to = setTimeout(() => done(false), 1500);
+  return asking || (asking = worker().then(w => (!w || on ? !!w : new Promise(res => {
+    const ch = new MessageChannel(), done = v => { clearTimeout(to); on = v; res(v); }, to = setTimeout(() => done(false), 1500);
     ch.port1.onmessage = e => done(!!(e.data && e.data.drive));
-    try { sw.controller.postMessage({ type: 'gs-drive-ok' }, [ch.port2]); } catch { done(false); }
-  }));
+    try { w.postMessage({ type: 'gs-drive-ok' }, [ch.port2]); } catch { done(false); }
+  }))).finally(() => { asking = null; }));
 }
 export const streamUrl = id => 'gs-drive/' + encodeURIComponent(id);
 // The worker's ask for her key (whole/index.js passes it on).
@@ -42,11 +50,14 @@ export async function pickVidDir(labels) {
   if (d) savePref('gs.gVidDir', { id: d.id, name: d.name });
   return d || null;
 }
-// Videos she picks, opening in her videos folder (asking for the folder first, once).
+// Videos she picks, opening in her videos folder once she has one. One chooser: the videos themselves, or their folder, which then
+// opens for her to pick from (pick.js pickFolder) and is the videos folder from then on.
 // Through vidPick so the first load doesn't grow (app/mark/vdir.jsx): { dir: true } is Change folder, { now: true } the folder kept
 export async function videos(o = {}) {
   if (o.dir) return pickVidDir();
   if (o.now) return driveVideoDir.json(null);
-  let dir = driveVideoDir.json(null); if (!dir || !dir.id) { dir = await pickVidDir(o.labels); if (!dir) return []; }
-  return pick({ parent: dir.id, parentName: dir.name, multi: !!o.multi, mimes: VIDEO, title: o.title, labels: o.labels });
+  const was = driveVideoDir.json(null), at = was && was.id ? { parent: was.id, parentName: was.name } : {};
+  const { list, dir } = await pickFolder({ ...at, multi: !!o.multi, mimes: VIDEO, vids: true, title: o.title, labels: o.labels });
+  if (dir) savePref('gs.gVidDir', { id: dir.id, name: dir.name });
+  return o.multi ? list : list.slice(0, 1);
 }

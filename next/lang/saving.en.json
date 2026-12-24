@@ -339,6 +339,11 @@
  "saving.mv_soon": "Please do this soon: this address will stop working. A linked folder can be linked again at the new address too.",
  "saving.mv_later": "Later",
  "saving.mv_open": "Open the new address",
- "saving.drv_in": "Select all the papers in {name} (Ctrl+A or ⌘A), then press Select",
+ "saving.drv_in": "Select everything in {name} (Ctrl+A or ⌘A), then press Select",
+ "saving.drv_videos": "All videos",
+ "saving.drv_lost": {
+  "one": "Google Drive wouldn’t hand over 1 file, so it was left out: {names}",
+  "other": "Google Drive wouldn’t hand over {n} files, so they were left out: {names}"
+ },
  "saving.drv_one_dir": "Only {name} was opened. Bring in one folder at a time."
 }

@@ -19,10 +19,32 @@ export function trapTab(e, root) {
   if (e.shiftKey && (document.activeElement === a || !root.contains(document.activeElement))) { e.preventDefault(); z.focus(); }
   else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
 }
-// The dialogs open now, the last opened last: the top of the browser's own top layer, where toasts go (ToastHost).
-const stack = [];
-const topDialog = () => { for (let i = stack.length - 1; i >= 0; i--) { const d = stack[i]; if (d.isConnected && d.open) return d; stack.splice(i, 1); } return null; };
+// The dialogs open now, the last opened last, each with what takes the keyboard in it: the top of the browser's own top layer, where
+// toasts go (ToastHost).
+const up = new Map();
+const topDialog = () => [...up.keys()].reverse().find(d => d.isConnected && d.open) || null;
 let moved = () => {};
+// Google's chooser (whole/pick.js) is drawn in the page, and a modal dialog lies over the whole page and takes every press: asked for
+// from inside a dialog, the chooser would be behind it, where nothing in it can be pressed. So the open dialogs step aside while it is
+// up. Gives the way back, which puts them as they were, with the keyboard where it was. (The browser keeps what was typed and how far
+// each was scrolled.) A video playing in one is paused: she couldn't reach it.
+let away = 0;
+export function aside() {
+  const at = document.activeElement;
+  away++;
+  for (const d of [...up.keys()].reverse()) if (d.isConnected && d.open) { d.querySelectorAll('video,audio').forEach(m => m.pause()); d.close(); }
+  moved();
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    if (--away) return;
+    for (const d of up.keys()) if (d.isConnected && !d.open) d.showModal();
+    moved();
+    const d = topDialog(), first = d && (d.contains(at) ? at : firstIn(d, up.get(d)));
+    if (first) first.focus({ preventScroll: true });
+  };
+}
 // The first thing to take the keyboard: what the caller names, a field marked autofocus, or the first control that isn't the
 // header's Close (on that one the first Space or Enter would close the sheet before she starts; with nothing else the browser has
 // already put it there).
@@ -54,20 +76,25 @@ export function useModal(open, onClose, { initial, typed, esc, stay } = {}) {
   useLayoutEffect(() => { if (!open) return; const x = me.current; opened(x); return () => { closed(x); if (ask) ask(a => (a && a.x === x ? null : a)); }; }, [open]);
   useLayoutEffect(() => {
     const d = ref.current; if (!d) return;
+    if (node.current !== d) up.delete(node.current);
     node.current = d;   // kept here: by the time the dialog leaves the page its ref is already cleared
     if (open && !d.open) {
-      back.current = document.activeElement;
-      d.showModal(); stack.push(d); moved();
+      if (!up.has(d)) back.current = document.activeElement;
+      up.set(d, initial);
+      if (away) return;   // shown once Google's chooser has gone (aside)
+      d.showModal(); moved();
       const first = firstIn(d, initial);
       if (first) first.focus();
-    } else if (!open && d.open) {
-      d.close(); moved();
-      if (back.current && back.current.isConnected) back.current.focus();
+    } else if (!open && up.delete(d)) {
+      if (d.open) d.close();
+      moved();
+      if (!away && back.current && back.current.isConnected) back.current.focus();
     }
   });   // every render, not only when open changes: a dialog element made again by a redraw behind it is shown again
   // A dialog drawn only while it is wanted goes with its owner: it closes, and focus goes back to what opened it.
   useLayoutEffect(() => () => {
     const d = node.current, b = back.current; if (!d) return;
+    up.delete(d);
     if (d.open) d.close();
     moved();
     if (b && b.isConnected && (d.contains(document.activeElement) || document.activeElement === document.body)) b.focus();
@@ -77,7 +104,7 @@ export function useModal(open, onClose, { initial, typed, esc, stay } = {}) {
     onCancel: e => { if (e.target !== ref.current) return; e.preventDefault(); me.current.leave(); },
     // The browser closes a dialog by itself on the second Escape (or a phone's Back) with nothing pressed in between, without
     // asking: it is put back as it was, and closed the way every other way out does.
-    onClose: e => { const d = ref.current; if (!open || !d || d.open || e.target !== d || !d.isConnected) return; d.showModal(); if (!stack.includes(d)) stack.push(d); moved(); me.current.leave(); },
+    onClose: e => { const d = ref.current; if (!open || !d || d.open || away || e.target !== d || !d.isConnected) return; d.showModal(); moved(); me.current.leave(); },
     leave: () => me.current.leave(),
     onKeyDown: e => {
       if (esc && e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && e.target.closest('dialog') === ref.current) { e.preventDefault(); me.current.leave(); }

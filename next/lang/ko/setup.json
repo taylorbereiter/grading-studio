@@ -1319,8 +1319,8 @@
  "setup.gw_f_status": "상태",
  "setup.gw_adj_list": "이 모둠원에게만 바꾼 점수",
  "setup.w_dfolder": "Google Drive의 폴더…",
- "setup.w_dfolder_sub": "안에 있는 폴더는 읽지 않습니다. 폴더를 ZIP으로 만들면 한 번에 모두 가져옵니다.",
- "setup.w_dfolder_pick": "폴더를 고르거나, 열어서 안의 과제를 선택하세요",
+ "setup.w_dfolder_sub": "과제나 동영상 모두 됩니다. 동영상은 Drive에 그대로 있어 내려받을 필요가 없습니다. 안에 있는 폴더는 읽지 않습니다.",
+ "setup.w_dfolder_pick": "폴더를 고르거나, 열어서 안의 파일을 선택하세요",
  "setup.w_dscan": "Google Drive의 스캔 파일…",
  "setup.bf_out": {
   "one": "파일 {n}개는 아직 학생이 정해지지 않아 추가되지 않아요.",

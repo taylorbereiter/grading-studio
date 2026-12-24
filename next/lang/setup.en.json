@@ -1319,8 +1319,8 @@
  "setup.gw_f_status": "Status",
  "setup.gw_adj_list": "Changed for this partner",
  "setup.w_dfolder": "A folder from Google Drive…",
- "setup.w_dfolder_sub": "Folders inside it aren’t read. A ZIP of the folder brings everything at once.",
- "setup.w_dfolder_pick": "Pick the folder, or open it and select its papers",
+ "setup.w_dfolder_sub": "Papers or videos. Videos stay in Drive, with nothing to download. Folders inside it aren’t read.",
+ "setup.w_dfolder_pick": "Pick the folder, or open it and select what’s in it",
  "setup.w_dscan": "A scan from Google Drive…",
  "setup.bf_out": {
   "one": "1 file still has no student, so it won’t be added.",

@@ -9,11 +9,12 @@
  "video.drv_play": "Tocar do Drive",
  "video.drv_web": "Assistir no player do Drive",
  "video.drv_note": "Toca do seu Drive, aos poucos, com a transcrição acompanhando. Só o link fica guardado no seu trabalho.",
- "video.drv_note2": "Baixe-o para tocar aqui com a transcrição acompanhando, ou assista no player do Drive. Só o link fica guardado no seu trabalho, e o vídeo continua no seu Drive.",
+ "video.drv_note2": "Assista no player do Drive, ou baixe-o para tocar aqui com a transcrição acompanhando. Só o link fica guardado no seu trabalho, e o vídeo continua no seu Drive.",
  "video.drv_getting": "Baixando do Drive… {p}%",
  "video.drv_opening": "Abrindo o vídeo do Drive…",
  "video.drv_dropped": "Download removido. O vídeo continua no seu Drive.",
- "video.drv_bad": "Este vídeo não tocou direto do Drive. Baixe-o para usar off-line, ou assista no player do Drive.",
+ "video.drv_bad": "Este vídeo não tocou aqui, por isso está aberto no player do Drive.",
+ "video.drv_web_note": "Tocando no player do Drive. Lá a transcrição não consegue acompanhar o vídeo.",
  "video.drv_room": "Não há espaço neste computador para este vídeo ({size}). Assista sem baixar.",
  "video.drv_gone": "O Drive diz que este vídeo não está disponível para você agora. Ele pode ter ido para a lixeira, ou ter sido escolhido com outra conta do Google. Escolha-o de novo com Adicionar, Um vídeo.",
  "video.drv_signin": "Faça login com o Google para tocar este vídeo e depois pressione o botão de novo.",
@@ -59,10 +60,15 @@
  "video.drv_only": "Só os vídeos que você escolher podem ser abertos, nada mais do seu Drive.",
  "video.pv_drive": "Drive…",
  "video.pv_many": "Escolher no Drive…",
- "video.pv_miss_drv": {
-  "one": "Este arquivo não correspondeu a nenhum nome: {names}. Use Drive… na linha certa.",
-  "other": "Estes arquivos não corresponderam a nenhum nome: {names}. Use Drive… na linha certa."
+ "video.peek": "Assistir",
+ "video.peek_of": "Assistir {name}",
+ "video.stay": "Os vídeos ficam no seu Google Drive e tocam de lá. Pressione Assistir para ver quem aparece em um deles e depois escolha o aluno.",
+ "video.as_is": "Abrir sem associar",
+ "video.pv_tray": {
+  "one": "{n} vídeo ainda não tem aluno.",
+  "other": "{n} vídeos ainda não têm aluno."
  },
+ "video.pv_tray_say": "Assista a cada um e escolha de quem é. Os que ficarem aqui não são adicionados.",
  "video.vd_partners": "Parceiros",
  "video.vd_partners_say": "Marque todos os outros que aparecem no vídeo. Eles recebem o vídeo e a folha de notas, e um só conjunto de marcações e uma só nota valem para o grupo.",
  "video.vd_add_with": {

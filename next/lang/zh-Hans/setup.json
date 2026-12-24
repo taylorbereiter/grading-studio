@@ -1319,8 +1319,8 @@
  "setup.gw_f_status": "状态",
  "setup.gw_adj_list": "为这位组员改过的分数",
  "setup.w_dfolder": "Google Drive 中的文件夹…",
- "setup.w_dfolder_sub": "不会读取其中的子文件夹。文件夹的 ZIP 可一次带入全部。",
- "setup.w_dfolder_pick": "选择文件夹，或打开它并选中其中的作业",
+ "setup.w_dfolder_sub": "作业或视频都可以。视频会留在云端硬盘，无需下载。不会读取其中的子文件夹。",
+ "setup.w_dfolder_pick": "选择文件夹，或打开它并选中其中的文件",
  "setup.w_dscan": "Google Drive 中的扫描件…",
  "setup.bf_out": {
   "one": "还有 {n} 个文件没有选学生，不会添加。",

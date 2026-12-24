@@ -26,6 +26,8 @@ import { gradeOf, noScore, fmtNum, state } from '../../engines/gcore.js';
 import { batchClass } from '../../engines/gdraw.js';
 import { UnitLink } from '../class/assignment.jsx';
 import { LinkDialog } from '../class/classlink.jsx';
+import { looseOn } from './who.js';
+import { LooseRoom } from './waiting.jsx';
 import './lines.js';
 import './top-lines.js';
 import './arrive-lines.js';
@@ -169,7 +171,7 @@ export function Full({ fm }) {
 function Unlinked() {
   const [L, setL] = useState(null), b = state().batch, on = !!b && !b.assignment;
   useEffect(() => { let live = true; if (on && !L) PARTS.cardlink().then(x => live && setL(() => x.Loose), e => console.error(e)); return () => { live = false; }; }, [on, !!L]);
-  return on && L ? <L key={b.id} /> : null;
+  return on && L ? <L key={b.id} /> : on && looseOn() ? <LooseRoom /> : null;
 }
 
 /* ---------------- the Setup menu's links, and Find ---------------- */

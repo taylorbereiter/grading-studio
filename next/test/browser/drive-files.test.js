@@ -44,7 +44,7 @@ async function fakeGoogle(page, D) {
         constructor() { this.o = { features: [], views: [] }; }
         setOAuthToken(t) { this.o.token = t; return this; } setAppId() { return this; } setOrigin() { return this; } setTitle(v) { this.o.title = v; return this; }
         addView(v) { this.o.views.push(v.o); return this; } enableFeature(f) { this.o.features.push(f); return this; } setCallback(cb) { this.cb = cb; return this; }
-        build() { return { setVisible: () => { window.__pickerSeen.push(this.o); const docs = window.__picks.shift() || []; setTimeout(() => this.cb(docs.length ? { action: 'picked', docs } : { action: 'cancel' }), 20); } }; }
+        build() { return { setVisible: () => { window.__pickerSeen.push(this.o); if (document.querySelector('dialog:modal')) setTimeout(() => { throw new Error('Google’s chooser is behind a box of the app’s own'); }); const docs = window.__picks.shift() || []; setTimeout(() => this.cb(docs.length ? { action: 'picked', docs } : { action: 'cancel' }), 20); } }; }
       },
     };
     window.google = { picker: P, accounts: { oauth2: { initTokenClient: o => ({ requestAccessToken: () => setTimeout(() => o.callback({ access_token: 'tok', expires_in: 3600, scope: o.scope }), 10) }), revoke: () => {} } } };
@@ -80,6 +80,8 @@ async function page(ctx, errors, D) {
   const p = await ctx.newPage();
   p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   await p.setBypassServiceWorker(true);
+  // the page never finds a worker: it can come in a moment after the page, and then a video would play from Drive here
+  await p.evaluateOnNewDocument(() => { const C = window.ServiceWorkerContainer && ServiceWorkerContainer.prototype; if (C) { Object.defineProperty(C, 'controller', { get: () => null }); C.getRegistration = async () => undefined; } });
   await p.evaluateOnNewDocument(STEADY);
   // GS_THROTTLE=6 runs the page that many times slower (CDP), to find what depends on timing before CI does
   if (+process.env.GS_THROTTLE > 1) await (await p.target().createCDPSession()).send('Emulation.setCPUThrottlingRate', { rate: +process.env.GS_THROTTLE });
@@ -123,7 +125,7 @@ test('D-004: papers picked in Drive come in for an assignment; Return saves the 
   const seen = await p.evaluate(() => window.__pickerSeen[0]);
   assert.ok(seen.features.includes('multi'), 'many papers at once');
   // D-004: the chooser's tabs as the current app names them, and the folder the papers came from remembered for next time
-  assert.deepEqual(seen.views.map(v => v.label), ['My Drive', 'Shared with me', 'Shared drives']);
+  assert.deepEqual(seen.views.map(v => v.label), ['My Drive', 'Shared with me', 'Shared drives', 'All videos'], 'and every video, for the ones that aren’t in one folder');
   assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('gs.gPaperDir'))), '1ParentNotOursParentNotOurs000000', 'kept where the current app keeps it');
   assert.deepEqual(await p.evaluate(() => window.__mark.state().batch.students.filter(s => s.files.length).map(s => s.key).sort()), ['Aria Testwell', 'Bram Sample']);
   assert.deepEqual(await p.evaluate(() => window.__mark.state().batch.drive), { id: '1PaperAriaPaperAriaPaperAria00001', name: 'Aria Testwell.pdf', kind: 'files' }, 'the download remembers it came from Drive');

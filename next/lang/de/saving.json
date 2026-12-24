@@ -339,6 +339,11 @@
  "saving.mv_soon": "Bitte bald erledigen: Diese Adresse wird abgeschaltet. Ein verknüpfter Ordner lässt sich an der neuen Adresse wieder verknüpfen.",
  "saving.mv_later": "Später",
  "saving.mv_open": "Neue Adresse öffnen",
- "saving.drv_in": "Markieren Sie alle Arbeiten in {name} (Strg+A oder ⌘A) und drücken Sie dann Auswählen",
+ "saving.drv_in": "Markieren Sie alles in {name} (Strg+A oder ⌘A) und drücken Sie dann Auswählen",
+ "saving.drv_videos": "Alle Videos",
+ "saving.drv_lost": {
+  "one": "Google Drive hat 1 Datei nicht herausgegeben, sie fehlt deshalb: {names}",
+  "other": "Google Drive hat {n} Dateien nicht herausgegeben, sie fehlen deshalb: {names}"
+ },
  "saving.drv_one_dir": "Nur {name} wurde geöffnet. Bringen Sie einen Ordner nach dem anderen ein."
 }

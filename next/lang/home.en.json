@@ -153,7 +153,7 @@
  "home.dr_match": "Files to match to a roster…",
  "home.dr_failed": "These papers couldn’t be brought in.",
  "home.dr_dfolder": "A folder from Google Drive…",
- "home.dr_dfolder_sub": "Folders inside it aren’t read. A ZIP of the folder brings everything at once.",
- "home.dr_dfolder_pick": "Pick the folder, or open it and select its papers",
+ "home.dr_dfolder_sub": "Papers or videos. Videos stay in Drive, with nothing to download. Folders inside it aren’t read.",
+ "home.dr_dfolder_pick": "Pick the folder, or open it and select what’s in it",
  "home.dr_dscan": "A scan from Google Drive…"
 }

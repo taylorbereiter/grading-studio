@@ -114,7 +114,7 @@ const pickFile = (multiple, done) => { const i = document.createElement('input')
 export function FileMenu({ st, path, name, d, on, auto }) {
   const [ask, setAsk] = useState(null), [busy, setBusy] = useState(false);
   // Replace from Google Drive: Google's chooser fills this file input (drive-button.jsx), as From this computer does
-  const rIn = useRef(null), drive = useDrivePick(rIn), S = useSaving();
+  const rIn = useRef(null), drive = useDrivePick(rIn, false, l => check(l[0])), S = useSaving();
   const f = st.files.find(x => x.path === path);
   if (!f) return null;
   const mine = !f.virtual && !f.rubric;
@@ -245,7 +245,7 @@ export function FilesFoot({ st, name }) {
   };
   const add = () => pickFile(true, addList);
   // From Google Drive, for this student (src/app/kept.js pickAdd with Drive, D-042 and C-055): Google's chooser fills a file input
-  const dIn = useRef(null), drive = useDrivePick(dIn);
+  const dIn = useRef(null), drive = useDrivePick(dIn, false, l => addList(l));
   // Add: a late or forgotten paper, or work sent in a message (the current app's Add menu on the student's bar)
   const [split, setSplit] = useState(null), [media, setMedia] = useState(null);
   const scan = () => pickFile(false, files => { if (files[0]) PARTS.split().then(S => setSplit({ S, file: files[0] }), e => console.error(e)); });

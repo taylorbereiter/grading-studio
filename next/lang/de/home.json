@@ -153,7 +153,7 @@
  "home.dr_match": "Dateien einer Klassenliste zuordnen…",
  "home.dr_failed": "Diese Arbeiten konnten nicht übernommen werden.",
  "home.dr_dfolder": "Einen Ordner aus Google Drive…",
- "home.dr_dfolder_sub": "Ordner darin werden nicht gelesen. Eine ZIP-Datei des Ordners bringt alles auf einmal.",
- "home.dr_dfolder_pick": "Wählen Sie den Ordner, oder öffnen Sie ihn und markieren Sie die Arbeiten darin",
+ "home.dr_dfolder_sub": "Arbeiten oder Videos. Videos bleiben in Drive, nichts wird heruntergeladen. Ordner darin werden nicht gelesen.",
+ "home.dr_dfolder_pick": "Wählen Sie den Ordner, oder öffnen Sie ihn und markieren Sie den Inhalt",
  "home.dr_dscan": "Einen Scan aus Google Drive…"
 }

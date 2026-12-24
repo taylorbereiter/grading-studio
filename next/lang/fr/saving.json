@@ -339,6 +339,11 @@
  "saving.mv_soon": "Faites-le bientôt : cette adresse cessera de fonctionner. Un dossier lié peut aussi être lié de nouveau à la nouvelle adresse.",
  "saving.mv_later": "Après",
  "saving.mv_open": "Ouvrir la nouvelle adresse",
- "saving.drv_in": "Sélectionnez toutes les copies de {name} (Ctrl+A ou ⌘A), puis appuyez sur Sélectionner",
+ "saving.drv_in": "Sélectionnez tout le contenu de {name} (Ctrl+A ou ⌘A), puis appuyez sur Sélectionner",
+ "saving.drv_videos": "Toutes les vidéos",
+ "saving.drv_lost": {
+  "one": "Google Drive n’a pas fourni 1 fichier, qui n’a donc pas été ajouté : {names}",
+  "other": "Google Drive n’a pas fourni {n} fichiers, qui n’ont donc pas été ajoutés : {names}"
+ },
  "saving.drv_one_dir": "Seul {name} a été ouvert. Importez un dossier à la fois."
 }

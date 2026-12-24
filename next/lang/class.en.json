@@ -534,6 +534,7 @@
  "class.gc_2b": "Download the folder. Drive makes a ZIP, and Google Docs come as Word files.",
  "class.gc_2c": "Choose the ZIP here, or bring it in on that assignment on the class’s Assignments tab.",
  "class.gc_2_note": "Files named “Student name - title” are put together under each student. A file a student uploaded under its own name opens as its own entry, for you to match.",
+ "class.gc_2_drive": "Signed in to Google here? There’s no need to download: on the assignment, choose A folder from Google Drive…, open that folder and select everything in it. This is the best way for videos.",
  "class.gc_back": "Scores can’t be sent back into Google Classroom from here. The Grades tab of an assignment lists every score to copy across.",
  "class.ph_asg": "Assignments",
  "class.ph_table": "Whole gradebook",

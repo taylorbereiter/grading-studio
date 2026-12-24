@@ -21,10 +21,10 @@ import { use, gradeOf, maxPoints, fmtNum, state, rowSteps, rowTop, setupOver, DE
 import { prefs } from '../../students/prefs.js';
 import { onSaved } from '../../shared/saved.js';
 import { anonOn, anonOrder, quizLabel, batchClass } from '../../engines/gdraw.js';
-import { shownName, listOrder, unnamed, fileSays } from '../mark/who.js';
+import { shownName, listOrder, unnamed, fileSays, looseOn } from '../mark/who.js';
 import { fileLabel, fileTag } from '../mark/anonfile.js';
 import '../mark/lines.js';
-import { Waiting } from '../mark/waiting.jsx';
+import { Waiting, LooseRoom } from '../mark/waiting.jsx';
 import { LiveStatus } from '../mark/live-status.jsx';
 import { flushOpen, setOpenWork, UnsavedPaper } from '../openwork.js';
 import { protectWork } from '../../shared/paper-lock.js';
@@ -779,7 +779,7 @@ export default function MarkScreen({ route, classes }) {
     {setupDlg && setupDlg.k === 'pv' && <setupDlg.P.Partners onClose={() => setSetupDlg(null)} />}
     {setupDlg && setupDlg.k === 'sh' && <setupDlg.S.Share ctx={{ ...cvCtx, ai: assistant() }} kind={setupDlg.kind === 'back' ? null : setupDlg.kind} back={setupDlg.kind === 'back'} onClose={() => setSetupDlg(null)} />}
     {setupDlg && setupDlg.k === 'tb' && <setupDlg.D onClose={() => setSetupDlg(null)} />}
-    {PM && <PM.Keys />}{w && TB && <TB.Full fm={() => !!(MK && MK.M.fmNow())} />}
+    {PM && <PM.Keys />}{w && (TB ? <TB.Full fm={() => !!(MK && MK.M.fmNow())} /> : looseOn() && <LooseRoom />)}
     {setupDlg && setupDlg.k === 'cl' && <setupDlg.Cl.ClipStage onClose={() => setSetupDlg(null)} />}
     {setupDlg && setupDlg.k === 'qm' && <setupDlg.Q.QuickMark onClose={() => setSetupDlg(null)} onBoxes={() => quick(true)} onOpen={pick} />}
     {setupDlg && setupDlg.k === 'qr' && <setupDlg.R.QuizLook onClose={() => setSetupDlg(null)} onAgain={() => quizScan(true)} />}

@@ -10,11 +10,12 @@
  "video.drv_play": "從 Drive 播放",
  "video.drv_web": "在 Drive 的播放器中觀看",
  "video.drv_note": "從你的 Drive 一點一點播放，逐字稿會同步跟著走。你的工作中只保留連結。",
- "video.drv_note2": "下載後即可在這裡播放並同步顯示逐字稿，或在 Drive 的播放器中觀看。你的工作中只保留連結，影片仍在你的 Drive 中。",
+ "video.drv_note2": "在 Drive 的播放器中觀看，或下載後在這裡播放並同步顯示逐字稿。你的工作中只保留連結，影片仍在你的 Drive 中。",
  "video.drv_getting": "正在從 Drive 下載… {p}%",
  "video.drv_opening": "正在從 Drive 開啟影片…",
  "video.drv_dropped": "已移除下載。影片仍在你的 Drive 中。",
- "video.drv_bad": "這部影片無法直接從 Drive 播放。請下載以供離線使用，或在 Drive 的播放器中觀看。",
+ "video.drv_bad": "這部影片無法在這裡播放，因此已在 Drive 自己的播放器中開啟。",
+ "video.drv_web_note": "正在 Drive 自己的播放器中播放。逐字稿無法在那裡同步顯示。",
  "video.drv_room": "這台電腦沒有足夠空間存放這部影片（{size}）。請改為不下載直接觀看。",
  "video.drv_gone": "Drive 表示你目前無法存取這部影片。它可能已被移到垃圾桶，或是用另一個 Google 帳號選的。請用「加入」、「影片」重新選擇。",
  "video.drv_signin": "請使用 Google 登入以播放這部影片，然後再按一次按鈕。",
@@ -60,10 +61,15 @@
  "video.drv_only": "只能開啟你選的影片，雲端硬碟裡的其他內容都不會被開啟。",
  "video.pv_drive": "雲端硬碟…",
  "video.pv_many": "從雲端硬碟選擇…",
- "video.pv_miss_drv": {
-  "one": "這個檔案沒有對上任何名字：{names}。請在正確的那一列使用「雲端硬碟…」。",
-  "other": "這些檔案沒有對上任何名字：{names}。請在正確的那一列使用「雲端硬碟…」。"
+ "video.peek": "觀看",
+ "video.peek_of": "觀看 {name}",
+ "video.stay": "影片會留在你的 Google Drive 並從那裡播放。按「觀看」看看影片裡是誰，再選擇學生。",
+ "video.as_is": "不配對，直接開啟",
+ "video.pv_tray": {
+  "one": "還有 {n} 部影片沒有對應的學生。",
+  "other": "還有 {n} 部影片沒有對應的學生。"
  },
+ "video.pv_tray_say": "先觀看，再選擇是誰的影片。留在這裡的不會加入。",
  "video.vd_partners": "夥伴",
  "video.vd_partners_say": "勾選影片中的其他每個人。他們會拿到影片和筆記頁，整組共用一套標記和一個成績。",
  "video.vd_add_with": {

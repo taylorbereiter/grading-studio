@@ -153,7 +153,7 @@
  "home.dr_match": "名簿と照合するファイル…",
  "home.dr_failed": "これらの提出物は取り込めませんでした。",
  "home.dr_dfolder": "Google Drive のフォルダ…",
- "home.dr_dfolder_sub": "中のフォルダは読み込まれません。フォルダの ZIP なら一度にすべて取り込めます。",
- "home.dr_dfolder_pick": "フォルダを選ぶか、開いて中の提出物を選択します",
+ "home.dr_dfolder_sub": "提出物でも動画でも取り込めます。動画は Drive に残り、ダウンロードは不要です。中のフォルダは読み込まれません。",
+ "home.dr_dfolder_pick": "フォルダを選ぶか、開いて中のファイルを選択します",
  "home.dr_dscan": "Google Drive のスキャン…"
 }

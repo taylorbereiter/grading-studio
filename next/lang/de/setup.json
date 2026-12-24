@@ -1312,8 +1312,8 @@
  "setup.gw_f_status": "Status",
  "setup.gw_adj_list": "Für diesen Partner geändert",
  "setup.w_dfolder": "Einen Ordner aus Google Drive…",
- "setup.w_dfolder_sub": "Ordner darin werden nicht gelesen. Eine ZIP-Datei des Ordners bringt alles auf einmal.",
- "setup.w_dfolder_pick": "Wählen Sie den Ordner, oder öffnen Sie ihn und markieren Sie die Arbeiten darin",
+ "setup.w_dfolder_sub": "Arbeiten oder Videos. Videos bleiben in Drive, nichts wird heruntergeladen. Ordner darin werden nicht gelesen.",
+ "setup.w_dfolder_pick": "Wählen Sie den Ordner, oder öffnen Sie ihn und markieren Sie den Inhalt",
  "setup.w_dscan": "Einen Scan aus Google Drive…",
  "setup.bf_out": {
   "one": "1 Datei ist noch niemandem zugeordnet und wird nicht hinzugefügt.",

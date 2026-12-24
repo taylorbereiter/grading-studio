@@ -494,6 +494,7 @@ dialog.dlg:has(.mk-cc) footer .cc-hint{font-size:var(--t2);max-width:46%}
 /* Papers on no assignment (mark/cardlink.jsx): one calm line under the top bar */
 .mk-loose{display:flex;flex:none;align-items:center;gap:8px;padding:6px 10px 6px 16px;border-bottom:1px solid var(--line);background:var(--acc-soft);color:var(--ink);font-size:var(--t2)}
 .mk-loose>.grow{flex:0 1 auto;min-width:0}.mk-loose>.btn:not(.icon){flex:none}.mk-loose>.btn.icon{margin-left:auto}
+.mk-loose[data-looseroom]>.btn{visibility:hidden}
 .markscreen.solo .mk-loose{display:none}
 /* a message never covers the buttons of the box that says work came over */
 dialog:has(.mk-carry) .toasts{top:24px;bottom:auto}
@@ -659,12 +660,14 @@ dialog.dlg.mk-split[open]{display:flex}
 .media .mhead{display:flex;align-items:baseline;gap:8px;min-width:0}
 .media .mhead b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .media video,.media iframe{display:block;width:100%;max-height:60vh;border:0;border-radius:var(--r2);background:#000}
+.media iframe{aspect-ratio:16/9}
 .media audio{display:block;width:100%}
 .media .mctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .media .vlnote{margin:0;font-size:var(--t1)}
 .vrot{position:relative}
 .vrot.on{display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000;border-radius:var(--r2);min-height:240px}
 .vrot.on video,.vrot.on iframe{max-height:none}
+.vrot.set:not(.on)>video,.vrot.set:not(.on)>iframe{height:100%;max-height:none;aspect-ratio:auto}
 .vgrip{position:absolute;left:50%;bottom:0;width:48px;height:8px;margin-left:-24px;border-radius:var(--rf);background:var(--line-2);cursor:ns-resize}
 .vgrip:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .trcapbar{display:flex;align-items:center;gap:6px}.trcapbar .trcap{flex:1}
@@ -1021,6 +1024,9 @@ dialog.dlg:has(.mk-bx){width:min(980px,calc(100vw - 32px))}
 .mk-grades .gs-check{background:var(--warn-soft);padding:8px 10px;border-radius:var(--r2);margin:0 0 10px}
 /* Bring in files and Files to match to a roster (mark/bringin.jsx) */
 dialog.dlg:has(.mk-bf){width:min(860px,calc(100vw - 32px))}
+/* Files or folder: up to five ways in one row, on a second line where a language's words are longer */
+dialog.dlg:has([data-fof]){width:min(690px,calc(100vw - 32px))}
+dialog.dlg:has([data-fof])>footer{flex-wrap:wrap}
 .mk-bf{display:grid;gap:10px}
 .mk-bf p{margin:0}
 .mk-bf .ar-warn{margin:0;padding:10px 12px;border-radius:var(--r1);background:var(--warn-soft);color:var(--warn)}
@@ -1029,8 +1035,8 @@ dialog.dlg:has(.mk-bf){width:min(860px,calc(100vw - 32px))}
 .mk-bf .bf-t td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .mk-bf .bf-path{overflow-wrap:anywhere;max-width:280px}
 .mk-bf .selwrap select{max-width:260px}
-.mk-bf .bf-tag{display:inline-block;font-size:var(--t1);padding:2px 8px;border-radius:999px}
-.mk-bf .bf-tag.warn{background:var(--warn-soft);color:var(--warn)}
+:is(.mk-bf,.mk-pv) .bf-tag{display:inline-block;font-size:var(--t1);padding:2px 8px;border-radius:999px}
+:is(.mk-bf,.mk-pv) .bf-tag.warn{background:var(--warn-soft);color:var(--warn)}
 .mk-bf .bf-tag.ok{color:var(--ok);font-weight:600;padding-left:0}
 .mk-bf .bf-note{font-size:var(--t1)}
 .mk-bf .bf-late{white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
@@ -1243,6 +1249,10 @@ dialog.dlg.mk-qr{width:min(880px,calc(100vw - 32px))}
 .vdlist .chip[aria-checked="true"]{color:var(--ink);background:var(--sb);box-shadow:var(--sh-btn)}
 .vddir{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.vddir .icon{width:14px;height:14px}
 .mk-pv .pv-drv{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.mk-pv .pv-tray{border-color:var(--acc)}
+.mk-pv .pv-tray p{padding:8px 12px;border-bottom:1px solid var(--line)}
+.mk-peek{grid-column:1/-1;display:grid;gap:6px;justify-items:start}
+.mk-peek video,.mk-peek iframe{display:block;width:100%;aspect-ratio:16/9;max-height:36vh;border:0;border-radius:var(--r2);background:#000}
 .classwork .wname{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:none;cursor:pointer;text-align:left}
 .classwork .wname:hover b{text-decoration:underline}
 .classwork .wnm .tag{white-space:nowrap;margin-left:6px;font-size:10.5px;color:var(--mute);background:var(--g100);border-radius:var(--rf);padding:1px 6px}

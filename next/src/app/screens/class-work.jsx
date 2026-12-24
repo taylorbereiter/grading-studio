@@ -171,8 +171,16 @@ export default function ClassWork({ classId, sub }) {
   const S = useSaving(), canDrive = !!(S && S.google().pickNow);
   const dFill = (it, el, o) => { want.current = it; fromDrive.current = null; S.driveFill(el.current, { papers: true, ...o }).catch(e => { console.error(e); toast(t('drive.failed')); }); };
   const dKept = (p, dir) => { fromDrive.current = dir ? { id: dir.id, name: dir.name, kind: 'folder' } : p[0] && { id: p[0].id, name: p[0].name, kind: p.length === 1 && /\.zip$/i.test(p[0].name) ? 'zip' : 'files' }; };
-  const driveItem = it => (canDrive ? [{ label: t('file.from_drive_pick'), icon: 'drive', onSelect: () => dFill(it, files, { title: t('drive.pick_many'), picked: dKept }) },
-    { label: t('setup.w_dfolder'), sub: t('setup.w_dfolder_sub'), icon: 'drive', onSelect: () => dFill(it, files, { title: t('setup.w_dfolder_pick'), inFolder: true, picked: dKept }) }] : []);
+  // Videos among what was picked in Drive stay there (whole/pick.js links): matched to the class's names, with Watch for the ones whose
+  // name says nothing (mark/bringin.jsx MatchRoster). An assignment that has papers gets them added to its students, never replaced.
+  const dVids = it => async (got, p, dir) => {
+    dKept(p, dir); const drive = fromDrive.current, B = await PARTS.bringin(), list = await B.expand(got), m = it && it.batchId && kept.get(it.batchId);
+    if (m && canOpen(m)) { fromDrive.current = null; B.addAfter(it.batchId, list); return go('mark', it.batchId); }
+    if (c.names && c.names.length) { fromDrive.current = null; return setMatch({ B, it, list, drive }); }
+    bring(it, list);
+  };
+  const driveItem = it => (canDrive ? [{ label: t('file.from_drive_pick'), icon: 'drive', onSelect: () => dFill(it, files, { title: t('drive.pick_many'), picked: dKept, links: dVids(it) }) },
+    { label: t('setup.w_dfolder'), sub: t('setup.w_dfolder_sub'), icon: 'drive', onSelect: () => dFill(it, files, { title: t('setup.w_dfolder_pick'), inFolder: true, picked: dKept, links: dVids(it) }) }] : []);
   const driveScan = it => (canDrive ? [{ label: t('setup.w_dscan'), icon: 'drive', onSelect: () => dFill(it, scan, { title: t('drive.pick_one') }) }] : []);
   // Files to match to a roster (mark/bringin.jsx MatchRoster): picked, matched to a class's names, then opened as above
   const [match, setMatch] = useState(null);
@@ -230,7 +238,8 @@ export default function ClassWork({ classId, sub }) {
     {c === lib.loose && c.units.some(u => u.items.length) && <p class="mute" data-loose-say>{t('setup.cw_loose_say')}</p>}
     {match && match.ask && <match.B.FilesOrFolder kind="match" onClose={() => setMatch(m => (m && m.ask ? null : m))} onPick={list => setMatch({ ...match, ask: false, list })} />}
     {late && <late.B.FilesOrFolder kind="bring" noScan onClose={() => setLate(null)} onPick={list => { late.B.addAfter(late.it.batchId, list); go('mark', late.it.batchId); }} />}
-    {match && !match.ask && <match.B.MatchRoster list={match.list} lib={lib} classId={classId} onClose={() => setMatch(null)} onGo={(entries, cls) => bring(match.it, entries, cls)} />}
+    {match && !match.ask && <match.B.MatchRoster list={match.list} lib={lib} classId={classId} onClose={() => setMatch(null)} onGo={(entries, cls) => { fromDrive.current = match.drive || null; bring(match.it, entries, cls); }}
+      onAsIs={match.drive && (() => { fromDrive.current = match.drive; bring(match.it, match.list); })} />}
     {ask && <Dialog open title={t('setup.c_ask_t')} onClose={() => ask.done(false)}
       actions={<><Button onClick={() => ask.done(false)} data-fresh>{t('setup.c_fresh')}</Button><Button variant="primary" onClick={() => ask.done(true)} data-carry>{t('setup.c_bring')}</Button></>}>
       <p data-raw>{t('setup.c_ask', { name: ask.e.name || t('setup.c_noname') })}</p>

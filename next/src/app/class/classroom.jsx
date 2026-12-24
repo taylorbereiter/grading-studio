@@ -1,7 +1,8 @@
 // Bringing a class over from Google Classroom (src/classroom.js) with two downloads and no sign-in: the grades file ("Download all
 // grades as CSV") gives the roster, each assignment and every score; the class is made (or students added to one already here) and
 // the scores then go through Import a gradebook, so the teacher sees them before anything is saved. The work to mark comes as the
-// assignment's Drive folder, downloaded as a ZIP and brought in from the class's Assignments tab. Read in this browser; nothing is sent.
+// assignment's Drive folder, downloaded as a ZIP and brought in from the class's Assignments tab, or, signed in to Google here, picked
+// in Drive on the assignment with no download. Read in this browser; nothing is sent.
 import { h, Fragment } from 'preact';
 import { useState, useRef } from 'preact/hooks';
 import { Sheet, Button, Select, TextInput, toast } from '../../ui/index.js';
@@ -14,11 +15,12 @@ import { useBook, handoff } from './data.js';
 import './lines.js';
 import '../mark/setup-lines.js';
 import { DriveButton } from '../drive-button.jsx';
+import { useSaving } from '../../services/saving.js';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 export function ClassroomSheet({ onClose }) {
-  const b = useBook(), file = useRef(null);
+  const b = useBook(), file = useRef(null), S = useSaving();
   // Step 2's ZIP (src/classroom.js data-gczip): Drive's download of an assignment's folder, read the way a dropped download is read
   // (mark/open.js bringIn) and opened for marking; it goes on a card with the class's papers once she picks its assignment there.
   const zip = useRef(null), [busy, setBusy] = useState(false);
@@ -83,6 +85,7 @@ export function ClassroomSheet({ onClose }) {
         <ol class="small"><li>{t('class.gc_2a')}</li><li>{t('class.gc_2b')}</li><li>{t('class.gc_2c')}</li></ol>
         <div class="cp-bkidrop"><Button icon="upload" disabled={busy} onClick={() => zip.current.click()} data-gc-zip>{t('class.gc_zip')}</Button>
           <input ref={zip} type="file" hidden accept=".zip,application/zip" onChange={e => { takeZip(e.currentTarget.files[0]); e.currentTarget.value = ''; }} data-gc-zipin /></div>
+        {S && S.google().pickNow && <p class="small" data-gc-drive>{t('class.gc_2_drive')}</p>}
         <p class="mute small">{t('class.gc_2_note')}</p></div></section>
       <p class="mute small">{t('class.gc_back')}</p>
     </div>
