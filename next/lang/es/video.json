@@ -59,6 +59,7 @@
  "video.drv_dir_change": "Cambiar carpeta",
  "video.drv_only": "Solo se pueden abrir los videos que elijas, nada más de tu Drive.",
  "video.pv_drive": "Drive…",
+ "video.pv_wait": "Faltan por añadir algunos videos y compañeros. Se añadirán cuando vuelvas a abrir {name}.",
  "video.pv_many": "Elegir de Drive…",
  "video.peek": "Ver",
  "video.peek_of": "Ver {name}",

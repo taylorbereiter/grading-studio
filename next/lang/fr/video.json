@@ -59,6 +59,7 @@
  "video.drv_dir_change": "Changer de dossier",
  "video.drv_only": "Seules les vidéos que vous choisissez peuvent être ouvertes, rien d’autre dans votre Drive.",
  "video.pv_drive": "Drive…",
+ "video.pv_wait": "Il reste des vidéos et des partenaires à ajouter. Ils seront ajoutés quand vous rouvrirez {name}.",
  "video.pv_many": "Choisir dans Drive…",
  "video.peek": "Regarder",
  "video.peek_of": "Regarder {name}",

@@ -515,7 +515,7 @@ async function partnerCopy(st, f, to) {
   return (await addAndFind(to, [copyFor(st, f)]))[0] || null;
 }
 // The paper a group's marks are made on, for st: the group's own if it has one, else st's notes page, else the file given.
-async function partnersJoin(st, anchor, list, extra) {
+async function partnersJoin(st, anchor, list, extra, own) {
   const g0 = groupOf(st), shared = g0 && groupFileOf(g0, st);
   if (shared) anchor = shared;
   for (const to of list) {
@@ -523,7 +523,7 @@ async function partnersJoin(st, anchor, list, extra) {
     if (groupMates(st).includes(to)) continue;
     let theirs = null;
     if (anchor && anchor.kind !== 'media') theirs = (isNotes(anchor.data) && !anchor.added && notesFileOf(to)) || await partnerCopy(st, anchor, to);
-    groupAdd(st, anchor, to, theirs);
+    groupAdd(st, anchor, to, theirs, own);
   }
 }
 
@@ -615,7 +615,7 @@ async function videoAdd(st, o, quiet) {
   if (o.kind) { npLast = o.kind; const n = npFileName(o.name.replace(/\s*video$/i, '') + ' notes') + '.pdf'; list.push({ path: n, file: new File([await notesPdf(o.kind, batch.name, npRows(setup))], n, { type: 'application/pdf' }) }); }
   const made = list.length ? await addAndFind(st, list) : [], vid = had || made.find(f => f.kind === 'link' || f.kind === 'media') || made[0], page = made.find(f => f.kind === 'pdf') || notesFileOf(st);
   const all = [...new Set([...groupMates(st), ...(o.partners || [])])];
-  if (all.length) await partnersJoin(st, page || vid, all, (had ? [had] : []).concat(made).filter(f => f.kind !== 'media'));
+  if (all.length) await partnersJoin(st, page || vid, all, (had ? [had] : []).concat(made).filter(f => f.kind !== 'media'), o.own);
   if (quiet) return made;
   saveSoon(); renderList();
   toast(had && !made.length && !all.length ? shownName(st, batch.students.indexOf(st)) + ' already has this video' : 'Added the video to ' + groupNames([st, ...all]));
@@ -730,9 +730,9 @@ async function pvApply(groups, stOf, own) {
     let st = all[0];
     if (!g.url && !g.file && !g.drive && !(notesFileOf(st) || groupPaper(st))) st = all.find(s => notesFileOf(s) || groupPaper(s)) || st;
     const partners = all.filter(s => s !== st && !groupMates(st).includes(s));
-    if (g.url || g.file || g.drive) await videoAdd(st, { url: g.url, file: g.file, drive: g.drive, name: 'Presentation video', kind: '', partners }, true);
-    else if (partners.length) { const gg = groupOf(st), anchor = (gg && groupFileOf(gg, st)) || notesFileOf(st) || groupPaper(st) || st.files.find(f => f.kind === 'link'); if (!anchor) continue; await partnersJoin(st, anchor, partners, st.files.filter(f => f.kind === 'link' && f !== anchor)); }
-    if (own && partners.length) groupSetOwn(st, true);
+    if (own && partners.length && (groupOf(st) || {}).own === 2) groupSetOwn(st, true);   // their own scores were chosen over one adjusted for a partner
+    if (g.url || g.file || g.drive) await videoAdd(st, { url: g.url, file: g.file, drive: g.drive, name: 'Presentation video', kind: '', partners, own }, true);
+    else if (partners.length) { const gg = groupOf(st), anchor = (gg && groupFileOf(gg, st)) || notesFileOf(st) || groupPaper(st) || st.files.find(f => f.kind === 'link'); if (!anchor) continue; await partnersJoin(st, anchor, partners, st.files.filter(f => f.kind === 'link' && f !== anchor), own); }
     n++;
   }
   groupSync(); saveSoon(); renderList();

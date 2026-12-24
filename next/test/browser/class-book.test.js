@@ -463,8 +463,9 @@ test('IB classes: MYP levels and grades, DP boundaries, weights and a predicted 
   const cells = (await libOf(p)).classes[0].units.flatMap(u => u.items).find(i => i.name === 'Cells lab');
   assert.deepEqual(cells.crit, ['A', 'B']); assert.deepEqual(strip(cells.typed.s[N[0]]), { l: { A: 5, B: 6 } }); assert.deepEqual(strip(cells.typed.s[N[1]]), { l: { A: 3, B: 4 } });
   // the best-fit levels for the first student, from the fit box; the outlined hint is the most recent level
+  // The task's own column moves the levels along when it comes in, so the press waits for it: one aimed before that lands beside the button.
+  await p.waitForFunction(() => /Cells lab/.test(document.querySelector('table.book[data-myp] thead').textContent), { timeout: 10000 });
   await p.click('[data-fit="0:A"]');
-  // The box can open while the gradebook is still reading the task just saved.
   await p.waitForSelector('dialog[open] [data-fit-box="0"] [data-lv="A:5"].hint[aria-checked="false"]', { timeout: 10000 });
   for (const k of ['A:5', 'B:6', 'C:7', 'D:4']) await p.click('dialog[open] [data-lv="' + k + '"]');
   await waitLib(p, c => { const r = ((c.lv || {}).t1 || {})[c.names[0]]; return r && r.A === 5 && r.B === 6 && r.C === 7 && r.D === 4; });

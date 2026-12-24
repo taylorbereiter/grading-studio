@@ -341,10 +341,11 @@ export function VideoAdd({ st, name, onClose, file: file0 }) {
     setBusy(true);
     try {
       if (kind) npLast = kind;
-      const r = await C.videoAdd(st, { url: by === 'link' ? clean : '', file: by === 'file' ? file : null, drive: by === 'drive' ? drv : null, name: V.npFileName(title || t('setup.v_name0')), kind });
+      const bb = state().batch, r = await C.videoAdd(st, { url: by === 'link' ? clean : '', file: by === 'file' ? file : null, drive: by === 'drive' ? drv : null, name: V.npFileName(title || t('setup.v_name0')), kind });
       // the partners get the video and the notes page, and one set of marks and one grade covers the group (pvApply)
-      if (picked.size) await C.partnersApply([{ k: [st.key, ...picked], url: '', file: null }], false);
-      toast(r.had && !r.made.length ? t('setup.v_has', { name }) : t('setup.v_added', { name }));
+      const P = await import('./pairs.js');
+      if ((picked.size || groupMates(st).length) && state().batch === bb) await P.partnersApply([{ k: [st.key, ...picked], url: '', file: null, page: kind ? r.made.find(f => f.kind === 'pdf') : null }], false);
+      if (r.had || r.made.length) toast(r.made.length ? t('setup.v_added', { name }) : t('setup.v_has', { name })); P.sayNotKept(st, r.made);
       C.reopen();
       onClose();
     } catch (e) { console.error(e); setBusy(false); toast((e && e.why === 'room') ? t('setup.v_room') : t('setup.v_fail', { why: (e && e.message) || String(e) })); }

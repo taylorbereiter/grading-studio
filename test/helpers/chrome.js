@@ -36,6 +36,22 @@ async function launch({ userDataDir, keepProfile, args = [] } = {}) {
     if (!keepProfile) for (let i = 0; i < 5; i++) { try { fs.rmSync(dir, { recursive: true, force: true }); break; } catch { await new Promise(r => setTimeout(r, 300)); } }
   };
   browser.profileDir = dir;
+  await waitForBack(browser);
   return browser;
+}
+// A box that is open holds a step in the browser's history, and the step is taken out a moment after the box closes (next/src/ui/back.js).
+// A person never leaves the page inside that moment, but a test can, and the late step then sends it back to the page it left. So going
+// anywhere waits until the step is out: a second at most, for a box that is still open.
+async function waitForBack(browser) {
+  const P = (await browser.pages())[0]?.constructor.prototype; if (!P || P.gsWaits) return;
+  P.gsWaits = true;
+  for (const k of ['goto', 'reload']) {
+    const go = P[k];
+    P[k] = async function (...a) {
+      const out = this.evaluate(() => new Promise(done => { let n = 0; (function look() { if (!(history.state && history.state.gsBack) || ++n > 50) done(); else setTimeout(look, 20); })(); })).catch(() => {});
+      let late; await Promise.race([out, new Promise(r => { late = setTimeout(r, 2000); })]); clearTimeout(late);
+      return go.apply(this, a);
+    };
+  }
 }
 module.exports = { chromeCandidates, findChrome, launch };

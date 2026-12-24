@@ -60,6 +60,7 @@
  "video.drv_dir_change": "Change folder",
  "video.drv_only": "Only the videos you pick can be opened, nothing else in your Drive.",
  "video.pv_drive": "Drive…",
+ "video.pv_wait": "Some videos and partners are still to be added. They go in when you open {name} again.",
  "video.pv_many": "Choose from Drive…",
  "video.peek": "Watch",
  "video.peek_of": "Watch {name}",

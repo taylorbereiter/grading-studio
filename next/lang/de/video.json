@@ -59,6 +59,7 @@
  "video.drv_dir_change": "Ordner ändern",
  "video.drv_only": "Nur die Videos, die Sie auswählen, können geöffnet werden, sonst nichts in Ihrem Drive.",
  "video.pv_drive": "Drive…",
+ "video.pv_wait": "Einige Videos und Partner fehlen noch. Sie kommen dazu, sobald Sie {name} wieder öffnen.",
  "video.pv_many": "Aus Drive auswählen…",
  "video.peek": "Ansehen",
  "video.peek_of": "{name} ansehen",

@@ -13,6 +13,7 @@ import { groupOf } from '../../engines/gmark.js';
 import * as G from '../../engines/ggroup.js';
 import { t } from '../../i18n/t.js';
 import * as C from './change.js';
+import * as P from './pairs.js';
 import { fileLabel } from './anonfile.js';
 import { useGroupSync } from './marking.js';
 import './lines.js';
@@ -74,15 +75,15 @@ export function GroupDialog({ st, path, onClose }) {
   if (!f) return null;
   const words = q.toLowerCase().split(/\s+/).filter(Boolean), mates = G.groupMates(st);
   const rows = b().students.map((s, i) => ({ s, i, label: shownName(s, i) })).filter(x => x.s !== st && words.every(w => x.label.toLowerCase().split(/[\s,_-]+/).some(y => y.startsWith(w))));
-  const has = s => s.files.some(x => x.from === st.key && x.name === f.name);
+  const has = s => !!P.copyOf(st, f, s);
   const give = async s => {
     setBusy(true);
-    try { await C.groupGive(st, f, s, once, own); toast(t(once ? 'setup.gw_in' : 'setup.gw_shared', { name: nameOf(s) })); }
+    try { await P.groupGive(st, f, s, once, own); toast(t(once ? 'setup.gw_in' : 'setup.gw_shared', { name: nameOf(s) })); }
     catch (e) { console.error(e); toast((e && e.message) || String(e)); }
     setBusy(false); setQ(''); again(n => n + 1); focusFind();
   };
   return <Dialog open title={t('setup.gw_dlg', { name: fileLabel(st, f.name).replace(/^.*\//, '') })} onClose={onClose} actions={<Button variant="primary" onClick={onClose} data-grpdone>{t('setup.gw_done')}</Button>}>
-    <div data-grponce><Switch checked={once} onChange={v => { setOnce(v); C.groupOnce(st, f, v, own); again(n => n + 1); }} label={t('setup.gw_once')} /></div>
+    <div data-grponce><Switch checked={once} onChange={v => { setOnce(v); P.groupOnce(st, f, v, own); again(n => n + 1); }} label={t('setup.gw_once')} /></div>
     <p class="mute mk-swsay">{t('setup.gw_once_say')}</p>
     {once && <div data-grpown><Switch checked={own} onChange={v => { setOwn(v); if (groupOf(st)) C.groupMode(st, v ? 1 : 0); again(n => n + 1); }} label={t('setup.gw_own_sw')} /></div>}
     {once && <p class="mute mk-swsay">{t('setup.gw_own_say')}</p>}
