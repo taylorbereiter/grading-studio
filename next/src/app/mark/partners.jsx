@@ -34,9 +34,10 @@ export function listOf(rows) {
     return [...s].sort((a, b) => rows.findIndex(r => r.k === a) - rows.findIndex(r => r.k === b)); };
   const leadOf = k => { const tm = team(k); return tm.find(x => R(x) && R(x).has) || tm.find(x => got(vid.get(x))) || tm[0]; };
   const tog = (k, o) => {
-    const g = mine(k);
-    if (g.has(o)) { g.delete(o); grp.delete(o); if (g.size === 1) for (const x of g) grp.delete(x); }
-    else { const og = grp.get(o); if (og) { og.delete(o); if (og.size === 1) for (const x of og) grp.delete(x); } g.add(o); for (const x of g) grp.set(x, g); }   // each one's video stays theirs, so taking the partner off again leaves it with them
+    const leave = x => { const g = grp.get(x); if (!g) return; g.delete(x); grp.delete(x); if (g.size === 1) for (const y of g) grp.delete(y); };
+    // together already: o goes, with the partners o was saved with, whichever of them was ticked
+    if (team(k).includes(o)) { for (const x of old(o)) leave(x); return; }
+    leave(o); const g = mine(k); g.add(o); for (const x of g) grp.set(x, g);   // each one's video stays theirs, so taking the partner off again leaves it with them
   };
   const out = () => {
     const done = new Set(), list = [];
@@ -58,8 +59,9 @@ export function listOf(rows) {
 // here, and for an assignment with no papers on the class page (class/assignment.jsx StartNotes, D-022). rs: [{ k, label, has, mates,
 // drv }] (drv: the Drive videos they have, by id);
 // L: listOf(rs); onChange() after each change.
-// marking: the box on the marking screen, where names may be hidden.
-export function PvBox({ rs, L, own, setOwn, onChange, marking }) {
+// marking: the box on the marking screen, where names may be hidden. others: students of the assignment with no row here (nothing handed
+// in yet): a file with the name of one of them is theirs, and never goes to a classmate who shares a part of it.
+export function PvBox({ rs, L, own, setOwn, onChange, marking, others = [] }) {
   const hide = !!marking && anonOn();
   const label = k => (L.R(k) || {}).label || k;
   const [, again] = useState(0), [open, setOpen] = useState(null), [tray, setTray] = useState([]), [peek, setPeek] = useState('');
@@ -71,20 +73,21 @@ export function PvBox({ rs, L, own, setOwn, onChange, marking }) {
   // While names are hidden a file is not called by its own name here either (anonfile.js): it often holds the student's.
   const named = (n, d) => (!hide ? n : d ? fileLabel({ files: tray.map(x => ({ name: x.id })) }, d.id) : fileLabel({}, n));
   const drop = (files, drv) => {
-    const off = [];   // from Drive, and a file dropped now takes its place: back to the list
     // by the student's folder too, which is all there is to go by while names are hidden and a row says Paper 3
-    const people = rs.map(r => (hide ? [nameWords(r.k)] : [nameWords(r.k), nameWords(r.label)])), miss = [];
+    const people = rs.map(r => (hide ? [nameWords(r.k)] : [nameWords(r.k), nameWords(r.label)])).concat(others.map(n => [nameWords(n)])), miss = [];
     // a video a student has already, or is about to get, was only picked again
     if (drv) { const has = new Set(rs.flatMap(r => r.drv || []).concat([...L.vid.values()].filter(v => v.drive).map(v => v.drive.id))); files = files.filter(d => !has.has(d.id)); }
-    for (const f of files) { if (!drv && !V.MEDIA_RX.test(f.name)) { miss.push(f.name); continue; } const g = guessAmong(f.name, people), k = g.i < 0 ? '' : L.leadOf(rs[g.i].k); if (g.i < 0 || rs[g.i].has || L.R(k).has || (drv && L.got(L.vid.get(k)))) { miss.push(drv ? f : f.name); continue; } const was = L.vid.get(k); if (was && was.drive) off.push(was.drive); L.vid.set(k, drv ? { drive: f } : { file: f }); }
-    wait(off); re();
+    for (const f of files) { if (!drv && !V.MEDIA_RX.test(f.name)) { miss.push(f.name); continue; } const g = guessAmong(f.name, people), r = rs[g.i], k = r ? L.leadOf(r.k) : '';
+      // a student who has a video, or one picked, keeps it: nothing is replaced without a word
+      if (!r || r.has || L.R(k).has || L.got(L.vid.get(k))) { miss.push(drv ? f : f.name); continue; } L.vid.set(k, { [drv ? 'drive' : 'file']: f, check: !g.sure }); }
+    re();
     if (drv) { const on = new Set([...L.vid.values()].filter(v => v.drive).map(v => v.drive.id)); setTray(l => l.filter(x => !on.has(x.id))); wait(miss); }
     else if (miss.length) toast(t('setup.pv_miss', { n: miss.length, names: wordsJoin(miss.slice(0, 4).map(n => named(n))) + (miss.length > 4 ? '…' : '') }), { ms: 8000 });
   };
   // Drive (driveVideos): one for a row, or many matched to names
   const S = saving(), canDrive = !!(S && S.google().pickNow);
-  const drvOne = async k => { try { const [d] = await S.vidPick({ title: t('video.drv_choose') }); if (d) { L.vid.set(k, { drive: d }); setTray(l => l.filter(x => x.id !== d.id)); re(); } } catch (e) { console.error(e); toast(t('setup.v_fail', { why: (e && e.message) || String(e) })); } };
-  const drvMany = async () => { try { const list = await S.vidPick({ title: t('video.drv_choose'), multi: true }); if (list.length) drop(list, true); else re(); } catch (e) { console.error(e); toast(t('setup.v_fail', { why: (e && e.message) || String(e) })); } };
+  const drvOne = async k => { setPeek(''); try { const [d] = await S.vidPick({ title: t('video.drv_choose') }); if (d) { L.vid.set(k, { drive: d }); setTray(l => l.filter(x => x.id !== d.id)); re(); } } catch (e) { console.error(e); toast(t('setup.v_fail', { why: (e && e.message) || String(e) })); } };
+  const drvMany = async () => { setPeek(''); try { const list = await S.vidPick({ title: t('video.drv_choose'), multi: true }); if (list.length) drop(list, true); else re(); } catch (e) { console.error(e); toast(t('setup.v_fail', { why: (e && e.message) || String(e) })); } };
   // Partners share one video: one from Drive that a partner's takes the place of goes back to the list, so it is not lost
   const join = (k, o) => {
     L.tog(k, o);
@@ -106,7 +109,7 @@ export function PvBox({ rs, L, own, setOwn, onChange, marking }) {
         let what;
         if (lead !== r.k && (L.R(lead).has || L.got(L.vid.get(lead)))) what = <span class="mute">{t('setup.pv_same')} <b data-raw>{label(lead)}</b></span>;
         else if (r.has) what = <span class="pv-has" data-raw title={r.has}>{r.has}</span>;
-        else if (v.file || v.drive) what = <span class="pv-file">{v.drive && <span class="pill">{t('video.drive')}</span>} <b data-raw>{named((v.file || v.drive).name)}</b> <span data-raw>{(v.file || v.drive).size ? V.fmtSize((v.file || v.drive).size) : ''}</span>{w && <Watch d={w} on={peek === w.id} set={on => setPeek(on ? w.id : '')} />}<Button size="sm" variant="quiet" onClick={() => { L.vid.delete(r.k); if (v.drive) wait([v.drive]); re(); }} data-pvunfile={i}>{t('setup.pv_unfile')}</Button></span>;
+        else if (v.file || v.drive) what = <span class="pv-file">{v.drive && <span class="pill">{t('video.drive')}</span>} <b data-raw>{named((v.file || v.drive).name)}</b> <span data-raw>{(v.file || v.drive).size ? V.fmtSize((v.file || v.drive).size) : ''}</span>{v.check && <span class="bf-tag warn" data-pvcheck>{t('setup.bf_t_check')}</span>}{w && <Watch d={w} on={peek === w.id} set={on => setPeek(on ? w.id : '')} />}<Button size="sm" variant="quiet" onClick={() => { L.vid.delete(r.k); if (v.drive) wait([v.drive]); re(); }} data-pvunfile={i}>{t('setup.pv_unfile')}</Button></span>;
         else what = <><input class={'input pv-link' + (v.url && !V.linkClean(v.url) ? ' bad' : '')} value={v.url || ''} placeholder={t('setup.pv_link_ph')} aria-label={t('setup.pv_link', { name: r.label })} autocomplete="off" spellcheck={false}
           onInput={e => { L.vid.set(r.k, { url: e.currentTarget.value }); re(); }} data-pvlink={i} />
           <Button size="sm" onClick={() => pickFile(r.k)} title={t('setup.pv_file_tip')} data-pvfile={i}>{t('setup.pv_file')}</Button>
@@ -129,9 +132,9 @@ export function Partners({ onClose }) {
     const list = b.students.map((st, i) => ({ st, i })).filter(x => x.st.files.length || !x.st.gap);
     if (anonOn()) { const o = anonOrder(); list.sort((a, c) => o.indexOf(a.i) - o.indexOf(c.i)); }
     const rs = list.map(({ st, i }) => ({ k: st.key, label: shownName(st, i), has: hasOf(st), mates: groupMates(st).map(s => s.key), drv: st.files.map(f => f.kind === 'link' && V.drvRef(f.data)).filter(Boolean) }));
-    rows.current = { rs, L: listOf(rs) };
+    rows.current = { rs, L: listOf(rs), others: b.students.filter(st => !st.files.length && st.gap).map(st => st.key) };
   }
-  const { rs, L } = rows.current;
+  const { rs, L, others } = rows.current;
   const [, again] = useState(0), [own, setOwn] = useState('0'), [busy, setBusy] = useState(false);
   const groups = L.out(), can = groups.length > 0 && !L.bad() && !busy;
   const save = async () => {
@@ -142,7 +145,7 @@ export function Partners({ onClose }) {
   return <Dialog open title={t('setup.pv_title')} onClose={onClose}
     actions={<><Button onClick={onClose} data-pvcancel>{t('setup.cancel')}</Button><Button variant="primary" disabled={!can} onClick={save} data-pvgo>{busy ? t('setup.pv_saving') : t('setup.pv_save')}</Button></>}>
     <p class="mute">{t('setup.pv_about')}</p>
-    <PvBox rs={rs} L={L} own={own} setOwn={setOwn} onChange={() => again(n => n + 1)} marking />
+    <PvBox rs={rs} L={L} own={own} setOwn={setOwn} onChange={() => again(n => n + 1)} marking others={others} />
   </Dialog>;
 }
 

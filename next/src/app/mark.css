@@ -1034,8 +1034,8 @@ dialog.dlg:has([data-fof])>footer{flex-wrap:wrap}
 .mk-bf .bf-t td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .mk-bf .bf-path{overflow-wrap:anywhere;max-width:280px}
 .mk-bf .selwrap select{max-width:260px}
-.mk-bf .bf-tag{display:inline-block;font-size:var(--t1);padding:2px 8px;border-radius:999px}
-.mk-bf .bf-tag.warn{background:var(--warn-soft);color:var(--warn)}
+:is(.mk-bf,.mk-pv) .bf-tag{display:inline-block;font-size:var(--t1);padding:2px 8px;border-radius:999px}
+:is(.mk-bf,.mk-pv) .bf-tag.warn{background:var(--warn-soft);color:var(--warn)}
 .mk-bf .bf-tag.ok{color:var(--ok);font-weight:600;padding-left:0}
 .mk-bf .bf-note{font-size:var(--t1)}
 .mk-bf .bf-late{white-space:nowrap;display:inline-flex;gap:6px;align-items:center}

@@ -27,12 +27,12 @@ let moved = () => {};
 // Google's chooser (whole/pick.js) is drawn in the page, and a modal dialog lies over the whole page and takes every press: asked for
 // from inside a dialog, the chooser would be behind it, where nothing in it can be pressed. So the open dialogs step aside while it is
 // up. Gives the way back, which puts them as they were, with the keyboard where it was. (The browser keeps what was typed and how far
-// each was scrolled.)
+// each was scrolled.) A video playing in one is paused: she couldn't reach it.
 let away = 0;
 export function aside() {
   const at = document.activeElement;
   away++;
-  for (const d of [...up.keys()].reverse()) if (d.isConnected && d.open) d.close();
+  for (const d of [...up.keys()].reverse()) if (d.isConnected && d.open) { d.querySelectorAll('video,audio').forEach(m => m.pause()); d.close(); }
   moved();
   let done = false;
   return () => {

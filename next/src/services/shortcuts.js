@@ -30,9 +30,11 @@ const typing = el => el && (el.isContentEditable || /^(TEXTAREA|SELECT)$/.test(e
 // A dialog, a sheet or the welcome is open: the page behind is out of reach, so are its shortcuts. Only those marked inDialogs
 // still work: the command bar, and Undo and Redo (a sheet she works in, such as Report comments, has its own steps). Escape is the
 // dialog's own.
+// Google's chooser is up (whole/pick.js, whose own open dialog this is): none of them, since what they open would wait behind it.
+const choosing = () => { try { return !!document.querySelector('dialog[data-choosing]'); } catch { return false; } };
 const modal = () => { try { return !!document.querySelector('dialog[open], [data-welcome]'); } catch { return false; } };
 export function handle(e) {
-  if (e.defaultPrevented || e.isComposing) return false;
+  if (e.defaultPrevented || e.isComposing || choosing()) return false;
   const c = comboOf(e);
   for (const s of all.values()) {
     if (!s.keys.includes(c)) continue;

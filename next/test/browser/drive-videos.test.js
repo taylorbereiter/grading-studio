@@ -46,17 +46,20 @@ async function fakeGoogle(page, D) {
         setOAuthToken(t) { this.o.token = t; return this; } setAppId() { return this; } setOrigin() { return this; } setTitle(v) { this.o.title = v; return this; }
         addView(v) { this.o.views.push(v.o); return this; } enableFeature(f) { this.o.features.push(f); return this; } setCallback(cb) { this.cb = cb; return this; }
         build() {
-          // __draw: drawn in the page as Google's is, over everything but the browser's own top layer, and it waits for a real press
+          // __draw: drawn in the page as Google's is, over everything but the browser's own top layer, with the keyboard on its box in
+          // this page, and it waits for a real press. It says 'loaded' once its page has come (__draw 'stuck': it never does)
           let box = null;
           const drawn = docs => {
             const say = r => { box.remove(); box = null; this.cb(r); }, btn = (cls, text, r) => { const b = document.createElement('button'); b.className = cls; b.textContent = text; b.style.cssText = 'padding:20px;margin:20px'; b.onclick = () => say(r); return b; };
             box = document.createElement('div'); const bg = document.createElement('div'), dlg = document.createElement('div');
             bg.className = 'picker-dialog-bg'; bg.style.cssText = 'position:fixed;inset:0;z-index:1000;background:#fff;opacity:.75';
-            dlg.className = 'picker-dialog'; dlg.style.cssText = 'position:fixed;inset:60px;z-index:1001;background:#fff;border:1px solid #acacac';
-            dlg.append(btn('gp-select', 'Select', { action: 'picked', docs }), btn('gp-cancel', 'Cancel', { action: 'cancel' })); box.append(bg, dlg); document.body.append(box);
+            dlg.className = 'picker-dialog'; dlg.style.cssText = 'position:fixed;inset:50px 60px;z-index:1001;background:#fff;border:1px solid #acacac'; dlg.tabIndex = 0;
+            dlg.append(btn('gp-select', 'Select', { action: 'picked', docs }), btn('gp-cancel', 'Cancel', { action: 'cancel' })); box.append(bg, dlg); document.body.append(box); dlg.focus();
+            if (window.__draw !== 'stuck') setTimeout(() => this.cb({ action: 'loaded' }), 20);
             window.__gone = () => { box.remove(); box = null; };
           };
-          return { isVisible: () => !!box, setVisible: () => {
+          return { isVisible: () => !!box, setVisible: on => {
+            if (!on) { if (box) box.remove(); box = null; return; }
             window.__pickerSeen.push(this.o);
             if (document.querySelector('dialog:modal')) setTimeout(() => { throw new Error('Google’s chooser is behind a box of the app’s own'); });
             const docs = window.__picks.shift() || [];
@@ -283,11 +286,34 @@ test('Google’s chooser opens over the app’s own boxes, which come back just 
   await picks(p, [PHONE]); await p.click('[data-pvdrive="2"]'); await press('.gp-select'); await back();
   await p.waitForFunction(() => /IMG_4032\.MOV/.test(document.querySelector('[data-pvrow="Cleo Fixture"]').textContent), { timeout: 15000 });
   assert.equal(await p.$eval('[data-pvlink="0"]', e => e.value), 'https://example.com/speech');
-  // a folder, whose videos are chosen in a second chooser
-  await picks(p, folder, [BRAM]); await p.click('[data-pvmany]'); await press('.gp-select');
+  // keys pressed on the chooser do nothing to the paper behind it, nor open anything
+  const paper = () => p.evaluate(() => { const s = window.__mark.state(); return [s.cur, JSON.stringify(s.batch.students.map(x => x.grade)), document.querySelectorAll('dialog').length]; });
+  await p.click('[data-pvmany]'); await p.waitForSelector('.picker-dialog'); const before = await paper();
+  assert.ok(await p.evaluate(() => document.activeElement.className === 'picker-dialog'));
+  for (const k of ['3', '4', 'ArrowDown', 'ArrowRight', 'n', 'f']) await p.keyboard.press(k);
+  await p.keyboard.down('Control'); await p.keyboard.press('k'); await p.keyboard.up('Control');
+  await new Promise(r => setTimeout(r, 200)); assert.deepEqual(await paper(), before);
+  // Back closes the chooser, and not the box
+  await p.evaluate(() => history.back()); await back();
+  await new Promise(r => setTimeout(r, 300)); assert.equal(await p.$eval('[data-pvlink="0"]', e => e.value), 'https://example.com/speech');
+  // one whose page never comes has a Cancel of the app's own, clear of Google's box; one that came has none
+  const cancel = 'dialog[data-choosing] button';
+  await p.click('[data-pvmany]'); await p.waitForSelector('.picker-dialog'); await new Promise(r => setTimeout(r, 4300)); assert.equal(await p.$(cancel), null);
+  await press('.gp-cancel'); await back();
+  await p.evaluate(() => { window.__draw = 'stuck'; }); await p.click('[data-pvmany]'); await p.waitForSelector(cancel, { timeout: 15000 });
+  await press(cancel); await back(); assert.equal(await p.$('dialog[data-choosing]'), null);
+  await p.evaluate(() => { window.__draw = true; });
+  // with no internet it does not open at all, and says so; a video playing in the box stops when it does open
+  const n = await p.evaluate(() => window.__pickerSeen.length);
+  await p.setOfflineMode(true); await p.click('[data-pvmany]'); await p.waitForFunction(() => /Couldn’t reach Google/.test(document.querySelector('.toasts').textContent), { timeout: 15000 });
+  assert.ok((await p.$('dialog:modal [data-pv]')) && (await p.evaluate(() => window.__pickerSeen.length)) === n); await p.setOfflineMode(false);
+  await p.evaluate(() => { const a = document.createElement('audio'); a.pause = () => { window.__paused = true; a.remove(); }; document.querySelector('[data-pv]').append(a); });
+  await p.click('[data-pvmany]'); await press('.gp-cancel'); await back(); assert.ok(await p.evaluate(() => window.__paused));
+  // a folder, whose videos are chosen in a second chooser. One with only a first name in it is given, to be checked
+  await picks(p, folder, [{ ...BRAM, name: 'bram.mov' }]); await p.click('[data-pvmany]'); await press('.gp-select');
   await p.waitForFunction(() => window.__pickerSeen.at(-1).views[0].parent && window.__pickerSeen.at(-1).views[0].label === 'Speech videos', { timeout: 15000 });
   await press('.gp-select'); await back();
-  await p.waitForFunction(() => /bram sample\.mp4/.test(document.querySelector('[data-pvrow="Bram Sample"]').textContent), { timeout: 15000 });
+  await p.waitForFunction(() => /bram\.mov.*Check/.test(document.querySelector('[data-pvrow="Bram Sample"]').textContent), { timeout: 15000 });
   // a chooser that goes from the screen without a word leaves nothing hidden
   await p.click('[data-pvmany]'); await p.waitForSelector('.picker-dialog'); await p.evaluate(() => window.__gone()); await back();
   // and the box still closes as it did: Escape asks nothing here
@@ -358,11 +384,14 @@ test('Partners and videos: videos no name matches wait in a list, to watch and g
   await p.waitForSelector('dialog[open] [data-pvmany]');
   // a second video with Aria's name doesn't push out her first
   const again = vid('1VideoAriaAgainVideoAriaAgain0004', 'Aria Testwell take 2.mov');
-  await picks(p, [ARIA, again, PHONE]);
+  // Cleo has handed nothing in, so has no row: a video with Cleo's name is not Bram Sample's for the one word they share
+  const other = vid('1VideoCleoPoemVideoCleoPoem000006', 'Cleo Fixture, sample poem.mov');
+  await picks(p, [ARIA, again, PHONE, other]);
   await p.click('dialog[open] [data-pvmany]');
   await p.waitForSelector('[data-pvtray]', { timeout: 30000 });
   assert.match(await p.$eval('[data-pvrow="Aria Testwell"]', e => e.textContent), /Aria Testwell speech\.MOV/);
-  assert.deepEqual(await p.$$eval('[data-pvtrayrow]', l => l.map(e => e.dataset.pvtrayrow)), [again.id, PHONE.id]);
+  assert.deepEqual(await p.$$eval('[data-pvtrayrow]', l => l.map(e => e.dataset.pvtrayrow)), [again.id, PHONE.id, other.id]);
+  await p.click('[data-pvleave="' + other.id + '"]');
   const seen = await p.evaluate(() => window.__pickerSeen.at(-1));
   assert.ok(seen.features.includes('multi') && seen.views.at(-1).label === 'All videos' && seen.title, 'one chooser, with every video in its own tab');
   await p.click('[data-pvtrayrow="' + PHONE.id + '"] [data-peek]');
@@ -439,14 +468,11 @@ test('Partners and videos: picked again, joined with a partner, and with names h
   // the same two again: nobody's to give out
   await many(ARIA, BRAM, PHONE); await p.waitForSelector('[data-pvtray]', { timeout: 15000 });
   assert.deepEqual(await waiting(), [PHONE.id]);
-  // a file from the computer dropped for Bram takes the place of the one from Drive, which goes back to the list
+  // files from the computer dropped for Bram, who has one: none takes its place without a word
   const dropped = name => p.evaluate(n => { const d = new DataTransfer(); d.items.add(new File(['x'], n, { type: 'video/mp4' })); document.querySelector('[data-pv]').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: d })); }, name);
   await dropped('bram sample, second go.mp4');
-  await p.waitForFunction(() => /second go/.test(document.querySelector('[data-pvrow="Bram Sample"]').textContent), { timeout: 15000 });
-  assert.deepEqual(await waiting(), [PHONE.id, BRAM.id]);
-  await p.click('[data-pvrow="Bram Sample"] [data-pvunfile]'); await p.waitForSelector('[data-pvrow="Bram Sample"] [data-pvlink]', { timeout: 15000 });
-  await give(p, '[data-pvgive="' + BRAM.id + '"]', 'Bram Sample');
-  await p.waitForFunction(() => /speech - bram sample/.test(document.querySelector('[data-pvrow="Bram Sample"]').textContent) && document.querySelectorAll('[data-pvtrayrow]').length === 1, { timeout: 15000 });
+  await p.waitForFunction(() => /Use File… on the right row/.test(document.body.textContent) && /bram sample, second go\.mp4/.test(document.querySelector('.toasts').textContent), { timeout: 15000 });
+  assert.match(await row('Bram Sample'), /speech - bram sample/); assert.doesNotMatch(await row('Bram Sample'), /Check/); assert.deepEqual(await waiting(), [PHONE.id]);
   // Aria and Bram work together: one video for both, and the other is not lost
   await p.click('[data-pvrow="Aria Testwell"] [data-pvp]'); await p.click('[data-pvrow="Aria Testwell"] [data-pvto="Bram Sample"]');
   await p.waitForFunction(() => document.querySelectorAll('[data-pvtrayrow]').length === 2, { timeout: 15000 });

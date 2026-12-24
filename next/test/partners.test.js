@@ -36,3 +36,18 @@ test('a partner added to a saved pair, from either one’s row', () => {
     assert.deepEqual(groups(L), [['Mina', 'Aria', 'Cleo']]); assert.deepEqual(L.team('Dov'), ['Dov']);
   }
 });
+test('pressing a name that is on takes it off, and one that is off puts it on, whatever was saved and ticked before', () => {
+  // the same made-up order of presses every time (a small counter, no chance in it)
+  let x = 7; const next = n => { x = (x * 1103515245 + 12345) % 2147483648; return Math.floor(x / 65536) % n; };
+  for (let run = 0; run < 3000; run++) {
+    const names = ['Aria', 'Bram', 'Cleo', 'Dov', 'Esme', 'Finn'], saved = names.map(() => next(4)), mates = i => names.filter((_, j) => j !== i && saved[i] && saved[j] === saved[i]);
+    const L = listOf(names.map((n, i) => row(n, ...mates(i))));
+    for (let step = 0; step < 6; step++) {
+      const k = names[next(6)], o = names[next(6)]; if (k === o || L.old(k).has(o)) continue;   // a saved partner's button can't be pressed
+      const on = L.team(k).includes(o); L.tog(k, o);
+      assert.equal(L.team(k).includes(o), !on);
+      for (const a of names) { const tm = L.team(a); assert.ok([...L.old(a)].every(b => tm.includes(b)), 'a saved partner is never dropped'); for (const b of tm) assert.deepEqual(L.team(b), tm); }
+      const all = groups(L).flat(); assert.equal(new Set(all).size, all.length, 'each student once');
+    }
+  }
+});

@@ -9,6 +9,7 @@ import { drivePaperDir } from '../planning/index.js';
 import { savePref } from '../planning/write.js';
 import { t } from '../i18n/t.js';
 import { toast, aside } from '../ui/overlay.jsx';
+import { opened, closed } from '../ui/back.js';
 import '../app/saving/lines.js';
 
 const FOLDER = 'application/vnd.google-apps.folder';
@@ -33,21 +34,54 @@ export function kinds(accept, office) {
   for (const [k, w] of Object.entries(ways(office))) { const x = w.find(y => ok(EXT[y])); if (x) want[k] = x; }
   return { mimes: mimes && [...new Set(mimes.concat(Object.keys(want).map(k => GA + k)))], want };
 }
+const offline = () => Object.assign(new Error(t('drive.offline')), { why: 'offline' });
 let pp = null;
 function loadPicker() {
   if (window.google && google.picker) return Promise.resolve();
   return pp || (pp = new Promise((res, rej) => {
-    const fail = () => { pp = null; rej(Object.assign(new Error('offline'), { why: 'offline' })); };
+    const fail = () => { pp = null; rej(offline()); };
     const go = () => gapi.load('picker', { callback: res, onerror: fail });
     if (window.gapi && gapi.load) return go();
     const s = document.createElement('script'); s.src = 'https://apis.google.com/js/api.js'; s.async = true; s.onload = go; s.onerror = fail; document.head.appendChild(s);
   }));
+}
+// While Google's chooser is up. The app's own open dialogs step aside, or it would be drawn behind them (ui/overlay.jsx aside), and
+// come back with her choice, with Cancel, and when the chooser has gone from the screen without a word. In their place is a small
+// dialog of the app's own over the page, so that:
+// - the page behind takes no keys (services/shortcuts.js): Google leaves the keyboard on a box in this page, where a digit would score
+//   the student on screen;
+// - Back closes the chooser, and not the box that asked for it;
+// - when Google's page is slow to come, or doesn't (refused, or the internet has gone), there is a Cancel: the chooser has none of its
+//   own then. Google's box leaves room under it at every size of window.
+function choosing() {
+  const box = document.createElement('dialog'); box.dataset.choosing = ''; box.open = true;
+  box.style.cssText = 'position:fixed;inset:auto 0 6px;margin:0 auto;width:max-content;padding:0;border:0;background:none;z-index:1002';
+  let p = null, back = () => {}, step = null, over = false, seen = false, gone = 0, watch = 0, slow = 0, none = () => {};
+  const look = () => { if (!p.isVisible) return; if (p.isVisible()) { seen = true; gone = 0; } else if (seen && ++gone > 1) none(); };
+  const stop = () => { try { p.setVisible(false); } catch (e) { console.error(e); } none(); };
+  return {
+    look,
+    came() { clearTimeout(slow); box.replaceChildren(); },
+    start(picker, nothing) {
+      p = picker; none = nothing;
+      document.body.append(box); back = aside();
+      step = { typed: () => false, leave: then => { step.then = then || null; stop(); } }; opened(step);
+      watch = setInterval(look, 1000);
+      slow = setTimeout(() => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = t('common.cancel'); b.onclick = stop; box.append(b); }, 4000);
+    },
+    end() {
+      if (over) return false;
+      over = true; clearInterval(watch); clearTimeout(slow); box.remove(); back(); if (step) closed(step);
+      return true;
+    },
+  };
 }
 // o: { mimes (null: any file), folder, both (files or folders, each as picked), parent + parentName, vids (a tab of every video, as
 // pictures, for videos that aren't in one folder), multi, title, labels: { mine, shared, drives } }. Gives
 // [{ id, name, size, mime, parent }], or [] when it is closed.
 export async function pick(o = {}) {
   if (!gcid()) throw Object.assign(new Error('setup'), { why: 'setup' });
+  if (navigator.onLine === false) throw offline();   // the chooser would open on a page that can't come, with no Close on it
   const token = await gToken(true, 'pick');
   if (!G.email) whoAmI().catch(() => {});
   await loadPicker();
@@ -70,22 +104,15 @@ export async function pick(o = {}) {
     if (o.vids) { const v = new P.DocsView(P.ViewId.DOCS_VIDEOS).setMode(P.DocsViewMode.GRID); if (v.setLabel) v.setLabel(t('saving.drv_videos')); views.push(v); }
     const b = new P.PickerBuilder().setOAuthToken(token).setAppId(gcid().split('-')[0]).setOrigin(location.origin);
     views.forEach(v => b.addView(v));
-    // the app's own open dialogs step aside while the chooser is up, or it would be drawn behind them (ui/overlay.jsx aside). They come
-    // back with her choice, with Cancel, and when the chooser has gone from the screen without a word.
-    let back = () => {}, seen = false, out = 0, watch = 0;
-    const done = l => { clearInterval(watch); back(); res(l); };
+    const up = choosing(), done = l => { if (up.end()) res(l); };
     b.enableFeature(P.Feature.SUPPORT_DRIVES).setCallback(d => {
       if (d[P.Response.ACTION] === P.Action.PICKED) done((d[P.Response.DOCUMENTS] || []).map(x => o.folder && x.mimeType !== FOLDER ? (x.parentId ? { id: x.parentId, name: x.name, mimeType: FOLDER } : null) : x).filter(x => x && (o.folder || o.both || x.mimeType !== FOLDER)).map(x => ({ id: x.id, name: x.name, size: +x.sizeBytes || 0, mime: x.mimeType || '', ...(x.parentId ? { parent: x.parentId } : {}) })));
       else if (d[P.Response.ACTION] === P.Action.CANCEL) done([]);
-      else if (d[P.Response.ACTION] === 'error') seen = true;
+      else if (d[P.Response.ACTION] === 'loaded') up.came();
     });
     if (o.title) b.setTitle(o.title);
     if (o.multi) b.enableFeature(P.Feature.MULTISELECT_ENABLED);
-    try {
-      const p = b.build(); back = aside(); p.setVisible(true);
-      const look = () => { if (p.isVisible()) { seen = true; out = 0; } else if (seen && ++out > 1) done([]); };
-      if (p.isVisible) { look(); watch = setInterval(look, 1000); }
-    } catch (e) { back(); rej(e); }
+    try { const p = b.build(); up.start(p, () => done([])); p.setVisible(true); up.look(); } catch (e) { up.end(); rej(e); }
   });
 }
 function urlOf(d, want) {
