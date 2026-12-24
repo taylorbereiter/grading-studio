@@ -2,7 +2,7 @@
 // in one list, each with the video they have, a link to paste or a video file to choose, and + Partners to pick who works with them.
 // A group with no video shares the first one's paper and marks; One grade or Their own scores (the notes shared either way). Video
 // files dropped on the list go to the student named in each file name. Save makes every group at once, one undo step
-// (mark/change.js partnersApply). Drive… on a row picks that student's video in Drive (D-006); Choose from Drive… above the list picks
+// (mark/pairs.js partnersApply). Drive… on a row picks that student's video in Drive (D-006); Choose from Drive… above the list picks
 // many, each going to the student named in its file name, and the folder line changes where the chooser opens (D-007). The ones whose
 // name says nothing wait under it, to watch and give to their student.
 import { h, Fragment } from 'preact';
@@ -139,7 +139,7 @@ export function Partners({ onClose }) {
   const groups = L.out(), can = groups.length > 0 && !L.bad() && !busy;
   const save = async () => {
     setBusy(true);
-    try { const C = await import('./change.js'); const n = await C.partnersApply(groups, own === '1'); onClose(); toast(t('setup.pv_saved', { n })); C.reopen(); }
+    try { const [C, P] = await Promise.all([import('./change.js'), import('./pairs.js')]); const n = await P.partnersApply(groups, own === '1'); onClose(); toast(t('setup.pv_saved', { n })); C.reopen(); }
     catch (e) { console.error(e); setBusy(false); toast(t('setup.v_fail', { why: (e && e.message) || String(e) })); }
   };
   return <Dialog open title={t('setup.pv_title')} onClose={onClose}

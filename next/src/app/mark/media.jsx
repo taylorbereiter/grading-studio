@@ -343,7 +343,7 @@ export function VideoAdd({ st, name, onClose, file: file0 }) {
       if (kind) npLast = kind;
       const r = await C.videoAdd(st, { url: by === 'link' ? clean : '', file: by === 'file' ? file : null, drive: by === 'drive' ? drv : null, name: V.npFileName(title || t('setup.v_name0')), kind });
       // the partners get the video and the notes page, and one set of marks and one grade covers the group (pvApply)
-      if (picked.size) await C.partnersApply([{ k: [st.key, ...picked], url: '', file: null }], false);
+      if (picked.size || groupMates(st).length) await (await import('./pairs.js')).partnersApply([{ k: [st.key, ...picked], url: '', file: null }], false);
       toast(r.had && !r.made.length ? t('setup.v_has', { name }) : t('setup.v_added', { name }));
       C.reopen();
       onClose();
