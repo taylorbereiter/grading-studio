@@ -156,7 +156,13 @@ test('a new year: this year goes to a checked file, the classes carry on empty, 
     const pl = await ctx.newPage(); pl.errors = []; pl.on('pageerror', e => pl.errors.push(String(e)));
     await pl.goto(srv.url + 'planner.html');
     await pl.waitForFunction(() => window.__planner && document.querySelector('#lessons .ls-top'));
-    await pl.waitForFunction(() => window.__planner.L.lessons.every(l => !l.slots.length));
+    // Moving the lessons is only the first step. The Planner records the
+    // move after it has saved both the units and the new semester.
+    await pl.waitForFunction(id => new Promise((resolve, reject) => {
+      const r = window.__planner.L.db.transaction('kv').objectStore('kv').get('yearsDone');
+      r.onsuccess = () => resolve(r.result?.includes(id));
+      r.onerror = () => reject(r.error);
+    }), {}, now.move.id);
     const P = await pl.evaluate(() => { const L = window.__planner.L; return { lessons: L.lessons.map(l => [l.id, l.library || '', l.slots.length, !!l.taught]).sort(), units: L.units.map(u => u.start), sem: [L.setup.semStart, L.setup.semEnd], off: L.setup.daysOff.length }; });
     assert.deepEqual(P.lessons, [['l1', '2026–27', 0, false], ['l2', 'Shared', 0, false]]);
     assert.deepEqual(P.units, ['2027-08-30']);

@@ -2,7 +2,7 @@
 // made-up work (planseed.js) at the stopped clock. A lesson planned here is one the current Planner opens as its own; marking a
 // lesson ready and presenting it work from the keyboard; every word comes through t(); and the presses at rest are counted.
 // npm run next:browser.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');

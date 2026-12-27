@@ -1,6 +1,6 @@
 // The keyboard run on the new marking screen (stage 4 proof): opening the papers, the tools as one Tab stop with the arrow keys inside,
 // a comment, the number keys for the scores and Enter to the next student, with no mouse; the current app opens the same. Made-up students only.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');

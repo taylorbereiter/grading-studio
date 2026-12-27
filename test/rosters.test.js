@@ -1,5 +1,5 @@
 // Students with no paper, roster changes and moving a file: none of them may lose or misplace a score, comment, status or mark.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { unzipSync, zipSync, strToU8 } = require('fflate');
 const { launch } = require('./helpers/chrome');

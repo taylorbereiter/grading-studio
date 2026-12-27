@@ -1,5 +1,5 @@
 // A tap on a control must not start OR end a typing session, even briefly.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { harness } = require('./e2harness.js');
 const { frames, still, sizes, paper, point, say, choose, selectWords } = require('./mark-touch.js');

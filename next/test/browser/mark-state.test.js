@@ -1,6 +1,6 @@
 // What the marking screen says and where it puts things: a paper marked Missing or half scored, what Undo took back, the ? keys, messages
 // and names that cover nothing, the side pane, the focus timer, and scoring on a phone. Real clicks and touches on made-up papers only.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');

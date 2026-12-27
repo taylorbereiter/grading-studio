@@ -9,10 +9,11 @@ const TOOL = path.join(__dirname, '..', 'tools', 'browser-tests.js'), FIX = path
 const fix = name => path.join(FIX, name + '.fixture.js');
 function run(names, extra = []) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-runner-test-')), summary = path.join(dir, 'summary.md');
-  const env = { ...process.env, GS_FIXTURE_MARK: path.join(dir, 'mark'), GITHUB_STEP_SUMMARY: summary };
+  const env = { ...process.env, GS_FIXTURE_MARK: path.join(dir, 'mark'), GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: path.join(dir, 'output') };
   delete env.NODE_TEST_CONTEXT;
   const r = spawnSync(process.execPath, [TOOL, ...extra, ...names.map(fix)], { env, encoding: 'utf8' });
   const out = { code: r.status, text: r.stdout + r.stderr, summary: fs.existsSync(summary) ? fs.readFileSync(summary, 'utf8') : '' };
+  if (fs.existsSync(env.GITHUB_OUTPUT)) out.report = fs.readFileSync(env.GITHUB_OUTPUT, 'utf8').trim();
   fs.rmSync(dir, { recursive: true, force: true });
   return out;
 }
@@ -41,6 +42,18 @@ test('a test that fails twice blocks, even beside an unsteady one', () => {
   assert.match(r.text, /::warning file=[^:]*unsteady\.fixture\.js/);
   assert.match(r.summary, /Browser tests that failed twice/);
   assert.match(r.summary, /is really broken/);
+});
+
+test('parallel parts report the original file index, and still block a persistent failure', () => {
+  const options = ['--balanced', '--part', '1/2', '--jobs', '2'];
+  const a = run(['steady', 'steady', 'unsteady'], options);
+  assert.equal(a.code, 0, a.text);
+  assert.equal(a.report, 'part1=' + JSON.stringify({ part: 1, total: 2, retried: [2] }));
+  assert.match(a.summary, /Unsteady browser tests/);
+  const b = run(['steady', 'steady', 'broken'], options);
+  assert.equal(b.code, 1, b.text);
+  assert.match(b.text, /Failed twice/);
+  assert.equal(run(['steady'], ['--jobs', '0']).code, 2);
 });
 
 test('the parts share the files between them: each file is in exactly one part', () => {

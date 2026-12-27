@@ -1,5 +1,5 @@
 // Saving to a linked folder, in the real built app. The folder is one from the browser's private file system (see helpers/carry.js).
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { launch } = require('./helpers/chrome');
 const { classPage, openOwn, closeOwn, answerDlg, openZip, waitPaper, appReady, goToStudent, setTool, drag, score, settle, workOf, idbRead } = require('./helpers/app');
@@ -81,10 +81,11 @@ test('a half-written file is never the only copy', async () => {
   await linkFolder(page, 'Half');
   await openKept(page, 'River essay');
   assert.equal(await commentOf(page, 'Aria Testwell'), 'Saved properly');
+  // Recovery writes a new copy before removing the temporary file.
+  await folderWait(page);
   assert.equal((await folderRead(page, 'downloads', id, 'work.json')).s['Aria Testwell'].g.comment, 'Saved properly', 'and the cut-short file is whole again');
   assert.deepEqual(await folderList(page, 'downloads', id), ['info.json', 'work.json']);
   // The other way: the .new is cut short, and the file itself is whole.
-  await folderWait(page);
   await folderWrite(page, ['downloads', id, 'work.json.new'], '{"t":1,"s":{"Aria');
   await page.click('#closeBtn');
   await wipeBrowser(page, srv);

@@ -1,6 +1,6 @@
 // Papers brought in from whatever folder or ZIP a teacher was given (mark/arrive.js, mark/arrive-box.jsx): each one files itself under
 // its student on the class's roster, and only what no name settles is asked about. Made-up classes and papers only.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');

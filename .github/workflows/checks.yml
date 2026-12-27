@@ -3,7 +3,7 @@
 #   Screens           every screen pictured at three sizes in light and dark, compared with main
 #   Saved work        work made with main's pages opens unchanged in this change's pages, at the same address
 #   Speed             pen, next student and opening 30 papers, measured
-#   All checks        passes only when the four above do, so one name can be required on main
+#   All checks        passes only when every required job succeeds, so one name can be required on main
 # Nothing here can reach student work: every paper, name and score in the tests is made up, and the test browser
 # can reach nothing but this computer.
 name: Checks
@@ -18,74 +18,54 @@ concurrency:
   group: checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 env:
-  # What a change is held against: the branch a pull request is going into, or main as it was before a push.
-  AGAINST: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before || 'origin/main' }}
+  # Compare with the exact base of this merge, even if main moves during a run.
+  AGAINST: ${{ github.event.pull_request.base.sha || github.event.before || 'origin/main' }}
 jobs:
   tests:
-    name: Build and tests (${{ matrix.part }} of 2)
-    runs-on: ubuntu-24.04
+    name: Build and tests (${{ matrix.part }} of ${{ strategy.job-total }})
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - &checkout
+        uses: actions/checkout@v6
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # The made-up papers include Thai, Chinese and Japanese names, typed text and code. Chrome draws them with the
-      # computer's fonts, so the tests get the common free ones instead of whatever the runner happens to have.
-      # The font packages are kept between runs, so a run needs Ubuntu's package servers only the first time, or
-      # when the list below changes (then change the number at the end of the key).
-      - name: The test fonts kept from an earlier run
-        uses: actions/cache@v4
+          persist-credentials: false
+      # The made-up papers use the same Thai, Chinese, Japanese and other
+      # fonts on every machine. Bump the key when ci-fonts.sh's list changes.
+      - &fonts
+        name: The test fonts kept from an earlier run
+        uses: actions/cache@v5
         with:
           path: ~/font-debs
           key: font-debs-ubuntu-24.04-1
-      - name: Fonts for the made-up papers
+      - run: bash test/tools/ci-chrome.sh start fonts
+      - &node
+        id: node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      # Keep dependencies only. One clean npm ci supplies this exact toolchain
+      # and lockfile. Every test still runs and builds start from source.
+      - &modules
+        id: modules
+        uses: actions/cache/restore@v5
+        with: &module-key
+          path: node_modules
+          key: modules-ubuntu-24.04-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package.json', 'package-lock.json', '.npmrc') }}
+      - name: Build while installing the browser and fonts
         run: |
-          fonts="fonts-liberation fonts-dejavu fonts-freefont-ttf fonts-wqy-zenhei fonts-ipafont-gothic fonts-thai-tlwg fonts-noto-color-emoji"
-          got=
-          if ls ~/font-debs/*.deb >/dev/null 2>&1 && sudo dpkg -i ~/font-debs/*.deb >/dev/null; then got=1; echo "Fonts: installed from the kept packages"; fi
-          # Otherwise download them. The runner's package mirror is sometimes unreachable: try three times, give up
-          # on a try after a few minutes instead of twenty, and ask Ubuntu's own server on the second and third tries.
-          for try in 1 2 3; do
-            [ -n "$got" ] && break
-            if sudo timeout 180 apt-get -o Acquire::Retries=2 update -qq && sudo timeout 420 apt-get -o Acquire::Retries=2 install -y -qq --download-only $fonts; then
-              mkdir -p ~/font-debs && cp /var/cache/apt/archives/fonts-*.deb ~/font-debs/ 2>/dev/null || true
-              sudo apt-get install -y -qq $fonts && got=1 && break
-            fi
-            echo "Fonts: try $try failed. What the runner can reach:"
-            getent hosts azure.archive.ubuntu.com archive.ubuntu.com security.ubuntu.com || echo "  a name did not resolve"
-            curl -sS -m 15 -o /dev/null -w "  archive.ubuntu.com answered %{http_code} in %{time_total}s\n" http://archive.ubuntu.com/ubuntu/dists/noble/InRelease || true
-            if [ -f /etc/apt/apt-mirrors.txt ]; then echo "http://archive.ubuntu.com/ubuntu/" | sudo tee /etc/apt/apt-mirrors.txt >/dev/null; fi
-            sleep 20
-          done
-          # Last, the same package files from mirrors that are not Ubuntu's own, each checked against the
-          # checksum in test/tools/ci-fonts.sha256 (the packages the runner image does not already have).
-          if [ -z "$got" ]; then
-            mkdir -p ~/font-debs && cd ~/font-debs
-            for base in https://mirrors.kernel.org/ubuntu https://ftp.halifax.rwth-aachen.de/ubuntu; do
-              ok=1
-              while read -r sum path; do
-                file=$(basename "$path")
-                echo "$sum  $file" | sha256sum -c --status 2>/dev/null && continue
-                curl -sSfL -m 120 --retry 2 -o "$file" "$base/pool/$path" && echo "$sum  $file" | sha256sum -c --status || { rm -f "$file"; ok=; break; }
-              done < "$GITHUB_WORKSPACE/test/tools/ci-fonts.sha256"
-              if [ -n "$ok" ] && sudo dpkg -i ./*.deb >/dev/null; then got=1; echo "Fonts: installed from $base"; break; fi
-              echo "Fonts: $base did not work"
-            done
-            cd "$GITHUB_WORKSPACE"
-          fi
-          [ -n "$got" ]
-          mkdir -p ~/.config/fontconfig && cp test/tools/ci-fonts.conf ~/.config/fontconfig/fonts.conf
-          fc-cache -f >/dev/null
-          fc-match monospace; fc-match Consolas; fc-match sans-serif; fc-match serif; fc-match Arial; fc-match "Courier New"
-      - name: Build
-        run: npm run build
+          if [ "${{ steps.modules.outputs.cache-hit }}" != true ]; then npm ci --prefer-offline --no-fund; fi
+          npm run build
+          bash test/tools/ci-chrome.sh wait
+      - name: Keep the clean install for future runs
+        if: matrix.part == 1 && steps.modules.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with: *module-key
       - name: The pages in this change are the ones its source builds
         run: |
           git diff --exit-code --stat -- classic || {
@@ -94,83 +74,103 @@ jobs:
           }
           test -z "$(git status --porcelain -- classic)" || { echo "::error::classic/ has files the build makes that are not committed."; git status --short -- classic; exit 1; }
       - name: Tests
-        run: npm test -- --part ${{ matrix.part }}/2
+        run: npm test -- --balanced --part ${{ matrix.part }}/${{ strategy.job-total }}
+        env:
+          JOBS: 4
+          TMPDIR: /dev/shm
+          NODE_COMPILE_CACHE: /dev/shm/gs-compile
+          GS_PARALLEL_CHROME: '1'
       - name: Keep the logs of a failed run
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-logs-${{ matrix.part }}
           path: out/test-logs
           retention-days: 7
 
   screens:
-    name: Screens
-    runs-on: ubuntu-24.04
+    name: Screens (${{ matrix.part }} of ${{ strategy.job-total }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - &checkout-both
+        uses: actions/checkout@v6
         with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
+          # A PR's merge commit and both parents, or main and the previous push.
+          fetch-depth: 2
+          persist-credentials: false
+      - *fonts
+      - run: bash test/tools/ci-chrome.sh start full
+      - &baseline
+        name: Make sure the comparison revision is available
+        run: |
+          if [ "$AGAINST" = origin/main ]; then
+            git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+          elif ! git cat-file -e "$AGAINST^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$AGAINST"
+          fi
+          git cat-file -e "$AGAINST^{commit}"
+      - *node
+      - *modules
+      - &install
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-fund
+      - run: |
+          npm run build
+          bash test/tools/ci-chrome.sh wait
       - name: Every screen, compared with ${{ env.AGAINST }}
-        run: node test/tools/screens.js --against "$AGAINST"
+        env:
+          TMPDIR: /dev/shm
+          GS_PARALLEL_CHROME: '1'
+        run: node test/tools/screens.js --against "$AGAINST" --part ${{ matrix.part }}/${{ strategy.job-total }} --jobs 8
       - name: Keep the pictures of what changed
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: screens-that-changed
+          name: screens-that-changed-${{ matrix.part }}
           path: out/screens/diff
           if-no-files-found: ignore
           retention-days: 14
 
   saved-work:
-    name: Saved work
+    name: Saved work and speed
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+      - *checkout-both
+      - *baseline
+      - *node
+      - *modules
+      - *install
+      - name: Keep the clean x64 install for future runs
+        if: steps.modules.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with: *module-key
       - run: npm run build
       - name: Work made with ${{ env.AGAINST }} opens unchanged in this build
         run: node test/tools/saved-work.js --against "$AGAINST"
-
-  speed:
-    name: Speed
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
+      # Measure speed in isolation after the saved-work browsers close.
       - name: Pen, next student, opening 30 papers
         run: node test/tools/speed.js
 
   next:
-    name: New app
+    name: New app and switch rehearsal
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - *checkout-both
+      - *baseline
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # Always exercise a clean install, including on a cache hit elsewhere.
+      - run: npm ci --prefer-offline --no-fund
+      - run: npm run build
       - name: Build the new app
         run: npm run next:build
       - name: The new app in this change is the one next/src builds
@@ -181,70 +181,91 @@ jobs:
           }
           test -z "$(git status --porcelain -- dist)" || { echo "::error::dist has files the build does not make, or is missing some."; git status --short -- dist; exit 1; }
           test -z "$(git status --porcelain -- next/src/engines)" || { echo "::error::next/src/engines has files the build makes that are not committed."; git status --short -- next/src/engines; exit 1; }
+      - name: Carry a teacher's work from the version before the switch
+        env:
+          SINCE: ${{ github.event_name == 'push' && github.sha || github.event.pull_request.base.sha || 'origin/main' }}
+        run: node test/tools/rehearsal.js --from "$SINCE"
       - name: Wall, registry, budgets, themes, lines, services
         run: npm run next:test
       - name: Pictures of the parts gallery, six themes, computer and phone
         run: npm run next:shots
       - name: Keep the gallery pictures
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: parts-gallery
           path: out/gallery
           if-no-files-found: ignore
           retention-days: 14
 
-  # The new app's browser tests, shared between three computers so the whole set stays well inside the time limit as it
-  # grows. A test file that fails is run once more (next/tools/browser-tests.js). Passing the second time does not block
-  # the change: the test is listed as unsteady, as a warning on the run and a table in its summary. Failing twice
-  # blocks, and so do more than two failing files on one computer, without a second try.
+  # The retry limit still applies to the original three groups of files across
+  # all workers. Each worker also blocks locally on more than two failures.
   next-browser:
-    name: New app in a browser (${{ matrix.part }} of 3)
-    runs-on: ubuntu-24.04
+    name: New app in a browser (${{ matrix.part }} of ${{ strategy.job-total }})
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    outputs:
+      part1: ${{ steps.browser.outputs.part1 }}
+      part2: ${{ steps.browser.outputs.part2 }}
+      part3: ${{ steps.browser.outputs.part3 }}
+      part4: ${{ steps.browser.outputs.part4 }}
+      part5: ${{ steps.browser.outputs.part5 }}
+      part6: ${{ steps.browser.outputs.part6 }}
+      part7: ${{ steps.browser.outputs.part7 }}
+      part8: ${{ steps.browser.outputs.part8 }}
+      part9: ${{ steps.browser.outputs.part9 }}
+      part10: ${{ steps.browser.outputs.part10 }}
+      part11: ${{ steps.browser.outputs.part11 }}
+      part12: ${{ steps.browser.outputs.part12 }}
+      part13: ${{ steps.browser.outputs.part13 }}
+      part14: ${{ steps.browser.outputs.part14 }}
+      part15: ${{ steps.browser.outputs.part15 }}
+      part16: ${{ steps.browser.outputs.part16 }}
+      part17: ${{ steps.browser.outputs.part17 }}
+      part18: ${{ steps.browser.outputs.part18 }}
+      part19: ${{ steps.browser.outputs.part19 }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Build the new app
-        run: npm run next:build
+      - *checkout
+      - run: bash test/tools/ci-chrome.sh start
+      - *node
+      - *modules
+      - name: Build the new app while installing Chrome
+        run: |
+          if [ "${{ steps.modules.outputs.cache-hit }}" != true ]; then npm ci --prefer-offline --no-fund; fi
+          npm run next:build
+          bash test/tools/ci-chrome.sh wait
       - name: The parts in a browser (words, keyboard, dictation, undo, themes)
-        run: node next/tools/browser-tests.js --max 2 --part ${{ matrix.part }}/3
-
-  rehearsal:
-    name: The switch, rehearsed
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      SINCE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/main' }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm run next:build
-      - name: A teacher's work on the version before the switch, carried into this one
-        run: node test/tools/rehearsal.js --from "$SINCE"
+        id: browser
+        env:
+          TMPDIR: /dev/shm
+          NODE_COMPILE_CACHE: /dev/shm/gs-compile
+          GS_PARALLEL_CHROME: '1'
+        run: node next/tools/browser-tests.js --max 2 --balanced --jobs 4 --part ${{ matrix.part }}/${{ strategy.job-total }}
 
   all:
     name: All checks
     if: always()
-    needs: [tests, screens, saved-work, speed, next, next-browser, rehearsal]
+    needs: [tests, screens, saved-work, next, next-browser]
     runs-on: ubuntu-24.04
     steps:
       - name: Every check passed
         run: |
-          echo "tests=${{ needs.tests.result }} screens=${{ needs.screens.result }} saved-work=${{ needs.saved-work.result }} speed=${{ needs.speed.result }} next=${{ needs.next.result }} next-browser=${{ needs.next-browser.result }} rehearsal=${{ needs.rehearsal.result }}"
-          [ "${{ needs.tests.result }}" = success ] && [ "${{ needs.screens.result }}" = success ] && [ "${{ needs.saved-work.result }}" = success ] && [ "${{ needs.speed.result }}" = success ] && [ "${{ needs.next.result }}" = success ] && [ "${{ needs.next-browser.result }}" = success ] && [ "${{ needs.rehearsal.result }}" = success ]
+          echo "tests=${{ needs.tests.result }} screens=${{ needs.screens.result }} saved-work=${{ needs.saved-work.result }} next=${{ needs.next.result }} next-browser=${{ needs.next-browser.result }}"
+          [ "${{ needs.tests.result }}" = success ] && [ "${{ needs.screens.result }}" = success ] && [ "${{ needs.saved-work.result }}" = success ] && [ "${{ needs.next.result }}" = success ] && [ "${{ needs.next-browser.result }}" = success ]
+      - name: Keep the same browser retry limit across computers
+        env:
+          PARTS: ${{ toJSON(needs.next-browser.outputs) }}
+        run: |
+          node <<'NODE'
+          const parts = Object.values(JSON.parse(process.env.PARTS)).filter(Boolean).map(JSON.parse);
+          if (!parts.length || parts.some(p => p.total !== parts.length ||
+              !Number.isInteger(p.part) || p.part < 1 || p.part > parts.length) ||
+              new Set(parts.map(p => p.part)).size !== parts.length) throw Error('Missing browser test results');
+          const groups = [new Set(), new Set(), new Set()];
+          for (const part of parts) for (const index of part.retried) groups[index % 3].add(index);
+          if (groups.some(g => g.size > 2)) throw Error('Too many browser test files needed a retry');
+          NODE

@@ -1,7 +1,7 @@
 // The cards and bars over a paper: a page's own buttons stay clear of the comments, the text box's bar and an open comment stay in
 // reach and with their words, Escape keeps a comment just typed, a picked mark has its colours, and a Word paper's row and tools say
 // what they do. npm run next:browser. Every student is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { makePaper, makeDocx } = require('../../../test/helpers/fixtures.js');
 const { serveSite, openPapers, wait, launch } = require('./mark-near.js');

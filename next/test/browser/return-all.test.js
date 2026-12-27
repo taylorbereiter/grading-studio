@@ -1,7 +1,7 @@
 // What goes back to students, as a teacher would check it: nobody she has graded is left out and the counts say the same; No names
 // and covered anchor papers show no name on the pages as they are drawn; a folder she picks keeps its own files; an assignment she
 // returned reads Returned; a file that couldn't be made is named; the options stay as she set them. Made-up students only.
-const { test } = require('node:test');
+const { test } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { makePaper } = require('../../../test/helpers/fixtures.js');
 const { WORDS, start, ready, save, say, ret, ways, fresh, text, opt, isOn, zipped, row0, drawn, listen, drew } = require('./returnkit.js');

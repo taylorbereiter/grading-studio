@@ -1,6 +1,6 @@
 // The safety copy and the saved-data update steps. No real step exists yet, so these plant test steps in the built page,
 // the same place a later phase adds a real one, and run them through the real start-up path on old-format work.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { launch } = require('./helpers/chrome');
 const { serve } = require('./helpers/serve');

@@ -1,5 +1,5 @@
 // The take-home file: Take my work with me, Bring work in, old backup ZIPs, and Remove from this computer, in the real built app.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { launch } = require('./helpers/chrome');
 const { goTo, openApp, answerDlg, openZip, waitPaper, appReady, goToStudent, setTool, drag, score, settle, catchDownloads, pickFile, workOf, idbRead, closeBox } = require('./helpers/app');

@@ -4,7 +4,7 @@
 // what covering names alone would miss: a username, a school email, a student number, a word of the title. Each paper is opened,
 // and so is every file's ⋯ menu and the paper's More menu, with each of their dialogs.
 // npm run next:browser. Every student here is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs');
 const { strToU8 } = require('fflate');
@@ -57,7 +57,7 @@ const MENUS = '[data-fmenu], .mk-side .who [aria-haspopup]';
 // menu items that change the work or leave the screen; the rest open a dialog or a panel and are read too
 const SKIP = /^(Re.?move|Leave out|Turn|Mark late|Use as|Export|Download|Show beside|Convert|Copy|Print|Clear|Start over|Back to|Only this)/i;
 
-test('with names hidden, no student name or file name is anywhere on the marking page', async () => {
+for (const half of [0, 1]) test('with names hidden, no student name or file name is anywhere on the marking page, group ' + (half + 1), async () => {
   const ctx = await browser.createBrowserContext(), errors = [];
   const made = await ctx.newPage(); await made.evaluateOnNewDocument(STEADY); await made.setViewport({ width: 1440, height: 900 });
   await made.goto(srv.url + 'blank'); await plant(made, gradingSeed());
@@ -75,9 +75,12 @@ test('with names hidden, no student name or file name is anywhere on the marking
   await p.click('[data-anonsw]'); await p.waitForSelector('dialog[open] [data-hnstart]'); await p.click('dialog[open] [data-hnstart]');
   await p.waitForFunction(() => window.__mark.ready && window.__mark.state().batch.anon.on, { timeout: 30000 });
   await p.evaluate(() => window.__mark.saved());
-  const n = await p.evaluate(() => window.__mark.state().batch.students.length), found = [];
+  // Pick by stable student key. The displayed anonymous order is random on every run.
+  const papers = await p.evaluate(() => window.__mark.state().batch.students.map((st, i) => [st.key, i]).sort());
+  assert.ok(papers.length >= 4);
+  const found = [];
   const read = async where => { for (const h of await p.evaluate(`(${READ})(${JSON.stringify(WORDS)})`)) found.push(where + ' | ' + h); };
-  for (let k = 0; k < n; k++) {
+  for (const [, k] of papers.filter((_, i) => i % 2 === half)) {
     await p.goto(srv.url + 'blank'); await open();   // a fresh page for each paper
     await p.waitForSelector(`.mk-rows [data-st="${k}"]`); await p.$eval(`.mk-rows [data-st="${k}"]`, b => b.click());
     await p.waitForFunction(k => window.__mark.ready && window.__mark.state().cur === k, { timeout: 30000 }, k);

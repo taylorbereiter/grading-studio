@@ -1,5 +1,5 @@
 // Bringing files in: phone photos, mixed files, plain words for what won't open, late work, and the one summary after a download opens. All made-up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
 const { unzipSync, strToU8 } = require('fflate');

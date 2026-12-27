@@ -1,5 +1,5 @@
 // Everyday use: dialogs at big app text, the More menu over the paper, and a text box just finished.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { launch } = require('./helpers/chrome');
 const { openApp, openZip, at, clickAt, drag, setTool, goToStudent, press, closeBox } = require('./helpers/app');

@@ -1,7 +1,7 @@
 // Languages: English unless the teacher picks another in Settings or on the welcome; Spanish for the sidebar, Today, the welcome,
 // Find anything, Help and the feedback page in a returned paper. Names a teacher typed are never translated, and the choice is one
 // setting that touches no saved work. The coverage test is the one a new language file has to pass. Everyone here is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), http = require('http');
 const { launch } = require('./helpers/chrome');

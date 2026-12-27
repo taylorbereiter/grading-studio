@@ -1,5 +1,5 @@
 // Real viewport resizes of one running document. All papers and work are synthetic.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { harness } = require('./e2harness');
 const { open, burst, sequence, resize, sleep, instrument } = require('./folds');
@@ -480,7 +480,12 @@ test('a burst sharpens at its settled size once and frees cancelled render targe
 }));
 
 test('Quick mark frees each answer crop as soon as the JPEG is ready', () => visit('quick', async p => {
-  await p.waitForFunction(() => crops.length >= 2 && [...document.querySelectorAll('[data-qm] .qmc img')].every(i => i.naturalWidth));
+  // toBlob starts before the JPEG is ready. The first image can be complete
+  // while the second answer still has no image element to check.
+  await p.waitForFunction(() => {
+    const images = [...document.querySelectorAll('[data-qm] .qmc img')];
+    return crops.length >= 2 && images.length >= 2 && images.every(i => i.naturalWidth);
+  });
   assert.deepEqual(await p.evaluate(() => crops.filter(c => c.width || c.height).map(c => [c.width, c.height])), []);
 }, () => {
   window.crops = [];
@@ -638,6 +643,9 @@ test('an example releases distant previews and still saves every page at full re
   await p.$eval('[data-espg="19"] canvas', c => { window.lastPreview = c; });
   await p.$eval('[data-essave]', b => b.click());
   await p.waitForSelector('[data-esuse]', { hidden: true, timeout: 15000 });
+  // Dialog visibility can change before the component actually unmounts.
+  // The preview watcher releases its canvas at unmount.
+  await p.waitForFunction(() => !lastPreview.isConnected && !document.querySelector('[data-esuse]'), { timeout: 5000 });
   assert.deepEqual(await p.evaluate(() => [lastPreview.width, lastPreview.height]), [0, 0]);
   const { pages, last } = await p.evaluate(async () => {
     const read = q => new Promise((resolve, reject) => {

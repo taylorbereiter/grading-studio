@@ -1,7 +1,7 @@
 // Dictation in the new app (stage 6, new in the design): a stand-in for the browser's speech recogniser hears "words said aloud", and
 // the mic beside each long box puts them where the cursor is and the box saves them as typed words: the comment for the student on the
 // marking screen, a to-do and a student's notes. npm run next:browser. Every student here is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');

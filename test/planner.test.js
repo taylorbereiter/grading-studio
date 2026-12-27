@@ -1,6 +1,6 @@
 // The Planner: its own page, kept apart from grading. Units, the semester view, Atlas screenshots and unit files,
 // and the Planner folder. Made-up classes only.
-const { test } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert');
 const fs = require('fs'), path = require('path');
 const { serve } = require('./helpers/serve');
@@ -19,13 +19,17 @@ const SETUP = {
   daysOff: [{ date: '2026-11-06', label: 'Day off' }], events: [{ date: '2026-11-09', to: '2026-11-13', label: 'Midterms' }]
 };
 
+let browser;
+before(async () => { browser = await launch(); });
+after(async () => { await browser?.close(); });
 async function open() {
-  const server = await serve(PAGE);
-  const browser = await launch(), page = await browser.newPage();
+  const server = await serve(() => fs.readFileSync(path.join(BASE, 'planner.html')));
+  // A fresh origin and a fresh store for every case, as on the grading page.
+  const context = await browser.createBrowserContext(), page = await context.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(server.url, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__planner && document.querySelector('#lessons .ls-top'));
-  return { server, browser, page, errors, done: async () => { await browser.close(); await server.close(); } };
+  return { server, browser, page, errors, done: async () => { await context.close(); await server.close(); } };
 }
 // What is used now and then on a lesson is in its More menu: open it, then click the item.
 async function more(page, a) { await page.click('.ls-top [data-a="more"]'); await page.waitForSelector('.ls-menu:not([hidden])'); await page.click('.ls-menu [data-a="' + a + '"]'); }
@@ -115,7 +119,11 @@ test('units line up with the semester and the week, and screenshots and files st
 
     // the units list
     await page.click('[data-a="uback"]');
-    await page.evaluate(() => { window.__planner.L.view = 'units'; window.__planner.renderLessons(); });
+    // Back awaits the unit save before returning to Week. Opening Units
+    // sooner lets that pending return replace the list we just opened.
+    await page.waitForFunction(() => window.__planner.L.unit === null && window.__planner.L.view === 'week');
+    await page.evaluate(() => document.querySelector('#rail [data-v="units"]').click());
+    await page.waitForSelector('.pl-ucard');
     assert.match(await page.$eval('.pl-ucard', c => c.textContent), /Unit 2: Argument.*4 weeks.*2 files/);
     assert.deepEqual(a.errors, []);
   } finally { await a.done(); }
@@ -780,9 +788,22 @@ test('the notebook: a page per lesson in the side panel, with lists, links, vide
     const clean = await page.evaluate(() => window.__planner.normLesson({ title: 'x', notebook: '<p onclick="x()">Hi <a href="javascript:alert(1)">bad</a> <img src="x" onerror="alert(1)"><script>alert(1)</script><iframe src="https://evil.example"></iframe><div class="nb-vid" data-yt="bad"></div></p>' }).notebook);
     assert.equal(clean, '<p>Hi bad </p><p></p>');   // nothing that runs, loads from elsewhere or fakes a video is left
     // the general page, for when no lesson is open
-    await page.click('[data-sa="nbswap"]'); await page.waitForFunction(() => document.querySelector('.nb-head b').textContent === 'General notes');
+    const swap = async heading => {
+      const sel = '[data-sa="nbswap"]';
+      // Pasting into the editable page can scroll the panel as the picture
+      // loads. Wait for the real button to own the click point.
+      await page.$eval(sel, b => b.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await page.waitForFunction(s => {
+        const b = document.querySelector(s), r = b.getBoundingClientRect();
+        return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }, {}, sel);
+      await page.locator(sel).click();
+      await page.waitForFunction(t => document.querySelector('.nb-head b')?.textContent === t, {}, heading);
+    };
+    await page.waitForFunction(() => document.querySelector('#nbPage img')?.naturalWidth > 0);
+    await swap('General notes');
     await page.click('#nbPage'); await page.keyboard.type('Ideas for next unit');
-    await page.click('[data-sa="nbswap"]'); await page.waitForFunction(() => document.querySelector('.nb-head b').textContent === 'Appeals');
+    await swap('Appeals');
     assert.match(await page.$eval('#nbPage', e => e.textContent), /Start with the ad sort/);
     // into the Claude box and the lesson text
     await page.click('[data-sa="nbbox"]');
@@ -1236,14 +1257,13 @@ test('comments on the whole lesson: a box in the editor, kept on the lesson, sha
     await page.click('#dlgBox [data-x]');
     // a right-click comment on the lesson's card in the week lands in the same place
     await page.evaluate(() => { const P = window.__planner; P.L.open = null; P.L.view = 'week'; P.renderLessons(); });
-    await page.waitForSelector('.ls-card[data-open="wl"]');
-    // The week can still be settling into place when the card is measured, so a right-click that misses it is made again.
-    for (let i = 0; i < 5 && !(await page.$('.pl-ctx [data-cx="note"]')); i++) {
-      const bx = await (await page.$('.ls-card[data-open="wl"]')).boundingBox();
-      await page.mouse.click(bx.x + 10, bx.y + 10, { button: 'right' });
-      await page.waitForSelector('.pl-ctx [data-cx="note"]', { timeout: 3000 }).catch(() => page.keyboard.press('Escape'));
-    }
-    await page.waitForSelector('.pl-ctx [data-cx="note"]'); await page.click('.pl-ctx [data-cx="note"]');
+    // The Planner closes the menu on scroll. Put the card in view and let
+    // the locator wait for its position to settle before right-clicking.
+    const card = '.ls-card[data-open="wl"]';
+    await page.waitForSelector(card);
+    await page.$eval(card, el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.locator(card).click({ button: 'right' });
+    await page.locator('.pl-ctx [data-cx="note"]').click();
     await page.waitForSelector('#plNoteT'); await page.type('#plNoteT', 'Add a short video'); await page.click('[data-nok]');
     await page.waitForFunction(() => (window.__planner.L.lessons.find(l => l.id === 'wl').talk || []).length === 4);
     assert.equal(await page.evaluate(() => window.__planner.L.lessons.find(l => l.id === 'wl').talk[3].text), 'Add a short video');

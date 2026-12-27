@@ -1,6 +1,6 @@
 // Units on the class page of the new app (stage 4, part c): + Unit, Rename, an assignment moved with Move to…, and a unit deleted
 // at once and brought back with Undo, each one undo step; the current app reads the same library. npm run next:browser. Made-up classes only.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');
@@ -225,6 +225,10 @@ test('New assignment in two linked classes, edited, on the week and in the Grade
   assert.equal(await p.evaluate(() => location.hash), '#/class/c1/grades');
   await p.type('[data-add] [data-add-v]', '85');
   await p.click('[data-add-save]');
+  // The column may already be visible behind the dialog. Wait for the save
+  // and the dialog's history entry to finish closing before navigating away.
+  await p.waitForSelector('[data-add]', { hidden: true, timeout: 30000 });
+  await p.waitForFunction(() => !history.state?.gsBack, { timeout: 30000 });
   await p.waitForSelector(`th[data-col="${id}"]`, { timeout: 30000 });
 
   // Delete, at once after the question, and Undo brings the card back with its id and scores

@@ -1,7 +1,7 @@
 // Papers brought in with no assignment or no class can be given one while they are open (mark/cardlink.jsx), a ZIP with papers this
 // browser can't unpack never makes a student look as if they turned nothing in (mark/report.jsx), and nothing covers the box that says
 // earlier work came over (mark/fileui.jsx CarryBox). Made-up classes and papers only.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');

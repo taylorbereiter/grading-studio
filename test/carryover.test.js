@@ -1,5 +1,5 @@
 // A newer copy of a download: her work comes over per student and per file, the older copy stays, and she's told what happened.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 
 const { launch } = require('./helpers/chrome');

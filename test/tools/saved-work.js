@@ -143,8 +143,23 @@ async function walk(ctx, place, { A, L }) {
     const b = window.__gs.state().batch;
     return { name: b.name, students: b.students.map(s => ({ key: s.key, grade: s.grade, status: s.status || '', files: s.files.map(f => ({ path: f.path, bytes: f.data ? f.data.byteLength || f.data.length : 0, marks: f.marks, rot: f.rot, added: !!f.added })) })) };
   });
-  for (const t of ['/grades', '/grades/sheet', '/insights', '/insights/consistency', '/return']) await at('#/a/' + A + t, '#dlg.aspage');
-  seen.grades = await (async () => { await at('#/a/' + A + '/grades', '#dlg.aspage'); return page.$eval('#dlg', e => e.innerText.replace(/\s+/g, ' ').trim()); })();   // every word and number in order; where a line breaks is the layout's (a row to check became a table row again, 1.27.34)
+  await at('#/a/' + A + '/grades', '#dlg.aspage #glTable');
+  // The sheet draws its table after reading every paper. Leaving while the
+  // progress bar is up can put the next Grades view ahead of "to confirm".
+  await at('#/a/' + A + '/grades/sheet', '#shBody table');
+  await page.waitForFunction(() => {
+    const files = window.__gs.state().batch.students.flatMap(s => s.files.filter(f => f.kind === 'pdf'));
+    return files.length >= 4 && files.every(f => f.scan && !f.scan.err);
+  }, { timeout: 30000 });
+  for (const t of ['/insights', '/insights/consistency', '/return']) await at('#/a/' + A + t, '#dlg.aspage');
+  await at('#/a/' + A + '/grades', '#dlg.aspage #glTable');
+  // glPaper fills the last column asynchronously. Never compare a loading
+  // indicator with a grade, or pass because both walks saw only placeholders.
+  await page.waitForFunction(() => {
+    const cells = document.querySelectorAll('#glTable td[data-op]');
+    return cells.length > 0 && [...cells].every(cell => cell.textContent.trim() !== '…');
+  }, { timeout: 20000 });
+  seen.grades = await page.$eval('#dlg', e => e.innerText.replace(/\s+/g, ' ').trim());   // every word and number in order, regardless of line breaks
   for (const k of ['saving', 'classes', 'terms', 'grading', 'marking', 'timetable', 'display', 'claude', 'keys']) await at('#/settings/' + k);
   await at('#/', '#railClasses a');
   await savedAll(page); await sleep(500);
@@ -458,6 +473,28 @@ function differ(a, b) {
   return out;
 }
 
+async function checkPlace(kind, old, cur, ref, ok) {
+  let failed = false, report = '';
+  const where = kind === 'web' ? 'On the web address' : 'In the double-clicked copy';
+  const [base, next] = await runs(kind, old, [[old], [cur, old]]);
+  const n = Object.keys(base.made).length;
+  const errs = [['while main’s pages made the work', base.makeErrors], ['with main’s pages', base.walks[0].errors], ['with this build’s pages', next.walks[0].errors], ['with main’s pages after this build’s', next.walks[1].errors]].filter(e => e[1].length);
+  const unsteady = differ(base.made, base.start).concat(differ(base.made, next.start));
+  if (unsteady.length) return { failed: true, text: where + ': the two runs did not start from the same work, so the check can’t compare them. Differing records:\n' + unsteady.slice(0, 10).map(d => '  ' + d.key).join('\n') + '\n' };
+  const stored = differ(base.walks[0].kept, next.walks[0].kept), shown = JSON.stringify(base.walks[0].seen) === JSON.stringify(next.walks[0].seen);
+  const back = differ(next.walks[0].kept, next.walks[1].kept).filter(d => base.walks[0].kept[d.key] !== d.now), backShown = JSON.stringify(base.walks[0].seen) === JSON.stringify(next.walks[1].seen);
+  const listed = d => ok.some(p => matches(p, d.key)), surprise = stored.filter(d => !listed(d));
+  report += where + ': ' + n + ' saved records made with ' + ref + '’s pages.\n';
+  if (!stored.length && shown) report += '  Opened in this build: every record is the same, and the app shows the same scores, marks, comments, files and lesson.\n';
+  if (stored.length) report += '  Opened in this build, these records differ from what ' + ref + '’s pages leave:\n' + stored.map(d => '    ' + d.key + (listed(d) ? '  (listed in test/saved-work-changed.txt)' : '  NOT LISTED') + '\n      main: ' + short(d.was) + '\n      this: ' + short(d.now)).join('\n') + '\n';
+  if (!shown) { failed = true; report += '  THE APP SHOWS DIFFERENT WORK in this build:\n' + Object.keys(base.walks[0].seen).filter(k => JSON.stringify(base.walks[0].seen[k]) !== JSON.stringify(next.walks[0].seen[k])).map(k => '    ' + k + '\n      main: ' + short(JSON.stringify(base.walks[0].seen[k])) + '\n      this: ' + short(JSON.stringify(next.walks[0].seen[k]))).join('\n') + '\n'; }
+  if (surprise.length) failed = true;
+  if (!back.length && backShown) report += '  Opened in ' + ref + '’s pages again afterwards: still the same, so the change can be taken back.\n';
+  else { if (!backShown || back.some(d => !listed(d))) failed = true; report += '  Opened in ' + ref + '’s pages again afterwards, ' + (backShown ? '' : 'THE APP SHOWS DIFFERENT WORK and ') + back.length + ' record' + (back.length === 1 ? ' differs' : 's differ') + ':\n' + back.map(d => '    ' + d.key + (listed(d) ? '  (listed)' : '  NOT LISTED')).join('\n') + '\n'; }
+  if (errs.length) { failed = true; report += '  The pages reported errors ' + errs.map(e => e[0] + ':\n' + e[1].map(x => '    ' + x).join('\n')).join('\n  and ') + '\n'; }
+  return { failed, text: report };
+}
+
 (async () => {
   const args = process.argv.slice(2), ai = args.indexOf('--against'), ref = ai >= 0 ? args[ai + 1] : 'origin/main';
   const old = pagesAt(ref);
@@ -465,28 +502,16 @@ function differ(a, b) {
   builtHtml();
   const cur = { index: fs.readFileSync(path.join(BASE, 'index.html'), 'utf8'), planner: fs.readFileSync(path.join(BASE, 'planner.html'), 'utf8') };
   const t0 = Date.now(), ok = changedList('test/saved-work-changed.txt', ref);
-  let failed = false, report = '';
-  if (old.index === cur.index && old.planner === cur.planner) report += 'The pages are the same as ' + ref + '’s, byte for byte, so saved work is read by the same code.\n';
-  else for (const kind of ['web', 'copy']) {
-    const where = kind === 'web' ? 'On the web address' : 'In the double-clicked copy';
-    const [base, next] = await runs(kind, old, [[old], [cur, old]]);
-    const n = Object.keys(base.made).length;
-    const errs = [['while main’s pages made the work', base.makeErrors], ['with main’s pages', base.walks[0].errors], ['with this build’s pages', next.walks[0].errors], ['with main’s pages after this build’s', next.walks[1].errors]].filter(e => e[1].length);
-    const unsteady = differ(base.made, base.start).concat(differ(base.made, next.start));
-    if (unsteady.length) { failed = true; report += where + ': the two runs did not start from the same work, so the check can’t compare them. Differing records:\n' + unsteady.slice(0, 10).map(d => '  ' + d.key).join('\n') + '\n'; continue; }
-    const stored = differ(base.walks[0].kept, next.walks[0].kept), shown = JSON.stringify(base.walks[0].seen) === JSON.stringify(next.walks[0].seen);
-    const back = differ(next.walks[0].kept, next.walks[1].kept).filter(d => base.walks[0].kept[d.key] !== d.now), backShown = JSON.stringify(base.walks[0].seen) === JSON.stringify(next.walks[1].seen);
-    const listed = d => ok.some(p => matches(p, d.key)), surprise = stored.filter(d => !listed(d));
-    report += where + ': ' + n + ' saved records made with ' + ref + '’s pages.\n';
-    if (!stored.length && shown) report += '  Opened in this build: every record is the same, and the app shows the same scores, marks, comments, files and lesson.\n';
-    if (stored.length) report += '  Opened in this build, these records differ from what ' + ref + '’s pages leave:\n' + stored.map(d => '    ' + d.key + (listed(d) ? '  (listed in test/saved-work-changed.txt)' : '  NOT LISTED') + '\n      main: ' + short(d.was) + '\n      this: ' + short(d.now)).join('\n') + '\n';
-    if (!shown) { failed = true; report += '  THE APP SHOWS DIFFERENT WORK in this build:\n' + Object.keys(base.walks[0].seen).filter(k => JSON.stringify(base.walks[0].seen[k]) !== JSON.stringify(next.walks[0].seen[k])).map(k => '    ' + k + '\n      main: ' + short(JSON.stringify(base.walks[0].seen[k])) + '\n      this: ' + short(JSON.stringify(next.walks[0].seen[k]))).join('\n') + '\n'; }
-    if (surprise.length) failed = true;
-    if (!back.length && backShown) report += '  Opened in ' + ref + '’s pages again afterwards: still the same, so the change can be taken back.\n';
-    else { if (!backShown || back.some(d => !listed(d))) failed = true; report += '  Opened in ' + ref + '’s pages again afterwards, ' + (backShown ? '' : 'THE APP SHOWS DIFFERENT WORK and ') + back.length + ' record' + (back.length === 1 ? ' differs' : 's differ') + ':\n' + back.map(d => '    ' + d.key + (listed(d) ? '  (listed)' : '  NOT LISTED')).join('\n') + '\n'; }
-    if (errs.length) { failed = true; report += '  The pages reported errors ' + errs.map(e => e[0] + ':\n' + e[1].map(x => '    ' + x).join('\n')).join('\n  and ') + '\n'; }
-  }
-  { const nx = await nextLegs(old); report += nx.text; if (nx.failed) failed = true; }
+  // Each proof has its own origin or folder, server and Chrome profiles. Keep the
+  // old -> new -> old walks in order within each proof, even for identical builds.
+  // Let all three close their browsers and report before deciding the result.
+  const results = await Promise.allSettled([
+    checkPlace('web', old, cur, ref, ok),
+    checkPlace('copy', old, cur, ref, ok),
+    nextLegs(old),
+  ]);
+  const failed = results.some(r => r.status === 'rejected' || r.value.failed);
+  let report = results.map(r => r.status === 'rejected' ? (r.reason?.stack || String(r.reason)) + '\n' : r.value.text).join('');
   report += '\n' + (failed ? 'FAILED: saved work would not survive this change as it stands.' : 'Saved work survives this change.') + ' ' + ((Date.now() - t0) / 1000).toFixed(0) + ' s.';
   console.log('\n' + report);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '### Saved work\n```\n' + report.trim() + '\n```\n');

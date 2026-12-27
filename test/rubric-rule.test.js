@@ -1,5 +1,5 @@
 // The one rule about rubrics, in the real built app: when an assignment card's rubric and a download's disagree in a way that would change a total or a percent, she's asked, and nothing is decided for her. Every name is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { launch } = require('./helpers/chrome');
 const { classPage, openApp, openZip, pickFile, waitPaper, score, settle, appReady, closeBox } = require('./helpers/app');

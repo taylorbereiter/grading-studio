@@ -1,6 +1,6 @@
 // Finding things by the words a teacher uses, To do agreeing with the sidebar, Settings and Help naming the same places, and a class
 // that isn't on the timetable yet. Made-up classes, students and work only (test/helpers/steady.js). npm run next:browser.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs');
 const { launch } = require('../../../test/helpers/chrome.js');

@@ -4,7 +4,7 @@
 // place of them. Partners and videos keeps the ones no name matches in its own list. Then the app's real service worker plays them,
 // also after a hard refresh, and Drive's own player opens for one the page can't play. Google is played by this test, so no real
 // account is reached. Every student and file here is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');

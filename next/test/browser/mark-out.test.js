@@ -2,7 +2,7 @@
 // app, gives a PDF whose pages render to the same pixels; the grade spreadsheet is the same file byte for byte; the ZIP holds the
 // same files under the same names; and "Returned" said in the new app is what the current app reads. npm run next:browser.
 // Every student here is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { unzipSync } = require('fflate');

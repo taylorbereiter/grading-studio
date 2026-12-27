@@ -2,7 +2,7 @@
 // computer do, Return saves the marked files to Drive, and a video picked in Drive is added to a student, downloaded for offline and
 // the download removed. Google is played by this test (its chooser and Drive's answers), so no real account is reached and nothing
 // leaves the test. Every student and file here is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');

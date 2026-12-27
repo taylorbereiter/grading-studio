@@ -23,10 +23,10 @@ const WIDTHS = [['computer', 1366, 900], ['phone', 390, 844]];
     const fresh = async () => { await p.goto(url); await p.waitForFunction(() => window.__gallery && window.__gallery.ready); await p.evaluate(() => document.fonts.ready); };
     await fresh();
     for (const id of await p.$$eval('[data-shot]', l => l.map(e => e.dataset.shot))) {
-      const el = await p.$('[data-shot="' + id + '"]'); await el.screenshot({ path: path.join(dir, id + '.png') }); n++;
+      const el = await p.$('[data-shot="' + id + '"]'); await el.screenshot({ optimizeForSpeed: true, path: path.join(dir, id + '.png') }); n++;
     }
     // The floating parts, open.
-    const shot = async name => { await new Promise(r => setTimeout(r, 120)); await p.screenshot({ path: path.join(dir, 'open-' + name + '.png') }); n++; };
+    const shot = async name => { await new Promise(r => setTimeout(r, 120)); await p.screenshot({ optimizeForSpeed: true, path: path.join(dir, 'open-' + name + '.png') }); n++; };
     const scrollTo = sel => p.$eval(sel, e => e.scrollIntoView({ block: 'center' }));
     await scrollTo('[data-test="menu"]'); await p.click('[data-test="menu"]'); await p.waitForSelector('[role="menu"]'); await shot('menu'); await p.keyboard.press('Escape');
     await p.click('[data-test="sheet"]'); await p.waitForSelector('dialog.sheet[open]'); await shot('sheet'); await p.keyboard.press('Escape');

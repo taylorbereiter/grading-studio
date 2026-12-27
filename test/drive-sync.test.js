@@ -1,7 +1,7 @@
 // Keeping a phone and a computer the same through the teacher's own Google Drive (src/app/drive.js), and the phone's own screens
 // (src/phone.js). Google is played by this test: every request to it is answered here, from one file held in memory, so nothing
 // leaves the computer. Every name is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { launch } = require('./helpers/chrome');

@@ -1,5 +1,5 @@
 // Phase 4 marking: the pen, the highlighter and text boxes, through the same mouse moves she uses, and through save, reopen, turn and export.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 const { unzipSync, zipSync } = require('fflate');

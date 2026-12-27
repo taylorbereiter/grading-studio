@@ -1,5 +1,5 @@
 // A slow touch is still the start of a stroke. Only Stamp opens the stamps menu on touch.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { harness } = require('./e2harness.js');
 const { frames, sizes, paper, point, resize } = require('./mark-touch.js');

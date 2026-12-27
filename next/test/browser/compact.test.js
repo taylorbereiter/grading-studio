@@ -1,6 +1,6 @@
 // Published CSS viewport sizes with Safari's bars shown and retracted. Chrome with touch checks
 // the geometry and live changes of size, not the iOS keyboard, Pencil or browser chrome.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { harness } = require('./e2harness.js');
 const { bookSeed } = require('./classseed.js');

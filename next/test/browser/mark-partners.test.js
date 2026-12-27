@@ -2,7 +2,7 @@
 // already reaches both, a partner gets the video of a student with no paper, and Their own scores leaves each score, comment, note and
 // stamp as it was, with Undo. Then what a teacher can meet on the way: the same video written two ways, a copy she took off, two files
 // of one name, another assignment opened while the videos go in, and no room to keep them. Every student and file here is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const fs = require('fs'), os = require('os'), path = require('path');
 const { harness } = require('./e2harness.js');

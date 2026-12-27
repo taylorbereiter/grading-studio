@@ -1,6 +1,6 @@
 // Two independent browser stores, two device ids and a single in-memory Drive.
 // The clock really runs. Only the synthetic PDFs and invented keys below travel.
-const { test, before, after } = require('node:test');
+const { test, timed, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { launch } = require('../../../test/helpers/chrome');
@@ -245,7 +245,7 @@ test('the real link loads only on signed-in marking screens, stays out of the sa
 // Keep a real channel in the regular browser checks. GS_MARK_BENCH=1
 // repeats each measurement 20 times and adds the matched Drive-only run.
 const benchmark = !!process.env.GS_MARK_BENCH;
-test('a late join wakes a lone visible laptop and the first mark arrives directly', { timeout: benchmark ? 250000 : 52000 }, async t => {
+timed('a late join wakes a lone visible laptop and the first mark arrives directly', { timeout: benchmark ? 250000 : 52000 }, async t => {
   const D = fakeDrive();
   D.real = true;
   D.driveLatencyMs = 200;
@@ -972,7 +972,7 @@ test('direct scores, comments, undo and redo do not wait on Drive, and a late me
   assert.equal(onDrive(D).g.rubric[0], 3);
 });
 
-test('Drive reconciles a lost direct message', async t => {
+timed('Drive reconciles a lost direct message', async t => {
   const { a, b, D, sent } = await direct(t);
   D.drop = true;
   const start = await tick(a);
@@ -1949,6 +1949,9 @@ for (const linked of [false, true]) {
     }
     await until(async () => (await storedStudent(home))?.g.comment === 'Still here', 'laptop saved');
     await forceSync(home);
+    // When a sync is in flight, syncNow returns that promise and queues a
+    // follow-up. Wait for both before reading the remote copy.
+    await until(() => home.evaluate(() => !drive.S.busy), 'queued laptop sync finished');
     assert.equal(D.file().tomb[id], undefined);
     assert.equal(onDrive(D).g.comment, 'Still here');
     await forceSync(b);

@@ -1,7 +1,7 @@
 // What a teacher marking on a laptop and a phone can count on (whole/drive.js, whole/live-work.js, app/mark/live.js): a request Google
 // never answers doesn't stop the sync, one disagreement holds back one student, a setting changed on one device doesn't stop the marks,
 // a caret left in a box keeps nothing out, and the marking screen says so when the sync has stopped. Every student here is made up.
-const { test } = require('node:test');
+const { test } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const T = require('./two-devices');
 const { until, device, pair, onDrive, pause, keys, paths } = T;

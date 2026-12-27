@@ -1,7 +1,7 @@
 // The sample: two made-up classes with a term of work, opened from the welcome or Today. It is kept apart from a teacher's own
 // work (src/samplemode.js), so these check that real work is never touched, that the sample is filled in, that saving it outside
 // the browser is switched off, and that leaving clears all of it. Made-up classes and students only.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), http = require('http');
 const { launch } = require('./helpers/chrome');

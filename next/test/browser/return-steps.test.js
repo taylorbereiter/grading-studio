@@ -1,7 +1,7 @@
 // The Return tab from top to bottom, as a teacher goes down it: four steps in order, each student named once in the check, the options
 // one to a line, any one student's paper from a list, and words that match what the files will be. Then the files themselves: a page
 // with more comments than its margin holds loses none of them, and Arabic runs from right to left. Made-up students only.
-const { test } = require('node:test');
+const { test } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { makePaper } = require('../../../test/helpers/fixtures.js');
 const { start, save, say, ret, ways, text, opt, isOn, zipped, row0, drawn, inked, ink } = require('./returnkit.js');

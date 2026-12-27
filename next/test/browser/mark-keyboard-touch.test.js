@@ -1,8 +1,8 @@
 // The Home Screen keyboard moves and shrinks the visible rectangle, not the page's layout viewport.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { harness } = require('./e2harness.js');
-const { frames, sizes, resize, keyboard, paper, point, selectWords, choose } = require('./mark-touch.js');
+const { frames, still, sizes, resize, keyboard, paper, point, selectWords, choose } = require('./mark-touch.js');
 const h = harness(before, after);
 const positions = [.08, .5, .9];
 const pop = '.mk-paper .pop', ed = '.mk-paper .ed', quick = '.qmned';
@@ -92,6 +92,8 @@ test('Quick mark keeps its comment, microphone and save action above the keyboar
     await p.waitForSelector('[data-qnote]');
     await p.tap('.qmhd [data-v=s]');
     await p.waitForSelector('[data-q=q2]');
+    // Answer pictures load asynchronously and change the cards' heights.
+    await p.waitForFunction(() => [0, 1, 2].every(i => document.querySelector('[data-q=q' + i + '] img')?.naturalWidth));
     for (const size of sizes) {
       await resize(p, size);
       for (let i = 0; i < 3; i++) {
@@ -100,7 +102,7 @@ test('Quick mark keeps its comment, microphone and save action above the keyboar
         await frames(p);
         await p.tap(add);
         await p.waitForSelector(quick);
-        await frames(p);
+        await still(p, [quick, quick + ' textarea', quick + ' .mic', '[data-nsave]']);
         const idle = await p.$eval(quick, box => ['textarea', '.mic', '[data-nsave]'].filter(s => {
           const e = box.querySelector(s), r = e.getBoundingClientRect(), b = box.closest('.qmbody').getBoundingClientRect();
           return r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1 ||

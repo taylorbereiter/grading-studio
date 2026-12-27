@@ -1,6 +1,6 @@
 // A centred hit test misses a card tucked under the top bar or hanging over
 // the scores. Keep all four edges inside the paper, also when the keyboard pans.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { harness } = require('./e2harness.js');
 const { frames, sizes, resize, keyboard, paper } = require('./mark-touch.js');

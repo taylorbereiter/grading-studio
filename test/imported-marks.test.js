@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { PDFDocument, PDFName, PDFString, PDFHexString } = require('pdf-lib');
 const { unzipSync } = require('fflate');
 const { launch } = require('./helpers/chrome');
-const { openApp, openZip, settle, catchDownloads } = require('./helpers/app');
+const { openApp, appReady, openZip, settle, catchDownloads } = require('./helpers/app');
 const { makePaper, zipOf } = require('./helpers/fixtures');
 
 let browser, zip;
@@ -87,7 +87,10 @@ test('marks from another app can be made hers, changed, kept, exported and put b
 
   // Saved and read back after a reload.
   await page.evaluate(() => window.__gs.saveNow()); await settle(page);
-  await page.reload(); await page.waitForFunction(() => window.__gs && window.__gs.state().batch, { timeout: 60000 }).catch(() => {});
+  // openApp's reload goes to Home. Once it is ready, reopen the same ZIP
+  // there instead of waiting a minute for a batch that Home never opens.
+  await page.reload(); await appReady(page);
+  await page.waitForFunction(() => window.__gs.state().batch || document.querySelector('#start')?.hidden === false, { timeout: 60000 });
   const back = await page.evaluate(i => { const s = window.__gs.state(); if (!s.batch) return null; const f = s.batch.students[i].files[0]; return { imp: f.imp, n: (f.marks[0] || []).length }; }, ai);
   if (back) { assert.equal(back.imp[0].length, 7); assert.equal(back.n, 6); }
   else {   // the start screen: open the same download again and the work comes back
