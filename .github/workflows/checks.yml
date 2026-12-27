@@ -30,7 +30,27 @@ jobs:
       matrix:
         part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
+      # A first fetch normally takes 2–4 seconds but can stall for 50.
+      # Fetch only the requested commit into a temporary public clone. On a
+      # slow or failed fetch, leave the workspace empty for actions/checkout.
+      - &fetch
+        name: Fetch the exact commit for this worker
+        id: source
+        if: github.event.repository.private == false
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          repo="$RUNNER_TEMP/gs-fetch"
+          git init --quiet "$repo"
+          git -C "$repo" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          if timeout -k 2s 7s git -C "$repo" fetch --quiet --no-tags --depth=1 origin "$GITHUB_SHA"; then
+            mv "$repo/.git" .git
+            git checkout --quiet --detach "$GITHUB_SHA"
+            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - &checkout
+        if: steps.source.outputs.ready != 'true'
         uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -229,6 +249,7 @@ jobs:
       part18: ${{ steps.browser.outputs.part18 }}
       part19: ${{ steps.browser.outputs.part19 }}
     steps:
+      - *fetch
       - *checkout
       - run: bash test/tools/ci-chrome.sh start
       - *node
