@@ -18,6 +18,8 @@ concurrency:
   group: checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 env:
+  # Each job uses its own empty npm cache. No previous workflow is needed.
+  npm_config_cache: ${{ github.workspace }}/out/ci-npm
   # Compare with the exact base of this merge, even if main moves during a run.
   AGAINST: ${{ github.event.pull_request.base.sha || github.event.before || 'origin/main' }}
 jobs:
@@ -28,72 +30,46 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    outputs:
+      part1: ${{ steps.classic.outputs.part1 }}
+      part2: ${{ steps.classic.outputs.part2 }}
+      part3: ${{ steps.classic.outputs.part3 }}
+      part4: ${{ steps.classic.outputs.part4 }}
+      part5: ${{ steps.classic.outputs.part5 }}
+      part6: ${{ steps.classic.outputs.part6 }}
+      part7: ${{ steps.classic.outputs.part7 }}
+      part8: ${{ steps.classic.outputs.part8 }}
+      part9: ${{ steps.classic.outputs.part9 }}
+      part10: ${{ steps.classic.outputs.part10 }}
+      part11: ${{ steps.classic.outputs.part11 }}
+      part12: ${{ steps.classic.outputs.part12 }}
+      part13: ${{ steps.classic.outputs.part13 }}
+      part14: ${{ steps.classic.outputs.part14 }}
+      part15: ${{ steps.classic.outputs.part15 }}
     steps:
       # Arm runners need Chrome for Testing. This step needs no checkout.
       # ci-chrome.sh waits for both this install and the fonts before tests.
       - &chrome
         name: Install Chrome during checkout
-        env:
-          PRODUCT: ${{ github.job == 'screens' && 'chrome' || 'chrome-headless-shell' }}
         run: |
           (
             set -euo pipefail
             trap 'echo "$?" > "$RUNNER_TEMP/gs-chrome.status"' EXIT
             cd "$RUNNER_TEMP"
             version=159.0.8154.112
-            if [ "$PRODUCT" = chrome ]; then
-              sha=e843c235a8544e90d5db31d8113d49b3cffc40e57e3701280791a455c2994b5d
-              echo 'GS_HEADLESS_SHELL=0' > gs-browser.env
-            else
-              sha=c9133d3f2ab193c266b6b5611e65d30813c8168896e15d00440df4030757bd00
-              echo 'GS_HEADLESS_SHELL=1' > gs-browser.env
-            fi
-            archive="$PRODUCT-linux-arm64.zip"
+            sha=c9133d3f2ab193c266b6b5611e65d30813c8168896e15d00440df4030757bd00
+            archive=chrome-headless-shell-linux-arm64.zip
             curl -fsSL --retry 3 --max-time 90 "https://storage.googleapis.com/chrome-for-testing-public/$version/linux-arm64/$archive" -o "$archive"
             echo "$sha  $archive" | sha256sum -c -
             # Use the root-owned path covered by Ubuntu's Chrome sandbox policy.
             test ! -e /opt/google/chrome
             sudo unzip -q "$archive" -d /opt/google
-            sudo mv -T "/opt/google/$PRODUCT-linux-arm64" /opt/google/chrome
-            if [ "$PRODUCT" != chrome ]; then sudo mv -T "/opt/google/chrome/$PRODUCT" /opt/google/chrome/chrome; fi
+            sudo mv -T /opt/google/chrome-headless-shell-linux-arm64 /opt/google/chrome
+            sudo mv -T /opt/google/chrome/chrome-headless-shell /opt/google/chrome/chrome
             /opt/google/chrome/chrome --version
           ) </dev/null > "$RUNNER_TEMP/gs-chrome.log" 2>&1 &
-      # A first fetch normally takes 2–4 seconds but can stall for 50.
-      # Fetch only the requested commit into a temporary public clone. On a
-      # slow or failed fetch, leave the workspace empty for actions/checkout.
-      - &fetch
-        name: Fetch the exact commit for this worker
-        id: source
-        if: github.event.repository.private == false
-        env:
-          GIT_TERMINAL_PROMPT: '0'
-        run: |
-          repo="$RUNNER_TEMP/gs-fetch"
-          git init --quiet "$repo"
-          git -C "$repo" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          if timeout -k 2s 7s git -C "$repo" fetch --quiet --no-tags --depth=1 origin "$GITHUB_SHA"; then
-            mv "$repo/.git" .git
-            git checkout --quiet --detach "$GITHUB_SHA"
-            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-      - &checkout
-        if: steps.source.outputs.ready != 'true'
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      # The made-up papers use the same Thai, Chinese, Japanese and other
-      # fonts on every machine. Bump the key when ci-fonts.sh's list changes.
-      - &fonts
-        name: The test fonts kept from an earlier run
-        uses: actions/cache@v5
-        with:
-          path: ~/font-debs
-          key: font-debs-ubuntu-24.04-1
-      - run: bash test/tools/ci-chrome.sh start fonts
-      # setup-node can spend several seconds probing other package managers
-      # on a cache hit. Prefer the newest installed Node 22 for this CPU.
+      # Prefer the newest installed Node 22 for this CPU.
       - &installed-node
         id: installed
         name: Look for Node 22 on the runner
@@ -111,23 +87,92 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      # Keep dependencies only. One clean npm ci supplies this exact toolchain
-      # and lockfile. Every test still runs and builds start from source.
-      - &modules
-        id: modules
-        uses: actions/cache/restore@v5
-        with: &module-key
-          path: node_modules
-          key: modules-ubuntu-24.04-${{ runner.arch }}-${{ steps.installed.outputs.version || steps.node.outputs.node-version }}-${{ hashFiles('package.json', 'package-lock.json', '.npmrc') }}
-      - name: Build while installing the browser and fonts
+      - &early-install
+        name: Start a fresh locked install during checkout
+        if: github.event.repository.private == false && github.server_url == 'https://github.com'
         run: |
-          if [ "${{ steps.modules.outputs.cache-hit }}" != true ]; then npm ci --prefer-offline --no-fund; fi
+          # Fetch the two public manifests while Git gets the whole tree.
+          # No scripts run. Install in an isolated directory, and use the
+          # result only if both files match the actual checkout byte for byte.
+          (
+            set -euo pipefail
+            cd "$RUNNER_TEMP"
+            trap 'echo "$?" > "$RUNNER_TEMP/gs-npm.status"' EXIT
+            mkdir gs-npm
+            cd gs-npm
+            src="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA"
+            curl --fail-early -fsS --parallel --max-time 3 -O "$src/package.json" -O "$src/package-lock.json"
+            export npm_config_cache="$RUNNER_TEMP/gs-npm-cache"
+            test ! -d "$npm_config_cache"
+            npm ci --ignore-scripts --no-fund --no-audit
+          ) </dev/null > "$RUNNER_TEMP/gs-npm.log" 2>&1 &
+      # A first fetch normally takes 2–4 seconds but can stall for 50.
+      # Fetch the workflow SHA and any comparison commit together in a
+      # temporary public clone. Leave a clean workspace for the fallback.
+      - &fetch
+        name: Fetch the exact revisions for this worker
+        id: source
+        if: github.event.repository.private == false
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          repo="$RUNNER_TEMP/gs-fetch"
+          git init --quiet "$repo"
+          git -C "$repo" remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          refs=("$GITHUB_SHA")
+          case "$GITHUB_JOB" in
+            tests|screens|saved-work|next)
+              if [ "$AGAINST" = origin/main ]; then
+                refs+=("refs/heads/main:refs/remotes/origin/main")
+              else
+                refs+=("$AGAINST")
+              fi ;;
+          esac
+          if timeout -k 2s 5s git -C "$repo" fetch --quiet --no-tags --depth=1 origin "${refs[@]}"; then
+            mv "$repo/.git" .git
+            git checkout --quiet --detach "$GITHUB_SHA"
+            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - &checkout
+        if: steps.source.outputs.ready != 'true'
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: bash test/tools/ci-chrome.sh start fonts
+      - &baseline
+        name: Make sure the comparison revision is available
+        run: |
+          if ! git cat-file -e "$AGAINST^{commit}" 2>/dev/null; then
+            ref="$AGAINST"
+            if [ "$ref" = origin/main ]; then ref=refs/heads/main:refs/remotes/origin/main; fi
+            git fetch --no-tags --depth=1 origin "$ref"
+          fi
+          git cat-file -e "$AGAINST^{commit}"
+      # The two x64 jobs exercise normal npm ci, install scripts and the
+      # audit. The Arm workers need only the files in the lockfile, including
+      # the platform-specific esbuild binary. Browser canvas runs in Chrome.
+      - &modules
+        name: Install locked packages from an empty cache
+        run: |
+          test ! -d "$npm_config_cache"
+          dir="$RUNNER_TEMP/gs-npm"
+          if [ -f "$RUNNER_TEMP/gs-npm.log" ] &&
+             timeout 8 bash -c 'until [ -s "$RUNNER_TEMP/gs-npm.status" ]; do sleep .1; done' &&
+             [ "$(cat "$RUNNER_TEMP/gs-npm.status")" = 0 ] &&
+             [ ! -e .npmrc ] && [ ! -e npm-shrinkwrap.json ] && [ ! -e node_modules ] &&
+             cmp -s "$dir/package.json" package.json &&
+             cmp -s "$dir/package-lock.json" package-lock.json; then
+            cat "$RUNNER_TEMP/gs-npm.log"
+            mv "$dir/node_modules" node_modules
+            echo 'Used the matching clean install from this job.'
+          else
+            npm ci --ignore-scripts --no-fund --no-audit
+          fi
+      - run: |
           npm run build
           bash test/tools/ci-chrome.sh wait
-      - name: Keep the clean install for future runs
-        if: matrix.part == 1 && steps.modules.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with: *module-key
       - name: The pages in this change are the ones its source builds
         run: |
           git diff --exit-code --stat -- classic || {
@@ -136,8 +181,9 @@ jobs:
           }
           test -z "$(git status --porcelain -- classic)" || { echo "::error::classic/ has files the build makes that are not committed."; git status --short -- classic; exit 1; }
       - name: Tests
-        run: npm test -- --balanced --part ${{ matrix.part }}/${{ strategy.job-total }}
-        env:
+        id: classic
+        run: npm test -- --balanced --part ${{ matrix.part }}/${{ strategy.job-total }} --screen-workers=4
+        env: &test-env
           JOBS: 4
           TMPDIR: /dev/shm
           NODE_COMPILE_CACHE: /dev/shm/gs-compile
@@ -155,34 +201,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
+    outputs:
+      part1: ${{ steps.classic.outputs.part1 }}
+      part2: ${{ steps.classic.outputs.part2 }}
+      part3: ${{ steps.classic.outputs.part3 }}
+      part4: ${{ steps.classic.outputs.part4 }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 40
     steps:
       - *chrome
-      - &checkout-both
-        uses: actions/checkout@v6
-        with:
-          # A PR's merge commit and both parents, or main and the previous push.
-          fetch-depth: 2
-          persist-credentials: false
-      - *fonts
-      - run: bash test/tools/ci-chrome.sh start fonts
-      - &baseline
-        name: Make sure the comparison revision is available
-        run: |
-          if [ "$AGAINST" = origin/main ]; then
-            git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
-          elif ! git cat-file -e "$AGAINST^{commit}" 2>/dev/null; then
-            git fetch --no-tags --depth=1 origin "$AGAINST"
-          fi
-          git cat-file -e "$AGAINST^{commit}"
       - *installed-node
       - *node
+      - *early-install
+      - *fetch
+      - *checkout
+      - run: bash test/tools/ci-chrome.sh start fonts
+      - *baseline
       - *modules
-      - &install
-        if: steps.modules.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline --no-fund
       - run: |
           npm run build
           bash test/tools/ci-chrome.sh wait
@@ -191,6 +227,18 @@ jobs:
           TMPDIR: /dev/shm
           GS_PARALLEL_CHROME: '1'
         run: node test/tools/screens.js --against "$AGAINST" --part ${{ matrix.part }}/${{ strategy.job-total }} --jobs 8
+      - name: Classic tests after screenshots
+        id: classic
+        env: *test-env
+        run: npm test -- --balanced --part ${{ matrix.part }}/${{ strategy.job-total }} --test-workers=15
+      - name: Keep the test logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen-test-logs-${{ matrix.part }}
+          path: out/test-logs
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Keep the pictures of what changed
         if: always()
         uses: actions/upload-artifact@v7
@@ -201,51 +249,50 @@ jobs:
           retention-days: 14
 
   saved-work:
-    name: Saved work and speed
+    name: Saved work
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - *checkout-both
+      - *fetch
+      - *checkout
       - *baseline
       - *installed-node
       - *node
-      - *modules
-      - *install
-      - name: Keep the clean x64 install for future runs
-        if: steps.modules.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with: *module-key
+      - &clean-install
+        name: Clean install including install scripts and audit
+        run: |
+          test ! -d "$npm_config_cache"
+          npm ci --no-fund
       - run: npm run build
       - name: Work made with ${{ env.AGAINST }} opens unchanged in this build
         run: node test/tools/saved-work.js --against "$AGAINST"
-      # Measure speed in isolation after the saved-work browsers close.
-      - name: Pen, next student, opening 30 papers
-        run: node test/tools/speed.js
 
   next:
-    name: New app and switch rehearsal
+    name: New app and switch rehearsal, speed and gallery
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - *checkout-both
+      - *fetch
+      - *checkout
       - *baseline
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: npm
-      # Always exercise a clean install, including on a cache hit elsewhere.
-      - run: npm ci --prefer-offline --no-fund
+      - *installed-node
+      - *node
+      - *clean-install
       - run: npm run build
       - name: Build the new app
         run: npm run next:build
       - name: The new app in this change is the one next/src builds
         run: |
-          git diff --exit-code --stat -- index.html planner.html proof.html gallery.html sw.js version.json manifest.webmanifest dist next/src/engines next/docs/saved-work.md || {
-            echo "::error::index.html, planner.html, proof.html, gallery.html, sw.js, version.json, manifest.webmanifest, dist, next/src/engines (made from the current app's source) or next/docs/saved-work.md is not what next/src builds. Run npm run next:build and npm run next:docs and commit them."
+          outputs=(index.html planner.html proof.html gallery.html sw.js version.json manifest.webmanifest dist next/src/engines next/docs/saved-work.md)
+          changes=$(git status --porcelain --untracked-files=all -- "${outputs[@]}")
+          if [ -n "$changes" ]; then
+            echo "::error::The committed site differs from the build. Run npm run next:build and npm run next:docs and commit the generated files."
+            echo "$changes"
             exit 1
-          }
-          test -z "$(git status --porcelain -- dist)" || { echo "::error::dist has files the build does not make, or is missing some."; git status --short -- dist; exit 1; }
-          test -z "$(git status --porcelain -- next/src/engines)" || { echo "::error::next/src/engines has files the build makes that are not committed."; git status --short -- next/src/engines; exit 1; }
+          fi
+      # Measure speed in isolation before the rehearsal and gallery browsers open.
+      - name: Pen, next student, opening 30 papers
+        run: node test/tools/speed.js
       - name: Carry a teacher's work from the version before the switch
         env:
           SINCE: ${{ github.event_name == 'push' && github.sha || github.event.pull_request.base.sha || 'origin/main' }}
@@ -295,17 +342,16 @@ jobs:
       part19: ${{ steps.browser.outputs.part19 }}
     steps:
       - *chrome
+      - *installed-node
+      - *node
+      - *early-install
       - *fetch
       - *checkout
       - run: bash test/tools/ci-chrome.sh start
-      - *installed-node
-      - *node
       - *modules
-      - name: Build the new app while installing Chrome
-        run: |
-          if [ "${{ steps.modules.outputs.cache-hit }}" != true ]; then npm ci --prefer-offline --no-fund; fi
-          npm run next:build
-          bash test/tools/ci-chrome.sh wait
+      # Exercise the committed site. The build job independently rebuilds
+      # it and rejects different, missing or extra generated files.
+      - run: bash test/tools/ci-chrome.sh wait
       - name: The parts in a browser (words, keyboard, dictation, undo, themes)
         id: browser
         env:
@@ -318,21 +364,32 @@ jobs:
     name: All checks
     if: always()
     needs: [tests, screens, saved-work, next, next-browser]
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
     steps:
       - name: Every check passed
         run: |
           echo "tests=${{ needs.tests.result }} screens=${{ needs.screens.result }} saved-work=${{ needs.saved-work.result }} next=${{ needs.next.result }} next-browser=${{ needs.next-browser.result }}"
           [ "${{ needs.tests.result }}" = success ] && [ "${{ needs.screens.result }}" = success ] && [ "${{ needs.saved-work.result }}" = success ] && [ "${{ needs.next.result }}" = success ] && [ "${{ needs.next-browser.result }}" = success ]
-      - name: Keep the same browser retry limit across computers
+      - name: Check worker coverage and browser retry limits
         env:
+          CLASSIC: ${{ toJSON(needs.tests.outputs) }}
+          SCREENS: ${{ toJSON(needs.screens.outputs) }}
           PARTS: ${{ toJSON(needs.next-browser.outputs) }}
         run: |
           node <<'NODE'
-          const parts = Object.values(JSON.parse(process.env.PARTS)).filter(Boolean).map(JSON.parse);
-          if (!parts.length || parts.some(p => p.total !== parts.length ||
-              !Number.isInteger(p.part) || p.part < 1 || p.part > parts.length) ||
-              new Set(parts.map(p => p.part)).size !== parts.length) throw Error('Missing browser test results');
+          const reports = value => Object.values(JSON.parse(value)).filter(Boolean).map(JSON.parse);
+          function complete(parts) {
+            if (!parts.length || parts.some(p => p.total !== parts.length ||
+                !Number.isInteger(p.part) || p.part < 1 || p.part > parts.length) ||
+                new Set(parts.map(p => p.part)).size !== parts.length) throw Error('Missing worker results');
+          }
+          const tests = reports(process.env.CLASSIC), screens = reports(process.env.SCREENS);
+          const classic = [...tests, ...screens];
+          complete(classic);
+          if (classic.some(p => p.tests !== tests.length || typeof p.same !== 'boolean' || p.same !== classic[0].same))
+            throw Error('Inconsistent Classic test schedules');
+          const parts = reports(process.env.PARTS);
+          complete(parts);
           const groups = [new Set(), new Set(), new Set()];
           for (const part of parts) for (const index of part.retried) groups[index % 3].add(index);
           if (groups.some(g => g.size > 2)) throw Error('Too many browser test files needed a retry');

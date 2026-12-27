@@ -188,8 +188,7 @@ async function runs(kind, old, thens) {
     } finally { await browser.close(); }
     const out = [];
     for (const then of thens) {
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-saved-work-'));
-      fs.cpSync(workDir, dir, { recursive: true, filter: f => !NOT_WORK.test(path.basename(f)) });
+      const dir = copyProfile(workDir);
       browser = await launch({ userDataDir: dir });
       try {
         const ctx = browser.defaultBrowserContext(), walks = [];
@@ -206,7 +205,14 @@ async function runs(kind, old, thens) {
 // through it opens in main's pages unchanged. Web address only: the new app has no double-clicked copy. Always run, since the
 // layer can change even when the current app's pages don't.
 const proofOpen = async (ctx, place) => { const p = await newPage(ctx); await p.goto(place.url('next/proof.html')); await p.waitForFunction(() => !!window.__next, { timeout: 20000 }); return p; };
-const copyProfile = from => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-saved-work-')); fs.cpSync(from, dir, { recursive: true, filter: f => !NOT_WORK.test(path.basename(f)) }); return dir; };
+function copyProfile(from) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-saved-work-'));
+  // Windows can still hold Chrome's crash counters after the browser closes.
+  // Only this file at the profile root is exempt. Errors copying work must fail.
+  const counters = path.join(from, 'CrashpadMetrics.pma');
+  fs.cpSync(from, dir, { recursive: true, filter: f => f !== counters && !NOT_WORK.test(path.basename(f)) });
+  return dir;
+}
 // The browser's private folder, every file under the linked folder's data directory, as { path: sha256 of its text }.
 const folderTree = page => page.evaluate(async () => {
   const out = {}, hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');

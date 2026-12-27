@@ -7,7 +7,7 @@
 // others were running is run once more on its own: if it passes then, it is listed under "passed on a second try"
 // so a test that depends on timing is seen, and the run still counts as failed if it fails alone.
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
-const { parsePart, plan, taskEnv, label } = require('./ci-parts');
+const { parsePart, plan, classicPart, taskEnv, label } = require('./ci-parts');
 const ROOT = path.join(__dirname, '..', '..'), DIR = path.join(ROOT, 'test');
 // --base <folder>: where the current app's built pages are (classic/ since the switch, test/helpers/base.js).
 { const i = process.argv.indexOf('--base'); if (i > 0 && process.argv[i + 1]) process.env.GS_BASE = process.argv[i + 1]; }
@@ -16,9 +16,26 @@ const words = process.argv.slice(2).filter((a, i, l) => !a.startsWith('-') && l[
 const part = parsePart(process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : '1/1');
 const all = fs.readdirSync(DIR).filter(f => f.endsWith('.test.js')).sort();
 const balanced = process.argv.includes('--balanced');
-const assigned = balanced
-  ? plan('classic', all.map(f => path.join(DIR, f)), part[1])[part[0] - 1]
-  : all.filter((f, i) => i % part[1] === part[0] - 1).map(file => ({ file: path.join(DIR, file) }));
+const share = process.argv.find(a => /^--(screen|test)-workers=/.test(a));
+function assign() {
+  if (!balanced) return all.filter((f, i) => i % part[1] === part[0] - 1).map(file => ({ file: path.join(DIR, file) }));
+  const paths = all.map(f => path.join(DIR, f));
+  if (!share) return plan('classic', paths, part[1])[part[0] - 1];
+  const screens = share.startsWith('--test-workers='), other = Number(share.split('=')[1]);
+  // Check committed content, just as the screenshot job does. A missing
+  // comparison revision is a failure. Every worker reports its choice.
+  const against = process.env.AGAINST || 'origin/main';
+  const diff = require('node:child_process').execFileSync('git',
+    ['diff', '--name-only', against, 'HEAD', '--', 'classic/index.html', 'classic/planner.html'], { cwd: ROOT });
+  const { report, tasks } = classicPart(paths, part, other, screens, !diff.length);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'part' + part[0] + '=' + JSON.stringify(report) + '\n');
+  if (screens && !report.same) {
+    console.log('Classic changed. The build and test workers cover all test groups while these workers compare both builds.');
+    process.exit(0);
+  }
+  return tasks;
+}
+const assigned = assign();
 const files = assigned.filter(t => !words.length || words.some(w => path.basename(t.file).includes(w)));
 // Each file drives a Chrome of its own, which takes more than one processor at busy moments. One fewer at a time than
 // there are processors keeps tests that depend on timing steady.

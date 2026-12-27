@@ -6,17 +6,7 @@ case "${1:-}" in
   start)
     (
       trap 'echo "$?" > "$RUNNER_TEMP/gs-fonts.status"' EXIT
-      if [ "${2:-}" = fonts ]; then bash test/tools/ci-fonts.sh; fi
-      # Cached packages only include what the original x64 runner lacked.
-      # Install its built-in Arial and Times substitutes on Arm as well.
-      if [ "$(fc-match -f '%{family}' Arial)" != 'Liberation Sans' ]; then
-        cd "$RUNNER_TEMP"
-        curl -fsSL --retry 3 --max-time 30 https://archive.ubuntu.com/ubuntu/pool/main/f/fonts-liberation/fonts-liberation_2.1.5-3_all.deb -o fonts.deb
-        echo '065c2ab1abc9108b17d401016dc594b79750904390f095845c93bb06e1153acc  fonts.deb' | sha256sum -c -
-        dpkg-deb -x fonts.deb liberation
-        mkdir -p ~/.local/share/fonts
-        cp -r liberation/usr/share/fonts/. ~/.local/share/fonts/
-      fi
+      bash test/tools/ci-fonts.sh "${2:-}"
     ) </dev/null > "$RUNNER_TEMP/gs-fonts.log" 2>&1 & ;;
   wait)
     cd "$RUNNER_TEMP"
@@ -36,6 +26,6 @@ case "${1:-}" in
     fc-match Arial
     test "$(fc-match -f '%{family}' Arial)" = 'Liberation Sans'
     echo "CHROME_PATH=/opt/google/chrome/chrome" >> "$GITHUB_ENV"
-    cat gs-browser.env >> "$GITHUB_ENV" ;;
+    echo 'GS_HEADLESS_SHELL=1' >> "$GITHUB_ENV" ;;
   *) exit 2 ;;
 esac
