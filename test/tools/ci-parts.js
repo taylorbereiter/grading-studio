@@ -1,8 +1,9 @@
 // CI only. Discover files on disk as usual. Times are scheduling weights
 // in seconds on GitHub. A new file always runs, even if absent
 // from ci-times.json. Only files using helpers/ci-cases can be subdivided.
-// Classic video includes room for its observed solo retry (18 + 4 × 13):
-// all four slots are idle or occupied by that one file during a retry.
+// During a solo retry one test occupies the whole four-slot worker.
+// Reserve that time for Classic video (18 + 4 × 13) and the second
+// class-units group (19 + 4 × 9). Both still have to pass.
 const fs = require('node:fs'), path = require('node:path');
 const times = require('./ci-times.json');
 
