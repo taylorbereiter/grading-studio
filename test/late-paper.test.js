@@ -4,7 +4,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
 const { launch } = require('./helpers/chrome');
-const { openApp, classPage, tmpDir, settle, goToStudent, pick } = require('./helpers/app');
+const { openApp, classPage, tmpDir, settle, goToStudent, waitPaper, pick } = require('./helpers/app');
 const { makePaper } = require('./helpers/fixtures');
 
 let browser;
@@ -43,7 +43,14 @@ async function lateFile(page, dir, name) {
 }
 async function scoreHim(page, name, pts) {
   await page.waitForFunction(n => window.__gs.state().batch?.students?.length === n && document.querySelectorAll('#stuList .stu').length === n, {}, NAMES.length);
-  await goToStudent(page, await page.evaluate(n => window.__gs.state().batch.students.findIndex(s => s.key === n), name));
+  // Adding a file to the current student opens it as soon as it is saved.
+  // Don't start a second PDF read while the first is still drawing.
+  const [cur, target] = await page.evaluate(n => {
+    const { cur, batch } = window.__gs.state();
+    return [cur, batch.students.findIndex(s => s.key === n)];
+  }, name);
+  if (cur !== target) await goToStudent(page, target);
+  await waitPaper(page);
   await page.waitForSelector('#ptsIn');
   await page.waitForFunction(name => document.querySelector('#paper .who h2')?.innerText === name, {}, name);
   await page.$eval('#ptsIn', e => { e.focus(); e.select(); }); await page.keyboard.type(pts); await page.keyboard.press('Tab');
@@ -73,6 +80,7 @@ test('a late paper on a typed-in assignment: Add papers… on the card, scored, 
   await page.click('#classes .card[data-card="i1"] [data-kopen]');
   await page.waitForFunction(() => window.__gs.state().batch && window.__gs.state().batch.students.length);
   assert.equal(await page.evaluate(() => window.__gs.state().batch.id), st.batchId, 'Open goes back to the same papers');
+  await waitPaper(page);   // let the restored first paper finish before switching students
   await goToStudent(page, 2);
   const f = path.join(dir, 'late.pdf'); fs.writeFileSync(f, await makePaper({ title: 'Late poster' }));
   await page.evaluate(() => { window.__pick = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { if (this.type === 'file') { this.id = 'pickHere'; document.body.appendChild(this); return; } return window.__pick.call(this); }; });
