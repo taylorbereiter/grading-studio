@@ -221,10 +221,14 @@ test('New assignment in two linked classes, edited, on the week and in the Grade
   await p.goto(srv.url + 'next/#/class/c1/work');
   await p.waitForSelector(`[data-bring-for="${id}"]`, { timeout: 30000 });
   await pickItem(p, `[data-bring-for="${id}"]`, 'just type the scores');
-  await p.waitForSelector('[data-add] [data-add-v]', { timeout: 30000 });
+  const input = 'dialog[open] [data-add] [data-add-v]';
+  await p.waitForSelector(input, { visible: true, timeout: 30000 });
   assert.equal(await p.evaluate(() => location.hash), '#/class/c1/grades');
-  await p.type('[data-add] [data-add-v]', '85');
-  await p.click('[data-add-save]');
+  const who = await p.$eval(input, e => e.dataset.who);
+  await p.type(input, '85');
+  assert.equal(await p.$eval(input, e => e.value), '85');
+  // Wait for the Save button to settle before sending the pointer click.
+  await p.locator('dialog[open] [data-add-save]').click();
   // The column may already be visible behind the dialog. Wait for the save
   // and the dialog's history entry to finish closing before navigating away.
   await p.waitForSelector('[data-add]', { hidden: true, timeout: 30000 });
@@ -236,6 +240,7 @@ test('New assignment in two linked classes, edited, on the week and in the Grade
   await p.waitForSelector(`[data-item="${id}"]`, { timeout: 30000 });
   const before = cards(await libOf(p), 'Book talk 2').find(x => x.id === id);
   assert.ok(before.typed, 'the typed score is on the card');
+  assert.equal(before.typed.s[who].v, 85, 'the exact score is saved for the student we typed it for');
   await pickItem(p, `[data-more-for="${id}"]`, '^Edit assignment');
   await p.waitForSelector('dialog[open] [data-asg-del]');
   await p.click('dialog[open] [data-asg-del]');
