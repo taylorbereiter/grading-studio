@@ -1,6 +1,8 @@
-// CI only. Discover files on disk as usual. Times are estimates in seconds
-// from GitHub, used only for ordering. A new file always runs, even if absent
+// CI only. Discover files on disk as usual. Times are scheduling weights
+// in seconds on GitHub. A new file always runs, even if absent
 // from ci-times.json. Only files using helpers/ci-cases can be subdivided.
+// Classic video includes room for its observed solo retry (18 + 4 × 13):
+// all four slots are idle or occupied by that one file during a retry.
 const fs = require('node:fs'), path = require('node:path');
 const times = require('./ci-times.json');
 
