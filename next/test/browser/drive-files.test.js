@@ -392,7 +392,14 @@ test('C-032 C-086 C-087 C-088 C-089: Replace… from Google Drive, and on a vide
   await p.waitForSelector('dialog[open] [data-vdlink] input, dialog[open] input[data-vdlink]');
   await p.type('dialog[open] [data-vdlink] input, dialog[open] input[data-vdlink]', 'https://www.youtube.com/watch?v=aaaaaaaaaaa');
   await tap(p, '[data-np="none"]'); await tap(p, '[data-vdto="Bram Sample"]'); await tap(p, '[data-vdadd]');
-  await p.waitForFunction((a, b) => [a, b].every(k => window.__mark.state().batch.students.find(x => x.key === k).files.some(f => f.kind === 'link')), { timeout: 60000 }, A, B);
+  // Both copies can exist before Add finishes making the group. Replace
+  // takes its list of partners when the confirmation opens.
+  await p.waitForFunction((a, b) => {
+    const batch = window.__mark.state().batch;
+    return window.__mark.ready && !document.querySelector('dialog[open] [data-vdadd]') &&
+      batch.groups?.some(g => g.k.includes(a) && g.k.includes(b)) &&
+      [a, b].every(k => batch.students.find(x => x.key === k).files.some(f => f.kind === 'link'));
+  }, { timeout: 60000 }, A, B);
   const linkOf = k => p.evaluate(k => { const f = window.__mark.state().batch.students.find(x => x.key === k).files.find(f => f.kind === 'link'); return f ? [f.path, new TextDecoder().decode(f.data)] : null; }, k);
   const [L0] = await linkOf(A);
   // C-087 a new link, Next, and the check: Also for Bram, ticked

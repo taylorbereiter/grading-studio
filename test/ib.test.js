@@ -488,7 +488,11 @@ test('a paper quiz in an MYP class: each question counts for a criterion, and th
   assert.deepEqual([s.g[0].r, s.g[0].a], [[4, 6], { A: 1, C: 1 }]);
   // a mark taken off takes the level it gave with it
   await page.click('#qmView [data-view="s"]');
-  await page.waitForFunction(() => document.querySelectorAll('#qmBody .qmc').length === 3);
+  // As above, wait for the scans. They move the last card's buttons as they load.
+  await page.waitForFunction(() => {
+    const cards = [...document.querySelectorAll('#qmBody .qmc')];
+    return cards.length === 3 && cards.every(c => c.querySelector('img')?.naturalWidth);
+  });
   await page.click('#qmBody .qmc[data-q="' + rows[2] + '"] button[data-v=""]');
   await page.waitForFunction(() => window.__gs.state().batch.students[0].grade.rubric[1] == null);
   s = await st();
