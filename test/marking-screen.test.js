@@ -1,7 +1,7 @@
 // The marking screen: the tools as a dock down the left edge of the paper, the small menus (+ Add, the ⋯ on a file, the ⋯ beside
 // Missing, Excused, Late), the student list's filters, and the saved comments under the comment box.
 // Driven through the real built app. Every name is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { launch } = require('./helpers/chrome');
 const { openApp, openZip, classPage, pickFile, waitPaper, goToStudent, score, settle, setTool, at, press } = require('./helpers/app');

@@ -1904,9 +1904,7 @@ for (const linked of [false, true]) {
     // its marking screen. A delayed direct packet mustn't decide a deletion.
     return pairOfDevices;
   };
-  // The debounce case has to reach the other device before the save timer
-  // fires. The in-flight case holds the write itself, so it can run in parallel.
-  for (const stage of ['debounce', 'in flight']) (stage === 'debounce' ? timed : test)('deleting on the phone during a laptop save (' + stage + ') restores both copies ' + how, async t => {
+  for (const stage of ['debounce', 'in flight']) test('deleting on the phone during a laptop save (' + stage + ') restores both copies ' + how, async t => {
     const { a, b, D, sent } = await openPair(t);
     // An independent Home tab is syncing while the laptop is grading.
     const home = await a.browserContext().newPage();
@@ -1951,10 +1949,20 @@ for (const linked of [false, true]) {
     }
     await until(async () => (await storedStudent(home))?.g.comment === 'Still here', 'laptop saved');
     await forceSync(home);
-    // When a sync is in flight, syncNow returns that promise and queues a
-    // follow-up. Wait for both before reading the remote copy.
-    await until(() => home.evaluate(() => !drive.S.busy), 'queued laptop sync finished');
+    // The marking tab can publish just after Home, queuing a follow-up.
+    // Require both tabs to be idle on the same Drive revision for two polls.
+    // Check the contents separately so a missing record still fails.
+    const idle = p => p.evaluate(() => !drive.S.busy);
+    let previous;
+    await until(async () => {
+      const revision = D.etag;
+      const quiet = (await Promise.all([idle(a), idle(home)])).every(Boolean) && revision === D.etag;
+      const done = quiet && revision === previous;
+      previous = quiet ? revision : null;
+      return done;
+    }, 'both laptop tabs finished syncing');
     assert.equal(D.file().tomb[id], undefined);
+    assert.ok(D.file().work[id], 'the restored paper is on Drive');
     assert.equal(onDrive(D).g.comment, 'Still here');
     await forceSync(b);
     assert.equal((await storedStudent(b))?.g.comment, 'Still here');
