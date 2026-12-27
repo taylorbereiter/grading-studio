@@ -547,9 +547,13 @@ test('Late work: the whole new download goes through Bring in files, only whatâ€
   assert.match(box, /Now marked missing/, 'it says so beside Eva');
   assert.match(await page.$eval('#dlgBox [data-go]', e => e.textContent), /Add 2 files/);
   assert.equal(await page.$$eval('#dlgBox [data-late]:checked', r => r.length), 0, 'nobody is late until she says');
-  await page.click('#dlgBox [data-late="0"]');
+  await page.locator('#dlgBox [data-late="0"]').click();
+  assert.ok(await page.$('#dlgBox [data-late="0"]:checked'));
   await page.click('#dlgBox [data-go]');
   await page.waitForFunction(() => window.__gs.state().batch.students.find(s => s.key === 'Eva Example').files.length === 1, { timeout: 30000 });
+  // Files appear one at a time. The import applies the checked statuses
+  // after the last addFiles finishes, then reports the completed import.
+  await page.waitForFunction(() => document.querySelector('.toast')?.textContent.includes('Added 2 files to 2 students'));
   const st = await page.evaluate(() => Object.fromEntries(window.__gs.state().batch.students.map(s => [s.key, { status: s.grade.status || '', at: !!s.grade.at, n: s.files.length, added: s.files.filter(f => f.added).length }])));
   assert.equal(st['Dov Madeup'].status, 'late'); assert.ok(st['Dov Madeup'].at, 'stamped like any change'); assert.equal(st['Dov Madeup'].added, 1);
   assert.equal(st['Eva Example'].status, 'missing', 'not ticked, so it isnâ€™t changed for her');
