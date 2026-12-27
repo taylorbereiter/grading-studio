@@ -30,7 +30,6 @@ case "${1:-}" in
   *) exit 2 ;;
 esac
 cd "$RUNNER_TEMP"
-version=159.0.8154.112
 if [ "${2:-}" = full ]; then
   product=chrome
   sha=e843c235a8544e90d5db31d8113d49b3cffc40e57e3701280791a455c2994b5d
@@ -41,7 +40,11 @@ else
   echo 'GS_HEADLESS_SHELL=1' > gs-browser.env
 fi
 archive=$product-linux-arm64.zip
-curl -fsSL --retry 3 --max-time 90 "https://storage.googleapis.com/chrome-for-testing-public/$version/linux-arm64/$archive" -o "$archive"
+# Allow all four 90-second attempts and their backoff. A missing status
+# file must fail here even if the background shell was interrupted.
+timeout 400 bash -c 'until [ -s gs-download.status ]; do sleep .1; done'
+cat gs-download.log
+test "$(cat gs-download.status)" = 0
 echo "$sha  $archive" | sha256sum -c -
 # Ubuntu grants Chrome's sandbox access to user namespaces at its standard
 # installation path. Keep the verified binary root-owned on the disposable VM.

@@ -30,6 +30,19 @@ jobs:
       matrix:
         part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
+      # This needs no files from the repo. The installer checks the result
+      # and the pinned SHA-256 before unpacking anything.
+      - &download
+        name: Download Chrome during checkout
+        env:
+          PRODUCT: ${{ github.job == 'screens' && 'chrome' || 'chrome-headless-shell' }}
+        run: |
+          (
+            trap 'echo "$?" > "$RUNNER_TEMP/gs-download.status"' EXIT
+            version=159.0.8154.112
+            archive="$PRODUCT-linux-arm64.zip"
+            curl -fsSL --retry 3 --max-time 90 "https://storage.googleapis.com/chrome-for-testing-public/$version/linux-arm64/$archive" -o "$RUNNER_TEMP/$archive"
+          ) </dev/null > "$RUNNER_TEMP/gs-download.log" 2>&1 &
       # A first fetch normally takes 2–4 seconds but can stall for 50.
       # Fetch only the requested commit into a temporary public clone. On a
       # slow or failed fetch, leave the workspace empty for actions/checkout.
@@ -117,6 +130,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 40
     steps:
+      - *download
       - &checkout-both
         uses: actions/checkout@v6
         with:
@@ -249,6 +263,7 @@ jobs:
       part18: ${{ steps.browser.outputs.part18 }}
       part19: ${{ steps.browser.outputs.part19 }}
     steps:
+      - *download
       - *fetch
       - *checkout
       - run: bash test/tools/ci-chrome.sh start
@@ -271,7 +286,7 @@ jobs:
     name: All checks
     if: always()
     needs: [tests, screens, saved-work, next, next-browser]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     steps:
       - name: Every check passed
         run: |
