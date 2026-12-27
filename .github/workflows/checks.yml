@@ -76,8 +76,21 @@ jobs:
           path: ~/font-debs
           key: font-debs-ubuntu-24.04-1
       - run: bash test/tools/ci-chrome.sh start fonts
+      # setup-node can spend several seconds probing other package managers
+      # on a cache hit. Prefer the newest installed Node 22 for this CPU.
+      - &installed-node
+        id: installed
+        name: Look for Node 22 on the runner
+        run: |
+          bin=$(printf '%s\n' "$RUNNER_TOOL_CACHE"/node/22.*/"${RUNNER_ARCH,,}"/bin | sort -V | tail -n 1)
+          if [ -x "$bin/node" ] && [ -x "$bin/npm" ] && version=$("$bin/node" -v) && [[ $version =~ ^v22\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Using $version from $bin"
+            echo "$bin" >> "$GITHUB_PATH"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
       - &node
         id: node
+        if: steps.installed.outputs.version == ''
         uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -89,7 +102,7 @@ jobs:
         uses: actions/cache/restore@v5
         with: &module-key
           path: node_modules
-          key: modules-ubuntu-24.04-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package.json', 'package-lock.json', '.npmrc') }}
+          key: modules-ubuntu-24.04-${{ runner.arch }}-${{ steps.installed.outputs.version || steps.node.outputs.node-version }}-${{ hashFiles('package.json', 'package-lock.json', '.npmrc') }}
       - name: Build while installing the browser and fonts
         run: |
           if [ "${{ steps.modules.outputs.cache-hit }}" != true ]; then npm ci --prefer-offline --no-fund; fi
@@ -148,6 +161,7 @@ jobs:
             git fetch --no-tags --depth=1 origin "$AGAINST"
           fi
           git cat-file -e "$AGAINST^{commit}"
+      - *installed-node
       - *node
       - *modules
       - &install
@@ -177,6 +191,7 @@ jobs:
     steps:
       - *checkout-both
       - *baseline
+      - *installed-node
       - *node
       - *modules
       - *install
@@ -267,6 +282,7 @@ jobs:
       - *fetch
       - *checkout
       - run: bash test/tools/ci-chrome.sh start
+      - *installed-node
       - *node
       - *modules
       - name: Build the new app while installing Chrome
