@@ -31,11 +31,17 @@ for (const [suite, id, dir] of [['classic', 'tests', 'test'], ['browser', 'next-
       assert.ok(groups.slice(0, -1).flat().every(t => !t.timed));
     }
     const tasks = groups.flat();
+    const ordinaryGroups = groups.filter(group => !group[0].timed);
     assert.deepEqual([...new Set(tasks.map(t => t.file))].sort(), files.sort());
     for (const file of files) {
       const slices = tasks.filter(t => t.file === file).map(t => t.slice || '1/1');
       assert.deepEqual(slices.sort(), slices.map((_, i) => (i + 1) + '/' + slices.length).sort(), file);
+      const ordinary = tasks.filter(t => t.file === file && !t.timed);
+      const workers = ordinaryGroups.filter(g => g.some(t => t.file === file));
+      assert.equal(workers.length, Math.min(ordinary.length, ordinaryGroups.length), file);
     }
+    // Local runs with fewer workers still get all of the cases.
+    assert.equal(plan(suite, files, 1)[0].length, tasks.length);
   });
 }
 

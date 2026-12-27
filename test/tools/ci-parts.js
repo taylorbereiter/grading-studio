@@ -41,7 +41,10 @@ function plan(suite, files, count) {
   const dedicated = timings.length && count > 1;
   const parts = Array.from({ length: dedicated ? count - 1 : count }, () => ({ total: 0, tasks: [] }));
   for (const task of tasks.sort((a, b) => b.weight - a.weight)) {
-    const part = parts.reduce((a, b) => a.total <= b.total ? a : b);
+    // Slow imports and other expensive setup affect every slice of a file.
+    // Spread that cost over different machines while there is a choice.
+    const fresh = parts.filter(p => !p.tasks.some(t => t.file === task.file));
+    const part = (fresh.length ? fresh : parts).reduce((a, b) => a.total <= b.total ? a : b);
     part.tasks.push(task);
     part.total += task.weight;
   }
