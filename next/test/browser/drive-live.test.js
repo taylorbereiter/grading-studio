@@ -1904,7 +1904,9 @@ for (const linked of [false, true]) {
     // its marking screen. A delayed direct packet mustn't decide a deletion.
     return pairOfDevices;
   };
-  for (const stage of ['debounce', 'in flight']) test('deleting on the phone during a laptop save (' + stage + ') restores both copies ' + how, async t => {
+  // The debounce case has to reach the other device before the save timer
+  // fires. The in-flight case holds the write itself, so it can run in parallel.
+  for (const stage of ['debounce', 'in flight']) (stage === 'debounce' ? timed : test)('deleting on the phone during a laptop save (' + stage + ') restores both copies ' + how, async t => {
     const { a, b, D, sent } = await openPair(t);
     // An independent Home tab is syncing while the laptop is grading.
     const home = await a.browserContext().newPage();

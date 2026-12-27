@@ -224,6 +224,10 @@ test('New assignment in two linked classes, edited, on the week and in the Grade
   const input = 'dialog[open] [data-add] [data-add-v]';
   await p.waitForSelector(input, { visible: true, timeout: 30000 });
   assert.equal(await p.evaluate(() => location.hash), '#/class/c1/grades');
+  // The title can update while the form still has the defaults for a new
+  // column. Catch that here, before typing into the wrong assignment.
+  assert.equal(await p.$eval('dialog[open] [data-add-name]', e => e.value), 'Book talk 2');
+  assert.equal(await p.$eval('dialog[open] [data-add-due]', e => e.value), '2026-10-29');
   const who = await p.$eval(input, e => e.dataset.who);
   await p.type(input, '85');
   assert.equal(await p.$eval(input, e => e.value), '85');
