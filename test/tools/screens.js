@@ -116,7 +116,9 @@ async function newPage(ctx) {
   await page.evaluateOnNewDocument(STEADY);
   return page;
 }
-const plannerReady = page => page.waitForFunction(() => window.__planner && document.querySelector('#lessons .ls-top, #lessons'), { timeout: 60000 });
+// The empty #lessons container exists before openLessons reads IndexedDB.
+// Wait for the rendered toolbar before applying setup or pressing a tab.
+const plannerReady = page => page.waitForFunction(() => window.__planner && document.querySelector('#lessons .ls-top'), { timeout: 60000 });
 
 // Waits until the app has gone quiet: nothing being saved, and its words and pictures unchanged for a while. The app
 // reads papers in the background after one opens (names to cover, grades written on the paper), and a picture taken
