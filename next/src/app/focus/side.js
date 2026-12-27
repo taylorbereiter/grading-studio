@@ -9,9 +9,9 @@ import { navReady } from './bus.js';
 import './lines.js';
 
 let on = false;
-export function sideStart(Nav) {
+export function sideStart(readNav) {
   if (on) return; on = true;
-  navReady(Nav);
+  navReady(readNav);
   // the assistant's link in the sidebar: a plain click asks the menu; a click with a key held is the browser's
   document.addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('[data-shell-nav] a.nav[target="_blank"]');
