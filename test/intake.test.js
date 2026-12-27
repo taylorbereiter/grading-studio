@@ -311,7 +311,13 @@ test('A page she took out of an iPhone photo or a misnamed picture stays out aft
     await page.waitForFunction(() => window.__gs.state().pages.length === 2 && window.__gs.state().pages[1].s > 0, { timeout: 20000 });
     await pick(page, '#arrangeBtn');
     await page.waitForSelector('#dlgBox [data-save]');
-    await page.waitForFunction(() => document.querySelectorAll('#dlgBox .ath [data-rm]').length === 2, { timeout: 20000 });
+    // Save reopens the paper and closes its PDF. Let both previews finish
+    // rendering before moving a page, which draws the thumbnails again.
+    await page.waitForFunction(() => {
+      const thumbs = [...document.querySelectorAll('#arrBody img[data-th]')];
+      return document.querySelectorAll('#dlgBox .ath [data-rm]').length === 2 &&
+        thumbs.length === 2 && thumbs.every(img => img.complete && img.naturalWidth);
+    }, { timeout: 20000 });
     await page.evaluate(() => { const r = [...document.querySelectorAll('#dlgBox .ath [data-rm]')]; r[r.length - 1].click(); });
     await page.waitForFunction(() => document.querySelectorAll('#dlgBox .ath [data-rm]').length === 1);
     await page.click('#dlgBox [data-save]');

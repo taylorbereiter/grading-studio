@@ -407,7 +407,9 @@ test('concurrent edits to different students arrive without changing the selecte
   assert.deepEqual(await Promise.all([a, b].map(p => p.evaluate(() => __mark.state().cur))), [0, 1]);
 });
 
-test('a comment in progress keeps its focus and caret, then takes ink without moving the paper', async t => {
+// A two-second pause ends active typing. Share no CPU with other tests
+// while the other device sends its ink and this one reads it.
+timed('a comment in progress keeps its focus and caret, then takes ink without moving the paper', async t => {
   const { a, b, D } = await pair(t);
   await a.focus('.mk-cmt');
   await a.keyboard.type('Keep writing');
@@ -1557,6 +1559,9 @@ test('a structural change waits for closing without advancing the successful syn
   const D = versionless(), a = await device(t, D);
   await until(() => D.file()?.files?.[id], 'ready for another edit');
   await observeDrive(a);
+  // Drive already has the files while its reply is still in flight. Take the
+  // baseline after that upload has finished updating the laptop's sync time.
+  await a.waitForFunction(() => !drive.S.busy);
   const before = await a.evaluate(() => drive.syncAt());
   phoneChange(D, w => { w.s[keys[0]] = { ...phoneRecord(), r: { [paths[0]]: { 0: 90 } } }; });
   await forceSync(a);
