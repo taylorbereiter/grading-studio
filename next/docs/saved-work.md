@@ -137,6 +137,7 @@ The current app's own legs (web address and double-clicked copy, main against th
 | `gs.solo` | students | pref | json | a grading screen setting | merge.js, solo.js |
 | `gs.sp` | students | pref | json | a grading screen setting | sidepane.js |
 | `gs.spsize` | students | pref | json | a grading screen setting | app/scansplit.js |
+| `gs.stampSeen` | students | pref | json | a grading screen setting | (no longer in the source) |
 | `gs.tdBy` | students | pref | json | a grading screen setting | todo.js |
 | `gs.tnTime` | students | pref | json | a grading screen setting | typednotes.js |
 | `gs.touch` | students | pref | json | a grading screen setting | touch.js |

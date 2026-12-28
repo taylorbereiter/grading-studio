@@ -1,0 +1,1 @@
+import{d as t}from"./chunk-QXKVE2NP.js";import{$ as s}from"./chunk-6ROVJFXP.js";import{X as e}from"./chunk-IKBWYB5L.js";function a(){t.get("gs.stampSeen")||(t.set("gs.stampSeen",1),s(e("mark.stamp_where")))}export{a};

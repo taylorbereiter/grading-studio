@@ -14,6 +14,8 @@ import { anonOn, viewable, namesNow, batchClass, saidTry } from '../../engines/g
 import { shownName } from './who.js';
 import { notesFileOf } from '../../engines/gmedia.js';
 import { t } from '../../i18n/t.js';
+import { sayWhere } from './where.js';
+export { sayWhere };
 import { addCommand } from '../../services/commands.js';
 import { library } from '../../students/index.js';
 import { PARTS, href } from '../router.js';
@@ -100,7 +102,7 @@ function moreItems(st, cur, { onSolo, onSetup, open, R }) {
     ...(ex ? [{ id: 'ex', label: t('setup.f_example'), icon: 'spark', onSelect: () => PARTS.exsave().then(m => m.useExample(st), e => console.error(e)) }] : []),
     { id: 'tn', label: np ? t('top.pm_notes') : t('mark.tn_title'), icon: 'note', onSelect: () => PARTS.typed().then(m => m.typeNotes(), e => console.error(e)) },
     ...(vid ? [] : [{ id: 'tm', label: t('setup.tm_title'), icon: 'clock', onSelect: () => PARTS.typed().then(m => m.timerOpen(), e => console.error(e)) }]),
-    ...(!fm && !noScore(st) && g.total != null && !ibSetup() ? [{ id: 'stamp', label: t('mark.stamp_tip'), icon: 'stamp', onSelect: () => M().then(m => { if (!state().pages.length) return toast(t('mark.stamp_open')); if (m.scoreStamp(null)) toast(t('mark.stamp_where')); }) }] : []),
+    ...(!fm && !noScore(st) && g.total != null && !ibSetup() ? [{ id: 'stamp', label: t('mark.stamp_tip'), icon: 'stamp', onSelect: () => M().then(m => { if (!state().pages.length) return toast(t('mark.stamp_open')); if (m.scoreStamp(null)) sayWhere(); }) }] : []),
     ...(st.files.length || saidTry(st) >= 0 ? [{ id: 'out', label: anonOn() ? t('top.pm_export_anon') : t('top.pm_export', { name }), icon: 'download', onSelect: () => exportNow(st, name) }] : []),
     ...(anch ? [{ sep: true }, { heading: t('paper.an_label') }, ...C.ANCHOR_LV.map(lv => ({ id: 'an-' + lv, label: anchorName(lv), checked: on === lv,
       onSelect: () => { if (C.setAnchor(st, lv)) toast(t('paper.an_set', { lv: anchorName(lv) })); } }))] : []),
