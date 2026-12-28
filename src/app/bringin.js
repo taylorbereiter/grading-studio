@@ -83,7 +83,7 @@ async function expandPicked(files) {
     if (/\.zip$/i.test(f.name)) {
       const raw = [];
       zipSkipped = 0;
-      try { unzipInto(new Uint8Array(await f.arrayBuffer()), '', raw, 0); } catch { toast(zipSay({ names: [f.name] }), 9000); continue; }
+      try { await unzipFile(f, '', raw, 0); } catch { toast(zipSay({ names: [f.name] }), 9000); continue; }
       if (zipSkipped) toast(zipSay({ skip: zipSkipped }), 9000);
       for (const r of raw) if (r.data && !junk(r.path)) out.push({ path: f.name.replace(/\.zip$/i, '') + '/' + r.path, file: new File([r.data], r.path.split('/').pop()) });
       continue;

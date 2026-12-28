@@ -65,10 +65,9 @@ async function rawOf(entries, label, fresh, from) {
   for (const e of entries) {
     if (E.junk(e.path)) continue;
     if (/\.zip$/i.test(e.path)) {
-      const data = e.data || new Uint8Array(await e.file.arrayBuffer());
       const dir = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/') + 1) : '';
-      const at = raw.length, had = E.zipLost();
-      try { E.unzipInto(data, dir, raw, dir ? 1 : 0); if (E.zipLost() > had) state().fflate.unzipSync(data, { filter: f => { if (f.compression !== 0 && f.compression !== 8) packed.push(e.path + '/' + f.name.replace(/\\/g, '/')); return false; } }); if (apart && !dir) for (const r of raw.slice(at)) { r.zip = own(e.path); r.path = r.zip + '/' + r.path; } } catch (er) { console.warn(er); if (dir) raw.push({ path: e.path, data }); else bad.push(e.path); continue; }
+      const at = raw.length;
+      try { if (e.data) E.unzipInto(e.data, dir, raw, dir ? 1 : 0); else for (const f of await E.unzipFile(e.file, dir, raw, dir ? 1 : 0)) packed.push(e.path + '/' + f.replace(/\\/g, '/')); if (apart && !dir) for (const r of raw.slice(at)) { r.zip = own(e.path); r.path = r.zip + '/' + r.path; } } catch (er) { console.warn(er); if (dir) raw.push({ path: e.path, file: e.file, data: e.data }); else bad.push(e.path); continue; }
       if (!label && !dir && !apart) label = own(e.path);
       continue;
     }

@@ -36,6 +36,41 @@ const zipLost = () => zipSkipped;   // read by the new app (next/src/app/mark/op
 function unzipInto(data, prefix, raw, depth) {
   const marks = zipMarks(data), sure = new Set(); let at = 0;
   const un0 = fflate.unzipSync(data, { filter: f => { if (marks[at++] !== false) sure.add(f.name); if (junk(f.name.replace(/\\/g, '/')) || /[\\/]$/.test(f.name)) return false; if (f.compression !== 0 && f.compression !== 8) { zipSkipped++; return false; } return true; } });
+  zipPut(un0, sure, prefix, raw, depth);
+}
+// A ZIP on the computer, read a file at a time: a class's videos can pass 2 GB, more than a browser reads in one go. Gives the names
+// of the files packed in a way it can't unpack.
+async function unzipFile(file, prefix, raw, depth) {
+  const part = async (from, len) => { const b = await file.slice(from, from + len).arrayBuffer(); return [new Uint8Array(b), new DataView(b)]; };
+  const no = () => new Error('invalid zip data'), big = (v, i) => Number(v.getBigUint64(i, true)), END = Math.min(file.size, 65557);
+  const [, tail] = await part(file.size - END, END);
+  let i = END - 22; while (i >= 0 && tail.getUint32(i, true) !== 0x06054b50) i--;
+  if (i < 0) throw no();
+  let len = tail.getUint32(i + 12, true), from = tail.getUint32(i + 16, true);
+  if (i >= 20 && tail.getUint32(i - 20, true) === 0x07064b50) { const [, w] = await part(big(tail, i - 12), 56); if (w.byteLength < 56 || w.getUint32(0, true) !== 0x06064b50) throw no(); len = big(w, 40); from = big(w, 48); }   // over 4 GB, or over 65,535 files
+  const [list, v] = await part(from, len), un0 = {}, sure = new Set(), packed = [];
+  if (list.length < len) throw no();
+  for (let k = 0; k + 46 <= list.length && v.getUint32(k, true) === 0x02014b50;) {
+    const flag = v.getUint16(k + 8, true), how = v.getUint16(k + 10, true), x0 = k + 46 + v.getUint16(k + 28, true), x1 = x0 + v.getUint16(k + 30, true);
+    let small = v.getUint32(k + 20, true), full = v.getUint32(k + 24, true), spot = v.getUint32(k + 42, true);
+    const name = fflate.strFromU8(list.subarray(k + 46, x0), !(flag & 2048)).replace(/^(\.?\/)+/, ''); k = x1 + v.getUint16(k + 32, true);
+    for (let x = x0; x + 4 <= x1; x += 4 + v.getUint16(x + 2, true)) if (v.getUint16(x, true) === 1) {   // the sizes too long for their usual place
+      let y = x + 4; const next = () => { const n = big(v, y); y += 8; return n; };
+      if (full === 0xffffffff) full = next(); if (small === 0xffffffff) small = next(); if (spot === 0xffffffff) spot = next();
+    }
+    if (flag & 2048) sure.add(name);
+    if (junk(name.replace(/\\/g, '/')) || /[\\/]$/.test(name)) continue;
+    if (flag & 1) throw no();   // it has a password
+    if (how !== 0 && how !== 8) { zipSkipped++; packed.push(name); continue; }
+    const [, h] = await part(spot, 30); if (h.byteLength < 30 || h.getUint32(0, true) !== 0x04034b50) throw no();
+    const [d] = await part(spot + 30 + h.getUint16(26, true) + h.getUint16(28, true), small); if (d.length < small) throw no();
+    try { un0[name] = how ? fflate.inflateSync(d, { out: new Uint8Array(full) }) : d; } catch (er) { console.warn(er); zipSkipped++; packed.push(name); }   // one damaged file doesn't keep the rest out
+  }
+  zipPut(un0, sure, prefix, raw, depth);
+  return packed;
+}
+// What was in a ZIP, by name, put with the rest under the names it should have.
+function zipPut(un0, sure, prefix, raw, depth) {
   // Some Windows tools (and PowerShell) write the folders in a ZIP with \ between them, where every other one writes /.
   const names = Object.keys(un0), back = names.length > 0 && names.every(k => !k.includes('/')), un = {}, once = {};
   for (const k of names) { const before = plainZip(k) ? k : zipUtf(k), n = sure.has(k) ? before : zipName(k), q = back ? n.replace(/\\/g, '/') : n; un[q] = un0[k]; if (q !== before) once[q] = before; }
@@ -57,12 +92,11 @@ async function intake(entries, label, assignment, fromKeep) {   // entries: [{ p
   for (const e of entries) {
     if (junk(e.path)) continue;
     if (/\.zip$/i.test(e.path)) {
-      const data = e.data || new Uint8Array(await e.file.arrayBuffer());
       // A ZIP inside a student's folder (they turned in a ZIP) opens inside that folder, not as new students.
       const dir = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/') + 1) : '';
-      if (data.length > 30e6) { toast('Opening the ZIP…', 20000); await new Promise(r => setTimeout(r, 30)); }
-      try { unzipInto(data, dir, raw, dir ? 1 : 0); }
-      catch (er) { console.error(er); if (dir) raw.push({ path: e.path, data }); else zipProblems.push(e.path.split('/').pop()); continue; }
+      if ((e.data || '').length > 30e6 || (e.file && e.file.size > 30e6)) { toast('Opening the ZIP…', 20000); await new Promise(r => setTimeout(r, 30)); }
+      try { if (e.file) await unzipFile(e.file, dir, raw, dir ? 1 : 0); else unzipInto(e.data, dir, raw, dir ? 1 : 0); }
+      catch (er) { console.error(er); if (dir) raw.push({ path: e.path, file: e.file, data: e.data }); else zipProblems.push(e.path.split('/').pop()); continue; }
       if (!label && !dir) label = e.path.split('/').pop().replace(/\.zip$/i, '');
       continue;
     }

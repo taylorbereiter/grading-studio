@@ -41,7 +41,7 @@ export async function expand(files) {
     if (E.junk(path) || E.houseFile(path)) continue;
     if (/\.zip$/i.test(f.name)) {
       const raw = [], lost = E.zipLost();
-      try { E.unzipInto(new Uint8Array(await f.arrayBuffer()), '', raw, 0); } catch (e) { console.warn(e); zipTrouble({ zip: 'bad' }); continue; }
+      try { await E.unzipFile(f, '', raw, 0); } catch (e) { console.warn(e); zipTrouble({ zip: 'bad' }); continue; }
       if (E.zipLost() > lost) zipTrouble({ zip: 'packed' });
       for (const r of raw) if (r.data && !E.junk(r.path) && !E.houseFile(r.path)) out.push({ path: f.name.replace(/\.zip$/i, '') + '/' + r.path, file: new File([r.data], r.path.split('/').pop()) });
       continue;

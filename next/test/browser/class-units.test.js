@@ -513,8 +513,7 @@ test('D-901 B-001 B-008: New and Edit assignment bring in a rubric: a Word rubri
   const got = await p.$eval('dialog[open] [data-rugot]', e => e.textContent);
   for (const w of ['Speech rubric.docx', 'Voice', 'Evidence', 'Structure', '4: Clear and confident']) assert.ok(got.includes(w), w + ' in ' + got + errors.join('|'));
   assert.equal(await ticked(p, '[data-rurows]'), true, 'rows found: Score with these rows is ticked');
-  assert.equal(await ticked(p, '[data-rucopy]'), false);
-  await p.$eval('dialog[open] [data-rucopy] input', e => e.click());
+  assert.equal(await ticked(p, '[data-rucopy]'), true, 'and so is a copy for every student');
   await p.click('[data-asg-ok]');
   let made = await waitCards(p, 'Book talk', c => c.length === 2 && c.every(i => i.setup && i.setup.rubricPage));
   for (const c of made) {
@@ -566,7 +565,6 @@ test('B-004: Bring in my rubric… from the card\'s Bring in menu, used at once;
   await p.waitForSelector('dialog[open] [data-rubup]', { timeout: 30000 });
   assert.match(await p.$eval('dialog[open]', d => d.textContent), /Rubric for “Speech”/);
   await rubricFile(p, docx);
-  await p.$eval('dialog[open] [data-rucopy] input', e => e.click());
   await p.click('dialog[open] [data-ruuse]');
   await p.waitForFunction(() => !document.querySelector('dialog[open] [data-rubup]'));
   const [card] = await waitCards(p, 'Speech', c => c[0] && c[0].setup && c[0].setup.rubricPage);
