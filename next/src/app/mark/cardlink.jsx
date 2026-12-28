@@ -16,6 +16,7 @@ import { prefs } from '../../students/prefs.js';
 import { libraryChange } from '../../students/undo.js';
 import * as undoList from '../../services/undo.js';
 import { PARTS } from '../router.js';
+import { putRubricOn } from './rubriclib.js';
 import { libs } from './paper.js';
 import { likelySet } from './arrive.js';
 import { LOOSE_KEY, looseOn } from './who.js';
@@ -99,7 +100,7 @@ async function link(aid, ask) {
     b.quiz = q && q.made ? E.qmkFor(was.quiz, q) : q && !was.quiz ? copy(q) : copy(was.quiz); if (!b.quiz) delete b.quiz;
     if (su !== mine) {
       use({ setup: on ? su : mine });
-      if (page) { await libs(); await E.applyRubricPage(); }
+      if (page) { await libs(); await putRubricOn(); }
       b.students.forEach(st => state().refound(st));
     }
     sorted(b);

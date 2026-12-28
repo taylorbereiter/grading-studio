@@ -49,6 +49,10 @@ test('Add to every paper again puts the rubric back after the work, where its pa
     await p.click('[data-susave]'); await shut();
     const has = () => p.evaluate(() => window.__mark.state().batch.students.filter(st => st.files.length).map(st => { const v = st.files.find(f => f.virtual); return !!v && (v.kind === 'docx' || !st.layout || st.layout.some(d => d.pages.length && d.pages[d.pages.length - 1][0] === v.path)); }));
     assert.ok((await has()).every(Boolean), name + ': on every paper');
+    // Opened again after a refresh, where nothing else on the papers needs the PDF library: the rubric was said to be missing.
+    await p.evaluate(() => window.__mark.saved()); await p.reload();
+    await p.waitForFunction(() => /^#\/mark\//.test(location.hash) && window.__mark && window.__mark.ready && document.querySelector('.mk-cmt:not([disabled])'));
+    assert.ok((await has()).every(Boolean), name + ': still on every paper after a refresh');
     // taken off two papers, as her × and Remove do
     await p.evaluate(() => { const s = window.__mark.state(), v = st => st.files.find(f => f.virtual); for (const st of s.batch.students.filter(st => st.files.length).slice(0, 2)) { const f = v(st); if (f.kind === 'docx') { st.files.splice(st.files.indexOf(f), 1); (st.gone ||= []).push(f); (s.batch.removed ||= {})[f.path] = { t: Date.now() }; } else st.layout = [{ name: 'Essay.pdf', file: st.files[0].path, pages: [[st.files[0].path, 0]] }]; } });
     assert.equal((await has()).filter(x => !x).length, 2, name);
