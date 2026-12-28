@@ -11,6 +11,7 @@ import { t } from '../../i18n/t.js';
 import { calcEval, calcFmt, calcKeyOf, stickerText } from '../../engines/gcalc.js';
 import { maxPoints, percentFor, roundPct, state } from '../../engines/gcore.js';
 import { prefs } from '../../students/prefs.js';
+import { sayWhere } from './where.js';
 import './lines.js';
 import './paper-lines.js';
 
@@ -60,7 +61,7 @@ export function Calculator({ M, onClose }) {
   const press = c => { if (c === 'C') setSrc(''); else if (c === '⌫') setSrc(s => s.slice(0, -1)); else if (c === '=') done(); else setSrc(s => s + c); if (inp.current) refocus(inp.current); };
   const points = state().setup.mode !== 'rubric', paper = state().pages.length > 0;
   const use = () => { if (v == null) return; M.setPoints(calcFmt(v)); M.leftPoints(); toast(t('paper.ca_used', { n: calcFmt(v) })); };
-  const stick = () => { if (v == null) return; const a = v; done(); if (points) { M.setPoints(calcFmt(a)); M.leftPoints(); } if (M.stampText(stickerText(a))) toast(t('mark.stamp_where')); };
+  const stick = () => { if (v == null) return; const a = v; done(); if (points) { M.setPoints(calcFmt(a)); M.leftPoints(); } if (M.stampText(stickerText(a))) sayWhere(); };
   const lab = v == null ? null : stickerText(v);
   const pctSay = () => { if (pts === '' || !+of) return t('paper.ca_pct_none'); const straight = +pts / +of * 100, scaled = +of === max ? percentFor(+pts) : null;
     return scaled != null ? t('paper.ca_pct_scale', { p: scaled, s: calcFmt(straight) }) : t('paper.ca_pct_plain', { p: roundPct(straight), s: calcFmt(straight) }); };

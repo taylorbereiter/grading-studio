@@ -421,10 +421,13 @@ test('the marking screen around the paper: a picked mark moved, resized, copied 
   await p.click('.mk-crit[data-row="0"] .sticks button[data-v="3"]');
   await p.click('.mk-crit[data-row="1"] .sticks button[data-v="4"]');
   await p.click('.mk-crit[data-row="2"] .sticks button[data-v="2"]');
-  await menuPick(p, '[data-pmore]', 'Put the score on the paper'); { const q = await nextAt(p, 0, 450, 120); await p.mouse.click(q.x, q.y); }
+  // where to click is said for the first stamp only
+  await p.evaluate(() => { window.__where = 0; new MutationObserver(l => { for (const m of l) for (const e of m.addedNodes) if (/Click on the paper where the score goes/.test(e.textContent)) window.__where++; }).observe(document.body, { childList: true, subtree: true }); });
+  await menuPick(p, '[data-pmore]', 'Put the score on the paper'); await p.waitForFunction(() => window.__where === 1); { const q = await nextAt(p, 0, 450, 120); await p.mouse.click(q.x, q.y); }
   await press(p, '[data-critstamp="0"]'); { const q = await nextAt(p, 0, 450, 220); await p.mouse.click(q.x, q.y); }
   // the stamp button beside the total does the same as the menu
   await press(p, '.mk-side .total [data-stampscore]'); { const q = await nextAt(p, 0, 450, 320); await p.mouse.click(q.x, q.y); }
+  assert.deepEqual(await p.evaluate(() => [window.__where, localStorage.getItem('gs.stampSeen')]), [1, '1']);
   const stamps = (await marksOf(p, 0)).filter(m => m.t === 'stamp');
   assert.deepEqual(stamps.map(m => m.k), ['score', 'crit', 'score']);
   assert.equal(stamps[2].text, stamps[0].text);
