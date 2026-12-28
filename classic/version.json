@@ -1,6 +1,6 @@
 {
  "version": "2.0.0",
- "build": "6c18584ecb4c",
+ "build": "823f006a8b43",
  "notes": [
   "The new Grading Studio now opens at this address. Your classes, papers, marks, lessons and settings are the same: nothing is moved or copied.",
   "You choose which version opens on each device, in Settings, About and updates: On this device, Grading Studio opens in New version or Previous version. Both use the same saved work, and the same choice in the previous version brings you back any time.",
@@ -8,7 +8,7 @@
  ],
  "files": {
   "index.html": "eda48577a1f25a4c772c916662093a5de3fac391e01a2845a17814fa81cf4c4d",
-  "planner.html": "3ad4de3f89f8402ed725267e34387ac1856214ed0fda8cd865223d176c05d81d"
+  "planner.html": "65627093e14d9cc747f8008a8c51656b91498173f29c265ccb18c9a766bab493"
  },
  "langs": {
   "lang/zh-Hant.js": "7f1a7b50a7305a1895d1dc7befb65d17755997c32eb5ee49a748e15aa60f03c0",
