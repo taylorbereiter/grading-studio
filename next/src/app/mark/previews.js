@@ -49,7 +49,7 @@ export function previews(pixels = 12_000_000, minSlots = 3) {
   let observer;
   const discard = slot => {
     slot.request?.cancel?.();
-    slot.request = null;
+    slot.request = null; slot.stale = slot.busy = false;
     if (slot.canvas) {
       releaseCanvas(slot.canvas);
       if (slot.canvas !== slot.el) slot.canvas.remove();
@@ -72,16 +72,20 @@ export function previews(pixels = 12_000_000, minSlots = 3) {
     for (const slot of slots.values()) {
       if (slot.held != null) continue;
       if (!slot.near || (slot.canvas ? slot.canvas.width * slot.canvas.height : slot.limit) > limit) discard(slot);
-      if (!limit || !slot.near || slot.canvas || slot.request) continue;
-      slot.limit = limit;
+      if (!limit || !slot.near || ((slot.canvas || slot.request) && !slot.stale)) continue;
+      slot.request?.cancel?.();
+      slot.limit = limit; slot.stale = false; slot.busy = true;
       const request = slot.request = previewRequest();
       drawPreview(async () => {
         if (slot.request !== request) return;
         try {
           const canvas = await slot.draw(limit, request);
           if (slot.request !== request || !slot.el.isConnected) return releaseCanvas(canvas);
-          request.cancel = null;
+          request.cancel = null; slot.busy = false;
+          // drawn again while the next drag is on the old picture: that one stays until the drag ends
+          if (slot.held != null) { slot.stale = true; return releaseCanvas(canvas); }
           if (canvas) {
+            if (slot.canvas && slot.canvas !== canvas) releaseCanvas(slot.canvas);
             slot.canvas = canvas;
             if (canvas !== slot.el) slot.el.replaceChildren(canvas);
           }
@@ -109,14 +113,17 @@ export function previews(pixels = 12_000_000, minSlots = 3) {
     el.addEventListener('pointerdown', hold);
     for (const name of ends) el.addEventListener(name, end);
     slots.set(el, slot); observer.observe(el);
-    return () => {
+    const stop = () => {
       el.removeEventListener('pointerdown', hold);
       for (const name of ends) el.removeEventListener(name, end);
       observer?.unobserve(el); discard(slot); slots.delete(el);
       if (!slots.size) { observer?.disconnect(); observer = null; }
     };
+    // Draw it again: the picture there now stays until the new one is ready.
+    stop.again = () => { slot.stale = true; update([]); };
+    return stop;
   }
-  return { watch, ready: () => [...slots.values()].every(s => s.near === false || s.canvas) };
+  return { watch, ready: () => [...slots.values()].every(s => s.near === false || (s.canvas && !s.stale && !s.busy)) };
 }
 
 // A reading and the example preview can both be open above a paper.

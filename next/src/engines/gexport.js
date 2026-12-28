@@ -69,7 +69,9 @@ const gotEarly = st => !!(st.grade && st.grade.sent);
 // src/app/export.js
 const xEdit = () => store.get('gs.xedit', true) !== false;
 // src/app/export.js
-const rawOut = f => !viewable(f) && !!f.data && f.kind !== 'link' && (f.virtual ? f.kind === 'docx' && (!!f.edited || !!(wordScore(f) && f.wscore.total != null)) : xAll() || !!f.edited || !!f.added || !!(wordScore(f) && f.wscore.total != null));
+const vidFile = f => /\.(mp4|mov|m4v|webm|mkv|3gp|3g2|avi|wmv|flv|mpe?g|mts|m2ts|ogv)$/i.test(f.name);
+// src/app/export.js
+const rawOut = f => !viewable(f) && !!f.data && f.kind !== 'link' && !vidFile(f) && (f.virtual ? f.kind === 'docx' && (!!f.edited || !!(wordScore(f) && f.wscore.total != null)) : xAll() || !!f.edited || !!f.added || !!(wordScore(f) && f.wscore.total != null));
 // src/app/export.js
 const outPath = (st, path) => batch.moved && batch.moved[path] === st.key && path.includes('/') ? st.key + path.slice(path.indexOf('/')) : path;
 // src/app/export.js

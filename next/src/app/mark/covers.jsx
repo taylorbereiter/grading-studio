@@ -5,7 +5,7 @@
 // has looked at are the current app's own records (batch.anon, batch.share), kept by the lifted code (engines/gnames.js) and saved by
 // the marking screen, so the current app opens the same. Loaded on its own (router.js PARTS.covers).
 import { h, Fragment } from 'preact';
-import { useState, useEffect, useRef } from 'preact/hooks';
+import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { Button, Dialog, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { state, pdfjsLib } from '../../engines/gcore.js';
@@ -100,7 +100,7 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
     else if (u.off === 'gave') (offs[u.k] ||= []).push(u.b);
     else { const arr = sh.boxes[u.k] || [], at = arr.lastIndexOf(u.b); if (at >= 0) arr.splice(at, 1); }
     N.coverMark(list[u.i].st, list[u.i].d, false); save();
-    if (u.i === pos) { token.current++; redo(); draw(); } else setPos(u.i);
+    if (u.i === pos) { redo(); repaint(u.k); } else setPos(u.i);
   };
   const every = () => {
     const L = last.current; if (!L) return;
@@ -110,7 +110,7 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
       const sh = N.shareState(), k = N.boxKey(at[0], at[1]), arr = sh.boxes[k] || (sh.boxes[k] = []);
       if (!arr.some(b => b.join() === L.b.join())) { arr.push(L.b.slice()); n++; N.coverAgain(at[0], at[1]); }
     }
-    save(); toast(t('paper.cc_every_done', { n })); draw();
+    save(); toast(t('paper.cc_every_done', { n })); redo(); repaint();
   };
   now.current = { list, pos, find, go, looked, step, takeBack, finish, shown, setFind, setPos };
   // the keys: up and down through the papers as listed, left and right a paper back or on, Enter says it looks right, Ctrl Z takes back the last box, Esc finishes
@@ -130,6 +130,33 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
     };
     addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true);
   }, []);
+  // A box drawn on a page, as parts of its width and height. Only that page is drawn again, and the paper stays where it is.
+  const cover = (st, d, path, p, [x, y, w, h]) => {
+    const fx = v => Math.round(v * 10000) / 10000, x0 = clamp(x, 0, 1), y0 = clamp(y, 0, 1), bx = [fx(x0), fx(y0), fx(Math.min(w, 1 - x0)), fx(Math.min(h, 1 - y0))];
+    if (!validBox(bx)) return false;
+    const sh = N.shareState(), k = N.boxKey(path, p); (sh.boxes[k] ||= []).push(bx);
+    undo.current.push({ k, b: bx, i: pos }); last.current = { b: bx, first: d.pages[0][0] === path && d.pages[0][1] === p, p };
+    N.coverMark(st, d, false); save(); redo(); repaint(k);
+    return true;
+  };
+  const repaint = k => { const v = preview.current; if (!v || v.failed || v.pos !== pos) return draw(); v.again(k); };
+  // A page still being drawn takes a box too: it shows on the blank page, and the page comes in with it on.
+  const early = (slot, done) => {
+    let at = null, mark = null;
+    const put = e => { const q = at.r, X = v => clamp((v - q.left) / q.width, 0, 1), Y = v => clamp((v - q.top) / q.height, 0, 1), x = [X(at.x), X(e.clientX)], y = [Y(at.y), Y(e.clientY)]; return [Math.min(...x), Math.min(...y), Math.abs(x[1] - x[0]), Math.abs(y[1] - y[0])]; };
+    const end = () => { at = null; if (mark) mark.remove(); mark = null; };
+    slot.addEventListener('pointerdown', e => {
+      if (at || e.button !== 0 || e.pointerType === 'touch' || slot.querySelector('canvas')) return;
+      e.preventDefault(); slot.setPointerCapture(e.pointerId); at = { id: e.pointerId, x: e.clientX, y: e.clientY, r: slot.getBoundingClientRect() };
+    });
+    slot.addEventListener('pointermove', e => {
+      if (!at || at.id !== e.pointerId) return;
+      const [x, y, w, h] = put(e).map(v => 100 * v + '%'); mark ||= document.createElement('div'); mark.className = 'cc-early';
+      Object.assign(mark.style, { left: x, top: y, width: w, height: h }); if (!mark.isConnected) slot.append(mark);
+    });
+    slot.addEventListener('pointerup', e => { if (!at || at.id !== e.pointerId) return; const b = put(e), q = at.r; end(); if (b[2] * q.width >= 4 && b[3] * q.height >= 3) done(b); });
+    slot.addEventListener('pointercancel', e => { if (at && at.id === e.pointerId) end(); });
+  };
   // Draw the covers from the original PDF. Store a pixel copy only during
   // a drag, and use the current CSS bounds if the phone changes size.
   const interactive = (r, p, path, st, d, kk, scale) => {
@@ -169,19 +196,15 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
       if (!sel || sel.w < 4 || sel.h < 3) {
         sel = null; paint(); base = null;
         const [x, y] = s0, hit = onOwn(x, y);
-        if (hit >= 0) { own().splice(hit, 1); N.coverMark(st, d, false); save(); return draw(); }
+        if (hit >= 0) { own().splice(hit, 1); N.coverMark(st, d, false); save(); redo(); return repaint(k); }
         const offs = (N.shareState().off ||= {}), a = autoAt(x, y);
-        if (a) { const bx = fracOf(a); if (!validBox(bx)) return; (offs[k] ||= []).push(bx); undo.current.push({ k, b: bx, i: pos, off: 'took' }); N.coverMark(st, d, false); save(); toast(t('paper.cc_took', { key: ctrl })); return draw(); }
+        if (a) { const bx = fracOf(a); if (!validBox(bx)) return; (offs[k] ||= []).push(bx); undo.current.push({ k, b: bx, i: pos, off: 'took' }); N.coverMark(st, d, false); save(); toast(t('paper.cc_took', { key: ctrl })); redo(); return repaint(k); }
         const gq = goneAt(x, y);
-        if (gq) { const l = offs[k] || [], at = l.findIndex(bx => N.sameSpot(gq, bx, r.W, r.H)); if (at >= 0) { const [bx] = l.splice(at, 1); if (!l.length) delete offs[k]; undo.current.push({ k, b: bx, i: pos, off: 'gave' }); } N.coverMark(st, d, false); save(); return draw(); }
+        if (gq) { const l = offs[k] || [], at = l.findIndex(bx => N.sameSpot(gq, bx, r.W, r.H)); if (at >= 0) { const [bx] = l.splice(at, 1); if (!l.length) delete offs[k]; undo.current.push({ k, b: bx, i: pos, off: 'gave' }); } N.coverMark(st, d, false); save(); redo(); return repaint(k); }
         return;
       }
-      const fx = v => Math.round(v * 10000) / 10000;
-      const bx = [fx(clamp(sel.x / r.W, 0, 1)), fx(clamp(sel.y / r.H, 0, 1)), fx(Math.min(sel.w, r.W - sel.x) / r.W), fx(Math.min(sel.h, r.H - sel.y) / r.H)];
-      if (!validBox(bx)) { sel = null; paint(); base = null; return; }
+      if (!cover(st, d, path, p, [sel.x / r.W, sel.y / r.H, sel.w / r.W, sel.h / r.H])) { sel = null; paint(); }
       base = null;
-      own().push(bx); undo.current.push({ k, b: bx, i: pos }); last.current = { b: bx, first: d.pages[0][0] === path && d.pages[0][1] === p, p };
-      N.coverMark(st, d, false); save(); redo(); draw();
     };
     return c;
   };
@@ -190,7 +213,7 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
     preview.current?.close();
     const my = ++token.current, { st, d } = list[pos], rx = coverRx(st);
     host.replaceChildren(); host.scrollTop = 0;
-    const js = new Map(), view = previews(), stops = [];
+    const js = new Map(), view = previews(), stops = [], keys = [];
     const failed = () => {
       if (my !== token.current || preview.current.failed) return;
       preview.current.failed = true;
@@ -200,6 +223,7 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
     preview.current = {
       pos,
       ready: () => stops.length === d.pages.length && view.ready(),
+      again: k => stops.forEach((s, i) => { if (!k || keys[i] === k) s.again(); }),   // no k: every page
       close() {
         token.current++;
         for (const stop of stops) stop();
@@ -219,8 +243,9 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
         if (my !== token.current) return;
         const { width: W, height: H } = vpRot(f, p, pg, 1), side = sideFor(W);
         const slot = document.createElement('div');
-        const fit = w => Object.assign(slot.style, { width: (100 * w / (W + side)) + '%', maxWidth: 1.6 * w + 'px', aspectRatio: w + '/' + H, margin: '0 auto 14px' });
-        fit(W); host.appendChild(slot);
+        const fit = w => Object.assign(slot.style, { width: (100 * w / (W + side)) + '%', maxWidth: 1.6 * w + 'px', aspectRatio: w + '/' + H, margin: '0 auto 14px', position: 'relative' });
+        fit(W); host.appendChild(slot); keys.push(N.boxKey(path, p));
+        early(slot, b => cover(st, d, path, p, b));
         stops.push(view.watch(slot, async (limit, request) => {
           const kk = Math.min(1.6, Math.max(1, host.clientWidth - 40) / (W + side));
           const scale = displayScale(W + side, H, kk * (window.devicePixelRatio || 1), limit);
@@ -233,7 +258,8 @@ export function CheckCovers({ ctx, start = 0, st, all = true, onDone }) {
       if (my === token.current) { console.error(er); failed(); }
     }
   };
-  useEffect(() => { if (list) draw(); return () => preview.current?.close(); }, [list, pos]);
+  // in the same step as the new name comes in, so a box can't land on the paper before
+  useLayoutEffect(() => { if (list) draw(); return () => preview.current?.close(); }, [list, pos]);
   if (!list) return <Dialog open title={t('paper.cc_title')} onClose={onDone}><div class="loading" aria-busy="true" /></Dialog>;
   const x = list[pos], ok = list.map(y => N.coverOk(y.st, y.d)), nOk = ok.filter(Boolean).length, flags = list.map(flagOf), nf = flags.filter(Boolean).length;
   const vis = shown(), segs = { all: t('paper.cc_all', { n: list.length }), todo: t('paper.cc_todo', { n: list.length - nOk }), flag: t('paper.cc_flagged', { n: nf }) };

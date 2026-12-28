@@ -6,9 +6,11 @@ const xEarly = () => !!store.get('gs.xearly', false);
 const gotEarly = st => !!(st.grade && st.grade.sent);
 // "Keep marks editable"   // "Also include files with no marks"
 const xEdit = () => store.get('gs.xedit', true) !== false;
+// A video never goes back, even one she added or with "include everything": the student has it, and a class of them is too big for a ZIP.
+const vidFile = f => /\.(mp4|mov|m4v|webm|mkv|3gp|3g2|avi|wmv|flv|mpe?g|mts|m2ts|ogv)$/i.test(f.name);
 // Word files you edited or scored, any file you added; with "include everything", every file.
 // A student's copy of her own Word rubric goes back once she has highlighted or typed in it, and stays out while it's still blank.
-const rawOut = f => !viewable(f) && !!f.data && f.kind !== 'link' && (f.virtual ? f.kind === 'docx' && (!!f.edited || !!(wordScore(f) && f.wscore.total != null)) : xAll() || !!f.edited || !!f.added || !!(wordScore(f) && f.wscore.total != null));
+const rawOut = f => !viewable(f) && !!f.data && f.kind !== 'link' && !vidFile(f) && (f.virtual ? f.kind === 'docx' && (!!f.edited || !!(wordScore(f) && f.wscore.total != null)) : xAll() || !!f.edited || !!f.added || !!(wordScore(f) && f.wscore.total != null));
 // A PDF standing in for the student's own Word paper (wordpdf.js, or her own Replace with the same name) is still their paper, not a file she added.
 function madeFromWord(f) {
   if (!f || !f.added || !batch || !batch.removed || !/\.pdf$/i.test(f.name)) return false;
@@ -307,7 +309,7 @@ async function openExport() {
   const optsOpen = !!store.get('gs.xopts', false);
   const canDir = !!(window.showDirectoryPicker && window.self === window.top);
   const earlyBox = early.length ? '<label class="chk xearly"><input type="checkbox" id="xEarly"' + (xEarly() ? ' checked' : '') + '> Leave out the ' + (early.length === 1 ? 'student who' : early.length + ' students who') + ' got theirs early</label><p class="xhint">' + early.slice(0, 4).map(st => esc(shownName(st, batch.students.indexOf(st)))).join(', ') + (early.length > 4 ? ' and ' + (early.length - 4) + ' more' : '') + '. ' + (xEarly() ? 'Untick to send theirs again with everyone else’s.' : 'Theirs go again with everyone else’s.') + '</p>' : '';
-  const allBox = '<label class="chk"><input type="checkbox" id="xAll"' + (xAll() ? ' checked' : '') + '> Also send back files with no marks (Word files, other files and unmarked pages)</label>';
+  const allBox = '<label class="chk"><input type="checkbox" id="xAll"' + (xAll() ? ' checked' : '') + '> Also send back files with no marks (Word files, other files and unmarked pages, never videos)</label>';
   tabNext('return');
   openDlg('<div class="bh"><h2>Return marked files</h2><button class="icon" data-close aria-label="Close">✕</button></div><div class="bb xp"><div class="rtmain">' +
     (plan.length

@@ -663,7 +663,8 @@ export const groupJustNow = () => state().groupJust;
 // a row by its place (rowsTakenOut: when a row goes, the scores after it move up with their rows, each keeping its time). page: the new
 // rubric file { bytes, name }, null when it comes off, undefined when it stays. from: where each draft row came from (null: new), n0:
 // how many rows there were. Her rubric file is kept under a new id before the step; the one before stays, so Undo can bring it back.
-export async function setupSave(draft, { page, from, n0, goal }) {
+// again: her rubric goes on every paper once more, also where its pages or its file were taken off; what is marked on a copy stays.
+export async function setupSave(draft, { page, from, n0, goal, again }) {
   const s = state(), bb = b(), W = await PARTS.write();
   const J0 = { setup: J(s.setup), goal: bb ? bb.goal : undefined, g: bb ? bb.students.map(st => J({ rubric: st.grade.rubric, atR: st.grade.atR })) : [] };
   const d = J(draft);
@@ -675,13 +676,22 @@ export async function setupSave(draft, { page, from, n0, goal }) {
     d.rubricPage = { id, name: page.name };
   }
   const gone = [...Array(n0).keys()].filter(i => !from.includes(i));
-  const pageChanged = JSON.stringify(d.rubricPage) !== JSON.stringify(s.setup.rubricPage) || d.rubricPos !== s.setup.rubricPos;
-  const apply = async (su, gl, grades) => {
+  const pageChanged = JSON.stringify(d.rubricPage) !== JSON.stringify(s.setup.rubricPage) || d.rubricPos !== s.setup.rubricPos || !!again;
+  const L0 = again && bb ? bb.students.map(st => ({ L: J(st.layout), o: st.forder && st.forder.slice(), gone: (st.gone || []).filter(f => f.virtual).map(f => f.path) })) : null;
+  const apply = async (su, gl, grades, off) => {
     use({ setup: su });
     if (bb) {
       if (gl) bb.goal = gl; else delete bb.goal;
       bb.students.forEach((st, k) => { if (grades) { st.grade.rubric = J(grades[k].rubric) || []; if (grades[k].atR) st.grade.atR = J(grades[k].atR); else delete st.grade.atR; K.touchGrade(st); } });
+      if (L0 && !off) bb.students.forEach((st, k) => {
+        for (const path of L0[k].gone) { const f = (st.gone || []).find(g => g.path === path); if (!f) continue; st.gone.splice(st.gone.indexOf(f), 1); st.files.push(f); if (bb.removed && bb.removed[path]) bb.removed[path] = { back: Date.now() }; }
+        if (st.forder) st.forder = st.forder.filter(x => !st.files.some(f => f.virtual && x === 'f:' + f.path));
+      });
       if (pageChanged) { await libs(); await E.applyRubricPage(); }
+      if (L0 && off) bb.students.forEach((st, k) => {
+        for (const path of L0[k].gone) { const f = st.files.find(x => x.path === path); if (f) { F.goneNow(st, f); (bb.removed ||= {})[path] = { t: Date.now() }; } }
+        st.layout = J(L0[k].L); if (L0[k].o) st.forder = L0[k].o.slice(); else delete st.forder;
+      });
       bb.students.forEach(st => s.refound(st));
     }
     await M.keepSetup();
@@ -699,7 +709,7 @@ export async function setupSave(draft, { page, from, n0, goal }) {
   }
   const goalNow = goal === undefined ? J0.goal : goal;
   await apply(d, goalNow, after);
-  step(() => apply(J(J0.setup), J0.goal, J0.g), () => apply(J(d), goalNow, after), 'setup');
+  step(() => apply(J(J0.setup), J0.goal, J0.g, true), () => apply(J(d), goalNow, after), 'setup');
   return d;
 }
 

@@ -86,7 +86,7 @@ export function RubricField({ su, onGot, now, onUse }) {
   const setGot = g => { setGot0(g); if (onGot) onGot(g); };
   const read = async f => {
     if (!f) return; setBusy(true);
-    try { const r = await readRubric(f); setGot({ r, rows: !!r.rows.length, copy: !r.rows.length }); }
+    try { const r = await readRubric(f); setGot({ r, rows: !!r.rows.length, copy: true }); }
     catch (e) { console.error(e); toast(t('setup.su_bad_file')); }
     setBusy(false);
   };

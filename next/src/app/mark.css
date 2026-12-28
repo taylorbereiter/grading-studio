@@ -315,6 +315,7 @@ dialog.dlg:has(.mk-cc) footer .cc-hint{font-size:var(--t2);max-width:46%}
 .mk-cc .cc-nm{display:flex;flex-direction:column;gap:2px}
 .mk-cc .cc-nm small{color:var(--warn)}
 .mk-cc .cc-body{overflow:auto;background:var(--s2);border-radius:var(--r2);padding:14px;min-height:0}
+.mk-cc .cc-early{position:absolute;background:rgba(17,17,17,.75);pointer-events:none}
 .mk-cc .cc-page{display:block;margin:0 auto 14px;background:#fff;box-shadow:var(--sh-r);cursor:crosshair;touch-action:none}
 @media (max-width:760px){.mk-cc .cc-mid{grid-template-columns:minmax(0,1fr)}.mk-cc .cc-side{max-height:30vh}}
 /* Anchor papers: under the score, and the Return card */

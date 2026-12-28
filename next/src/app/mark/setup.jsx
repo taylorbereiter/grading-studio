@@ -178,16 +178,17 @@ export function SetupDialog({ onClose }) {
   };
   const fitScales = bk ? bk.scales.filter(x => Math.max(...Object.keys(x.scale).map(Number)) === max) : [];
 
-  const save = async () => {
+  const save = async again => {
     setBusy(true);
     try {
       d.criteria = d.criteria.map((c, i) => c.trim() || t('setup.su_row_n', { n: i + 1 }));
       d.levels = S.tidyLevels(d); if (!d.levels) delete d.levels;
       { const rs = rowScaleOf(d); for (const k of ['top', 'tops', 'half']) delete d[k]; if (d.mode === 'rubric') Object.assign(d, rs); }   // only a scale that isn't 0 to 4 with halves is written down
       d.goals = S.goalsTidy(d); if (!d.goals) delete d.goals;
-      await C.setupSave(d, { page, from: from.slice(), n0: n0.current, goal: b && goal !== ((b && b.goal) || '') ? goal : undefined });
+      await C.setupSave(d, { page, from: from.slice(), n0: n0.current, goal: b && goal !== ((b && b.goal) || '') ? goal : undefined, again });
+      if (again && E.rubricMissing()) { setBusy(false); return toast(t('setup.su_again_no'), { ms: 9000 }); }
       onClose();
-      toast(t('setup.su_saved'), { undo: C.undo });
+      toast(t(again ? 'setup.su_again_done' : 'setup.su_saved'), { undo: C.undo });
     } catch (e) { console.error(e); setBusy(false); toast(e && e.name === 'CannotSave' && e.why === 'room' ? t('setup.su_too_big') : t('mark.cannot')); }
   };
 
@@ -196,7 +197,7 @@ export function SetupDialog({ onClose }) {
   const goalOpts = sel => [{ value: '', label: t('setup.su_no_goal') }, ...goals.map(g => ({ value: g.id, label: g.name })), ...(sel && !goals.some(g => g.id === sel) ? [{ value: sel, label: t('setup.su_goal_gone') }] : []), { value: '+', label: t('setup.su_goal_new') }];
 
   return <Dialog open title={t('mark.su_title')} onClose={onClose} typed={[d, goal, page === undefined ? 0 : page ? page.name : 1]}
-    actions={<><Button onClick={closeTop} data-sucancel>{t('setup.su_cancel')}</Button><Button variant="primary" disabled={busy} onClick={save} data-susave>{t('setup.su_save')}</Button></>}>
+    actions={<><Button onClick={closeTop} data-sucancel>{t('setup.su_cancel')}</Button><Button variant="primary" disabled={busy} onClick={() => save()} data-susave>{t('setup.su_save')}</Button></>}>
     <div class="mk-su" data-setup>
       <Segmented label={t('setup.su_how')} value={d.mode} onChange={setMode} options={[{ value: 'points', label: t('setup.su_total') }, { value: 'rubric', label: t('setup.su_rows') }]} />
       <p class="mute mk-swsay">{t('setup.su_total_say')}</p>
@@ -255,6 +256,7 @@ export function SetupDialog({ onClose }) {
         <span class="su-btns"><Button size="sm" icon="upload" disabled={busy} onClick={() => { file.current.value = ''; file.current.click(); }} data-suup>{rp ? t('setup.su_replace') : t('setup.su_bring')}</Button><DriveButton input={file} />
           {rp && <><b data-raw>{rp.name || t('setup.su_page_name')}</b>
             <Segmented size="sm" label={t('setup.su_where')} value={d.rubricPos || 'end'} onChange={v => { d.rubricPos = v; re(); }} options={[{ value: 'end', label: t('setup.su_after') }, { value: 'start', label: t('setup.su_before') }]} />
+            {b && <Button size="sm" icon="plus" disabled={busy} onClick={() => save(true)} data-suagain>{t('setup.su_again')}</Button>}
             <Button size="sm" variant="quiet" onClick={() => { setPage(null); setFound(null); }} data-surprm>{t('setup.su_remove')}</Button></>}</span>
         {found && <p class="su-found"><span>{t('setup.su_found')}</span> <Button size="sm" onClick={useRows} data-suuse>{t('setup.su_use_rows')}</Button></p>}
         <input ref={file} type="file" hidden accept=".docx,.docm,.pdf,.png,.jpg,.jpeg,.heic,.heif,.gif,.webp" onChange={e => bringIn(e.currentTarget.files[0])} data-sufile />
