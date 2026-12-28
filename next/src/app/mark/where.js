@@ -2,4 +2,5 @@
 import { prefs } from '../../students/prefs.js';
 import { toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
+import './lines.js';
 export function sayWhere() { if (!prefs.get('gs.stampSeen')) { prefs.set('gs.stampSeen', 1); toast(t('mark.stamp_where')); } }
