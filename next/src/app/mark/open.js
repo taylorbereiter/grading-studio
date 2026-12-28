@@ -12,6 +12,7 @@ import { keepPapers, saveLibrary, saveWork, bringBack, markNewer, noPapers } fro
 import * as K from './carry.js';
 import { plan, place, likelySet, likelyClass, whoIs, person } from './arrive.js';
 import { PARTS } from '../router.js';
+import { putRubricOn } from './rubriclib.js';
 import { flushOpen, openHold, UnsavedPaper } from '../openwork.js';
 import { saving } from '../../services/saving.js';
 import { savedStamp } from '../../shared/tabs.js';
@@ -344,10 +345,10 @@ async function assemble({ raw, label, students, lib, assignment, question, earli
   if (earlier) await K.carryInto(earlier, paperList);   // or the work from the older copy of this download
   else if (paperList && !keptWork && !prefs.get(bid, null)) { const scan = await K.carryScan(bid, paperList).catch(e => { console.error(e); return null; }); if (scan) batch.keptWork = { t: Date.now(), s: {}, scan }; }
   const saved = E.newestWork(prefs.get(bid, null), batch.keptWork);
-  await E.applyRubricPage();
+  await putRubricOn();
   if (earlier) await K.carryRubric(earlier);
   await E.loadAdded();
-  if (setup.rubricPage) await E.applyRubricPage(batch.students.filter(st => !st.files.some(f => f.virtual)));
+  if (setup.rubricPage) await putRubricOn(batch.students.filter(st => !st.files.some(f => f.virtual)));
   // her rubric file isn't in this browser, so no copies could go on the papers; the marks on them are kept for when she chooses it again
   if (E.rubricMissing()) setTimeout(() => { const b = state().batch; if (/^#\/mark\//.test(location.hash) && b && b.id === bid) toast(t('arrive.rp_missing'), { ms: 12000 }); }, 600);
   await E.loadRefs();

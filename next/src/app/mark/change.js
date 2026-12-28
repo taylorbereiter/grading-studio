@@ -12,6 +12,7 @@ import * as V from '../../engines/gmedia.js';
 import * as G from '../../engines/ggroup.js';
 import { set as setState } from '../../engines/gcore.js';
 import { PARTS } from '../router.js';
+import { putRubricOn } from './rubriclib.js';
 import { getLocale } from '../../i18n/t.js';
 import { libs } from './paper.js';
 import { prefs } from '../../students/prefs.js';
@@ -687,7 +688,7 @@ export async function setupSave(draft, { page, from, n0, goal, again }) {
         for (const path of L0[k].gone) { const f = (st.gone || []).find(g => g.path === path); if (!f) continue; st.gone.splice(st.gone.indexOf(f), 1); st.files.push(f); if (bb.removed && bb.removed[path]) bb.removed[path] = { back: Date.now() }; }
         if (st.forder) st.forder = st.forder.filter(x => !st.files.some(f => f.virtual && x === 'f:' + f.path));
       });
-      if (pageChanged) { await libs(); await E.applyRubricPage(); }
+      if (pageChanged) { await libs(); await putRubricOn(); }
       if (L0 && off) bb.students.forEach((st, k) => {
         for (const path of L0[k].gone) { const f = st.files.find(x => x.path === path); if (f) { F.goneNow(st, f); (bb.removed ||= {})[path] = { t: Date.now() }; } }
         st.layout = J(L0[k].L); if (L0[k].o) st.forder = L0[k].o.slice(); else delete st.forder;
