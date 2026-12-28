@@ -25,10 +25,15 @@ function findChrome() {
 async function launch({ userDataDir, keepProfile, args = [] } = {}) {
   const dir = userDataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'gs-test-profile-'));
   if (!path.resolve(dir).startsWith(path.resolve(os.tmpdir()))) throw new Error('Test profiles must live in the temp folder: ' + dir);
+  // Hosted Linux has no physical GPU. Bound raster workers when several
+  // copies of Chrome share a runner. The speed benchmark stays on defaults.
+  const parallel = process.env.GS_PARALLEL_CHROME === '1';
+  const drawing = parallel ? ['--disable-gpu', '--num-raster-threads=1'] : [];
   const browser = await puppeteer.launch({
-    executablePath: findChrome(), headless: true, userDataDir: dir, defaultViewport: { width: 1500, height: 950 },
+    executablePath: findChrome(), headless: process.env.GS_HEADLESS_SHELL === '1' ? 'shell' : true,
+    pipe: parallel, userDataDir: dir, defaultViewport: { width: 1500, height: 950 },
     // Everything but this computer is unreachable: a test can't reach the live site or send anything anywhere.
-    args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost', '--no-first-run', '--no-default-browser-check', ...args],
+    args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost', '--no-first-run', '--no-default-browser-check', ...drawing, ...args],
   });
   const close = browser.close.bind(browser);
   browser.close = async () => {

@@ -28,19 +28,27 @@ function paceSeed() {
 }
 // The same, with Poetry analysis's papers kept here to open (the Focus card offers only papers it can open).
 const withPapers = s => { for (const m of s.idb['grading-studio-keep'].stores.meta) if (m[0] === 'gs.b.n2') m[1].papers = true; return s; };
-// The Planner's timetable with today's two classes either side of now: one ended ten minutes ago, the next starts in forty.
-// Near midnight there is no room for that, and the caller skips.
+// Hold the test page at local noon. Even one minute ticking over between
+// setup and reload rounds the 35-minute suggestion down to 30. The same
+// two classes now fit on the day even if the test runs near midnight.
 async function freeNow(page) {
-  const ok = await page.evaluate(async () => {
-    const d = new Date(), now = d.getHours() * 60 + d.getMinutes(); if (now < 70 || now > 23 * 60) return false;
+  const noon = new Date().setHours(12, 0, 0, 0);
+  await page.evaluateOnNewDocument(time => {
+    window.Date = class extends Date {
+      constructor(...args) { if (args.length) super(...args); else super(time); }
+      static now() { return time; }
+    };
+  }, noon);
+  await page.evaluate(async time => {
+    const d = new Date(time), now = d.getHours() * 60 + d.getMinutes();
     const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
     const db = await new Promise((res, rej) => { const r = indexedDB.open('gs-lessons'); r.onupgradeneeded = () => { r.result.createObjectStore('lessons', { keyPath: 'id' }); r.result.createObjectStore('kv'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
     const meets = [{ id: 'A1', name: 'Grade 9 English', color: '#1F6FB2', meets: [{ dow: d.getDay(), start: hm(now - 60), end: hm(now - 10) }] }, { id: 'B1', name: 'Grade 10 Literature', color: '#0E7C86', meets: [{ dow: d.getDay(), start: hm(now + 40), end: hm(now + 90) }] }];
     await new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put({ classes: meets, daysOff: [] }, 'setup'); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
-    db.close(); return true;
-  });
-  if (ok) { await page.reload(); await page.waitForSelector('#today .trow'); }
-  return ok;
+    db.close();
+  }, noon);
+  await page.reload(); await page.waitForSelector('#today .trow');
+  return iso(new Date(noon));
 }
 
 test('how long papers will take comes from her own pace: on the assignment, in the week in To do, and under a due date', async () => {
@@ -71,9 +79,9 @@ test('how long papers will take comes from her own pace: on the assignment, in t
   await close();
 });
 
-test('a free period offers itself on the Focus card with the next papers, and starts a session that fits; Settings can stop it', async t => {
+test('a free period offers itself on the Focus card with the next papers, and starts a session that fits; Settings can stop it', async () => {
   const { page, close } = await openApp(browser, { seed: withPapers(paceSeed()) });
-  if (!await freeNow(page)) { await close(); return t.skip('too close to midnight for a free period'); }
+  await freeNow(page);
   await page.waitForSelector('#fcCard .sugwhy .free');
   assert.match(await page.$eval('#fcCard .sugwhy .free', e => e.textContent), /^Free period until \d/);
   assert.equal(await page.$eval('#fcCard .fcgo [data-fcstart]', e => e.textContent), 'Start 35 minutes', 'the suggestion takes the free period’s length');
@@ -186,9 +194,9 @@ test('next week’s lessons on the Focus card: a dot for each class meeting, fil
   await close();
 });
 
-test('a free period with no papers to mark suggests the next lesson to plan, at a length that fits; papers left keep the suggestion on marking, and a hand pick stays', async t => {
+test('a free period with no papers to mark suggests the next lesson to plan, at a length that fits; papers left keep the suggestion on marking, and a hand pick stays', async () => {
   const { page, close } = await openApp(browser, {});
-  if (!await freeNow(page)) { await close(); return t.skip('too close to midnight for a free period'); }
+  const day = await freeNow(page);
   await page.waitForSelector('#fcCard .sugwhy .free');
   // Grade 10 Literature meets in forty minutes with nothing planned: it is the suggestion, at the free period's 35 minutes, not the lesson's 45
   assert.equal(await page.$eval('#fcCard .sugh .t', e => e.textContent), 'Grade 10 Literature · ' + await page.evaluate(() => new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })));
@@ -198,16 +206,16 @@ test('a free period with no papers to mark suggests the next lesson to plan, at 
   await page.click('#fcCard [data-fcchg]'); await page.select('#fcCard [data-fcwork]', '');
   assert.equal(await page.$eval('#fcCard .sugh .t', e => e.textContent), 'Nothing in particular');
   // the lesson starts as a lesson session
-  await page.click('#fcCard [data-fcchg]'); await page.select('#fcCard [data-fcwork]', 'les:+B1|' + today());
+  await page.click('#fcCard [data-fcchg]'); await page.select('#fcCard [data-fcwork]', 'les:+B1|' + day);
   const errs = [...page.errors];
   await Promise.all([page.waitForNavigation(), page.click('#fcCard .fcgo [data-fcstart]')]);
   const r = await page.evaluate(() => JSON.parse(localStorage.getItem('gsp.focusRun')));
-  assert.equal(r.k, 'l'); assert.equal(r.len, 35 * 60); assert.deepEqual(r.nw, { c: 'B1', d: today() });
+  assert.equal(r.k, 'l'); assert.equal(r.len, 35 * 60); assert.deepEqual(r.nw, { c: 'B1', d: day });
   assert.deepEqual(errs, []);
   await close();
   // with papers left to mark, the free period goes to the papers
   const o = await openApp(browser, { seed: withPapers(paceSeed()) });
-  if (!await freeNow(o.page)) { await o.close(); return; }
+  await freeNow(o.page);
   await o.page.waitForSelector('#fcCard .sugwhy .free');
   assert.equal(await o.page.$eval('#fcCard .sugh .t', e => e.textContent), 'Poetry analysis · Grade 9 English');
   assert.deepEqual(o.page.errors, []);

@@ -1,5 +1,5 @@
 // Rubric library and class overview, in the real built app. Every name here is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { strFromU8, unzipSync } = require('fflate');
 const { launch } = require('./helpers/chrome');

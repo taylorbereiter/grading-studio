@@ -1,5 +1,5 @@
 // Two computers and a take-home file, in the real built app: settings merge part by part, the preview tells the truth, and page fixes and assignment cards travel. Every name is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { launch } = require('./helpers/chrome');
 const { openApp, openZip, pickFile, waitPaper, goToStudent, setTool, drag, score, settle, closeBox } = require('./helpers/app');

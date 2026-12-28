@@ -154,6 +154,43 @@ test('Midnight: the new lines on Home read clearly', async () => {
 });
 
 /* ---------- the sidebar and Focus ---------- */
+test('Focus keeps its place while another tab holds up the first read of saved work', async t => {
+  const ctx = await browser.createBrowserContext();
+  t.after(() => ctx.close());
+  const other = await ctx.newPage();
+  await other.goto(srv.url + 'blank'); await plant(other, seedOf());
+  // Keep a transaction open on the real metadata store without changing it.
+  await other.evaluate(() => new Promise((resolve, reject) => {
+    const r = indexedDB.open('grading-studio-keep');
+    r.onerror = () => reject(r.error);
+    r.onsuccess = () => {
+      const db = r.result, store = db.transaction('meta', 'readwrite').objectStore('meta');
+      const hold = () => {
+        if (window.release) return db.close();
+        store.get('unused').onsuccess = hold;
+      };
+      hold(); resolve();
+    };
+  }));
+  const p = await ctx.newPage();
+  await p.setViewport({ width: 1280, height: 720 });
+  await p.evaluateOnNewDocument(STEADY);
+  await p.goto(srv.url + 'next/#/home');
+  const classes = '[data-shell-nav] .sclasses';
+  await p.waitForSelector(classes);
+  const first = (await box(p, classes)).top;
+  // Wait for the sidebar module to arrive while the data is still pending.
+  const { outputs } = JSON.parse(fs.readFileSync(onDisk('/next/dist/meta.json'), 'utf8'));
+  const [chunk] = Object.keys(outputs).filter(k => outputs[k].entryPoint === 'next/src/app/focus/side.js');
+  await until(p, url => performance.getEntriesByName(url).length, srv.url + 'next/' + chunk);
+  await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  assert.equal((await box(p, classes)).top, first, 'the class list did not move during loading');
+  assert.equal(await p.$$eval('[data-shell-nav] .nav', els => els[3]?.textContent.trim()), 'Focus');
+  await other.evaluate(() => { window.release = true; });
+  await p.waitForSelector('[data-fc-navbox] [data-fc-nav]');
+  assert.equal((await box(p, classes)).top, first, 'the timer replaced the plain button in place');
+});
+
 test('Focus is in the sidebar under To do, from the first drawing on, and its panel opens beside the button that was pressed', async () => {
   const { p, shot, done } = await open('home', '[data-shell-nav]', { h: 720, w: 1280 });
   const names = () => p.$$eval('[data-shell-nav] .nav', l => l.map(e => e.querySelector('span:not(.dot)').textContent));

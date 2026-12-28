@@ -1,5 +1,5 @@
 // Scores and Rubric setup: the row a score belongs to, which setup a download opens with, and scores that follow a Word rubric. In the real built app. Every name here is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
 const { unzipSync, zipSync, strToU8 } = require('fflate');

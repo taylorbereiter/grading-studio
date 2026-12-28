@@ -27,7 +27,7 @@ export function boot() {
   root = document.createElement('div'); root.className = 'fcroot'; document.body.appendChild(root);
   refresh().then(() => { safe(oldRun); try { E.fcDrain(); E.fcSeen(); E.tkShare(); } catch (e) { console.error(e); } E.fcTickOn(); draw(); });
   // Focus in the sidebar, the assistant menu and Alt S anywhere (side.js), so the shell carries none of them
-  import('./side.js').then(m => m.sideStart(Nav), e => console.error(e));
+  import('./side.js').then(m => m.sideStart(() => data && Nav), e => console.error(e));
   // Something done: grading counts while something was pressed, typed or scrolled lately (src/tracker.js tkLast); planning only on
   // typing, clicking, pasting or dropping (src/planner/plantime.js ptLast); a lesson's session notes it every half minute.
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) document.addEventListener(ev, () => E.fcActive(Date.now()), { capture: true, passive: true });
@@ -104,9 +104,9 @@ export function draw() { drawPanel(); title(); syncMusic(); focusChanged(); }
 const navs = new Set();
 export function Nav() {
   const [, bump] = useState(0);
-  // The first read may finish between mounting the empty slot and the next paint.
+  // Follow the running clock from the first paint.
   useLayoutEffect(() => { const f = () => bump(n => n + 1); navs.add(f); return () => navs.delete(f); }, []);
-  return data ? h(FocusNav, { ui, draw }) : null;
+  return h(FocusNav, { ui, draw });
 }
 
 /* every 15 seconds: the time counted */

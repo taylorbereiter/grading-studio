@@ -1,7 +1,7 @@
 // Carrying work in the new app (stage 6, item 4): the take-home file made and brought in, a new school year and opening the
 // archived one, and Remove from this computer. The save box and the folder are the browser's own private folder (OPFS), so
 // nothing on the computer is touched. Every student here is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');

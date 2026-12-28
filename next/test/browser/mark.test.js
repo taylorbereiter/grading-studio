@@ -1,7 +1,7 @@
 // The marking screen in a real browser (stage 4). Work made in the current app (main's own pages in this repository) opens in the
 // new app as the same students, files and marks, and every page draws to the same pixels: one mark of each kind, on papers opened
 // from a ZIP of made-up students. npm run next:browser. Every student here is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');

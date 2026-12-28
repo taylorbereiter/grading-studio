@@ -1,7 +1,7 @@
 // Stage 8 slice E1: the lesson editor and its side panel, every control the audit found missing or different
 // (rebuild/audit/gaps.md, E1 rows), pressed in the new app, with what it saves read back by the current Planner.
 // Made-up lessons only (planseed.js). npm run next:browser.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { kit, wait, until } = require('./e1kit.js');
 const path = require('path');

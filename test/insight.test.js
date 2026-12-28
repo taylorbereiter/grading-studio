@@ -1,5 +1,5 @@
 // Student history, the consistency check, and the Claude steps with their name-cover check, in the real built app. Every name is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { unzipSync } = require('fflate');
 const { PDFDocument, PDFName, PDFString, PDFHexString } = require('pdf-lib');

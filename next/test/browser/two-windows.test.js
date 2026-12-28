@@ -2,7 +2,7 @@
 // current app's own protocol (next/src/shared/tabs.js, students/write.js saveWork with a hold, mark/windows.js). And a browser that
 // has only ever opened the new app gets the current app's databases made as the current app makes them, which the current app then
 // opens unchanged. npm run next:browser. Every student here is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');

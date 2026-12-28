@@ -1,5 +1,5 @@
 // Work saved by the code from before saved-data versions must keep opening. The fixture was written by that old code.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { PDFDocument } = require('pdf-lib');
 const { unzipSync, strFromU8 } = require('fflate');

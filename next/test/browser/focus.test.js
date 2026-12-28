@@ -60,7 +60,8 @@ test('a focus session from To do: it opens the papers it suggests, counts a pape
   // it suggests the papers waiting, and Start opens them
   await p.click('[data-fc-aside] [data-fc-start]');
   await p.waitForFunction(id => location.hash === '#/mark/' + encodeURIComponent(id), { timeout: 20000 }, id);
-  // over the marking screen it starts folded, off the tools; a press opens it
+  // Wait for the marking screen to finish mounting before pressing its folded panel.
+  await p.waitForFunction(() => window.__mark?.ready, { timeout: 20000 });
   await p.waitForSelector('[data-fc-panel="pill"]', { timeout: 20000 });
   await p.click('[data-fc-unfold]'); await p.waitForSelector('[data-fc-panel="run"]', { timeout: 20000 });
   const r0 = await ls(p, 'gsp.focusRun');
@@ -266,7 +267,8 @@ test('C-005 C-006 C-007 C-008 C-009 C-011 C-012 C-068 B-042: Focus in the sideba
   await p.waitForFunction((P, n) => document.querySelector(P + '.fcsg b').textContent === n + ' papers', {}, P, n1);
   await p.click(P + '[data-fc-start]');
   await p.waitForFunction(id => location.hash === '#/mark/' + encodeURIComponent(id), { timeout: 20000 }, id);
-  // over the marking screen it starts folded, off the tools; a press opens it
+  // Wait for the marking screen to finish mounting before pressing its folded panel.
+  await p.waitForFunction(() => window.__mark?.ready, { timeout: 20000 });
   await p.waitForSelector('[data-fc-panel="pill"]', { timeout: 20000 });
   await p.click('[data-fc-unfold]'); await p.waitForSelector('[data-fc-panel="run"]', { timeout: 20000 });
   const r = await ls(p, 'gsp.focusRun');

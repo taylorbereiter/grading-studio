@@ -309,10 +309,14 @@ test('consecutive edits and undo in the lesson editor keep the linked folder fil
   await h.open(app, 'lesson/' + kept.id + '/edit');
   await app.click('[data-slide-i="2"]');
   const title = await app.evaluateHandle(() => Array.from(document.querySelectorAll('input')).find(i => i.value === 'Warm-up'));
+  let previous = (await h.lessonInDb(other, kept.id))._mod;
   const expectSaved = async expected => {
     const deadline = Date.now() + 8000;
     while (Date.now() < deadline) {
       const saved = await h.lessonInDb(other, kept.id);
+      // The editor stores the new title before replacing its folder file.
+      // Wait for the new file timestamp before opening it from the other tab.
+      if (saved.slides[2].title !== expected || saved._mod === previous) { await wait(100); continue; }
       // A File can go stale between getFile() and text() when the editor
       // replaces it. Poll a fresh handle, keeping the final read strict.
       let disk;
@@ -320,7 +324,8 @@ test('consecutive edits and undo in the lesson editor keep the linked folder fil
       catch (e) {
         if (e.name !== 'NotReadableError' && !/^NotReadableError:/.test(e.message)) throw e;
       }
-      if (saved.slides[2].title === expected && disk?.data?.slides?.[2]?.title === expected && saved._mod === disk.mod) {
+      if (disk?.data?.slides?.[2]?.title === expected && saved._mod === disk.mod) {
+        previous = saved._mod;
         assert.equal(saved._file, disk.name);
         return;
       }
@@ -329,6 +334,8 @@ test('consecutive edits and undo in the lesson editor keep the linked folder fil
     const saved = await h.lessonInDb(other, kept.id);
     const disk = (await files(other)).find(f => f.data.id === kept.id);
     assert.deepEqual([saved.slides[2].title, disk?.data?.slides?.[2]?.title, saved._mod === disk?.mod], [expected, expected, true]);
+    assert.equal(saved._file, disk.name);
+    previous = saved._mod;
   };
   for (const text of ['First edit', 'Second edit', 'Third edit']) {
     await setText(app, title.asElement(), text);

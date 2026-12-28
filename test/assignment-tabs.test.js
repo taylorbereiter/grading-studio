@@ -1,6 +1,6 @@
 // An open assignment's four tabs (Mark, Grades, Insights, Return), each a page with its own address, the Setup menu,
 // the grade on the paper beside her score, "Returned", and the Insights charts. Driven through the real built app. Every name is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { PDFDocument, PDFName, PDFString, PDFHexString } = require('pdf-lib');
 const { launch } = require('./helpers/chrome');

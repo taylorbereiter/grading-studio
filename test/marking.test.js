@@ -1,5 +1,5 @@
 // Phase 4 marking: the pen, the highlighter and text boxes, through the same mouse moves she uses, and through save, reopen, turn and export.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 const { unzipSync, zipSync } = require('fflate');
@@ -597,8 +597,12 @@ test('zoomed in, a highlight lands on the same words and the pen on the same spo
   await drag(page, 0, [[X + 5, colY(1) - 4], [X + 60, colY(1) - 4]]);
   const at100 = (await marks(page))[0];
   await page.evaluate(() => window.__gs.undo());
-  for (let i = 0; i < 4; i++) await page.click('.zoom [data-z="1"]');   // 160%
-  await page.waitForFunction(() => window.__gs.state().zoom === 1.6);
+  // The opening report for this ZIP moves the zoom controls up 50px when it appears.
+  await page.waitForSelector('#openRep', { visible: true });
+  for (const zoom of [1.15, 1.3, 1.45, 1.6]) {
+    await page.click('.zoom [data-z="1"]');
+    assert.equal(await page.evaluate(() => window.__gs.state().zoom), zoom, 'each press adds 15%');
+  }
   await page.waitForFunction(() => { const p = window.__gs.state().pages[0]; return p.bmp && Math.abs(p.bmp.width - p.W * p.s * (window.devicePixelRatio || 1)) < 2; });
   await page.evaluate(() => { document.querySelector('#paper').scrollLeft = 0; });   // the left of the page, where these lines start
   await setTool(page, 'hl');

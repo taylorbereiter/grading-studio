@@ -1,5 +1,5 @@
 // Name protection: what goes in the Claude ZIP and what shows during anonymous grading, for names in any alphabet. Every name is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 const { unzipSync, strFromU8 } = require('fflate');

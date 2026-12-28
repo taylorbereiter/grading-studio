@@ -1,6 +1,6 @@
 // Two independent browser stores, two device ids and a single in-memory Drive.
 // The clock really runs. Only the synthetic PDFs and invented keys below travel.
-const { test, before, after } = require('node:test');
+const { test, timed, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { launch } = require('../../../test/helpers/chrome');
@@ -245,7 +245,7 @@ test('the real link loads only on signed-in marking screens, stays out of the sa
 // Keep a real channel in the regular browser checks. GS_MARK_BENCH=1
 // repeats each measurement 20 times and adds the matched Drive-only run.
 const benchmark = !!process.env.GS_MARK_BENCH;
-test('a late join wakes a lone visible laptop and the first mark arrives directly', { timeout: benchmark ? 250000 : 52000 }, async t => {
+timed('a late join wakes a lone visible laptop and the first mark arrives directly', { timeout: benchmark ? 250000 : 52000 }, async t => {
   const D = fakeDrive();
   D.real = true;
   D.driveLatencyMs = 200;
@@ -407,7 +407,9 @@ test('concurrent edits to different students arrive without changing the selecte
   assert.deepEqual(await Promise.all([a, b].map(p => p.evaluate(() => __mark.state().cur))), [0, 1]);
 });
 
-test('a comment in progress keeps its focus and caret, then takes ink without moving the paper', async t => {
+// A two-second pause ends active typing. Share no CPU with other tests
+// while the other device sends its ink and this one reads it.
+timed('a comment in progress keeps its focus and caret, then takes ink without moving the paper', async t => {
   const { a, b, D } = await pair(t);
   await a.focus('.mk-cmt');
   await a.keyboard.type('Keep writing');
@@ -972,7 +974,7 @@ test('direct scores, comments, undo and redo do not wait on Drive, and a late me
   assert.equal(onDrive(D).g.rubric[0], 3);
 });
 
-test('Drive reconciles a lost direct message', async t => {
+timed('Drive reconciles a lost direct message', async t => {
   const { a, b, D, sent } = await direct(t);
   D.drop = true;
   const start = await tick(a);
@@ -1557,6 +1559,9 @@ test('a structural change waits for closing without advancing the successful syn
   const D = versionless(), a = await device(t, D);
   await until(() => D.file()?.files?.[id], 'ready for another edit');
   await observeDrive(a);
+  // Drive already has the files while its reply is still in flight. Take the
+  // baseline after that upload has finished updating the laptop's sync time.
+  await a.waitForFunction(() => !drive.S.busy);
   const before = await a.evaluate(() => drive.syncAt());
   phoneChange(D, w => { w.s[keys[0]] = { ...phoneRecord(), r: { [paths[0]]: { 0: 90 } } }; });
   await forceSync(a);
@@ -1949,7 +1954,20 @@ for (const linked of [false, true]) {
     }
     await until(async () => (await storedStudent(home))?.g.comment === 'Still here', 'laptop saved');
     await forceSync(home);
+    // The marking tab can publish just after Home, queuing a follow-up.
+    // Require both tabs to be idle on the same Drive revision for two polls.
+    // Check the contents separately so a missing record still fails.
+    const idle = p => p.evaluate(() => !drive.S.busy);
+    let previous;
+    await until(async () => {
+      const revision = D.etag;
+      const quiet = (await Promise.all([idle(a), idle(home)])).every(Boolean) && revision === D.etag;
+      const done = quiet && revision === previous;
+      previous = quiet ? revision : null;
+      return done;
+    }, 'both laptop tabs finished syncing');
     assert.equal(D.file().tomb[id], undefined);
+    assert.ok(D.file().work[id], 'the restored paper is on Drive');
     assert.equal(onDrive(D).g.comment, 'Still here');
     await forceSync(b);
     assert.equal((await storedStudent(b))?.g.comment, 'Still here');

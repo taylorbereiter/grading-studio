@@ -5,6 +5,7 @@
 //   node test/tools/screens.js --only            pictures of this build and nothing else
 //   node test/tools/screens.js mark settings     only the screens whose names contain one of these words
 //   node test/tools/screens.js --steady          this build pictured twice and compared with itself: anything that differs is the tool's own unsteadiness
+//   node test/tools/screens.js --part 2/6 --jobs 3   share the views between CI jobs and use three independent profiles in this one
 //
 // The saved work is made once and each build is pictured from its own copy of it, in the same Chrome, at the same address,
 // in the same run, with the clock stopped on one made-up day. So a difference is a difference in the app and never in the
@@ -24,6 +25,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), net = requ
 { const i = process.argv.indexOf('--base'); if (i > 0 && process.argv[i + 1]) process.env.GS_BASE = process.argv[i + 1]; }
 const ROOT = path.join(__dirname, '..', '..'), BASE = require('../helpers/base');
 const { launch } = require('../helpers/chrome');
+const { parsePart, screenPlan } = require('./ci-parts');
 const { plant, appReady, openZip, goToStudent, score, markPage, settle, builtHtml } = require('../helpers/app');
 const { standardFiles, zipOf } = require('../helpers/fixtures');
 const { STEADY, serveBuild, gradingSeed, PLAN_SETUP, pagesAt, makeLesson, changedList, matches } = require('../helpers/steady');
@@ -100,7 +102,7 @@ async function still(page) {
   let last = null;
   for (let i = 0; i < 12; i++) {
     await sleep(i ? 120 : 60);
-    const shot = Buffer.from(await page.screenshot({ type: 'png' }));
+    const shot = Buffer.from(await page.screenshot({ type: 'png', optimizeForSpeed: true }));
     if (last && shot.equals(last)) return shot;
     last = shot;
   }
@@ -114,7 +116,9 @@ async function newPage(ctx) {
   await page.evaluateOnNewDocument(STEADY);
   return page;
 }
-const plannerReady = page => page.waitForFunction(() => window.__planner && document.querySelector('#lessons .ls-top, #lessons'), { timeout: 60000 });
+// The empty #lessons container exists before openLessons reads IndexedDB.
+// Wait for the rendered toolbar before applying setup or pressing a tab.
+const plannerReady = page => page.waitForFunction(() => window.__planner && document.querySelector('#lessons .ls-top'), { timeout: 60000 });
 
 // Waits until the app has gone quiet: nothing being saved, and its words and pictures unchanged for a while. The app
 // reads papers in the background after one opens (names to cover, grades written on the paper), and a picture taken
@@ -135,7 +139,7 @@ const quiet = (page, ms) => page.evaluate(ms => new Promise(res => {
 
 // The saved work every picture is taken of, made once through the app itself and left in a closed Chrome profile.
 // Each build is then pictured from its own copy of that profile, so both start from the same bytes.
-async function makeWork(pages, port, dir, want) {
+async function makeWork(pages, port, dir) {
   const browser = await launch({ userDataDir: dir, keepProfile: true, args: STEADY_DRAWING }), srv = await serveBuild(pages, port);
   try {
     const page = await newPage(browser.defaultBrowserContext());
@@ -158,17 +162,18 @@ async function makeWork(pages, port, dir, want) {
 }
 
 // Pictures of one build: { 'home.laptop.light': Buffer, … }. Screens this build can't show are left out and listed in missed.
-async function capture(pages, label, want, work, port) {
+async function capturePart(srv, label, views, work) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-screens-'));
   fs.cpSync(work.dir, dir, { recursive: true, filter: f => !/Singleton/.test(path.basename(f)) });
-  const browser = await launch({ userDataDir: dir, args: STEADY_DRAWING }), srv = await serveBuild(pages, port), shots = {}, missed = {};
+  const browser = await launch({ userDataDir: dir, args: STEADY_DRAWING }), shots = {}, missed = {};
   const ctx = browser.defaultBrowserContext(), fresh = await browser.createBrowserContext(), { A, L } = work;
   try {
     let page;
-    for (const theme of THEMES) for (const [size, w, h] of SIZES) {
-      for (const c of [ctx, fresh]) { const p = await c.newPage(); await p.goto(srv.url + 'blank'); await p.evaluate(t => localStorage.setItem('gs.theme', JSON.stringify(t)), theme); await p.close(); }
-      for (const sc of SCREENS) {
-        if (want.length && !want.some(x => sc.name.includes(x))) continue;
+    for (const { theme, size: [size, w, h], screens } of views) {
+      // Only the two first-visit screens use the empty profile.
+      const contexts = new Set(screens.map(sc => sc.fresh ? fresh : ctx));
+      for (const c of contexts) { const p = await c.newPage(); await p.goto(srv.url + 'blank'); await p.evaluate(t => localStorage.setItem('gs.theme', JSON.stringify(t)), theme); await p.close(); }
+      for (const sc of screens) {
         const key = sc.name + '.' + size + '.' + theme;
         page = await newPage(sc.fresh ? fresh : ctx);
         try {
@@ -208,8 +213,26 @@ async function capture(pages, label, want, work, port) {
       }
       process.stdout.write('  ' + label + ' ' + theme + ' ' + size + '\n');
     }
-  } finally { await fresh.close().catch(() => {}); await browser.close(); await srv.close(); }
+  } finally { await fresh.close().catch(() => {}); await browser.close(); }
   return { shots, missed };
+}
+
+// All profiles use the same address. Finish every browser before swapping the
+// server from one build to the other, even when one of them failed.
+async function capture(pages, label, groups, work, port) {
+  // A capture never swaps builds. Encode each large page just once for all
+  // the requests from the independent profiles. Every visit still loads it.
+  const srv = await serveBuild({ ...pages, index: Buffer.from(pages.index), planner: Buffer.from(pages.planner) }, port);
+  try {
+    const results = await Promise.allSettled(groups.map(views => capturePart(srv, label, views, work)));
+    const shots = {}, missed = {};
+    for (const r of results) {
+      if (r.status === 'rejected') throw r.reason;
+      Object.assign(shots, r.value.shots);
+      Object.assign(missed, r.value.missed);
+    }
+    return { shots, missed };
+  } finally { await srv.close(); }
 }
 
 // Counts the pixels that differ and draws old, new and the difference side by side. Done in the browser, which already reads PNG.
@@ -240,11 +263,17 @@ const allowed = ref => ref === 'itself' ? [] : changedList('test/screens-changed
 
 (async () => {
   const args = process.argv.slice(2), steady = args.includes('--steady'), only = args.includes('--only'), ai = args.indexOf('--against');
-  const want = args.filter((a, i) => !a.startsWith('--') && i !== ai + 1 || (ai < 0 && !a.startsWith('--')));
+  const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
+  const [part, count] = parsePart(option('--part', '1/1')), jobs = Number(option('--jobs', '1'));
+  const want = args.filter((a, i) => !a.startsWith('--') && !['--against', '--base', '--jobs', '--part'].includes(args[i - 1]));
+  const selected = SCREENS.filter(sc => !want.length || want.some(x => sc.name.includes(x)));
+  const { views, groups, screens } = screenPlan(selected, SIZES, THEMES, [part, count], jobs);
   let ref = only ? null : ai >= 0 ? args[ai + 1] : 'origin/main';
+  if (ai >= 0 && !ref) throw new Error('--against requires a revision');
   let old = null;
   if (ref) {
     old = pagesAt(ref);
+    if (!old && ai >= 0) throw new Error('Cannot compare screens without the pages of ' + ref);
     if (!old) { console.log('Can’t read the pages of ' + ref + ' (try: git fetch origin main). Taking pictures of this build only.'); ref = null; }
   }
   builtHtml();
@@ -259,16 +288,17 @@ const allowed = ref => ref === 'itself' ? [] : changedList('test/screens-changed
   try {
     const same = old && !steady && old.index === cur.index && old.planner === cur.planner;
     // the work is made with the older build when there is one: what a teacher has saved is what the new build must show
-    const work = { dir: workDir, ...await makeWork(old || cur, port, workDir, want) };
-    const now = await capture(cur, 'this build', want, work, port);
+    const work = { dir: workDir, ...await makeWork(old || cur, port, workDir) };
+    const now = await capture(cur, 'this build', groups, work, port);
     for (const [k, b] of Object.entries(now.shots)) fs.writeFileSync(path.join(OUT, 'new', k + '.png'), b);
     const n = Object.keys(now.shots).length;
-    report += n + ' pictures of this build (' + (n / (SIZES.length * THEMES.length)).toFixed(0) + ' screens, ' + SIZES.length + ' sizes, light and dark).\n';
+    report += n + ' pictures of this build (' + screens.length + ' screens, ' + views.map(v => v.size[0] + ' ' + v.theme).join(', ') + ').\n';
+    if (n !== views.length * screens.length) { failed = true; report += 'Expected ' + views.length * screens.length + ' distinct pictures.\n'; }
     const bad = Object.entries(now.missed);
     if (bad.length) { failed = true; report += '\nScreens that did not open in this build:\n' + bad.map(([k, w]) => '  ' + k + ': ' + w).join('\n') + '\n'; }
     if (old && same) report += 'The pages are the same as ' + ref + '’s, byte for byte, so nothing can look different.\n';
     else if (old) {
-      const was = await capture(old, ref, want, work, port);
+      const was = await capture(old, ref, groups, work, port);
       for (const [key, why] of Object.entries(was.missed)) console.log('  Earlier build ' + key + ': ' + why);
       browser = await launch();
       for (const [k, b] of Object.entries(was.shots)) fs.writeFileSync(path.join(OUT, 'old', k + '.png'), b);

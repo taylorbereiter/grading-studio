@@ -140,7 +140,8 @@ test('going back in time to the folder’s copy leaves a safety copy, which puts
   await p.waitForSelector('[data-svhist] [data-svsnap]', { timeout: 15000 });
   assert.ok(await p.$('[data-svsafe]'), 'the safety copies card is there');
   await p.click('[data-svhist] [data-svlook]');   // Look first, as in the current app: going back with everything is inside it
-  await p.waitForSelector('[data-svhist] [data-gball]');
+  // Loading the saved assignments moves the Restore link down the page.
+  await p.waitForSelector('[data-svhist] [data-gbrow]');
   await p.click('[data-svhist] [data-gball]');
   await p.waitForSelector('dialog[open] [data-ok]');
   assert.match(await p.$eval('dialog[open]', e => e.textContent), /Go back to this copy from/);
@@ -154,7 +155,7 @@ test('going back in time to the folder’s copy leaves a safety copy, which puts
   assert.ok(work && Object.keys(work.s).length === 6, 'the work is all there after going back');
   // put back the safety copy
   await p.click('[data-svsafe] [data-svlook]');
-  await p.waitForSelector('[data-svsafe] [data-gball]');
+  await p.waitForSelector('[data-svsafe] [data-gbrow]');
   await p.click('[data-svsafe] [data-gball]');
   await p.waitForSelector('dialog[open] [data-ok]');
   await p.evaluate(() => { window.stillHere = 1; });   // closing the question steps the browser's history, so wait for the page itself to be loaded again

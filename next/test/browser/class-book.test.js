@@ -2,7 +2,7 @@
 // app's own functions (window.__gs) and through the lifted engine in the new app (window.__class), the same numbers out of both;
 // Home's missing-work lines as main's To do counts them; the Grades and People tabs drawn from it; and the roster edited, a student
 // moved and taken off, each one undo step that the current app reads. npm run next:browser. Made-up students only.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { isTargetClosedError } = require('puppeteer-core');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -976,8 +976,11 @@ test('Report comments: each draft is the current app\'s draft, edited and marked
   await p.waitForFunction(() => ((((JSON.parse(localStorage.getItem('gs.lib')).book || {}).rep || {}).subj || {}).c1 || '') === 'Year 9 English', { timeout: 5000 });
   await p.evaluate(() => document.activeElement && document.activeElement.blur());
   await p.keyboard.down('Control'); await p.keyboard.press('z'); await p.keyboard.up('Control');
-  await p.waitForFunction(() => !(((JSON.parse(localStorage.getItem('gs.lib')).book || {}).rep || {}).subj || {}).c1, { timeout: 5000 }).catch(() => {});
+  await p.waitForFunction(() => !(((JSON.parse(localStorage.getItem('gs.lib')).book || {}).rep || {}).subj || {}).c1, { timeout: 5000 });
   assert.equal(await subj(), '', 'one Undo takes the whole subject back');
+  // Undo saves before the previous draft has been redrawn. Otherwise the
+  // draft with the subject can be mistaken for the new, shorter one.
+  await p.waitForFunction(v => document.querySelector('[data-rp-text]').value === v, {}, was[1]);
   // short comments
   await p.evaluate(() => [...document.querySelectorAll('.rptopts [role="radio"]')].find(b => b.dataset.v === 'short').click());
   await p.waitForFunction(() => ((JSON.parse(localStorage.getItem('gs.lib')).book || {}).rep || {}).len === 'short');

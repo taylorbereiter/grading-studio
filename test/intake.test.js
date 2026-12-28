@@ -1,5 +1,5 @@
 // Bringing files in: phone photos, mixed files, plain words for what won't open, late work, and the one summary after a download opens. All made-up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
 const { unzipSync, strToU8 } = require('fflate');
@@ -311,7 +311,13 @@ test('A page she took out of an iPhone photo or a misnamed picture stays out aft
     await page.waitForFunction(() => window.__gs.state().pages.length === 2 && window.__gs.state().pages[1].s > 0, { timeout: 20000 });
     await pick(page, '#arrangeBtn');
     await page.waitForSelector('#dlgBox [data-save]');
-    await page.waitForFunction(() => document.querySelectorAll('#dlgBox .ath [data-rm]').length === 2, { timeout: 20000 });
+    // Save reopens the paper and closes its PDF. Let both previews finish
+    // rendering before moving a page, which draws the thumbnails again.
+    await page.waitForFunction(() => {
+      const thumbs = [...document.querySelectorAll('#arrBody img[data-th]')];
+      return document.querySelectorAll('#dlgBox .ath [data-rm]').length === 2 &&
+        thumbs.length === 2 && thumbs.every(img => img.complete && img.naturalWidth);
+    }, { timeout: 20000 });
     await page.evaluate(() => { const r = [...document.querySelectorAll('#dlgBox .ath [data-rm]')]; r[r.length - 1].click(); });
     await page.waitForFunction(() => document.querySelectorAll('#dlgBox .ath [data-rm]').length === 1);
     await page.click('#dlgBox [data-save]');
@@ -547,9 +553,13 @@ test('Late work: the whole new download goes through Bring in files, only whatâ€
   assert.match(box, /Now marked missing/, 'it says so beside Eva');
   assert.match(await page.$eval('#dlgBox [data-go]', e => e.textContent), /Add 2 files/);
   assert.equal(await page.$$eval('#dlgBox [data-late]:checked', r => r.length), 0, 'nobody is late until she says');
-  await page.click('#dlgBox [data-late="0"]');
+  await page.locator('#dlgBox [data-late="0"]').click();
+  assert.ok(await page.$('#dlgBox [data-late="0"]:checked'));
   await page.click('#dlgBox [data-go]');
   await page.waitForFunction(() => window.__gs.state().batch.students.find(s => s.key === 'Eva Example').files.length === 1, { timeout: 30000 });
+  // Files appear one at a time. The import applies the checked statuses
+  // after the last addFiles finishes, then reports the completed import.
+  await page.waitForFunction(() => document.querySelector('.toast')?.textContent.includes('Added 2 files to 2 students'));
   const st = await page.evaluate(() => Object.fromEntries(window.__gs.state().batch.students.map(s => [s.key, { status: s.grade.status || '', at: !!s.grade.at, n: s.files.length, added: s.files.filter(f => f.added).length }])));
   assert.equal(st['Dov Madeup'].status, 'late'); assert.ok(st['Dov Madeup'].at, 'stamped like any change'); assert.equal(st['Dov Madeup'].added, 1);
   assert.equal(st['Eva Example'].status, 'missing', 'not ticked, so it isnâ€™t changed for her');

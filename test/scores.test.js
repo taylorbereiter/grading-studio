@@ -1,6 +1,6 @@
 // Everything about scores, through the real built app: partial scores, 0, missing/excused/late, when a score changed,
 // doubtful readings, the check before exporting, and safe spreadsheets.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { unzipSync, zipSync, strToU8 } = require('fflate');
 const { PDFDocument, PDFName, PDFString, PDFHexString } = require('pdf-lib');

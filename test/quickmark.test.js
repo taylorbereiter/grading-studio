@@ -29,6 +29,13 @@ const quizMarksOf = (page, i) => page.evaluate(i => {
   return { q: st.grade.q || {}, points: st.grade.points, marks: st.files.flatMap(f => Object.values(f.marks).flat()).filter(m => m.qz).map(m => m.t + (m.k ? ':' + m.k : '') + (m.text ? ':' + m.text : '')) };
 }, i);
 
+// Quick Mark inserts the answer controls first. Wait for all three scans
+// to finish sizing the cards before clicking or dragging anything on them.
+const answersReady = page => page.waitForFunction(() => {
+  const scans = [...document.querySelectorAll('#qmBody .qmc .qmimg img')];
+  return scans.length === 3 && scans.every(i => i.complete && i.naturalWidth);
+});
+
 async function setUp(page) {
   await openZip(page, zip, 'Quiz.zip');
   assert.equal(await page.$eval('#quizTop', b => b.hidden), true, 'no top button before there are boxes');
@@ -44,7 +51,7 @@ async function setUp(page) {
   const r = await page.$eval('.qbpg[data-n="0"] canvas', c => { c.scrollIntoView({ block: 'center' }); const r = c.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
   await page.mouse.click(r.x + 0.85 * r.w, r.y + 0.4 * r.h);
   await page.click('[data-save]');
-  await page.waitForFunction(() => document.querySelectorAll('#qmBody .qmc img').length === 3);
+  await answersReady(page);
 }
 
 test('boxes, then marking one question for everyone: wrong ones by click, the rest right', async () => {
@@ -76,6 +83,7 @@ test('boxes, then marking one question for everyone: wrong ones by click, the re
   // Question 3 is out of 2: whole points are buttons, +½ adds a half, and "1/2" goes on the paper.
   await page.keyboard.press(']');
   await page.waitForSelector('#qmBody .qmc button[data-half]');
+  await answersReady(page);
   await page.click('#qmBody .qmc[data-st="0"] button[data-v="1"]');
   await page.waitForFunction(() => document.querySelector('#qmBody .qmc[data-st="0"]').classList.contains('some'));
   await page.click('[data-rest]');
@@ -94,6 +102,7 @@ test('by student: every answer on one screen, a change moves the score, and it a
   await setUp(page);
   await page.click('[data-view="s"]');
   await page.waitForFunction(() => document.querySelectorAll('#qmBody .qmc').length === 3);
+  await answersReady(page);
   await page.click('[data-rest]');
   await page.waitForFunction(() => /3 of 3 marked/.test(document.querySelector('#qmProg').textContent));
   assert.match(await page.$eval('.qmtot', e => e.textContent), /4 \/ 4 = 100%/);

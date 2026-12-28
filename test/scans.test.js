@@ -1,5 +1,5 @@
 // Phase 5 paper scans: made-up scans that are sideways, upside down, crooked, faint and blank, through the rules and through the real app.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { unzipSync } = require('fflate');
 const { launch } = require('./helpers/chrome');
@@ -94,16 +94,27 @@ test('a page of matrices with bars beside them is never turned by itself, and a 
   await close();
 });
 
-test('no shape of matrix page is turned by itself or asked about with a direction, and a few lines of writing can still be turned', async () => {
+// The same 160 pages as a single run. Each kind advances the seed by
+// eight samples at four orientations. Keep those seeds when sharing the work.
+const matrices = ['matrices 4x4', 'matrices tight', 'matrices no bars', 'matrices wide', 'matrices 5x5'];
+for (const [i, kind] of matrices.entries()) test(kind + ': no page is turned by itself or asked about with a direction', async () => {
   const { page, close } = await openApp(browser);
   await page.evaluate(PAGE_SRC);
-  const kinds = ['matrices 4x4', 'matrices tight', 'matrices no bars', 'matrices wide', 'matrices 5x5'];
-  const rows = await page.evaluate(k => window.gsScan.run({ seed: 15, perKind: 8, kinds: k }), kinds);
+  const rows = await page.evaluate((k, offset) => window.gsScan.run({ seed: 15, perKind: 8, kinds: [k], offset }), kind, i * 32);
   const small = r => r.kind + ' o' + r.o + ' turned ' + r.turn + ' grain ' + r.why.grain + ' cover ' + r.why.cover;
-  assert.equal(rows.length, 160);
+  assert.equal(rows.length, 32);
   assert.deepEqual(rows.filter(r => r.turnSure === 2).map(small), [], 'turned without asking');
   assert.deepEqual(rows.filter(r => r.turnSure && r.turn).map(r => small(r) + ' turned ' + r.turn + ' (right would be ' + r.want + ') ' + JSON.stringify(r.why)), [], 'asked with a direction it can not know');
+  assert.deepEqual(page.errors, []);
+  await close();
+});
+
+test('a few lines of writing can still be turned', async () => {
+  const { page, close } = await openApp(browser);
+  await page.evaluate(PAGE_SRC);
+  const small = r => r.kind + ' o' + r.o + ' turned ' + r.turn + ' grain ' + r.why.grain + ' cover ' + r.why.cover;
   const few = await page.evaluate(() => window.gsScan.run({ seed: 16, perKind: 4, kinds: ['handwriting big short', 'typed half page', 'slide'] }));
+  assert.equal(few.length, 48);
   assert.deepEqual(few.filter(r => r.turnSure === 2 && r.turn !== r.want).map(small), [], 'and writing is never turned the wrong way');
   assert.ok(few.filter(r => r.turnSure === 2).length >= 18, 'a short page of writing still turns: ' + few.filter(r => r.turnSure === 2).length + ' of ' + few.filter(r => r.want).length);
   assert.deepEqual(page.errors, []);
@@ -165,15 +176,31 @@ test('through the app, sideways code only asks, with Turn left and Turn right, a
   await close();
 });
 
-test('a faint page of writing is called faint, never blank, however faded, and so is a lone word; punch holes and a staple are still blank', async () => {
+const faintKinds = ['handwriting', 'handwriting pencil', 'handwriting messy', 'handwriting small', 'handwriting few lines', 'typed serif', 'typed sans', 'typed double', 'worksheet', 'poem centered', 'math problems', 'code'];
+for (let i = 0; i < faintKinds.length; i += 3) test('faded writing stays faint, never blank: ' + faintKinds.slice(i, i + 3).join(', '), async () => {
+  const { page, close } = await openApp(browser);
+  await page.evaluate(PAGE_SRC);
+  const faded = await page.evaluate((kinds, s) => {
+    const Z = window.gsScan, errors = [];
+    for (const kind of kinds) for (const keep of [.1, .12, .15, .2]) for (const o of [0, 90, 180, 270]) {
+      const r = Z.mulberry(++s);
+      const c = Z.wear(Z.place(Z.fade((Z.KINDS[kind] || Z.MATHS[kind])(r), keep), o, s % 5 - 2), 'clean', r);
+      const { g, w, h } = Z.toGray(c, 1000), got = window.__gs.scanRead(g, w, h);
+      if (got.blank || !got.faint) errors.push(kind + ' keep ' + keep + ' o' + o);
+    }
+    return errors;
+  }, faintKinds.slice(i, i + 3), 400 + i * 16); // four contrasts x four orientations
+  assert.deepEqual(faded, [], 'writing called blank, or not called faint');
+  assert.deepEqual(page.errors, []);
+  await close();
+});
+
+test('a lone word is not blank, and punch holes and a staple are still blank', async () => {
   const { page, close } = await openApp(browser);
   await page.evaluate(PAGE_SRC);
   const v = await page.evaluate(() => {
     const Z = window.gsScan, read = c => { const { g, w, h } = Z.toGray(c, 1000), o = window.__gs.scanRead(g, w, h); return { blank: o.blank, faint: o.faint }; };
-    const out = { faded: [] };
-    let s = 400;
-    for (const kind of ['handwriting', 'handwriting pencil', 'handwriting messy', 'handwriting small', 'handwriting few lines', 'typed serif', 'typed sans', 'typed double', 'worksheet', 'poem centered', 'math problems', 'code'])
-      for (const keep of [.1, .12, .15, .2]) for (const o of [0, 90, 180, 270]) { const r = Z.mulberry(++s), got = read(Z.wear(Z.place(Z.fade((Z.KINDS[kind] || Z.MATHS[kind])(r), keep), o, s % 5 - 2), 'clean', r)); if (got.blank || !got.faint) out.faded.push(kind + ' keep ' + keep + ' o' + o); }
+    const out = {};
     const sheet = draw => { const c = document.createElement('canvas'); c.width = 1020; c.height = 1320; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, 1020, 1320); x.fillStyle = x.strokeStyle = '#111'; draw(x); return c; };
     const word = (t, X = 300, Y = 500) => read(sheet(x => { x.font = '26px Arial'; x.fillText(t, X, Y); }));
     out.yes = word('Yes'); out.seven = word('7');
@@ -183,7 +210,6 @@ test('a faint page of writing is called faint, never blank, however faded, and s
     out.staple = read(sheet(x => { x.lineWidth = 3; x.beginPath(); x.moveTo(90, 90); x.lineTo(130, 70); x.stroke(); })).blank;
     return out;
   });
-  assert.deepEqual(v.faded, [], 'writing called blank, or not called faint');
   assert.deepEqual(v.yes, { blank: false, faint: false });
   assert.deepEqual(v.seven, { blank: false, faint: false });
   assert.deepEqual(v.sentence, { blank: false, faint: true });

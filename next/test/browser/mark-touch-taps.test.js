@@ -1,7 +1,7 @@
 // A highlight can consume the browser's next compatibility click even though
 // the next finger press landed on the right control. A later tap must still
 // invoke the control just once, including when Chrome supplies a native click.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { harness } = require('./e2harness.js');
 const { frames, sizes, paper, point } = require('./mark-touch.js');

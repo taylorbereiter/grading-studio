@@ -101,6 +101,9 @@ test('a makeup scan split into a download: lighting set on picked pages goes to 
   await pick(page, [0, 1]); await page.click('#spNames [data-spn="' + await nameAt(page, 'Bram Sample') + '"]');
   await page.click('#spGo');
   await page.waitForFunction(() => window.__gs.state().batch.students.find(s => s.key === 'Bram Sample').files.length === 2);
+  // addFiles lists the paper before its IndexedDB write finishes. splitGo
+  // applies the lighting after that write and then reports the completed split.
+  await page.waitForFunction(() => document.querySelector('.toast')?.textContent.includes('Added pages for 1 student'));
   const r = await page.evaluate(() => {
     const g = window.__gs, st = g.state().batch.students.find(s => s.key === 'Bram Sample'), f = st.files[1], L = g.state().batch.light;
     return { d: L['Bram Sample'] && L['Bram Sample'].d, aria: !!L['Aria Testwell'], p0: g.pageLit(st, f, 0), p1: g.pageLit(st, f, 1) };

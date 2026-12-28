@@ -1,5 +1,5 @@
 // Export: what comes out must be real PDFs, with her marks in the right places, in the same student folders.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { PDFDocument } = require('pdf-lib');
 const { unzipSync } = require('fflate');

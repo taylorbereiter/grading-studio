@@ -1,7 +1,7 @@
 // Keeping a phone and a computer the same through the teacher's own Google Drive (src/app/drive.js), and the phone's own screens
 // (src/phone.js). Google is played by this test: every request to it is answered here, from one file held in memory, so nothing
 // leaves the computer. Every name is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { launch } = require('./helpers/chrome');
@@ -426,7 +426,12 @@ test('lesson plans and the timetable go from the computer to the phone through D
     await planPut(ph.page, [{ ...(await planGet(ph.page)).lessons.find(l => l.id === 'L2'), _file: 'spare.lesson.json', _mod: 9 }]);   // the phone keeps it in a folder too
     await sync(mac.page);
     assert.ok(D.planFile().gone['l:L2']);
+    const revision = D.file().planT;
     await sync(ph.page);
+    // A reconnect may already be syncing. The returned promise then covers
+    // that earlier read, and the requested revision follows in a queued sync.
+    await ph.page.waitForFunction(t => JSON.parse(localStorage.getItem('gs.planSeen'))?.planT === t,
+      { timeout: 10000 }, revision);
     got = await planGet(ph.page);
     assert.deepEqual(got.lessons.map(l => l.title), ['Sonnets, day one']);
     assert.equal(got.setup.classes[0].name, 'Grade 9 English A');

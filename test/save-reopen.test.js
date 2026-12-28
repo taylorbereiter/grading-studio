@@ -1,5 +1,5 @@
 // Saving and reopening a download, and the places Mac and Windows behave differently.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
 const { launch } = require('./helpers/chrome');

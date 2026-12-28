@@ -2,7 +2,7 @@
 // one moved to another student with her comment, pages turned, one left out, each one step on the undo list, and the current app opens the
 // download with the same files where the new app left them.
 // npm run next:browser. Every student here is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');

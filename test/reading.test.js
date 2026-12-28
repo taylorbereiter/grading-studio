@@ -1,6 +1,6 @@
 // Reading grades off papers: words a student could have typed never become a score on their own, her own marks do,
 // and a grade goes when the mark holding it goes. Driven through the real built app.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { unzipSync, zipSync, strToU8 } = require('fflate');
 const { PDFDocument, PDFName, PDFString, PDFHexString } = require('pdf-lib');

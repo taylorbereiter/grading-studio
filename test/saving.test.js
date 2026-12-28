@@ -1,5 +1,5 @@
 // "Saved" means saved: it shows only once the writes have worked, and a save that failed can't be missed.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { launch } = require('./helpers/chrome');
 const { openApp, openZip, waitPaper, appReady, score, settle } = require('./helpers/app');

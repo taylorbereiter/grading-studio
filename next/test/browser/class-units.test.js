@@ -1,6 +1,6 @@
 // Units on the class page of the new app (stage 4, part c): + Unit, Rename, an assignment moved with Move to…, and a unit deleted
 // at once and brought back with Undo, each one undo step; the current app reads the same library. npm run next:browser. Made-up classes only.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');
@@ -221,10 +221,22 @@ test('New assignment in two linked classes, edited, on the week and in the Grade
   await p.goto(srv.url + 'next/#/class/c1/work');
   await p.waitForSelector(`[data-bring-for="${id}"]`, { timeout: 30000 });
   await pickItem(p, `[data-bring-for="${id}"]`, 'just type the scores');
-  await p.waitForSelector('[data-add] [data-add-v]', { timeout: 30000 });
+  const input = 'dialog[open] [data-add] [data-add-v]';
+  await p.waitForSelector(input, { visible: true, timeout: 30000 });
   assert.equal(await p.evaluate(() => location.hash), '#/class/c1/grades');
-  await p.type('[data-add] [data-add-v]', '85');
-  await p.click('[data-add-save]');
+  // The title can update while the form still has the defaults for a new
+  // column. Catch that here, before typing into the wrong assignment.
+  assert.equal(await p.$eval('dialog[open] [data-add-name]', e => e.value), 'Book talk 2');
+  assert.equal(await p.$eval('dialog[open] [data-add-due]', e => e.value), '2026-10-29');
+  const who = await p.$eval(input, e => e.dataset.who);
+  await p.type(input, '85');
+  assert.equal(await p.$eval(input, e => e.value), '85');
+  // Wait for the Save button to settle before sending the pointer click.
+  await p.locator('dialog[open] [data-add-save]').click();
+  // The column may already be visible behind the dialog. Wait for the save
+  // and the dialog's history entry to finish closing before navigating away.
+  await p.waitForSelector('[data-add]', { hidden: true, timeout: 30000 });
+  await p.waitForFunction(() => !history.state?.gsBack, { timeout: 30000 });
   await p.waitForSelector(`th[data-col="${id}"]`, { timeout: 30000 });
 
   // Delete, at once after the question, and Undo brings the card back with its id and scores
@@ -232,6 +244,7 @@ test('New assignment in two linked classes, edited, on the week and in the Grade
   await p.waitForSelector(`[data-item="${id}"]`, { timeout: 30000 });
   const before = cards(await libOf(p), 'Book talk 2').find(x => x.id === id);
   assert.ok(before.typed, 'the typed score is on the card');
+  assert.equal(before.typed.s[who].v, 85, 'the exact score is saved for the student we typed it for');
   await pickItem(p, `[data-more-for="${id}"]`, '^Edit assignment');
   await p.waitForSelector('dialog[open] [data-asg-del]');
   await p.click('dialog[open] [data-asg-del]');

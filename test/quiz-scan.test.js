@@ -92,7 +92,13 @@ test('a quiz made here: pages find their students by the code, and the bubbles s
   // The unclear ones: one click each, and Ctrl Z takes them back.
   await page.waitForSelector('.qfread .qfrr');
   assert.equal(await page.$$eval('.qfread .qfrr', r => r.length), 3);
+  // The answer buttons move as the three pictures of the scans arrive.
+  await page.waitForFunction(() => {
+    const images = [...document.querySelectorAll('.qfread .qfcrop img')];
+    return images.length === 3 && images.every(i => i.complete && i.naturalWidth);
+  });
   await page.click('.qfread .qfrr[data-k="1"] [data-ans="B"]');
+  await page.waitForSelector('.qfread .qfrr.done[data-k="1"] [data-ans="B"].primary');
   await page.click('.qfread [data-qfdone]');
   await page.waitForFunction(() => window.__gs.state().batch.students.find(s => s.key === 'Ben Fixture').grade.q.q6 === 1, { polling: 200, timeout: 20000 });
   const after = await page.evaluate(() => { const b = window.__gs.state().batch, ben = b.students.find(s => s.key === 'Ben Fixture'); return { q2: ben.grade.q.q2, look: b.quiz.look.map(l => l.q) }; });

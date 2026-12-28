@@ -167,8 +167,8 @@ const PAGE_SRC = `(() => {
     const jig = sk ? sk + (r() - .5) * .6 : 0, src = pageOf(kind)(r), c = wear(place(src, o, jig, bed), wearHow, r), { g, w, h } = toGray(c, px), v = read(g, w, h);
     return { kind, o, skew: jig, wear: wearHow, want: (360 - o) % 360, wantSkew: -jig, turn: v.turn, turnSure: v.turnSure, sideways: v.sideways, gotSkew: v.skew, skewSure: v.skewSure, blank: v.blank, faint: v.faint, why: v.why };
   }
-  function run({ seed = 1, perKind = 2, px = 1000, kinds } = {}) {
-    const read = window.__gs.scanRead, out = []; let s = seed * 1000;
+  function run({ seed = 1, perKind = 2, px = 1000, kinds, offset = 0 } = {}) {
+    const read = window.__gs.scanRead, out = []; let s = seed * 1000 + offset;
     for (const kind of kinds || Object.keys(KINDS)) for (let k = 0; k < perKind; k++) for (const o of ORIENT) out.push(sample(kind, o, ++s, read, px));
     return out;
   }

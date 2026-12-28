@@ -185,14 +185,18 @@ test('A class opens on Assignments the first time and then on the tab last used 
   await at('class/c1', 'Assignments');
   assert.deepEqual((await p.$$eval('[role="tab"]', l => l.map(e => e.textContent.replace(/\d+$/, '').trim()))).slice(0, 5), ['Assignments', 'Grades', 'People', 'Course line', 'To do']);
   await p.evaluate(() => [...document.querySelectorAll('[role="tab"]')].find(e => /^People/.test(e.textContent)).click()); await p.waitForFunction(() => location.hash === '#/class/c1/people');
-  await at('home', '').catch(() => {});
+  // The address changes before the class screen's effect remembers People.
+  // Leave only once that write has happened, then test reopening the class.
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem('gsn.classTab'))?.c1 === 'people');
+  await h.open(p, 'home'); await p.waitForSelector('.home');
   await at('class/c1', 'People'); await at('class/c2', 'Assignments');   // each class its own
   await at('class/c1/course', 'Course line'); await at('class/c1/grades', 'Grades'); await at('class/c1', 'Grades');
   // Back to the bare address: the tab it showed, not the one used since
   await p.evaluate(() => { location.hash = '#/class/c1/people'; }); await p.waitForFunction(() => /^People/.test(document.querySelector('[role="tab"][aria-selected="true"]').textContent));
   await p.goBack(); await p.waitForFunction(() => location.hash === '#/class/c1' && document.querySelector('[role="tab"][aria-selected="true"]').textContent === 'Grades');
   // a week of the course line from Home
-  await h.open(p, 'home'); const plan = await p.$$eval('a[href^="#/class/"]', l => l.map(a => a.getAttribute('href')).filter(x => /course/.test(x)));
+  await h.open(p, 'home'); await p.waitForSelector('.home');
+  const plan = await p.$$eval('a[href^="#/class/"]', l => l.map(a => a.getAttribute('href')).filter(x => /course/.test(x)));
   for (const x of plan) assert.match(x, /^#\/class\/[^/]+\/course/);
   await p.done();
 });

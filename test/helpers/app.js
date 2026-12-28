@@ -7,13 +7,13 @@ const BASE = require('./base');   // the current app's pages: classic/ since the
 const BUILT = path.join(BASE, 'index.html');
 
 // Tests on a stale build would pass or fail about old code, so stop with a clear message instead.
-function builtHtml() {
+function builtHtml(encoding = 'utf8') {
   if (!fs.existsSync(BUILT)) throw new Error(path.relative(ROOT, BUILT) + ' is missing. Run: npm run check');
   const walk = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : [d + '/' + e.name]);   // every file under src, folders within folders too
   const t = fs.statSync(BUILT).mtimeMs, src = ['build.js', 'package.json', ...walk('src')];
   const old = src.filter(f => fs.statSync(path.join(ROOT, f)).mtimeMs > t + 1000);
   if (old.length) throw new Error(path.relative(ROOT, BUILT) + ' is older than ' + old.join(', ') + '. Run: npm run check');
-  return fs.readFileSync(BUILT, 'utf8');
+  return fs.readFileSync(BUILT, encoding);
 }
 const tmpDir = pre => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-test-' + pre + '-'));
 const PLATFORMS = {
@@ -28,7 +28,8 @@ const PLATFORMS = {
 const USED_BEFORE = { 'gs.nameFind': 'true', 'gs.lib': JSON.stringify({ classes: ['12EL-1', '12EL-2', '11EL-2'].map((name, i) => ({ id: 'starter' + (i + 1), name, names: [], units: [] })), loose: { id: '', units: [] }, units: [], seed2627: true }), 'gs.syncT': JSON.stringify({ 'gs.lib': 1 }) };
 async function openApp(browser, { html, platform, seed, server, context, noWait, beforeLoad, newTeacher, feedback, names, one, nameFind } = {}) {
   const usedBefore = !newTeacher && !(seed && seed.ls && seed.ls['gs.lib'] != null);
-  const srv = server || await serve(html || builtHtml());
+  // Serve the exact bytes without decoding and re-encoding the whole page.
+  const srv = server || await serve(html || builtHtml(null));
   const ctx = context || await browser.createBrowserContext();
   const page = await ctx.newPage();
   page.errors = [];

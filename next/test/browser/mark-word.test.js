@@ -1,7 +1,7 @@
 // Word papers on the new marking screen (stage 4, part d): the same clicks on a Word rubric's score boxes give the same score and
 // the same file in both apps; and typing in a Word paper and commenting on its words in the new app is what the current app opens
 // next time: the edit kept, a real Word comment in the file. npm run next:browser. Every student here is made up.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { zipSync, strToU8 } = require('fflate');

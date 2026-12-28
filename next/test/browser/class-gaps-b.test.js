@@ -1,7 +1,7 @@
 // Stage 8, slice B: the class page, gradebook and students in the new app, row by row against rebuild/audit/gaps.md.
 // npm run next:browser. Made-up classes only.
 
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { launch } = require('../../../test/helpers/chrome.js');

@@ -12,7 +12,7 @@
 //   - Hidden tab, offline/online network change, zero polling when hidden or direct,
 //     sample mode off, signed-out off, alone back-off within request ceiling
 //   - Cross-account isolation (separate Drive appDataFolders)
-const { test, before, after } = require('node:test');
+const { test, timed, before, after } = require('../../../test/helpers/ci-cases');
 const assert = require('node:assert/strict');
 const { fakeDrive } = require('./fakedrive.js');
 const { createHarness, runBenchmark, formatBenchTable, checkThresholds, waitDirect } = require('./live-link-bench.js');
@@ -21,7 +21,7 @@ let harness;
 before(async () => { harness = await createHarness(); });
 after(async () => { if (harness) await harness.close(); });
 
-test('benchmark meets connect, message, burst and reconnect latency thresholds without overlapping Drive requests', async () => {
+timed('benchmark meets connect, message, burst and reconnect latency thresholds without overlapping Drive requests', async () => {
   const res = await runBenchmark(harness, { connectTrials: 3, reconnectTrials: 3, driveLatencyMs: 200 });
   console.log(formatBenchTable(res));
   assert.ok(res.maxConcurrentDrivePerPage <= 1, 'Drive requests from one tab must never overlap, saw ' + res.maxConcurrentDrivePerPage);

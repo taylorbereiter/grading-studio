@@ -1,5 +1,5 @@
 // The look: one row of top bar, dark mode that can be read, the right key names, the app's own pop-ups, and a font that needs no internet.
-const { test, before, after } = require('node:test');
+const { test, before, after } = require('./helpers/ci-cases');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
 const { launch } = require('./helpers/chrome');
