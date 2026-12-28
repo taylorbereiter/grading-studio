@@ -41,6 +41,7 @@ function unzipInto(data, prefix, raw, depth) {
 // A ZIP on the computer, read a file at a time: a class's videos can pass 2 GB, more than a browser reads in one go. Gives the names
 // of the files packed in a way it can't unpack.
 async function unzipFile(file, prefix, raw, depth) {
+  if (file.size < 2e8) file = new Blob([await file.arrayBuffer()]);   // an ordinary one is read at once, so it still opens if it's moved or deleted meanwhile
   const part = async (from, len) => { const b = await file.slice(from, from + len).arrayBuffer(); return [new Uint8Array(b), new DataView(b)]; };
   const no = () => new Error('invalid zip data'), big = (v, i) => Number(v.getBigUint64(i, true)), END = Math.min(file.size, 65557);
   const [, tail] = await part(file.size - END, END);
