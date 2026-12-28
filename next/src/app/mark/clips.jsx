@@ -10,6 +10,7 @@ import { state } from '../../engines/gcore.js';
 import * as V from '../../engines/gmedia.js';
 import { t } from '../../i18n/t.js';
 import * as C from './change.js';
+import { useSrc } from './src-of.js';
 import './video-lines.js';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -65,14 +66,14 @@ export function ClipStrip({ f, media, hint }) {
 
 // A site's player started at the clip, or the video or sound this page plays, from its start to its end.
 function ClipPlayer({ c }) {
-  const f = V.clipFile(c), ref = useRef(null);
-  const url = f && f.kind === 'link' ? V.linkOf(f.data) : '', pl = !f ? null : url ? V.linkPlayer(url) : f.kind === 'media' ? { [V.VIDEO_RX.test(f.name) ? 'video' : 'audio']: URL.createObjectURL(new Blob([f.data], { type: V.MIME[V.extOf(f.name)] || '' })) } : null;
+  const f = V.clipFile(c), ref = useRef(null), src = useSrc(f && f.kind === 'media' ? f : null);
+  const url = f && f.kind === 'link' ? V.linkOf(f.data) : '', pl = !f ? null : url ? V.linkPlayer(url) : f.kind === 'media' ? { [V.VIDEO_RX.test(f.name) ? 'video' : 'audio']: src || undefined } : null;
   const fr = pl && pl.frame ? V.clipFrame(pl.frame, c) : null;
-  useEffect(() => { if (ref.current) runClip(ref.current, c); }, [c.id, c.a, c.b]);
+  useEffect(() => { if (ref.current) runClip(ref.current, c); }, [c.id, c.a, c.b, src]);
   if (!pl) return <p>{t('video.cl_cant')}</p>;
   if (fr) return <><iframe src={fr.src} title={c.t} allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen referrerpolicy="strict-origin-when-cross-origin" />
     {!fr.stops && c.b != null && <p class="mute">{t('video.cl_stop_at', { b: V.fmtTime(c.b) })}</p>}</>;
-  return pl.video ? <video ref={ref} controls playsInline src={pl.video} /> : <audio ref={ref} controls src={pl.audio} />;
+  return V.VIDEO_RX.test(f.name) || pl.video ? <video ref={ref} controls playsInline src={pl.video} /> : <audio ref={ref} controls src={pl.audio} />;
 }
 
 // The screen the class sees: the label and the video, never a student's name. first: the clip to start on (or the first).

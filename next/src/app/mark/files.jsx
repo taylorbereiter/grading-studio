@@ -7,11 +7,12 @@ import { t } from '../../i18n/t.js';
 import * as R from '../../engines/greport.js';
 import { PARTS } from '../router.js';
 import { fileLabel, fileTag } from './anonfile.js';
+import { blobOf } from './far.js';
 import { anonOn, anonRx, scrub } from '../../engines/gdraw.js';
 import './setup-lines.js';
 import './inout-lines.js';
 
-const download = f => PARTS.outEngine().then(E => E.saveFile(f.name, new Blob([f.data])));
+const download = f => Promise.all([PARTS.outEngine(), blobOf(f)]).then(([E, b]) => E.saveFile(f.name, b)).catch(e => console.error(e));
 // While names are hidden a text file's words show with the student's names covered, as an assistant's copy covers them (it is only
 // shown here, never written back).
 export function FileCard({ st, f }) {

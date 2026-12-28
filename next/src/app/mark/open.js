@@ -21,6 +21,7 @@ import './lines.js';
 import './arrive-lines.js';
 import '../engine-lines.js';   // the engines' own words in the language, before any paper is opened
 import { heicSay } from './heic.js';
+import { paperNear, letGoVideos } from './far.js';
 import { toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 
@@ -100,14 +101,14 @@ async function studentsOf(raw, onPaper) {
   heicSay(raw.map(r => r.path));
   const map = E.groupRaw(raw), keys = [...map.keys()].sort(E.natural), students = [], keepList = [], jobs = [];
   // Read raw File objects in parallel instead of sequentially awaiting every file across 30+ students
-  const needRead = raw.filter(r => !r.data && r.file);
+  const needRead = raw.filter(r => !r.data && r.file && !r.file.far);
   if (needRead.length) await Promise.all(needRead.map(async r => { r.data = new Uint8Array(await r.file.arrayBuffer()); }));
   for (const key of keys) {
     const files = [], st = { left: 0 };
     for (const r of map.get(key).sort((a, b) => E.natural(a.path, b.path))) {
-      const data = r.data || null;
+      const far = !r.data && r.file && r.file.far ? r.file : null, data = far ? far.bits : r.data || null;
       keepList.push({ path: r.path, data });
-      if (!E.houseFile(r.path)) jobs.push({ path: r.path, data, files, at: st.left++, st });
+      if (!E.houseFile(r.path)) jobs.push({ path: r.path, data, far, files, at: st.left++, st });
     }
     if (!st.left) continue;
     students.push({ key, files, grade: { rubric: [], points: '', comment: '' }, layout: null, inc: {} });
@@ -119,6 +120,7 @@ async function studentsOf(raw, onPaper) {
     while (next < jobs.length) {
       const j = jobs[next++], make = () => E.makeFile(j.path, j.data);
       j.files[j.at] = await (photo(j.path, j.data) ? make() : (turn = turn.then(make)));
+      if (j.far) Object.assign(j.files[j.at], { size: j.far.size, far: j.far.far });   // a video, still in the database (mark/far.js)
       if (!--j.st.left && onPaper) onPaper(++done, of);
     }
   };
@@ -222,9 +224,9 @@ export async function openKept(id, { question, onStep, onPaper } = {}) {
     if (e instanceof UnsavedPaper && batch === openHold() && batch?.id === id) return { batch, cur, setup, lib };
     throw e;
   }
-  let rec = await E.paperGet(id);
+  let rec = await paperNear(id);
   const S = saving();
-  if (!rec && S && S.inDrive(id)) { await S.pull(id, onStep); rec = await E.paperGet(id); }
+  if (!rec && S && S.inDrive(id)) { await S.pull(id, onStep); rec = await paperNear(id); }
   if (!rec) throw new NotKept(id);
   let { raw, label } = await rawOf(rec.entries, rec.label);
   if (!raw.length) throw new NotKept(id);
@@ -307,6 +309,7 @@ export async function bringIn(entries, { label, from, assignment, cls, question,
     const aid = assignment.id, su = { ...state().setup, spot: undefined };
     await saveLibrary(l => { const f = findIn(l, aid); if (f) { f.batchId = id; f.opened = Date.now(); if (!f.setup || r.toCard) f.setup = su; } });
   }
+  letGoVideos(id, b.students, keepList);
   return r;
 }
 export const findIn = (l, id) => { for (const c of [...(l.classes || []), l.loose].filter(Boolean)) for (const u of c.units || []) for (const it of u.items || []) if (it.id === id) return it; return null; };

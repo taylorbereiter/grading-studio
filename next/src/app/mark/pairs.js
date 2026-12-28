@@ -10,6 +10,7 @@ import { toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import { addFiles, videoAdd, groupDo, groupWho, afterSplit } from './change.js';
 import { fileLabel } from './anonfile.js';
+import { blobOf } from './far.js';
 import './setup-lines.js';
 import './video-lines.js';
 
@@ -22,7 +23,7 @@ export const copyOf = (st, f, to) => (f.kind === 'link' && sameLink(to.files, f)
 export const sayNotKept = (st, made) => { if (made.notKept) toast(t('setup.f_not_kept', { name: fileLabel(st, made.notKept[0]) })); };
 async function partnerCopy(st, f, to) {
   const have = copyOf(st, f, to); if (have) return have;
-  const made = await addFiles(to, [{ path: f.name, file: new File([f.data], f.name), from: st.key }]);
+  const made = await addFiles(to, [{ path: f.name, file: new File([await blobOf(f)], f.name), from: st.key }]);
   sayNotKept(to, made);
   return made[0] || null;
 }

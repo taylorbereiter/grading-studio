@@ -11,6 +11,7 @@ import { state } from '../../engines/gcore.js';
 import * as R from '../../engines/greport.js';
 import { prefs } from '../../students/prefs.js';
 import { libs } from './paper.js';
+import { blobOf } from './far.js';
 import { updateReport } from './touch.js';
 import { whoIs, person } from './arrive.js';
 import { batchClass, rosterMatch } from '../../engines/gdraw.js';
@@ -27,7 +28,10 @@ async function facts() {
   for (const st of b.students) for (const f of [...st.files]) {
     if (state().batch !== b) return null;
     const raw = f.data, prevN = f.numPages;
+    // a recording is tried one at a time, and let go of before the next: a class of videos doesn't fit in memory
+    if (f.kind === 'media' && !f.checked) { try { f.url = URL.createObjectURL(await blobOf(f)); } catch (e) { console.error(e); continue; } }
     await R.checkFile(f);
+    if (f.url) { URL.revokeObjectURL(f.url); delete f.url; }
     if (f.data !== raw) f.numPages = prevN;
   }
   return state().batch === b ? names(inZip(R.openingFacts())) : null;

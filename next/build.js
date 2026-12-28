@@ -283,7 +283,7 @@ const GRADING = [
   ], '', [], ['gcore']],
   ['gopen', [
     // opening a kept download as the current app does (src/app/open.js intake, with fromKeep): its files, students and saved work
-    'paperGet', 'srcRead', 'spellLikeSaved', 'groupRaw', 'houseFile', 'makeFile', 'batchIdOf', 'revsBase', 'restore', 'rosterSort', 'loadAdded', 'loadEdits',
+    'paperGet', 'keptBytes', 'srcRead', 'spellLikeSaved', 'groupRaw', 'houseFile', 'makeFile', 'batchIdOf', 'revsBase', 'restore', 'rosterSort', 'loadAdded', 'loadEdits',
     'applyRubricPage', 'rubricMissing', 'loadRefs', 'photoTurns', 'natural', 'newestWork', 'cardOfKept', 'findItem', 'holders', 'rubricsDiffer', 'workScored', 'rubricFitting',
     'junk', 'unzipInto', 'unzipFile', 'zipLost', 'qmkFor', 'revsOf', 'partHashes', 'batchClass',
     // a newer copy of a download (src/carryover.js): the comparing and mapping; what writes is in app/mark/carry.js through students/write.js

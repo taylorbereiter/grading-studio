@@ -12,6 +12,7 @@ import * as V from '../../engines/gmedia.js';
 import { prefs } from '../../students/prefs.js';
 import { copyText } from '../../services/clipboard.js';
 import { setPaperCache, buildEntry, releasePage } from './paper.js';
+import { onShut } from '../openwork.js';
 import { frameTicks, frameTicking, frameMedia } from './frame.js';
 import './lines.js';
 import './setup-lines.js';
@@ -50,6 +51,9 @@ function activate(e) {
   }
   use({ docs: e.docs, docMap: e.docMap, pages: e.pages, selected: null });
 }
+// The marking screen has closed and its last save is done: nothing shows these papers now, so their PDFs are let go of. The students and
+// their marks stay, for Undo.
+onShut(() => { for (const k of [...cache.keys()]) dropEntry(k); for (const d of state().docs || []) try { d.destroy(); } catch {} use({ docs: [], docMap: new Map(), pages: [], selected: null }); });
 setPaperCache({
   peek(st) {
     syncBatch();

@@ -31,6 +31,8 @@ import './inout-lines.js';
 import './lines.js';
 import './setup-lines.js';
 import './video-lines.js';
+import { blobOf, bytesOf } from './far.js';
+import { useSrc } from './src-of.js';
 
 // the tests stand in for the speech engine here, so it is never downloaded
 if (typeof window !== 'undefined') window.__media = { asrStandIn: V.asrStandIn };
@@ -44,10 +46,8 @@ register({ id: 'mark-media-back', keys: 'j', label: 'setup.v_key_back', group: '
 register({ id: 'mark-media-ahead', keys: 'l', label: 'setup.v_key_ahead', group: 'mark.tools', when: playing, run: () => { curMedia.currentTime += 5; } });
 const own = el => { if (el) curMedia = el; };
 const rate = () => +prefs.get('gs.rate', 1) || 1;
-const urls = new WeakMap();
 // a video's title on its card: its link's title, or "File 2" while names are hidden (a title often holds the student's name)
 const titleOf = (st, f) => (anonOn() ? fileLabel(st, f.name) : V.linkTitle(f));
-const urlOf = f => { if (!urls.has(f)) urls.set(f, URL.createObjectURL(new Blob([f.data], { type: V.MIME[V.extOf(f.name)] || '' }))); return urls.get(f); };
 const kept = new Map();   // a kept video's id -> { name, url, blob } or null, while this page is open
 async function keptGet(id) {
   if (kept.has(id)) return kept.get(id);
@@ -91,20 +91,20 @@ function Recording({ st, f, k, at, run, extra, onErr, note }) {
   const wont = () => { if (!mine) return; f.noPlay = true; setBad('play'); };
   // a Drive video with sound and no picture here (some iPhone videos) goes to Drive's own player, which shows it
   const meta = e => { if (!video || e.currentTarget.videoWidth) return; if (mine) { f.noPicture = true; setBad('sound'); } else if (onErr) onErr(0); };
-  const down = () => PARTS.outEngine().then(E => E.saveFile(f.name, new Blob([f.data])), e => console.error(e));
-  useEffect(() => { const x = ref.current; if (x) { x.playbackRate = rate(); own(x); const go = () => { if (at) x.currentTime = at; if (run) x.play().catch(() => {}); };
-    if (at || run) { if (x.readyState >= 1) go(); else x.addEventListener('loadedmetadata', go, { once: true }); } } }, []);   // a download is so near that it can be ready before this runs
-  const src = k ? k.url : urlOf(f), m = () => ref.current;
+  const down = () => PARTS.outEngine().then(E => blobOf(f).then(b => E.saveFile(f.name, b))).catch(e => console.error(e));
+  const own1 = useSrc(k ? null : f, wont), src = k ? k.url : own1, m = () => ref.current;
+  useEffect(() => { const x = ref.current; if (x && src) { x.playbackRate = rate(); own(x); const go = () => { if (at) x.currentTime = at; if (run) x.play().catch(() => {}); };
+    if (at || run) { if (x.readyState >= 1) go(); else x.addEventListener('loadedmetadata', go, { once: true }); } } }, [!src]);   // a download is so near that it can be ready before this runs
   const seek = s => { const x = m(); if (!x) return; x.currentTime = s; if (x.paused) x.play().catch(() => {}); };
   return <div class="media" data-media={fileTag(st, f.path)}>
     <div class="mstick"><div class="mhead"><b data-raw>{k ? titleOf(st, f) : fileLabel(st, f.name)}</b><span class="mute">{note || t(video ? 'setup.v_video' : 'setup.v_audio')}</span></div>
-      {video ? <Turned f={f}>{style => <video ref={ref} controls preload="metadata" playsInline src={src} style={style} onTimeUpdate={e => setNow(e.currentTarget.currentTime)} onLoadedMetadata={meta} onError={onErr ? (e => onErr(e.currentTarget.currentTime, (e.currentTarget.error || {}).code)) : wont} />}</Turned>
-        : <audio ref={ref} controls preload="metadata" src={src} onTimeUpdate={e => setNow(e.currentTarget.currentTime)} onError={wont} />}
+      {video ? <Turned f={f}>{style => <video ref={ref} controls preload="metadata" playsInline src={src || undefined} style={style} onTimeUpdate={e => setNow(e.currentTarget.currentTime)} onLoadedMetadata={meta} onError={onErr ? (e => onErr(e.currentTarget.currentTime, (e.currentTarget.error || {}).code)) : wont} />}</Turned>
+        : <audio ref={ref} controls preload="metadata" src={src || undefined} onTimeUpdate={e => setNow(e.currentTarget.currentTime)} onError={wont} />}
       {bad && <p class="vlnote" role="status" data-mbad={bad}>{bad === 'play' ? troubleText(troubleOf(f)) : t('video.no_picture')}</p>}
       {bad && <div class="mctl"><Button size="sm" onClick={down} data-mdl>{t('setup.wd_download')}</Button></div>}
       <Caption f={f} now={now} />
       <Controls st={st} f={f} m={m} video={video} />{extra && extra(m)}<ClipStrip f={f} media={m} /></div>
-    <Transcript f={f} seek={seek} now={now} bytes={k && !k.blob ? null : async () => k ? new Uint8Array(await k.blob.arrayBuffer()) : f.data} />
+    <Transcript f={f} seek={seek} now={now} bytes={k && !k.blob ? null : async () => k ? new Uint8Array(await k.blob.arrayBuffer()) : bytesOf(f)} />
   </div>;
 }
 // A link (linkCard): plays here where the site lets it, or opens in its own window. YouTube and Vimeo say where their player is
