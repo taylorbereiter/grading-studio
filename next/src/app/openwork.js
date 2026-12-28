@@ -3,6 +3,8 @@
 import { savedStamp, forgotSince } from '../shared/tabs.js';
 
 let current = null, finishing = null, last = null;
+const shut = [];
+export const onShut = f => { shut.push(f); };   // told once a closed paper's last save is done, with no other open
 export const openHold = () => current?.batch || null;
 export const openWork = () => openHold()?.id || null;
 export const closingWork = () => !!current?.closing;
@@ -45,6 +47,7 @@ export async function flushOpen() {
     const { id, seen, opened } = screen.batch;
     last = { id, seen, opened };
     current = null;
+    for (const f of shut) f();
   } finally { finishing = null; }
 }
 

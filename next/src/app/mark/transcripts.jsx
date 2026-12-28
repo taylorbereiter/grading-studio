@@ -11,6 +11,7 @@ import * as V from '../../engines/gmedia.js';
 import { videos } from '../../students/index.js';
 import { t } from '../../i18n/t.js';
 import * as C from './change.js';
+import { bytesOf as own } from './far.js';
 import './read-lines.js';
 
 // The run while it goes: { stop, pct, msg }. Kept here, so the box shows it again when she opens it during a run.
@@ -28,7 +29,7 @@ function recordings() {
 }
 // The recording itself: a file on the paper, or a video kept in this browser (a Drive video not downloaded is left for its own card)
 async function bytesOf(f) {
-  if (f.kind !== 'link') return f.data;
+  if (f.kind !== 'link') return own(f);
   const id = V.keptId(f); if (!id) throw new Error('not a video file');
   const r = await videos.get(id).catch(() => null);
   if (!r || !r.blob) throw new Error('not in this browser');
