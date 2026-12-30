@@ -84,5 +84,27 @@
  "video.tr_again_ok": "Fazer de novo",
  "video.vk_back": "O vídeo voltou",
  "video.no_picture": "Neste navegador só o som deste vídeo toca. Um vídeo de iPhone pode precisar ser aberto no seu computador para ver a imagem: baixe-o ou peça ao aluno um .mp4.",
- "video.tn_no_time": "Um vídeo, ou o Cronômetro para uma fala ao vivo, dá os tempos"
+ "video.tn_no_time": "Um vídeo, ou o Cronômetro para uma fala ao vivo, dá os tempos",
+ "video.off": "Este vídeo foi removido deste navegador para liberar espaço. Para ver de novo aqui, traga os mesmos arquivos outra vez.",
+ "video.vr_h": "Vídeos guardados",
+ "video.vr_about": "Os vídeos são o que mais ocupa espaço neste navegador. Remova os das turmas que você já terminou. Marcações, notas, comentários e transcrições ficam.",
+ "video.vr_find": "Ver os vídeos guardados",
+ "video.vr_reading": "Procurando vídeos guardados…",
+ "video.vr_using": "O Grading Studio está usando {size} neste navegador.",
+ "video.vr_none": "Não há vídeos guardados para remover.",
+ "video.vr_n": {
+  "one": "{n} vídeo, {size}",
+  "other": "{n} vídeos, {size}"
+ },
+ "video.vr_scored": "{n} de {of} com nota",
+ "video.vr_drive": "Vídeos do Google Drive baixados para ver sem internet. Eles continuam tocando pelo Drive.",
+ "video.vr_cant": "Não foi possível ler os vídeos guardados. Nada foi alterado.",
+ "video.vr_go": "Remover vídeos ({size})",
+ "video.vr_q": "Remover {size} de vídeos deste navegador?",
+ "video.vr_first": "Primeiro confira se você ainda tem esses vídeos em outro lugar, como o Google Drive ou o site da escola. Isto não pode ser desfeito aqui.",
+ "video.vr_text": "Marcações, notas, comentários e transcrições ficam. As cópias na sua pasta vinculada ou no Google Drive também. Para ver de novo aqui um vídeo removido, traga os mesmos arquivos outra vez.",
+ "video.vr_ok": "Remover vídeos",
+ "video.vr_busy": "Removendo…",
+ "video.vr_done": "Vídeos removidos. {size} liberados.",
+ "video.vr_fail": "Não foi possível remover alguns vídeos. Suas marcações e notas não mudaram."
 }

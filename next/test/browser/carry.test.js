@@ -120,6 +120,21 @@ test('take my work with me: a protected file, the wrong passphrase turned away, 
   await p.close();
 });
 
+test('a video taken out to free room keeps its place and size in a take-home file, so the download is still the same one', { timeout: 120000 }, async t => {
+  const p = await open(); t.after(() => p.close());
+  const box = (mode, id, v) => p.evaluate((mode, id, v) => new Promise((res, rej) => { const r = indexedDB.open('grading-studio-keep'); r.onerror = () => rej(r.error); r.onsuccess = () => { const tx = r.result.transaction(['papers', 'meta'], mode), o = tx.objectStore('papers'); let q;
+    if (v) { o.put(v, id); const g = tx.objectStore('meta').get(id); g.onsuccess = () => tx.objectStore('meta').put({ ...(g.result || { id, name: 'Narrative essay', n: 1, t: 1 }), papers: true }, id); } else q = o.get(id); tx.oncomplete = () => { r.result.close(); res(q ? q.result && q.result.entries.map(e => [e.path, e.data ? e.data.length : null, e.size ?? null, !!e.off]) : 1); }; }; }), mode, id, v);
+  await box('readwrite', 'gs.b.n1', { id: 'gs.b.n1', label: 'Narrative essay', entries: [{ path: 'Made Up/Talk.mp4', data: null, size: 7654321, off: true }, { path: 'Made Up/Notes.txt', data: null }] });
+  await settings(p); await p.click('[data-svtake]');
+  await typeIn(p, 'dialog[open] [data-svp1]', PASS); await typeIn(p, 'dialog[open] [data-svp2]', PASS); await p.click('dialog[open] [data-ok]');
+  await p.waitForSelector('[data-svsaid]', { timeout: 60000 });
+  const file = await fileOut(p, (await files(p)).find(n => n.endsWith('.gswork')));
+  await p.goto(srv.url + 'blank'); await clean(p); await settings(p);
+  await (await p.$('[data-svbringin]')).uploadFile(file); await typeIn(p, 'dialog[open] [data-svp1]', PASS); await p.click('dialog[open] [data-ok]');
+  await p.waitForSelector('[data-svpreview]', { timeout: 60000 }); await loadedAgain(p, () => p.click('[data-svbringgo]')); await p.waitForSelector('[data-svcarry]', { timeout: 30000 });
+  assert.deepEqual(await box('readonly', 'gs.b.n1'), [['Made Up/Talk.mp4', null, 7654321, true], ['Made Up/Notes.txt', null, null, false]]);
+});
+
 test('a take-home file with only a new term grade still offers the transfer and keeps a zero on reload', async t => {
   const p = await open();
   t.after(() => p.close());

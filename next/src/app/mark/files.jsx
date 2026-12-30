@@ -2,7 +2,7 @@
 // other file with the current app's plain words for why it can't be shown here (engines/greport.js troubleOf), with Download.
 // Loaded as a part of its own (router.js PARTS.files) the first time such a file opens.
 import { h, Fragment } from 'preact';
-import { Button, Icon } from '../../ui/index.js';
+import { Button, Icon, toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 import * as R from '../../engines/greport.js';
 import { PARTS } from '../router.js';
@@ -10,9 +10,10 @@ import { fileLabel, fileTag } from './anonfile.js';
 import { blobOf } from './far.js';
 import { anonOn, anonRx, scrub } from '../../engines/gdraw.js';
 import './setup-lines.js';
+import './video-lines.js';
 import './inout-lines.js';
 
-const download = f => Promise.all([PARTS.outEngine(), blobOf(f)]).then(([E, b]) => E.saveFile(f.name, b)).catch(e => console.error(e));
+const download = f => Promise.all([PARTS.outEngine(), blobOf(f)]).then(([E, b]) => E.saveFile(f.name, b)).catch(e => { if (e && e.why === 'off') toast(t('video.off'), { ms: 8000 }); else console.error(e); });
 // While names are hidden a text file's words show with the student's names covered, as an assistant's copy covers them (it is only
 // shown here, never written back).
 export function FileCard({ st, f }) {

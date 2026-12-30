@@ -47,6 +47,13 @@ export async function applyRow(row, src, from, hold, current) {
   if (row.work && row.toA) { const v = await takeWork(id, row.work, from, current); if (hold && hold.id === id) hold.seen = v; }
   if (m && JSON.stringify(m) !== JSON.stringify(row.ma)) await takeMeta(id, m, from);
 }
+// What a copy elsewhere is told of a file with no bytes here. A video she took out of this browser to free room (off: students/write.js
+// dropVideos) keeps its size, which the download is known by, and the copy's own bytes of it when it has them (was: its list of files).
+export function noBytes(e, was) {
+  if (!e.off) return {};
+  const r = (was || []).find(x => x.path === e.path && x.hash && x.size === e.size);
+  return r ? { hash: r.hash, size: r.size } : { size: e.size, off: true };
+}
 // One kept paper's bytes: whole, or put together from its pieces (a big download, "id|file|piece").
 export async function keptBytes(id, i, e) {
   if (e.parts == null) return e.data || null;

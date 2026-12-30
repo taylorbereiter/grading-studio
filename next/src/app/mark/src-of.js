@@ -8,7 +8,7 @@ export function useSrc(f, onErr) {
   useEffect(() => {
     if (!f) return;
     let live = true, url = '';
-    blobOf(f, MIME[extOf(f.name)] || '').then(b => { if (live) setSrc(url = URL.createObjectURL(b)); }).catch(e => { console.error(e); if (live && onErr) onErr(); });
+    blobOf(f, MIME[extOf(f.name)] || '').then(b => { if (live) setSrc(url = URL.createObjectURL(b)); }).catch(e => { console.error(e); if (live && onErr) onErr(e); });
     return () => { live = false; setSrc(''); if (url) URL.revokeObjectURL(url); };
   }, [f]);
   return src;

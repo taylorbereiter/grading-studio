@@ -85,5 +85,27 @@
  "video.tr_again_ok": "重新製作",
  "video.vk_back": "影片已放回",
  "video.no_picture": "這段影片在這個瀏覽器只會播放聲音。iPhone 拍的影片可能要在你的電腦上才能打開畫面：請下載它，或請學生改交 .mp4。",
- "video.tn_no_time": "影片，或現場演講用的計時器，會提供時間"
+ "video.tn_no_time": "影片，或現場演講用的計時器，會提供時間",
+ "video.off": "為了釋放空間，這部影片已從這個瀏覽器移除。要在這裡再次觀看，請重新匯入相同的檔案。",
+ "video.vr_h": "已儲存的影片",
+ "video.vr_about": "影片在這個瀏覽器中佔用的空間最多。您可以移除已批改完的班級的影片。批註、分數、評語和逐字稿都會保留。",
+ "video.vr_find": "查看已儲存的影片",
+ "video.vr_reading": "正在尋找已儲存的影片…",
+ "video.vr_using": "Grading Studio 在這個瀏覽器中使用了 {size}。",
+ "video.vr_none": "沒有可移除的影片。",
+ "video.vr_n": {
+  "one": "1 部影片，{size}",
+  "other": "{n} 部影片，{size}"
+ },
+ "video.vr_scored": "{of} 人中已評分 {n} 人",
+ "video.vr_drive": "為離線觀看而下載的 Google 雲端硬碟影片。仍可從雲端硬碟播放。",
+ "video.vr_cant": "無法讀取已儲存的影片。沒有任何變更。",
+ "video.vr_go": "移除影片（{size}）",
+ "video.vr_q": "要從這個瀏覽器移除 {size} 的影片嗎？",
+ "video.vr_first": "請先確認這些影片在其他地方還有，例如 Google 雲端硬碟或學校的網站。此操作無法在這裡復原。",
+ "video.vr_text": "批註、分數、評語和逐字稿都會保留。已連結的資料夾或 Google 雲端硬碟中的副本也會保留。要在這裡再次觀看已移除的影片，請重新匯入相同的檔案。",
+ "video.vr_ok": "移除影片",
+ "video.vr_busy": "正在移除…",
+ "video.vr_done": "影片已移除，釋放了 {size}。",
+ "video.vr_fail": "有些影片無法移除。您的批註和分數沒有改變。"
 }

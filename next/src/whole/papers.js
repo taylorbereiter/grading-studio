@@ -4,7 +4,7 @@
 // and a phone fetches one student's at a time. Late files come with the marks. The copies of big lessons for a phone go up here too.
 import { G } from './google.js';
 import { gsync } from './drive-quota.js';
-import { keptBytes } from './apply.js';
+import { keptBytes, noBytes } from './apply.js';
 import { P, S, LITE, syncNow, setPapersState, PHONE } from './drive.js';
 import { papers, meta, added } from '../students/index.js';
 import { takePapers, takeMeta } from '../students/write.js';
@@ -51,7 +51,7 @@ const under = id => IDBKeyRange.bound(id + '|', id + '|￿');
 async function send(id) {
   const rec = await papers.get(id); if (!rec || !rec.entries) return null;
   const list = [];
-  for (let i = 0; i < rec.entries.length; i++) { const data = await keptBytes(id, i, rec.entries[i]); list.push({ path: rec.entries[i].path, ...(data ? await put(data) : {}) }); }
+  for (let i = 0; i < rec.entries.length; i++) { const data = await keptBytes(id, i, rec.entries[i]); list.push({ path: rec.entries[i].path, ...(data ? await put(data) : noBytes(rec.entries[i], (P.files[id] || {}).papers)) }); }
   const late = {};
   for (const [k, r] of await added.entries(under(id))) if (r) { const { data, ...x } = r; late[k.slice(id.length + 1)] = { ...x, ...await put(data) }; }
   return { label: rec.label || '', papers: list, added: late };
@@ -85,7 +85,7 @@ export const inDrive = id => !!P.files[id] && !!G.email && !sampleOn();
 export async function pull(id, onStep) {
   const f = P.files[id]; if (!f) return null;
   const entries = []; let n = 0;
-  for (const e of f.papers) { entries.push({ path: e.path, data: e.hash ? await get(e) : null }); onStep && onStep(++n, f.papers.length); }
+  for (const e of f.papers) { entries.push({ path: e.path, data: e.hash ? await get(e) : null, ...(e.off && { size: e.size, off: true }) }); onStep && onStep(++n, f.papers.length); }
   const rec = { id, label: f.label || '', entries };
   await takePapers(id, rec);
   const m = { ...((await meta.get(id)) || { id }), papers: true, size: entries.reduce((a, e) => a + (e.data ? e.data.length : 0), 0) };

@@ -6,6 +6,7 @@ import { useState, useEffect } from 'preact/hooks';
 import { Card, Button, Checkbox, Dialog, toast } from '../../ui/index.js';
 import { t, date } from '../../i18n/t.js';
 import { useSaving } from '../../services/saving.js';
+import { usePart } from '../parts.js';
 import { sampleOn } from '../sample.js';
 import { phoneView, useMatches } from '../layout.js';
 import { finish, over } from '../../shared/tabs.js';
@@ -195,6 +196,8 @@ export function SafetyCard() {
 }
 // School year comes last: it is drawn once the year is read (a part loaded later), and above the others it moved them down under
 // her pointer as it arrived.
+// Stored videos (saving/room.jsx), a part of its own.
+function RoomSlot() { const P = usePart('room'); return P ? <P.RoomCard /> : null; }
 export function SavingSettings() {
-  return <><MoveCard /><FolderCard /><GoogleCard /><CarryCard /><HistoryCard /><SafetyCard /><YearCard /></>;
+  return <><MoveCard /><FolderCard /><GoogleCard /><CarryCard /><RoomSlot /><HistoryCard /><SafetyCard /><YearCard /></>;
 }

@@ -1,0 +1,1 @@
+var r=/\.(mp4|mov|m4v|webm|mkv|3gp|3g2|avi|wmv|flv|mpe?g|mts|m2ts|ogv)$/i;var a=(t,n)=>r.test(t)&&n>1e6,m=t=>t.data?t.data.length:t.size||0;function i(t){let n=Math.min(t.length,64e6),s=new Uint8Array(3*4096);return[0,(n>>1)-4096/2,n-4096].forEach((e,o)=>s.set(t.subarray(e,e+4096),o*4096)),s}export{a,m as b,i as c};

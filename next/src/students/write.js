@@ -20,6 +20,7 @@ import { saved } from '../shared/saved.js';
 import { KNOWN } from '../services/assistant.js';
 import { writeMany, openExisting } from '../shared/idb.js';
 import { queuePapers } from '../engines/gpaper.js';
+import { isFar, bits, sizeOf } from './videobits.js';
 
 export const DATA_V = __GS_DATA_V__;
 export class CannotSave extends Error { constructor(why, what) { super(what + ': ' + why); this.name = 'CannotSave'; this.why = why; } }
@@ -290,6 +291,31 @@ function askToKeep() { if (askedKeep || !navigator.storage || !navigator.storage
 async function putPapers(id, rec) {
   const under = IDBKeyRange.bound(id + '|', id + '|\uffff');
   await writeMany('grading-studio-keep', ['papers'], o => queuePapers(o.papers, under, id, rec));
+}
+
+// A download's videos taken out of this browser to free room (Settings, Stored videos). Each one's name, size and a few short pieces stay
+// (off: true), so the download is still known by its files and its marks and scores stay with it. One transaction: all of them or none.
+// Gives how many bytes went.
+export async function dropVideos(id) {
+  check(id);
+  let went = 0;
+  await writeMany('grading-studio-keep', ['papers'], ({ papers: o }) => {
+    const step = fn => e => { try { fn(e.target.result); } catch (er) { console.error(er); o.transaction.abort(); } };
+    o.get(id).onsuccess = step(rec => {
+      if (!rec || !Array.isArray(rec.entries)) return;
+      const entries = rec.entries.slice(), todo = entries.map((e, i) => i).filter(i => !entries[i].off && isFar(entries[i].path, sizeOf(entries[i])));
+      const next = () => {
+        const i = todo.shift(); if (i === undefined) { if (went) o.put({ ...rec, entries }, id); return; }
+        const e = entries[i], size = sizeOf(e);
+        const put = d => { if (!d) throw new Error('A piece of a kept file is missing: ' + e.path); entries[i] = { path: e.path, data: null, size, off: true, bits: bits(d) }; went += size; o.delete(IDBKeyRange.bound(id + '|' + i + '|', id + '|' + i + '|\uffff')); next(); };
+        if (e.data) put(e.data); else o.get(id + '|' + i + '|0').onsuccess = step(put);
+      };
+      next();
+    });
+  });
+  const m = await meta.get(id); if (m && went) await meta.put({ ...m, size: Math.max(0, (m.size || 0) - went) }, id);
+  if (went) saved({ kind: 'papers', id, side: 'students' });
+  return went;
 }
 
 /* a Word paper edited in the app (src/app/word.js keepEdit, dropEdit) */
