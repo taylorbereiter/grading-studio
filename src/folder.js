@@ -217,7 +217,7 @@ async function pushDownload(id, data) {
     const rec = await kget('papers', id);
     if (rec && rec.entries) {
       const list = [];
-      for (let i = 0; i < rec.entries.length; i++) { const data = await keptBytes(id, i, rec.entries[i]); list.push({ path: rec.entries[i].path, ...(data ? await putBlob(data) : {}) }); }
+      for (let i = 0; i < rec.entries.length; i++) { const data = await keptBytes(id, i, rec.entries[i]); list.push({ path: rec.entries[i].path, ...(data ? await putBlob(data) : (rec.entries[i].off ? { size: rec.entries[i].size, off: true } : {})) }); }
       info.papers = list; info.label = rec.label || '';
     }
   }
@@ -313,7 +313,7 @@ const folderSource = B => {
     async papers(id) {
       const i = B.info[id]; if (!i || !i.papers) return null;
       const entries = [];
-      for (const e of i.papers) { const data = e.hash ? await blob(id, e) : null; if (e.hash && !data) return null; entries.push({ path: e.path, data }); }
+      for (const e of i.papers) { const data = e.hash ? await blob(id, e) : null; if (e.hash && !data) return null; entries.push({ path: e.path, data, ...(e.off && { size: e.size, off: true }) }); }
       return { id, label: i.label || '', entries };
     },
     async added(id, k) { const r = B.info[id] && B.info[id].added[k]; if (!r) return null; const { hash, size, ...x } = r, data = await blob(id, { hash, size }); return data && { ...x, data }; },

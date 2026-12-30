@@ -396,7 +396,7 @@ async function dvGet(ref) {
 async function dvSend(id) {
   const rec = await kget('papers', id); if (!rec || !rec.entries) return null;
   const papers = [];
-  for (let i = 0; i < rec.entries.length; i++) { const data = await keptBytes(id, i, rec.entries[i]); papers.push({ path: rec.entries[i].path, ...(data ? await dvPut(data) : {}) }); }
+  for (let i = 0; i < rec.entries.length; i++) { const data = await keptBytes(id, i, rec.entries[i]); papers.push({ path: rec.entries[i].path, ...(data ? await dvPut(data) : (rec.entries[i].off ? { size: rec.entries[i].size, off: true } : {})) }); }
   const added = {}, range = IDBKeyRange.bound(id + '|', id + '|￿');
   for (const k of ((await idbDo('readonly', o => o.getAllKeys(range))) || []).map(k => k.slice(id.length + 1))) { const r = await idbDo('readonly', o => o.get(id + '|' + k)); if (r) { const { data, ...x } = r; added[k] = { ...x, ...await dvPut(data) }; } }
   return { label: rec.label || '', papers, added };
@@ -428,7 +428,7 @@ const dvSource = files => ({
 async function dvPull(id, onStep) {
   const f = DV.files[id]; if (!f) return null;
   const entries = []; let n = 0;
-  for (const e of f.papers) { entries.push({ path: e.path, data: e.hash ? await dvGet(e) : null }); onStep && onStep(++n, f.papers.length); }
+  for (const e of f.papers) { entries.push({ path: e.path, data: e.hash ? await dvGet(e) : null, ...(e.off && { size: e.size, off: true }) }); onStep && onStep(++n, f.papers.length); }
   const rec = { id, label: f.label || '', entries };
   await paperPut(id, rec);
   const m = { ...(keptMeta.get(id) || await kget('meta', id) || { id }), papers: true, size: entries.reduce((a, e) => a + (e.data ? e.data.length : 0), 0) };

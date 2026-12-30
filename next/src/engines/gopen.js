@@ -192,7 +192,7 @@ function srcJoin(data) {
 }
 // src/app/open.js
 function batchIdOf(raw) {
-  const map = groupRaw(raw), size = r => r.data ? r.data.length : r.file ? r.file.size : 0;
+  const map = groupRaw(raw), size = r => r.data ? r.data.length : r.file ? r.file.size : r.size || 0;   // size alone: a video taken out of this browser to free room
   return 'gs.b.' + hash([...map.keys()].sort(natural).map(k => map.get(k).sort((a, b) => natural(a.path, b.path)).map(r => r.path + ':' + size(r)).join('|')).join('/'));
 }
 // src/app/open.js
@@ -505,7 +505,7 @@ async function paperGet(id) {
   if (!rec || !rec.entries || !rec.entries.some(e => e.parts != null)) return rec;
   try {
     const entries = [];
-    for (let i = 0; i < rec.entries.length; i++) entries.push({ path: rec.entries[i].path, data: await keptBytes(id, i, rec.entries[i]) });
+    for (let i = 0; i < rec.entries.length; i++) entries.push(rec.entries[i].off ? rec.entries[i] : { path: rec.entries[i].path, data: await keptBytes(id, i, rec.entries[i]) });
     return { ...rec, entries };
   } catch (e) { console.error(e); return null; }
 }

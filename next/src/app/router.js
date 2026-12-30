@@ -178,6 +178,7 @@ export const PARTS = {
   // the rest of Settings: the assistant, programme, averages, goals, handing back, text size (screens/settings-more.jsx)
   setmore: () => import('./screens/settings-more.jsx'),
   setsave: () => import('./screens/settings-saving.jsx'),
+  room: () => import('./saving/room.jsx'),
   // the red bar when work didn't save (saving/bar.jsx)
   savebar: () => import('./saving/bar.jsx'),
   drive: () => import('./drive-button.jsx'),

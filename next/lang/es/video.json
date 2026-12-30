@@ -84,5 +84,27 @@
  "video.tr_again_ok": "Hacerla de nuevo",
  "video.vk_back": "El video está de vuelta",
  "video.no_picture": "En este navegador solo se reproduce el sonido de este video. Un video de iPhone puede necesitar abrirse en tu computadora para ver la imagen: descárgalo o pide al estudiante un .mp4.",
- "video.tn_no_time": "Un video, o el Temporizador para una charla en directo, da los tiempos"
+ "video.tn_no_time": "Un video, o el Temporizador para una charla en directo, da los tiempos",
+ "video.off": "Este vídeo se quitó de este navegador para liberar espacio. Para volver a verlo aquí, trae otra vez los mismos archivos.",
+ "video.vr_h": "Vídeos guardados",
+ "video.vr_about": "Los vídeos son lo que más espacio ocupa en este navegador. Quita los de las clases que ya has terminado. Las marcas, notas, comentarios y transcripciones se quedan.",
+ "video.vr_find": "Ver los vídeos guardados",
+ "video.vr_reading": "Buscando vídeos guardados…",
+ "video.vr_using": "Grading Studio está usando {size} en este navegador.",
+ "video.vr_none": "No hay vídeos guardados que quitar.",
+ "video.vr_n": {
+  "one": "1 vídeo, {size}",
+  "other": "{n} vídeos, {size}"
+ },
+ "video.vr_scored": "{n} de {of} con nota",
+ "video.vr_drive": "Vídeos de Google Drive descargados para verlos sin conexión. Se siguen reproduciendo desde Drive.",
+ "video.vr_cant": "No se pudieron leer los vídeos guardados. No se cambió nada.",
+ "video.vr_go": "Quitar vídeos ({size})",
+ "video.vr_q": "¿Quitar {size} de vídeos de este navegador?",
+ "video.vr_first": "Comprueba primero que todavía tienes estos vídeos en otro lugar, como Google Drive o el sitio de tu centro. Esto no se puede deshacer aquí.",
+ "video.vr_text": "Las marcas, notas, comentarios y transcripciones se quedan. Las copias de tu carpeta vinculada o de Google Drive también. Para volver a ver aquí un vídeo quitado, trae otra vez los mismos archivos.",
+ "video.vr_ok": "Quitar vídeos",
+ "video.vr_busy": "Quitando…",
+ "video.vr_done": "Vídeos quitados. {size} liberados.",
+ "video.vr_fail": "No se pudieron quitar algunos vídeos. Tus marcas y notas no cambiaron."
 }

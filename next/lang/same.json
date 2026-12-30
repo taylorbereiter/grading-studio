@@ -326,5 +326,14 @@
  ],
  "class.as_name": [
   "de"
+ ],
+ "video.vr_gb": [
+  "de",
+  "es",
+  "ja",
+  "ko",
+  "pt-BR",
+  "zh-Hans",
+  "zh-Hant"
  ]
 }

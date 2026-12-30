@@ -4,15 +4,7 @@
 // own bytes asks blobOf.
 import { kget, kdo } from '../../engines/gcore.js';
 import { keptBytes } from '../../engines/gopen.js';
-
-const VID = /\.(mp4|mov|m4v|webm|mkv|3gp|3g2|avi|wmv|flv|mpe?g|mts|m2ts|ogv)$/i, BIT = 4096;
-const FIRST = 64e6;   // a big download is kept in pieces this long (engines/gpaper.js PAPER_PIECE): only the first is read for the short pieces
-const isFar = (path, size) => VID.test(path) && size > 1e6;
-function bits(d) {
-  const n = Math.min(d.length, FIRST), out = new Uint8Array(3 * BIT);
-  [0, (n >> 1) - BIT / 2, n - BIT].forEach((at, i) => out.set(d.subarray(at, at + BIT), i * BIT));
-  return out;
-}
+import { isFar, bits, sizeOf } from '../../students/videobits.js';
 
 // A kept download as gopen.js paperGet gives it, but each video is { path, file: { size, bits, far } } in place of its bytes.
 export async function paperNear(id) {
@@ -21,7 +13,8 @@ export async function paperNear(id) {
   try {
     const entries = [];
     for (let i = 0; i < rec.entries.length; i++) {
-      const e = rec.entries[i], size = e.data ? e.data.length : e.size || 0;
+      const e = rec.entries[i], size = sizeOf(e);
+      if (e.off) { entries.push({ path: e.path, file: { size, bits: e.bits || new Uint8Array(0), far: { id, i, path: e.path } } }); continue; }
       if (!isFar(e.path, size)) { entries.push({ path: e.path, data: await keptBytes(id, i, e) }); continue; }
       const d = e.data || await kdo('papers', 'readonly', o => o.get(id + '|' + i + '|0'));
       if (!d) throw new Error('A piece of a kept file is missing: ' + e.path);
@@ -43,8 +36,9 @@ export function letGoVideos(id, students, list) {
 export async function blobOf(f, type = '') {
   if (!f.far) return new Blob([f.data], { type });
   const { id, i, path } = f.far, l = ((await kget('papers', id)) || {}).entries || [];
-  const same = e => !!e && e.path === path && (e.data ? e.data.length : e.size) === f.size, k = same(l[i]) ? i : l.findIndex(same);
+  const same = e => !!e && e.path === path && sizeOf(e) === f.size, k = same(l[i]) ? i : l.findIndex(same);
   if (k < 0) throw new Error('not in this browser');
+  if (l[k].off) throw Object.assign(new Error('taken out of this browser'), { why: 'off' });   // Settings, Stored videos
   const parts = [];
   if (l[k].data) parts.push(l[k].data);
   else for (let n = 0; n < l[k].parts; n++) {

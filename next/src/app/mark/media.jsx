@@ -88,7 +88,7 @@ function Recording({ st, f, k, at, run, extra, onErr, note }) {
   const ref = useRef(null), [now, setNow] = useState(0), video = V.VIDEO_RX.test(k ? k.name : f.name);
   // the student's own recording says so when it won't play, with Download, or when only its sound plays (src/intake.js mediaWatch, D-046)
   const [bad, setBad] = useState(''), mine = !k;
-  const wont = () => { if (!mine) return; f.noPlay = true; setBad('play'); };
+  const wont = e => { if (!mine) return; if (e && e.why === 'off') return setBad('off'); f.noPlay = true; setBad('play'); };
   // a Drive video with sound and no picture here (some iPhone videos) goes to Drive's own player, which shows it
   const meta = e => { if (!video || e.currentTarget.videoWidth) return; if (mine) { f.noPicture = true; setBad('sound'); } else if (onErr) onErr(0); };
   const down = () => PARTS.outEngine().then(E => blobOf(f).then(b => E.saveFile(f.name, b))).catch(e => console.error(e));
@@ -100,8 +100,8 @@ function Recording({ st, f, k, at, run, extra, onErr, note }) {
     <div class="mstick"><div class="mhead"><b data-raw>{k ? titleOf(st, f) : fileLabel(st, f.name)}</b><span class="mute">{note || t(video ? 'setup.v_video' : 'setup.v_audio')}</span></div>
       {video ? <Turned f={f}>{style => <video ref={ref} controls preload="metadata" playsInline src={src || undefined} style={style} onTimeUpdate={e => setNow(e.currentTarget.currentTime)} onLoadedMetadata={meta} onError={onErr ? (e => onErr(e.currentTarget.currentTime, (e.currentTarget.error || {}).code)) : wont} />}</Turned>
         : <audio ref={ref} controls preload="metadata" src={src || undefined} onTimeUpdate={e => setNow(e.currentTarget.currentTime)} onError={wont} />}
-      {bad && <p class="vlnote" role="status" data-mbad={bad}>{bad === 'play' ? troubleText(troubleOf(f)) : t('video.no_picture')}</p>}
-      {bad && <div class="mctl"><Button size="sm" onClick={down} data-mdl>{t('setup.wd_download')}</Button></div>}
+      {bad && <p class="vlnote" role="status" data-mbad={bad}>{bad === 'play' ? troubleText(troubleOf(f)) : t(bad === 'off' ? 'video.off' : 'video.no_picture')}</p>}
+      {bad && bad !== 'off' && <div class="mctl"><Button size="sm" onClick={down} data-mdl>{t('setup.wd_download')}</Button></div>}
       <Caption f={f} now={now} />
       <Controls st={st} f={f} m={m} video={video} />{extra && extra(m)}<ClipStrip f={f} media={m} /></div>
     <Transcript f={f} seek={seek} now={now} bytes={k && !k.blob ? null : async () => k ? new Uint8Array(await k.blob.arrayBuffer()) : bytesOf(f)} />

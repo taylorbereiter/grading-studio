@@ -85,5 +85,28 @@
  "video.tr_again_ok": "Make it again",
  "video.vk_back": "The video is back",
  "video.no_picture": "Only the sound of this video plays in this browser. A video from an iPhone may need its picture opened on your computer: download it, or ask the student for an .mp4.",
- "video.tn_no_time": "A video, or the Timer for a talk given live, gives the times"
+ "video.tn_no_time": "A video, or the Timer for a talk given live, gives the times",
+ "video.off": "This video was removed from this browser to free up space. To watch it here again, bring in the same files again.",
+ "video.vr_h": "Stored videos",
+ "video.vr_about": "Videos take up the most room in this browser. Take out the ones from classes you’ve finished. Marks, scores, comments and transcripts stay.",
+ "video.vr_find": "See stored videos",
+ "video.vr_reading": "Looking for stored videos…",
+ "video.vr_using": "Grading Studio is using {size} in this browser.",
+ "video.vr_none": "There are no stored videos to remove.",
+ "video.vr_n": {
+  "one": "1 video, {size}",
+  "other": "{n} videos, {size}"
+ },
+ "video.vr_scored": "{n} of {of} scored",
+ "video.vr_drive": "Google Drive videos downloaded for offline. They still play from Drive.",
+ "video.vr_cant": "The stored videos couldn’t be read. Nothing was changed.",
+ "video.vr_go": "Remove videos ({size})",
+ "video.vr_q": "Remove {size} of videos from this browser?",
+ "video.vr_first": "First check that you still have these videos somewhere else, such as Google Drive or your school’s site. This can’t be undone here.",
+ "video.vr_text": "Marks, scores, comments and transcripts stay. Copies in your linked folder or Google Drive stay too. To watch a removed video here again, bring in the same files again.",
+ "video.vr_ok": "Remove videos",
+ "video.vr_busy": "Removing…",
+ "video.vr_done": "Videos removed. {size} freed.",
+ "video.vr_fail": "Some videos couldn’t be removed. Your marks and scores weren’t changed.",
+ "video.vr_gb": "{n} GB"
 }

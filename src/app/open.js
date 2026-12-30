@@ -101,7 +101,7 @@ async function intake(entries, label, assignment, fromKeep) {   // entries: [{ p
       if (!label && !dir) label = e.path.split('/').pop().replace(/\.zip$/i, '');
       continue;
     }
-    raw.push({ path: e.path, file: e.file, data: e.data });
+    raw.push({ path: e.path, file: e.file, data: e.data, ...(e.off && { size: e.size }) });
   }
   const zipBad = zipProblems.length ? { names: zipProblems, n: zipProblems.length } : zipSkipped ? { skip: zipSkipped, n: zipSkipped } : null;   // told in the opening report, or now if that's all there is
   if (!raw.length) { toast(zipBad ? zipSay(zipBad) : 'Nothing found in what you dropped', zipBad ? 9000 : 3000); return; }
@@ -292,7 +292,7 @@ function srcJoin(data) {
 }
 // A download is known by its file names and sizes, which is how the same one is found again.
 function batchIdOf(raw) {
-  const map = groupRaw(raw), size = r => r.data ? r.data.length : r.file ? r.file.size : 0;
+  const map = groupRaw(raw), size = r => r.data ? r.data.length : r.file ? r.file.size : r.size || 0;   // size alone: a video taken out of this browser to free room
   return 'gs.b.' + hash([...map.keys()].sort(natural).map(k => map.get(k).sort((a, b) => natural(a.path, b.path)).map(r => r.path + ':' + size(r)).join('|')).join('/'));
 }
 // An accented name can be spelled two ways under the hood: Macs often split "é" into "e" and an accent, Windows doesn't.

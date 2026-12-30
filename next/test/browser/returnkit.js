@@ -62,7 +62,7 @@ async function start({ files = {}, say = true, ls = {} } = {}) {
     await save(p);
   }
   const dl = await catchDownloads(p);
-  return { p, ctx, errors, id, dl, close: async () => { await dl.close(); await ctx.close(); } };
+  return { p, ctx, errors, id, dl, zip: z, url: srv.url, close: async () => { await dl.close(); await ctx.close(); } };
 }
 const ready = p => p.waitForFunction(() => /^#\/mark\//.test(location.hash) && window.__mark && window.__mark.ready && document.querySelector('.mk-cmt:not([disabled])'));
 // typing in the comment box saves everything, as it does for her

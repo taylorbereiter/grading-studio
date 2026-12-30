@@ -6987,7 +6987,7 @@ catch (er) { console.error(er); if (dir) raw.push({ path: e.path, file: e.file, 
 if (!label && !dir) label = e.path.split('/').pop().replace(/\.zip$/i, '');
 continue;
 }
-raw.push({ path: e.path, file: e.file, data: e.data });
+raw.push({ path: e.path, file: e.file, data: e.data, ...(e.off && { size: e.size }) });
 }
 const zipBad = zipProblems.length ? { names: zipProblems, n: zipProblems.length } : zipSkipped ? { skip: zipSkipped, n: zipSkipped } : null;
 if (!raw.length) { toast(zipBad ? zipSay(zipBad) : 'Nothing found in what you dropped', zipBad ? 9000 : 3000); return; }
@@ -7156,7 +7156,7 @@ const g = l => l && l.map(x => (x && Array.isArray(x.k) ? { ...x, k: x.k.map(k =
 return { ...data, s, groups: g(data.groups), groupsOwn: g(data.groupsOwn), ...(data.moved && { moved: Object.fromEntries(Object.entries(data.moved).map(([f, k]) => [f, to.get(k) || k])) }) };
 }
 function batchIdOf(raw) {
-const map = groupRaw(raw), size = r => r.data ? r.data.length : r.file ? r.file.size : 0;
+const map = groupRaw(raw), size = r => r.data ? r.data.length : r.file ? r.file.size : r.size || 0;
 return 'gs.b.' + hash([...map.keys()].sort(natural).map(k => map.get(k).sort((a, b) => natural(a.path, b.path)).map(r => r.path + ':' + size(r)).join('|')).join('/'));
 }
 async function spellLikeSaved(raw) {
@@ -11321,7 +11321,7 @@ return bytes;
 async function dvSend(id) {
 const rec = await kget('papers', id); if (!rec || !rec.entries) return null;
 const papers = [];
-for (let i = 0; i < rec.entries.length; i++) { const data = await keptBytes(id, i, rec.entries[i]); papers.push({ path: rec.entries[i].path, ...(data ? await dvPut(data) : {}) }); }
+for (let i = 0; i < rec.entries.length; i++) { const data = await keptBytes(id, i, rec.entries[i]); papers.push({ path: rec.entries[i].path, ...(data ? await dvPut(data) : (rec.entries[i].off ? { size: rec.entries[i].size, off: true } : {})) }); }
 const added = {}, range = IDBKeyRange.bound(id + '|', id + '|￿');
 for (const k of ((await idbDo('readonly', o => o.getAllKeys(range))) || []).map(k => k.slice(id.length + 1))) { const r = await idbDo('readonly', o => o.get(id + '|' + k)); if (r) { const { data, ...x } = r; added[k] = { ...x, ...await dvPut(data) }; } }
 return { label: rec.label || '', papers, added };
@@ -11351,7 +11351,7 @@ async added(id, k) { const r = files[id] && files[id].added && files[id].added[k
 async function dvPull(id, onStep) {
 const f = DV.files[id]; if (!f) return null;
 const entries = []; let n = 0;
-for (const e of f.papers) { entries.push({ path: e.path, data: e.hash ? await dvGet(e) : null }); onStep && onStep(++n, f.papers.length); }
+for (const e of f.papers) { entries.push({ path: e.path, data: e.hash ? await dvGet(e) : null, ...(e.off && { size: e.size, off: true }) }); onStep && onStep(++n, f.papers.length); }
 const rec = { id, label: f.label || '', entries };
 await paperPut(id, rec);
 const m = { ...(keptMeta.get(id) || await kget('meta', id) || { id }), papers: true, size: entries.reduce((a, e) => a + (e.data ? e.data.length : 0), 0) };
@@ -12946,7 +12946,7 @@ const rec = await kget('papers', id);
 if (!rec || !rec.entries || !rec.entries.some(e => e.parts != null)) return rec;
 try {
 const entries = [];
-for (let i = 0; i < rec.entries.length; i++) entries.push({ path: rec.entries[i].path, data: await keptBytes(id, i, rec.entries[i]) });
+for (let i = 0; i < rec.entries.length; i++) entries.push(rec.entries[i].off ? rec.entries[i] : { path: rec.entries[i].path, data: await keptBytes(id, i, rec.entries[i]) });
 return { ...rec, entries };
 } catch (e) { console.error(e); return null; }
 }
@@ -22429,7 +22429,7 @@ async function pushDownload(id, data) {
     const rec = await kget('papers', id);
     if (rec && rec.entries) {
       const list = [];
-      for (let i = 0; i < rec.entries.length; i++) { const data = await keptBytes(id, i, rec.entries[i]); list.push({ path: rec.entries[i].path, ...(data ? await putBlob(data) : {}) }); }
+      for (let i = 0; i < rec.entries.length; i++) { const data = await keptBytes(id, i, rec.entries[i]); list.push({ path: rec.entries[i].path, ...(data ? await putBlob(data) : (rec.entries[i].off ? { size: rec.entries[i].size, off: true } : {})) }); }
       info.papers = list; info.label = rec.label || '';
     }
   }
@@ -22516,7 +22516,7 @@ const folderSource = B => {
     async papers(id) {
       const i = B.info[id]; if (!i || !i.papers) return null;
       const entries = [];
-      for (const e of i.papers) { const data = e.hash ? await blob(id, e) : null; if (e.hash && !data) return null; entries.push({ path: e.path, data }); }
+      for (const e of i.papers) { const data = e.hash ? await blob(id, e) : null; if (e.hash && !data) return null; entries.push({ path: e.path, data, ...(e.off && { size: e.size, off: true }) }); }
       return { id, label: i.label || '', entries };
     },
     async added(id, k) { const r = B.info[id] && B.info[id].added[k]; if (!r) return null; const { hash, size, ...x } = r, data = await blob(id, { hash, size }); return data && { ...x, data }; },
@@ -22981,7 +22981,7 @@ for (const id of ids) await frame({ k: 'dl', id, work: A.work[id] || null, meta:
 for (const id of paperIds) {
 const rec = await kdo('papers', 'readonly', o => o.get(id)), es = rec?.entries;
 if (!es?.length) throw new TakeError('damaged');
-for (let i = 0; i < es.length; i++) { const data = await keptBytes(id, i, es[i]); if (data) await frame({ k: 'paper', id, label: rec.label || '', path: es[i].path }, data); else await frame({ k: 'paper', id, label: rec.label || '', path: es[i].path, none: true }); }
+for (let i = 0; i < es.length; i++) { const data = await keptBytes(id, i, es[i]); if (data) await frame({ k: 'paper', id, label: rec.label || '', path: es[i].path }, data); else await frame({ k: 'paper', id, label: rec.label || '', path: es[i].path, none: true, ...(es[i].off && { size: es[i].size, off: true }) }); }
 }
 await eachRec(addDb, 'files', async (k, rec) => { const { data, ...r } = rec, i = k.indexOf('|'); await frame({ k: 'added', id: k.slice(0, i), lk: k.slice(i + 1), rec: r }, data); });
 await eachRec(keepDb, 'edits', async (k, rec) => {
@@ -23092,7 +23092,7 @@ if (f.k === 'info') B.info = f;
 else if (f.k === 'ls') { B.ls = f.ls || {}; try { B.lib = JSON.parse(B.ls['gs.lib']); } catch {} }
 else if (f.k === 'tomb') B.tomb = f.tomb || {};
 else if (f.k === 'dl') { if (f.work) B.work[f.id] = f.work; if (f.meta) B.meta[f.id] = f.meta; }
-else if (f.k === 'paper') { const p = B.papers[f.id] ||= { label: f.label, entries: [], size: 0 }; p.entries.push({ path: f.path, off: pos, n, none: f.none }); p.size += n; }
+else if (f.k === 'paper') { const p = B.papers[f.id] ||= { label: f.label, entries: [], size: 0 }; p.entries.push({ path: f.path, off: pos, n, none: f.none, ...(f.off && { gone: f.size }) }); p.size += n; }
 else if (f.k === 'added') { (B.addedAt[f.id] ||= {})[f.lk] = { rec: f.rec, off: pos, n }; (B.added[f.id] ||= {})[f.lk] = f.rec.added || 0; }
 else if (f.k === 'edit') { (B.editAt[f.id] ||= {})[f.path] = { t: f.t, off: pos, n, nd: f.nd, hasOrig: f.hasOrig }; (B.edits[f.id] ||= {})[f.path] = f.t; }
 else if (f.k === 'ex' || f.k === 'exw') { if (f.rec && f.rec.id) B.ex[f.rec.id] = f.rec; }
@@ -23114,7 +23114,7 @@ const takeSource = (rd, B) => ({
 async papers(id) {
 const p = B.papers[id]; if (!p) return null;
 const entries = [];
-for (const e of p.entries) entries.push({ path: e.path, data: e.none ? null : await rd.read(e.off, e.n) });
+for (const e of p.entries) entries.push({ path: e.path, data: e.none ? null : await rd.read(e.off, e.n), ...(e.gone && { size: e.gone, off: true }) });
 return { id, label: p.label, entries };
 },
 async added(id, k) { const a = B.addedAt[id] && B.addedAt[id][k]; return a ? { ...a.rec, data: await rd.read(a.off, a.n) } : null; },

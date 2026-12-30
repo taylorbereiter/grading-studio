@@ -103,7 +103,7 @@ export async function takeWrite(sink, pass, onp, stop, more) {
   for (const id of paperIds) {   // one file's bytes at a time, however big the download
     const rec = await papers.get(id), es = rec?.entries;
     if (!es?.length) throw new TakeError('damaged');
-    for (let i = 0; i < es.length; i++) { const data = await keptBytes(id, i, es[i]); await frame({ k: 'paper', id, label: rec.label || '', path: es[i].path, ...(data ? {} : { none: true }) }, data || undefined); }
+    for (let i = 0; i < es.length; i++) { const data = await keptBytes(id, i, es[i]); await frame({ k: 'paper', id, label: rec.label || '', path: es[i].path, ...(data ? {} : { none: true, ...(es[i].off && { size: es[i].size, off: true }) }) }, data || undefined); }
   }
   for (const k of await added.keys()) { const rec = await added.get(k); if (!rec?.data) throw new TakeError('damaged'); const { data, ...r } = rec, i = k.indexOf('|'); await frame({ k: 'added', id: k.slice(0, i), lk: k.slice(i + 1), rec: r }, data); }
   for (const k of await edits.keys()) {
@@ -227,7 +227,7 @@ export async function takeScan(rd, onp) {
       else if (f.k === 'ls') { B.ls = f.ls || {}; try { B.lib = JSON.parse(B.ls['gs.lib']); } catch {} }
       else if (f.k === 'tomb') B.tomb = f.tomb || {};
       else if (f.k === 'dl') { if (f.work) B.work[f.id] = f.work; if (f.meta) B.meta[f.id] = f.meta; }
-      else if (f.k === 'paper') { const p = B.papers[f.id] ||= { label: f.label, entries: [], size: 0 }; p.entries.push({ path: f.path, off: pos, n, none: f.none }); p.size += n; }
+      else if (f.k === 'paper') { const p = B.papers[f.id] ||= { label: f.label, entries: [], size: 0 }; p.entries.push({ path: f.path, off: pos, n, none: f.none, ...(f.off && { gone: f.size }) }); p.size += n; }
       else if (f.k === 'added') { (B.addedAt[f.id] ||= {})[f.lk] = { rec: f.rec, off: pos, n }; (B.added[f.id] ||= {})[f.lk] = f.rec.added || 0; }
       else if (f.k === 'edit') { (B.editAt[f.id] ||= {})[f.path] = { t: f.t, off: pos, n, nd: f.nd, hasOrig: f.hasOrig }; (B.edits[f.id] ||= {})[f.path] = f.t; }
       else if (f.k === 'ex' || f.k === 'exw') { if (f.rec && f.rec.id) B.ex[f.rec.id] = f.rec; }
@@ -250,7 +250,7 @@ export const takeSource = (rd, B) => ({
   async papers(id) {
     const p = B.papers[id]; if (!p) return null;
     const entries = [];
-    for (const e of p.entries) entries.push({ path: e.path, data: e.none ? null : await rd.read(e.off, e.n) });
+    for (const e of p.entries) entries.push({ path: e.path, data: e.none ? null : await rd.read(e.off, e.n), ...(e.gone && { size: e.gone, off: true }) });
     return { id, label: p.label, entries };
   },
   async added(id, k) { const a = B.addedAt[id] && B.addedAt[id][k]; return a ? { ...a.rec, data: await rd.read(a.off, a.n) } : null; },

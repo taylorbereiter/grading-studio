@@ -84,5 +84,28 @@
  "video.tr_again_ok": "La refaire",
  "video.vk_back": "La vidéo est de retour",
  "video.no_picture": "Seul le son de cette vidéo est lu dans ce navigateur. Une vidéo d’iPhone peut devoir être ouverte sur votre ordinateur pour avoir l’image : téléchargez-la ou demandez un .mp4 à l’élève.",
- "video.tn_no_time": "Une vidéo, ou le Minuteur pour un exposé en direct, donne les temps"
+ "video.tn_no_time": "Une vidéo, ou le Minuteur pour un exposé en direct, donne les temps",
+ "video.off": "Cette vidéo a été retirée de ce navigateur pour libérer de la place. Pour la revoir ici, importez à nouveau les mêmes fichiers.",
+ "video.vr_h": "Vidéos enregistrées",
+ "video.vr_about": "Les vidéos sont ce qui prend le plus de place dans ce navigateur. Retirez celles des classes que vous avez terminées. Les annotations, notes, appréciations et transcriptions restent.",
+ "video.vr_find": "Voir les vidéos enregistrées",
+ "video.vr_reading": "Recherche des vidéos enregistrées…",
+ "video.vr_using": "Grading Studio utilise {size} dans ce navigateur.",
+ "video.vr_none": "Il n’y a aucune vidéo enregistrée à retirer.",
+ "video.vr_n": {
+  "one": "{n} vidéo, {size}",
+  "other": "{n} vidéos, {size}"
+ },
+ "video.vr_scored": "{n} sur {of} notées",
+ "video.vr_drive": "Vidéos Google Drive téléchargées pour être vues hors connexion. Elles se lisent toujours depuis Drive.",
+ "video.vr_cant": "Les vidéos enregistrées n’ont pas pu être lues. Rien n’a été modifié.",
+ "video.vr_go": "Retirer les vidéos ({size})",
+ "video.vr_q": "Retirer {size} de vidéos de ce navigateur ?",
+ "video.vr_first": "Vérifiez d’abord que vous avez encore ces vidéos ailleurs, par exemple dans Google Drive ou sur le site de votre établissement. Cette action ne peut pas être annulée ici.",
+ "video.vr_text": "Les annotations, notes, appréciations et transcriptions restent. Les copies de votre dossier lié ou de Google Drive aussi. Pour revoir ici une vidéo retirée, importez à nouveau les mêmes fichiers.",
+ "video.vr_ok": "Retirer les vidéos",
+ "video.vr_busy": "Retrait en cours…",
+ "video.vr_done": "Vidéos retirées. {size} libérés.",
+ "video.vr_fail": "Certaines vidéos n’ont pas pu être retirées. Vos annotations et vos notes n’ont pas changé.",
+ "video.vr_gb": "{n} Go"
 }

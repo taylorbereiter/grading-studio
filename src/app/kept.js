@@ -125,12 +125,13 @@ async function keptBytes(id, i, e) {
   if (at !== out.length) throw new Error('Incomplete paper');
   return out;
 }
+// off: a video she took out of this browser to free room (the new app's Stored videos). Its size stays, since a download is known by its files' names and sizes.
 async function paperGet(id) {
   const rec = await kget('papers', id);
   if (!rec || !rec.entries || !rec.entries.some(e => e.parts != null)) return rec;
   try {
     const entries = [];
-    for (let i = 0; i < rec.entries.length; i++) entries.push({ path: rec.entries[i].path, data: await keptBytes(id, i, rec.entries[i]) });
+    for (let i = 0; i < rec.entries.length; i++) entries.push(rec.entries[i].off ? rec.entries[i] : { path: rec.entries[i].path, data: await keptBytes(id, i, rec.entries[i]) });
     return { ...rec, entries };
   } catch (e) { console.error(e); return null; }
 }

@@ -14,7 +14,7 @@
 // written by someone else; each save in between goes straight to the folder. What comes in is written through the grading side's
 // own writes, marked from: 'folder'. Any FileSystemDirectoryHandle will do, so tests hand it one from the browser's private files.
 import { F, setFolder, carryLs } from './folder.js';
-import { localState, addedDates, applyRow, keptBytes, tombs } from './apply.js';
+import { localState, addedDates, applyRow, keptBytes, noBytes, tombs } from './apply.js';
 import { takeLs } from './carry.js';
 import { snapshot, putBackData } from './safety.js';
 import { folderHandle } from '../shared/device.js';
@@ -95,7 +95,7 @@ async function pushDownload(id, data) {
     const rec = await papers.get(id);
     if (rec && rec.entries) {
       const list = [];
-      for (let i = 0; i < rec.entries.length; i++) { const d = await keptBytes(id, i, rec.entries[i]); list.push({ path: rec.entries[i].path, ...(d ? await putBlob(d) : {}) }); }
+      for (let i = 0; i < rec.entries.length; i++) { const d = await keptBytes(id, i, rec.entries[i]); list.push({ path: rec.entries[i].path, ...(d ? await putBlob(d) : noBytes(rec.entries[i], (info.papers || []).filter(there))) }); }
       info.papers = list; info.label = rec.label || '';
     }
   }
@@ -190,7 +190,7 @@ const sourceOf = B => {
     async papers(id) {
       const i = B.info[id]; if (!i || !i.papers) return null;
       const entries = [];
-      for (const e of i.papers) { const data = e.hash ? await blob(id, e) : null; if (e.hash && !data) return null; entries.push({ path: e.path, data }); }
+      for (const e of i.papers) { const data = e.hash ? await blob(id, e) : null; if (e.hash && !data) return null; entries.push({ path: e.path, data, ...(e.off && { size: e.size, off: true }) }); }
       return { id, label: i.label || '', entries };
     },
     async added(id, k) { const r = B.info[id] && B.info[id].added[k]; if (!r) return null; const { hash, size, ...x } = r, data = await blob(id, { hash, size }); return data && { ...x, data }; },

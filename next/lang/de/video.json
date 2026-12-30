@@ -84,5 +84,27 @@
  "video.tr_again_ok": "Neu erstellen",
  "video.vk_back": "Das Video ist wieder da",
  "video.no_picture": "In diesem Browser wird nur der Ton dieses Videos abgespielt. Ein iPhone-Video muss für das Bild vielleicht auf Ihrem Computer geöffnet werden: Laden Sie es herunter oder bitten Sie um eine .mp4.",
- "video.tn_no_time": "Ein Video oder der Timer für einen Live-Vortrag liefert die Zeiten"
+ "video.tn_no_time": "Ein Video oder der Timer für einen Live-Vortrag liefert die Zeiten",
+ "video.off": "Dieses Video wurde aus diesem Browser entfernt, um Platz zu schaffen. Um es hier wieder anzusehen, holen Sie dieselben Dateien noch einmal herein.",
+ "video.vr_h": "Gespeicherte Videos",
+ "video.vr_about": "Videos brauchen in diesem Browser am meisten Platz. Entfernen Sie die von Klassen, mit denen Sie fertig sind. Markierungen, Bewertungen, Bemerkungen und Transkripte bleiben.",
+ "video.vr_find": "Gespeicherte Videos ansehen",
+ "video.vr_reading": "Gespeicherte Videos werden gesucht…",
+ "video.vr_using": "Grading Studio belegt {size} in diesem Browser.",
+ "video.vr_none": "Es gibt keine gespeicherten Videos zum Entfernen.",
+ "video.vr_n": {
+  "one": "1 Video, {size}",
+  "other": "{n} Videos, {size}"
+ },
+ "video.vr_scored": "{n} von {of} bewertet",
+ "video.vr_drive": "Google-Drive-Videos, die für offline heruntergeladen wurden. Sie laufen weiterhin aus Drive.",
+ "video.vr_cant": "Die gespeicherten Videos konnten nicht gelesen werden. Es wurde nichts geändert.",
+ "video.vr_go": "Videos entfernen ({size})",
+ "video.vr_q": "{size} Videos aus diesem Browser entfernen?",
+ "video.vr_first": "Prüfen Sie zuerst, ob Sie diese Videos noch anderswo haben, zum Beispiel in Google Drive oder auf der Seite Ihrer Schule. Das lässt sich hier nicht rückgängig machen.",
+ "video.vr_text": "Markierungen, Bewertungen, Bemerkungen und Transkripte bleiben. Kopien in Ihrem verknüpften Ordner oder in Google Drive bleiben auch. Um ein entferntes Video hier wieder anzusehen, holen Sie dieselben Dateien noch einmal herein.",
+ "video.vr_ok": "Videos entfernen",
+ "video.vr_busy": "Wird entfernt…",
+ "video.vr_done": "Videos entfernt. {size} frei geworden.",
+ "video.vr_fail": "Einige Videos konnten nicht entfernt werden. Ihre Markierungen und Bewertungen wurden nicht geändert."
 }
