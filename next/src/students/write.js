@@ -442,16 +442,22 @@ const shortcutId = d => {
   const v = /^\s*URL\s*=\s*gs-video:([\w-]{6,40})\s*$/mi.exec(s); if (v) return v[1];
   const g = /^\s*GsDrive\s*=\s*([\w-]{10,120})\s*$/mi.exec(s); return g ? 'd-' + g[1] : '';
 };
+const BIG_FILE = /\.(mp4|mov|m4v|webm|mkv|3gp|avi|wmv|mpe?g|mp3|m4a|wav|pdf|docx?|pptx?|jpe?g|png|heic)$/i;
 export async function sweepVideos() {
   check('videos');
   const ids = await videos.keys(); if (!ids.length) return 0;
   const used = new Set(), see = r => { const v = r && /\.url$/i.test(r.path || '') && shortcutId(r.data); if (v) used.add(v); };
-  for (const [, r] of await added.entries()) see(r);
-  for (const [k, r] of await papers.entries()) {
-    if (r && Array.isArray(r.entries)) r.entries.forEach((e, i) => { if (e && e.data) see(e); else if (e && e.parts === 1 && /\.url$/i.test(e.path || '')) used.add('?' + k + '|' + i + '|0'); });
+  // One record at a time, and never a big download's pieces ("id|file|piece") or a video itself: read together, everything kept here
+  // can be more than the computer's memory. A read that fails stops the sweep, so nothing goes on half an answer.
+  for (const k of await added.keys()) if (!BIG_FILE.test(k)) see(await added.get(k));
+  for (const k of await papers.keys()) {
+    if (String(k).includes('|')) continue;
+    const r = await papers.get(k); if (!r || !Array.isArray(r.entries)) continue;
+    for (let i = 0; i < r.entries.length; i++) {
+      const e = r.entries[i]; if (!e || !/\.url$/i.test(e.path || '')) continue;
+      if (e.data) see(e); else if (e.parts === 1) see({ path: e.path, data: await papers.get(k + '|' + i + '|0') });   // a shortcut in a big download: its one piece
+    }
   }
-  // a shortcut kept in pieces (a large download): its one piece read on its own
-  for (const q of [...used].filter(x => x[0] === '?')) { used.delete(q); see({ path: '.url', data: await papers.get(q.slice(1)) }); }
   const old = Date.now() - 15 * 60e3; let n = 0;
   for (const id of ids) {
     if (used.has(id)) continue;
