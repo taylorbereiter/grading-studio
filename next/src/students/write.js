@@ -275,7 +275,7 @@ export async function keepPapers(b, label, list) {
   const id = b.id, rec = { id, label: label || '', entries: list };
   await putPapers(id, rec);
   const m0 = await meta.get(id);
-  const m = { ...(m0 || {}), id, name: b.name, n: b.students.length, t: Date.now(), asg: b.assignment ? b.assignment.id : (m0 || {}).asg, papers: true, size: list.reduce((a, e) => a + (e.data ? e.data.length : 0), 0) };
+  const m = { ...(m0 || {}), id, name: b.name, n: b.students.length, t: Date.now(), asg: b.assignment ? b.assignment.id : (m0 || {}).asg, papers: true, size: list.reduce((a, e) => a + (e.file ? e.file.size : e.data ? e.data.length : 0), 0) };
   keepNp(m, b); delete m.none; const none = m.np && (await merge()).workCounts((await newestWork(id)) || {}, m.np).none; if (none) m.none = none;
   await meta.put(m, id);
   saved({ kind: 'papers', id, side: 'students' });
@@ -290,7 +290,42 @@ function askToKeep() { if (askedKeep || !navigator.storage || !navigator.storage
 // The papers record itself, whole or in pieces (src/app/kept.js paperPut).
 async function putPapers(id, rec) {
   const under = IDBKeyRange.bound(id + '|', id + '|\uffff');
+  if (rec.entries.some(e => e.file)) {   // videos just picked, still files on the computer (app/mark/open.js readIn)
+    const whole = rec.entries.reduce((a, e) => a + (e.file ? e.file.size : e.data ? e.data.length : 0), 0);
+    if (whole > PAPER_ONE) return putFilms(id, rec, under);
+    const entries = []; for (const e of rec.entries) entries.push(e.file ? { path: e.path, data: new Uint8Array(await e.file.arrayBuffer()) } : e);
+    rec = { ...rec, entries };
+  }
   await writeMany('grading-studio-keep', ['papers'], o => queuePapers(o.papers, under, id, rec));
+}
+// The same pieces and list as queuePapers writes, but a video is read from its file one piece at a time. It is one transaction, so a
+// file that can't be read any more leaves what was kept before as it was; asking for a record that isn't there keeps it open meanwhile.
+const PAPER_ONE = 100e6, PAPER_PIECE = 64e6;
+async function putFilms(id, rec, under) {
+  let why = null;
+  try {
+    await writeMany('grading-studio-keep', ['papers'], ({ papers: o }) => {
+      const stop = e => { why = e; try { o.transaction.abort(); } catch {} }, entries = [];
+      let i = 0, at = 0, n = 0;
+      const next = () => {
+        try {
+          for (; i < rec.entries.length; i++, at = n = 0) {
+            const e = rec.entries[i], size = e.file ? e.file.size : e.data ? e.data.length : 0;
+            if (at < size) return e.file ? wait(e.file.slice(at, at + PAPER_PIECE).arrayBuffer(), b => put(new Uint8Array(b), Math.min(PAPER_PIECE, size - at))) : put(e.data.slice(at, at + PAPER_PIECE), Math.min(PAPER_PIECE, size - at));
+            entries.push(e.file || e.data ? { path: e.path, data: null, parts: n, size } : e);
+          }
+          o.put({ ...rec, entries }, id);
+        } catch (e) { stop(e); }
+      };
+      const put = (part, len) => { if (part.length !== len) throw new Error('A file changed while it was being kept: ' + rec.entries[i].path); at += len; o.put(part, id + '|' + i + '|' + n++).onsuccess = next; };
+      const wait = (p, then) => {
+        let done = null; p.then(v => { done = () => then(v); }, e => { done = () => { throw e; }; });
+        const look = () => { try { if (done) done(); else o.get('|').onsuccess = look; } catch (e) { stop(e); } };
+        look();
+      };
+      o.delete(under); next();
+    });
+  } catch (e) { throw why || e; }
 }
 
 // A download's videos taken out of this browser to free room (Settings, Stored videos). Each one's name, size and a few short pieces stay

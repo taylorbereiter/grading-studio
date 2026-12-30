@@ -1,0 +1,1 @@
+import{z as o}from"./chunk-RDVSIBLR.js";import{xa as i,ya as t}from"./chunk-OWOBQT67.js";import{Aa as a}from"./chunk-JHPIXLGE.js";async function s(p){let r=t().setup.rubricPage;return r&&!t().PDFLib&&!/\.(docx|docm|dotx|dotm)$/i.test(r.name||"")&&i({PDFLib:await a.pdflib()}),o(p)}export{s as a};

@@ -26,6 +26,7 @@ import './lines.js';
 import './setup-lines.js';
 import './inout-lines.js';
 import './video-lines.js';
+import { isFar } from '../../students/videobits.js';
 import { PARTS } from '../router.js';
 import { saving } from '../../services/saving.js';
 import { Watch, Peek } from './peek.jsx';
@@ -41,9 +42,9 @@ export async function expand(files) {
     if (E.junk(path) || E.houseFile(path)) continue;
     if (/\.zip$/i.test(f.name)) {
       const raw = [], lost = E.zipLost();
-      try { await E.unzipFile(f, '', raw, 0); } catch (e) { console.warn(e); zipTrouble({ zip: 'bad' }); continue; }
+      try { await E.unzipFile(f, '', raw, 0, isFar); } catch (e) { console.warn(e); zipTrouble({ zip: 'bad' }); continue; }
       if (E.zipLost() > lost) zipTrouble({ zip: 'packed' });
-      for (const r of raw) if (r.data && !E.junk(r.path) && !E.houseFile(r.path)) out.push({ path: f.name.replace(/\.zip$/i, '') + '/' + r.path, file: new File([r.data], r.path.split('/').pop()) });
+      for (const r of raw) if ((r.data || r.file) && !E.junk(r.path) && !E.houseFile(r.path)) out.push({ path: f.name.replace(/\.zip$/i, '') + '/' + r.path, file: r.file || new File([r.data], r.path.split('/').pop()) });
       continue;
     }
     out.push({ path, file: f });

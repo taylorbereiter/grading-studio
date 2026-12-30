@@ -9,9 +9,16 @@ import * as E from '../../engines/gopen.js';
 import { quick, work, carryNo } from '../../students/index.js';
 import { saveSetting, carryExtras, carryEdits, markNewer } from '../../students/write.js';
 import { kdo, idbDo } from '../../engines/gstore.js';
+import { paperNear } from './far.js';
 
 export const hasWork = d => !!d && !!d.s && Object.keys(d.s).length > 0;
 const b = () => state().batch;
+// A kept download's files to compare with new ones: a video by its short pieces, never all of it (far.js).
+async function kept(id) {
+  const rec = await paperNear(id); if (!rec || !rec.entries) return rec;
+  return { ...rec, entries: rec.entries.map(e => (e.file ? { path: e.path, data: e.file.bits.length ? e.file.bits : null } : e)) };
+}
+const near = list => list.map(e => (e.film ? { ...e, data: e.film.bits } : e));
 
 // Every download with saved work, newest copy of each, newest first (earlierWork).
 async function earlierWork(id, keep = hasWork) {
@@ -30,7 +37,7 @@ export async function namedAs(id, lists, assignment) {
     const keys = new Set(list.map(e => E.nfc(E.studentOf(e.path))));
     for (const [k, d] of works) {
       if (!Object.keys(d.s).some(x => keys.has(E.nfc(x)))) continue;
-      const rec = await E.paperGet(k), c = rec && rec.entries ? E.compareFiles(rec.entries.filter(e => e.data && !E.houseFile(e.path)), list) : E.compareNames(d, list);
+      const rec = await kept(k), c = rec && rec.entries ? E.compareFiles(rec.entries.filter(e => e.data && !E.houseFile(e.path)), near(list)) : E.compareNames(d, list);
       if (E.matchLevel(c, !!assignment && assignment.batchId === k)) return list;
     }
   }
@@ -38,7 +45,7 @@ export async function namedAs(id, lists, assignment) {
 }
 // The same names and sizes as a download already kept, so the same id, but some bytes differ (changedInPlace).
 export async function changedInPlace(id, list) {
-  const rec = await E.paperGet(id); if (!rec || !rec.entries) return [];
+  const rec = await kept(id); if (!rec || !rec.entries) return [];
   const old = new Map(rec.entries.map(e => [E.nfc(e.path), e]));
   return list.filter(e => { const o = old.get(E.nfc(e.path)); return o && o.data && e.data && !E.sameBytes(o.data, e.data); }).map(e => e.path);
 }
@@ -53,7 +60,7 @@ export async function findEarlier(id, list, assignment, ask) {
   if (!near.length) return null;
   let best = null;
   for (const [k, d] of near) {
-    const rec = await E.paperGet(k), m = state().keptMeta.get(k) || {}, linked = !!assignment && assignment.batchId === k;
+    const rec = await kept(k), m = state().keptMeta.get(k) || {}, linked = !!assignment && assignment.batchId === k;
     const c = rec && rec.entries ? E.compareFiles(rec.entries.filter(e => e.data && !E.houseFile(e.path)), list) : E.compareNames(d, list);
     const lvl = E.matchLevel(c, linked), score = lvl * 10 + c.same / Math.max(1, c.nOld + c.nNew);
     if (lvl && (!best || score > best.score)) best = { from: k, d, c, m, lvl, score, linked };
@@ -111,7 +118,7 @@ export async function carryInto(e, list) {
 export async function carryScan(id, list) {
   const said = d => !!d.scan && Object.values(d.scan).some(x => Object.values(x.rec || {}).some(r => r.off));
   for (const [k, d] of (await earlierWork(id, said)).slice(0, 12)) {
-    const rec = await E.paperGet(k); if (!rec || !rec.entries) continue;
+    const rec = await kept(k); if (!rec || !rec.entries) continue;
     const was = new Map(rec.entries.map(e => [E.nfc(e.path), e])), scan = {};
     for (const e of list) { const o = was.get(E.nfc(e.path)); if (o && d.scan[o.path] && E.sameBytes(o.data, e.data)) scan[e.path] = d.scan[o.path]; }
     if (Object.keys(scan).length) return scan;
