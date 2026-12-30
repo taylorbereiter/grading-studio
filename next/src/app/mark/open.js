@@ -21,7 +21,8 @@ import './lines.js';
 import './arrive-lines.js';
 import '../engine-lines.js';   // the engines' own words in the language, before any paper is opened
 import { heicSay } from './heic.js';
-import { paperNear, letGoVideos } from './far.js';
+import { paperNear, letGoVideos, letGoAdded } from './far.js';
+import { isFar, bitsOf } from '../../students/videobits.js';
 import { toast } from '../../ui/index.js';
 import { t } from '../../i18n/t.js';
 
@@ -69,7 +70,7 @@ async function rawOf(entries, label, fresh, from) {
     if (/\.zip$/i.test(e.path)) {
       const dir = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/') + 1) : '';
       const at = raw.length;
-      try { if (e.data) E.unzipInto(e.data, dir, raw, dir ? 1 : 0); else for (const f of await E.unzipFile(e.file, dir, raw, dir ? 1 : 0)) packed.push(e.path + '/' + f.replace(/\\/g, '/')); if (apart && !dir) for (const r of raw.slice(at)) { r.zip = own(e.path); r.path = r.zip + '/' + r.path; } } catch (er) { console.warn(er); if (dir) raw.push({ path: e.path, file: e.file, data: e.data }); else bad.push(e.path); continue; }
+      try { if (e.data) E.unzipInto(e.data, dir, raw, dir ? 1 : 0); else for (const f of await E.unzipFile(e.file, dir, raw, dir ? 1 : 0, isFar)) packed.push(e.path + '/' + f.replace(/\\/g, '/')); if (apart && !dir) for (const r of raw.slice(at)) { r.zip = own(e.path); r.path = r.zip + '/' + r.path; } } catch (er) { console.warn(er); if (dir) raw.push({ path: e.path, file: e.file, data: e.data }); else bad.push(e.path); continue; }
       if (!label && !dir && !apart) label = own(e.path);
       continue;
     }
@@ -90,6 +91,15 @@ const unzipped = (raw, one) => { const l = raw.map(r => (r.zip && (!one || one(r
 const tidyLabel = s => s.replace(/-\d{8}T\d{6}Z(-\d+)*$/, '').replace(/\s*\(\d+\)$/, '').trim() || s;
 // How many files are made ready at once. Each photo being checked is a whole decoded picture in memory (about 50 MB), so a phone does two.
 const AT_ONCE = PHONE ? 2 : 6;
+// The bytes of files just picked, but for a video only its short pieces (r.film, as far.js keeps them): a class's videos together can be
+// more than the computer's memory, so each stays a file until it is kept (students/write.js putPapers).
+async function readIn(raw) {
+  for (const r of raw) if (r.data && isFar(r.path, r.data.length)) { r.file = new File([r.data], r.path.split('/').pop()); delete r.data; }   // from a ZIP inside the ZIP, or Drive
+  await Promise.all(raw.filter(r => !r.data && !r.film && r.file && !r.file.far).map(async r => {
+    if (isFar(r.path, r.file.size)) r.film = { size: r.file.size, bits: await bitsOf(r.file), far: { blob: r.file } };
+    else r.data = new Uint8Array(await r.file.arrayBuffer());
+  }));
+}
 const photo = (path, d) => /\.(png|jpe?g)$/i.test(path) && !!d && (d[0] === 0xff && d[1] === 0xd8 || d[0] === 0x89 && d[1] === 0x50);   // by its bytes too: an iPhone photo is often called .jpg
 // Each student's files, and the list of what is kept in this browser (every file, the house files too). onPaper(n, of): how many
 // students' papers are ready so far.
@@ -101,13 +111,12 @@ async function studentsOf(raw, onPaper) {
   heicSay(raw.map(r => r.path));
   const map = E.groupRaw(raw), keys = [...map.keys()].sort(E.natural), students = [], keepList = [], jobs = [];
   // Read raw File objects in parallel instead of sequentially awaiting every file across 30+ students
-  const needRead = raw.filter(r => !r.data && r.file && !r.file.far);
-  if (needRead.length) await Promise.all(needRead.map(async r => { r.data = new Uint8Array(await r.file.arrayBuffer()); }));
+  await readIn(raw);
   for (const key of keys) {
     const files = [], st = { left: 0 };
     for (const r of map.get(key).sort((a, b) => E.natural(a.path, b.path))) {
-      const far = !r.data && r.file && r.file.far ? r.file : null, data = far ? far.bits : r.data || null;
-      keepList.push({ path: r.path, data });
+      const far = r.data ? null : r.film || (r.file && r.file.far ? r.file : null), data = far ? far.bits : r.data || null;
+      keepList.push({ path: r.path, data, ...(r.film && { file: r.file }) });
       if (!E.houseFile(r.path)) jobs.push({ path: r.path, data, far, files, at: st.left++, st });
     }
     if (!st.left) continue;
@@ -149,7 +158,7 @@ async function sortOut(got, { lib, assignment, cls, sort }) {
   // what Windows leaves beside papers (desktop.ini) is nobody's: it goes with the first file of its folder, or not at all
   const raw = papers, p = plan(raw.map(r => r.path), c.names, c.info, given);
   let to = p.groups.map(g => (g.i < 0 ? (g.folder ? g.label : null) : c.names[g.i])), only = null;
-  await Promise.all(all.filter(r => !r.data && r.file).map(async r => { r.data = new Uint8Array(await r.file.arrayBuffer()); }));
+  await readIn(all);
   const named = p.found ? place(raw, p, to) : [], was = await K.namedAs(id, [all, named], assignment);
   if (was === all) return {};
   const stay = p.asIs && was !== named;
@@ -180,7 +189,7 @@ function loosen(got) { if (got.raw.some(r => r.zip)) got.raw = unzipped(got.raw,
 // Returns { name, n (students in these), have, missing }, or null when there is nothing to ask.
 async function lateFor(raw, assignment) {
   const id = assignment.batchId; if (!id || E.batchIdOf(raw) === id) return null;
-  const rec = await E.paperGet(id).catch(e => { console.error(e); return null; }), work = rec && rec.entries ? null : E.newestWork(prefs.get(id, null), await kget('work', id));
+  const rec = await kget('papers', id), work = rec && rec.entries ? null : E.newestWork(prefs.get(id, null), await kget('work', id));
   if (!work && !(rec && rec.entries)) return null;   // the papers are on another device: the students she has marked there say who is in it
   const at = E.findItem(assignment.id), c = at && at.c, plain = l => l.filter(p => !E.houseFile(p)), was = work ? Object.keys(work.s || {}).map(k => k + '/') : plain(rec.entries.map(e => e.path)), now = plain(raw.map(r => r.path));
   const top = p => E.nfc(p.includes('/') ? p.split('/')[0] : p.replace(/\.[^.]+$/, ''));
@@ -350,7 +359,7 @@ async function assemble({ raw, label, students, lib, assignment, question, earli
   const saved = E.newestWork(prefs.get(bid, null), batch.keptWork);
   await putRubricOn();
   if (earlier) await K.carryRubric(earlier);
-  await E.loadAdded();
+  await E.loadAdded(); letGoAdded(batch);
   if (setup.rubricPage) await putRubricOn(batch.students.filter(st => !st.files.some(f => f.virtual)));
   // her rubric file isn't in this browser, so no copies could go on the papers; the marks on them are kept for when she chooses it again
   if (E.rubricMissing()) setTimeout(() => { const b = state().batch; if (/^#\/mark\//.test(location.hash) && b && b.id === bid) toast(t('arrive.rp_missing'), { ms: 12000 }); }, 600);

@@ -3,6 +3,7 @@
 // marks, for Bring back), and one put in another's place. What each does to the student's files, pages and the download's removed
 // list is the current app's; a file she added is kept in this browser through students/write.js keepAdded. Each change is one
 // step on the one undo list. Loaded as a part of its own (router.js PARTS.change).
+import { letGoAdded } from './far.js';
 import { state, noScore, use, tryGrade, roundPct, maxPoints } from '../../engines/gcore.js';
 import * as D from '../../engines/gdraw.js';
 import * as E from '../../engines/gopen.js';
@@ -54,7 +55,7 @@ export async function addFiles(st, list) {
       try { f.scan = await X.scanFile(f, f.hand || state().setup.spot || null); f.kami = f.scan.kami; } catch {}
     }
     st.files.push(f); made.push(f);
-    try { await W.keepAdded(bb.id, { bid: bb.id, key: st.key, path: f.path, name: f.name, data: bytes, added: f.added, ...(f.from ? { from: f.from } : {}) }, bb.id + '|' + st.key + '|' + f.path); }
+    try { await W.keepAdded(bb.id, { bid: bb.id, key: st.key, path: f.path, name: f.name, data: bytes, added: f.added, ...(f.from ? { from: f.from } : {}) }, bb.id + '|' + st.key + '|' + f.path); letGoAdded(bb, [f]); }
     catch (er) { console.error(er); made.notKept = (made.notKept || []).concat(f.name); }
   }
   // the paper opens again so the added files show at once (they showed only after another student was opened)

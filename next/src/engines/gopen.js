@@ -50,15 +50,15 @@ function unzipInto(data, prefix, raw, depth) {
   zipPut(un0, sure, prefix, raw, depth);
 }
 // src/app/open.js
-async function unzipFile(file, prefix, raw, depth) {
+async function unzipFile(file, prefix, raw, depth, big) {
   if (file.size < 2e8) file = new Blob([await file.arrayBuffer()]);   // an ordinary one is read at once, so it still opens if it's moved or deleted meanwhile
   const part = async (from, len) => { const b = await file.slice(from, from + len).arrayBuffer(); return [new Uint8Array(b), new DataView(b)]; };
-  const no = () => new Error('invalid zip data'), big = (v, i) => Number(v.getBigUint64(i, true)), END = Math.min(file.size, 65557);
+  const no = () => new Error('invalid zip data'), num = (v, i) => Number(v.getBigUint64(i, true)), END = Math.min(file.size, 65557);
   const [, tail] = await part(file.size - END, END);
   let i = END - 22; while (i >= 0 && tail.getUint32(i, true) !== 0x06054b50) i--;
   if (i < 0) throw no();
   let len = tail.getUint32(i + 12, true), from = tail.getUint32(i + 16, true);
-  if (i >= 20 && tail.getUint32(i - 20, true) === 0x07064b50) { const [, w] = await part(big(tail, i - 12), 56); if (w.byteLength < 56 || w.getUint32(0, true) !== 0x06064b50) throw no(); len = big(w, 40); from = big(w, 48); }   // over 4 GB, or over 65,535 files
+  if (i >= 20 && tail.getUint32(i - 20, true) === 0x07064b50) { const [, w] = await part(num(tail, i - 12), 56); if (w.byteLength < 56 || w.getUint32(0, true) !== 0x06064b50) throw no(); len = num(w, 40); from = num(w, 48); }   // over 4 GB, or over 65,535 files
   const [list, v] = await part(from, len), un0 = {}, sure = new Set(), packed = [];
   if (list.length < len) throw no();
   for (let k = 0; k + 46 <= list.length && v.getUint32(k, true) === 0x02014b50;) {
@@ -66,7 +66,7 @@ async function unzipFile(file, prefix, raw, depth) {
     let small = v.getUint32(k + 20, true), full = v.getUint32(k + 24, true), spot = v.getUint32(k + 42, true);
     const name = fflate.strFromU8(list.subarray(k + 46, x0), !(flag & 2048)).replace(/^(\.?\/)+/, ''); k = x1 + v.getUint16(k + 32, true);
     for (let x = x0; x + 4 <= x1; x += 4 + v.getUint16(x + 2, true)) if (v.getUint16(x, true) === 1) {   // the sizes too long for their usual place
-      let y = x + 4; const next = () => { const n = big(v, y); y += 8; return n; };
+      let y = x + 4; const next = () => { const n = num(v, y); y += 8; return n; };
       if (full === 0xffffffff) full = next(); if (small === 0xffffffff) small = next(); if (spot === 0xffffffff) spot = next();
     }
     if (flag & 2048) sure.add(name);
@@ -74,7 +74,13 @@ async function unzipFile(file, prefix, raw, depth) {
     if (flag & 1) throw no();   // it has a password
     if (how !== 0 && how !== 8) { zipSkipped++; packed.push(name); continue; }
     const [, h] = await part(spot, 30); if (h.byteLength < 30 || h.getUint32(0, true) !== 0x04034b50) throw no();
-    const [d] = await part(spot + 30 + h.getUint16(26, true) + h.getUint16(28, true), small); if (d.length < small) throw no();
+    const at = spot + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+    if (big && big(name, full) && (!how || typeof DecompressionStream === 'function')) {
+      const b = file.slice(at, at + small); if (b.size < small) throw no();
+      try { const out = how ? await new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob() : b; if (out.size !== full) throw no(); un0[name] = out; } catch (er) { console.warn(er); zipSkipped++; packed.push(name); }
+      continue;
+    }
+    const [d] = await part(at, small); if (d.length < small) throw no();
     try { un0[name] = how ? fflate.inflateSync(d, { out: new Uint8Array(full) }) : d; } catch (er) { console.warn(er); zipSkipped++; packed.push(name); }   // one damaged file doesn't keep the rest out
   }
   zipPut(un0, sure, prefix, raw, depth);
@@ -94,7 +100,7 @@ function zipPut(un0, sure, prefix, raw, depth) {
     const q = under(p);
     // a ZIP inside the ZIP (for example one per student) opens as that student's folder
     if (/\.zip$/i.test(q) && depth < 2) { try { unzipInto(un[p], q.replace(/\.zip$/i, '') + '/', raw, depth + 1); continue; } catch {} }
-    raw.push({ path: q, data: un[p], ...(once[p] && { was: under(once[p]) }) });   // was: how this name was read before, for work saved under it
+    raw.push({ path: q, ...(un[p] instanceof Uint8Array ? { data: un[p] } : { file: new File([un[p]], q.split('/').pop()) }), ...(once[p] && { was: under(once[p]) }) });   // was: how this name was read before, for work saved under it
   }
 }
 // src/app/open.js
